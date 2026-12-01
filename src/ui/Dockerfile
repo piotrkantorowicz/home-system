@@ -11,8 +11,9 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
-# The base image lags Alpine's security fixes; the Trivy gate fails on fixed CVEs otherwise.
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
+# Mainline, not stable: the stable tag lagged nginx CVE fixes (#837). The base image
+# also lags Alpine's security fixes; the Trivy gate fails on fixed CVEs otherwise.
 USER root
 RUN apk upgrade --no-cache
 USER 101
