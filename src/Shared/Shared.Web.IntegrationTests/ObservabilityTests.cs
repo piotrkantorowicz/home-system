@@ -1,9 +1,11 @@
 namespace Shared.Web.IntegrationTests;
 
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using HomeSystem.REST.Observability;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using OpenTelemetry.Metrics;
 using Shared.Abstractions.Core.Telemetry;
 using Shared.Infrastructure.Messaging.Telemetry;
 using Shared.Web.IntegrationTests.Infrastructure;
@@ -138,6 +140,35 @@ public sealed class ObservabilityTests(ObservabilityDatabaseFixture database) : 
         builder.Services.Count(d => d.ServiceType == typeof(IWorkerTelemetry)).ShouldBe(1);
         using var provider = builder.Services.BuildServiceProvider();
         provider.GetRequiredService<IWorkerTelemetry>().ShouldBeOfType<WorkerTelemetry>();
+    }
+
+    /// <summary>
+    /// HomeSystem histograms in seconds get second-scale buckets; the SDK default (0, 5, 10 …) is for milliseconds and
+    /// put every call in the first bucket. Other meters and units keep their own.
+    /// </summary>
+    /// <param name="meterName">The instrument's meter.</param>
+    /// <param name="unit">The instrument's unit.</param>
+    /// <param name="overridden">Whether the view sets buckets.</param>
+    [Theory]
+    [InlineData("HomeSystem.Cqrs", "s", true)]
+    [InlineData("HomeSystem.Cqrs", "ms", false)]
+    [InlineData("Microsoft.AspNetCore.Hosting", "s", false)]
+    public void SecondsHistogramView_SetsSecondScaleBucketsOnHomeSystemHistograms(string meterName, string unit, bool overridden)
+    {
+        using var meter = new Meter(meterName);
+        var histogram = meter.CreateHistogram<double>("test.duration", unit);
+
+        var config = ObservabilityExtensions.SecondsHistogramView(histogram);
+
+        if (!overridden)
+        {
+            config.ShouldBeNull();
+            return;
+        }
+
+        var buckets = config.ShouldBeOfType<ExplicitBucketHistogramConfiguration>().Boundaries.ShouldNotBeNull();
+        buckets[0].ShouldBe(0.005);
+        buckets[^1].ShouldBe(10);
     }
 
     private static bool IsItemsServerSpan(Activity span)
