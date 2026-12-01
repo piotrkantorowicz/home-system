@@ -1,5 +1,6 @@
 namespace HomeSystem.REST.Observability;
 
+using System.Diagnostics.Metrics;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -36,6 +37,13 @@ public static class ObservabilityExtensions
     private const string HostingDiagnosticsCategory = "Microsoft.AspNetCore.Hosting.Diagnostics";
     private const string UrlQueryAttribute = "url.query";
 
+    /// <summary>
+    /// The bounds ASP.NET Core advises for <c>http.server.request.duration</c>: 5 ms to 10 s. Without them a histogram
+    /// in seconds gets the SDK default (0, 5, 10 … 10000), which is meant for milliseconds, so every call lands in the
+    /// first bucket and p95 reads about 4.75 s.
+    /// </summary>
+    private static readonly double[] SecondsBuckets = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];
+
     /// <summary>Registers tracing, metrics and logging, plus the OTLP exporter when an endpoint is configured.</summary>
     /// <param name="builder">The host builder.</param>
     /// <returns>The same builder.</returns>
@@ -69,7 +77,8 @@ public static class ObservabilityExtensions
                 .AddMeter(RuntimeMeter)
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
-                .AddNpgsqlInstrumentation())
+                .AddNpgsqlInstrumentation()
+                .AddView(SecondsHistogramView))
             .WithLogging();
 
         // The hosting "Request starting ..." record carries {QueryString}; keep it out of OTLP, like url.query on spans.
@@ -82,6 +91,15 @@ public static class ObservabilityExtensions
 
         return builder;
     }
+
+    /// <summary>Bucket bounds for every HomeSystem histogram measured in seconds; other instruments keep their own.</summary>
+    /// <param name="instrument">The instrument the SDK is about to aggregate.</param>
+    /// <returns>Seconds buckets, or <see langword="null"/> to leave the instrument as it is.</returns>
+    public static MetricStreamConfiguration? SecondsHistogramView(Instrument instrument)
+        => instrument is Histogram<double> && instrument.Unit == "s"
+           && instrument.Meter.Name.StartsWith("HomeSystem.", StringComparison.Ordinal)
+            ? new ExplicitBucketHistogramConfiguration { Boundaries = SecondsBuckets }
+            : null;
 
     private static bool IsTraced(PathString path)
         => !path.StartsWithSegments("/health") && !path.StartsWithSegments("/openapi");
