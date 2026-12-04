@@ -28,7 +28,7 @@ export function WeightEntryList({ entries, limit = 10 }: WeightEntryListProps) {
   const deleteMutation = useDeleteWeightEntry();
   const [pendingDelete, setPendingDelete] = useState<WeightEntryDto | null>(null);
 
-  const recent = [...entries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
+  const recent = entries.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
 
   const fmt = new Intl.DateTimeFormat(i18n.language, {
     month: 'short',

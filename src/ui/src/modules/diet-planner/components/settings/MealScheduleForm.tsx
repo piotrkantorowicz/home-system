@@ -62,8 +62,7 @@ export function MealScheduleForm({ onSuccess }: MealScheduleFormProps) {
     if (schedule && schedule.slots.length > 0) {
       reset({
         slots: schedule.slots
-          .slice()
-          .sort((a, b) => Number(a.sortOrder) - Number(b.sortOrder))
+          .toSorted((a, b) => Number(a.sortOrder) - Number(b.sortOrder))
           .map((slot) => ({ id: slot.id, name: slot.name, defaultTime: slot.defaultTime })),
       });
     }

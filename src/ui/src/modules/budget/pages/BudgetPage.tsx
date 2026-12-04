@@ -84,7 +84,7 @@ export default function BudgetPage() {
     minorToDecimal(Number(limitedSpent)),
     minorToDecimal(Number(limitedTotal)),
   );
-  const categories = [...(summary.data?.categories ?? [])].sort((a, b) => {
+  const categories = (summary.data?.categories ?? []).toSorted((a, b) => {
     const diff = sumMinor([b.spent]) - sumMinor([a.spent]);
     return diff > 0n ? 1 : diff < 0n ? -1 : 0;
   });
