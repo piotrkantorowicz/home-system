@@ -61,12 +61,7 @@ export function DayMealList({
 }: DayMealListProps) {
   const { t } = useTranslation();
 
-  const mealsBySlot = meals.reduce<Record<string, MealEntryDto[]>>((acc, meal) => {
-    const slotMeals = acc[meal.mealSlotId] ?? [];
-    slotMeals.push(meal);
-    acc[meal.mealSlotId] = slotMeals;
-    return acc;
-  }, {});
+  const mealsBySlot = Object.groupBy(meals, (meal) => meal.mealSlotId);
 
   if (slots.length === 0) {
     return (

@@ -167,7 +167,7 @@ export default function Calendar() {
   const [deletingMeal, setDeletingMeal] = useState<Meal | null>(null);
 
   const { data: schedule } = useMealSchedule(personId);
-  const slots = [...(schedule?.slots ?? [])].sort(
+  const slots = (schedule?.slots ?? []).toSorted(
     (a, b) => Number(a.sortOrder) - Number(b.sortOrder),
   );
 

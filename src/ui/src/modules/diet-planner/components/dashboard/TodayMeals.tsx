@@ -42,7 +42,7 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
     latestMeals.current = meals;
   });
   const heading = useRef<HTMLHeadingElement>(null);
-  const ordered = [...meals].sort(
+  const ordered = meals.toSorted(
     (a, b) =>
       mealTime(a).localeCompare(mealTime(b)) ||
       Number(a.mealSlotSortOrder) - Number(b.mealSlotSortOrder),

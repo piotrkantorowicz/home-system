@@ -77,7 +77,7 @@ export function diffSnapshots(prev: Snapshot, next: Snapshot): FieldChange[] {
 
 /** Newest first, but each revision is compared with the one before it in time. */
 export function buildTimeline(history: readonly ExpenseRevision[]): RevisionEntry[] {
-  const chronological = [...history].sort(
+  const chronological = history.toSorted(
     (a, b) => Number(a.revisionNumber) - Number(b.revisionNumber),
   );
   return chronological

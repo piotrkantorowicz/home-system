@@ -35,7 +35,7 @@ function getRange(): { from: string; to: string } {
 
 function computeDelta(entries: WeightEntryDto[]): { current: number; delta: number } | null {
   if (entries.length === 0) return null;
-  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = entries.toSorted((a, b) => a.date.localeCompare(b.date));
   const first = sorted[0];
   const last = sorted[sorted.length - 1];
   if (!first || !last) return null;
@@ -55,7 +55,7 @@ export function WeightTrendWidget() {
 
   const summary = entries ? computeDelta(entries) : null;
   const target = profile.targetWeightKg !== null ? normalizeWeight(profile.targetWeightKg) : null;
-  const sortedEntries = entries ? [...entries].sort((a, b) => a.date.localeCompare(b.date)) : [];
+  const sortedEntries = entries ? entries.toSorted((a, b) => a.date.localeCompare(b.date)) : [];
 
   let deltaColor = 'text-muted-foreground';
   let DeltaIcon = Minus;
