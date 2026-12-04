@@ -18,7 +18,7 @@ export function WeightProgressCard({ entries, targetWeightKg }: WeightProgressCa
     return null;
   }
 
-  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = entries.toSorted((a, b) => a.date.localeCompare(b.date));
   const first = sorted[0];
   const last = sorted[sorted.length - 1];
   if (!first || !last) return null;
