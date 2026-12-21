@@ -2,7 +2,12 @@ import { ChannelPreferencesSection } from '@modules/notifications';
 import { Banner, Card, PageContainer, SegmentedControl, Switch } from '@shared/components/ui';
 import { useTheme } from '@shared/context/ThemeContext';
 import { useFormat } from '@shared/hooks/useFormat';
-import { usePreferences, type Preferences as Prefs } from '@shared/hooks/usePreferences';
+import {
+  PALETTES,
+  usePreferences,
+  type Palette,
+  type Preferences as Prefs,
+} from '@shared/hooks/usePreferences';
 import { cn, getInitials } from '@shared/lib/utils';
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +15,14 @@ import { useAuth } from 'react-oidc-context';
 import { Link } from 'react-router-dom';
 
 type ThemeChoice = 'light' | 'dark' | 'system';
+
+/** Swatch preview per palette: its highlight and its deep tone (light values from `index.css`). */
+const PALETTE_SWATCH: Record<Palette, readonly [string, string]> = {
+  lime: ['#e4f58a', '#4a6b1a'],
+  lilac: ['#dcd6ff', '#5b4bc4'],
+  peach: ['#ffd9c2', '#9a4a22'],
+  ocean: ['#bdebf0', '#1d6e79'],
+};
 
 export default function Preferences() {
   const { t, i18n } = useTranslation();
@@ -81,6 +94,45 @@ export default function Preferences() {
               ))}
             </div>
           </div>
+
+          <fieldset>
+            <legend className="text-muted-foreground text-11px mb-2 font-semibold uppercase">
+              {t('preferences.palette')}
+            </legend>
+            <div className="grid grid-cols-4 gap-2">
+              {PALETTES.map((palette) => {
+                const [hl, deep] = PALETTE_SWATCH[palette];
+                return (
+                  <label
+                    key={palette}
+                    className={cn(
+                      'text-11px has-[:focus-visible]:ring-ring flex cursor-pointer flex-col items-center gap-1.5 rounded-[14px] border p-2.5 text-center font-semibold transition-colors has-[:focus-visible]:ring-2',
+                      prefs.palette === palette
+                        ? 'border-primary bg-accent text-accent-foreground'
+                        : 'border-border text-text-2 hover:text-foreground',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="palette"
+                      value={palette}
+                      checked={prefs.palette === palette}
+                      onChange={() => {
+                        set('palette', palette);
+                      }}
+                      className="sr-only"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="border-border size-34px rounded-full border"
+                      style={{ background: `linear-gradient(135deg, ${hl} 50%, ${deep} 50%)` }}
+                    />
+                    {t(`preferences.palette_${palette}`)}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
 
           <div className="border-border border-t pt-4">
             <div className="text-muted-foreground text-11px mb-2 font-semibold uppercase">
