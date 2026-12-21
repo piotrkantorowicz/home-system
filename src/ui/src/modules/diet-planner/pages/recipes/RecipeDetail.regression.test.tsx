@@ -121,6 +121,8 @@ describe('Recipe detail', () => {
     );
     fail = false;
     await userEvent.click(screen.getByRole('button', { name: 'meal_form.add_btn' }));
-    await waitFor(() => expect(screen.getByText('Meal plan destination')).toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.getByText('Meal plan destination')).toBeInTheDocument();
+    });
   });
 });

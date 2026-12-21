@@ -315,7 +315,9 @@ it('clears the displayed image on read denial after access changes', async () =>
     ),
   );
   await client.invalidateQueries({ queryKey: ['recipe-images'] });
-  await waitFor(() => expect(screen.queryByRole('img')).not.toBeInTheDocument());
+  await waitFor(() => {
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
   expect(revokeUrl).toHaveBeenCalledWith('blob:photo-1');
 });
 

@@ -232,7 +232,9 @@ function setNear(near: boolean) {
   });
 }
 async function expectThumbnail() {
-  await waitFor(() => expect(thumbnail()).toBeInTheDocument());
+  await waitFor(() => {
+    expect(thumbnail()).toBeInTheDocument();
+  });
 }
 
 it('loads only the authenticated thumbnail when the card enters the viewport margin', async () => {
@@ -381,7 +383,9 @@ it('replaces versioned thumbnails and removes them when metadata is cleared', as
   await expectThumbnail();
   recipe = { ...recipe, image: { ...image, version: 'v2' } };
   view.refresh();
-  await waitFor(() => expect(thumbnail()).toHaveAttribute('src', 'blob:thumbnail-2'));
+  await waitFor(() => {
+    expect(thumbnail()).toHaveAttribute('src', 'blob:thumbnail-2');
+  });
   expect(revokeUrl).toHaveBeenCalledWith('blob:thumbnail-1');
   recipe = { ...recipe, image: null };
   view.refresh();
