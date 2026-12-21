@@ -215,7 +215,7 @@ Skills marked † live in the shared `dev-loop` plugin ([agent-skills](https://g
 
 | Skill | What it does |
 |---|---|
-| `/modern-web-guidance` | Google Chrome's modern web best practices — search + retrieve a guide before any HTML/CSS/client-side JS change; `legacy-scan` for audits |
+| `/modern-web-guidance` | Google Chrome's modern web best practices — search + retrieve a guide before any HTML/CSS/client-side JS change; `legacy-scan` for audits. **Safety requirement:** do not run `npx ...@latest`; pin to a specific CLI version (or use a vendored copy) and require explicit human approval/allowlisting before any networked command execution. |
 
 **Browser support** (for `modern-web-guidance`): Baseline *Widely available* features are used without fallbacks; *Newly available* ones only with the guide's fallback (`@supports` / feature detection).
 
