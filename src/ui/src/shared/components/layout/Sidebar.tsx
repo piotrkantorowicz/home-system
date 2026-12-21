@@ -23,10 +23,10 @@ import type { ReactNode } from 'react';
 
 const itemClass = (isActive: boolean) =>
   cn(
-    'rounded-10px text-13px focus-visible:ring-primary flex items-center gap-2.5 px-2.5 py-2 font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none',
+    'text-14px focus-visible:ring-primary flex items-center gap-3 rounded-md px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none',
     isActive
-      ? 'bg-accent text-accent-foreground'
-      : 'text-text-2 hover:bg-muted hover:text-foreground',
+      ? 'bg-highlight text-highlight-ink font-semibold'
+      : 'text-muted-foreground hover:bg-secondary hover:text-foreground font-medium',
   );
 
 /**
@@ -66,23 +66,25 @@ export function Sidebar() {
   );
 
   return (
-    <aside className="border-border bg-secondary sticky top-0 hidden h-screen w-[240px] flex-none flex-col self-start border-r px-3 py-4 md:flex">
+    <aside className="border-border bg-card sticky top-0 hidden h-screen w-[240px] flex-none flex-col self-start border-r px-3.5 py-5 md:flex">
       <ModuleSwitcher activeName={mod?.name}>
         <button
           type="button"
           aria-label={t('common.switch_module')}
-          className="hover:bg-muted rounded-10px focus-visible:ring-primary mb-3 flex w-full items-center gap-2.5 px-1.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="hover:bg-secondary focus-visible:ring-primary mb-4 flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
-          <span className="bg-primary text-primary-foreground size-34px grid flex-none place-items-center rounded-xl text-[15px] font-bold">
+          <span className="bg-highlight-ink text-highlight rounded-11px grid size-9 flex-none place-items-center text-[15px] font-bold">
             {ModuleIcon ? <ModuleIcon className="size-[18px]" strokeWidth={1.9} /> : 'H'}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="text-13-5px block truncate font-bold">{moduleLabel}</span>
-            <span className="text-text-2 text-11px block truncate">
+            <span className="text-15px font-display block truncate font-semibold">
+              {moduleLabel}
+            </span>
+            <span className="text-muted-foreground text-11px block truncate">
               {labels.household ?? 'HomeSystem'}
             </span>
           </span>
-          <ChevronsUpDown className="text-text-2 size-4 flex-none" />
+          <ChevronsUpDown className="text-muted-foreground size-4 flex-none" />
         </button>
       </ModuleSwitcher>
 
@@ -91,11 +93,11 @@ export function Sidebar() {
         onClick={() => {
           window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT));
         }}
-        className="border-border bg-card text-muted-foreground focus-visible:ring-primary h-36px rounded-10px mb-3 flex w-full items-center gap-2 border px-2.5 focus-visible:ring-2 focus-visible:outline-none"
+        className="bg-secondary text-muted-foreground hover:text-foreground focus-visible:ring-primary h-42px mb-3 flex w-full items-center gap-2.5 rounded-md px-3 transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         <Search className="size-[15px] shrink-0" strokeWidth={2} />
         <span className="text-13px flex-1 text-left">{t('common.search_everything')}</span>
-        <kbd className="bg-muted text-muted-foreground rounded-6px text-10px px-1.5 py-0.5 font-bold">
+        <kbd className="bg-card text-muted-foreground text-11px rounded-sm px-1.5 py-0.5 font-semibold">
           ⌘K
         </kbd>
       </button>
@@ -104,7 +106,7 @@ export function Sidebar() {
         {groups.map((group, gi) => (
           <div key={group.label ?? `g${String(gi)}`} className={gi > 0 ? 'mt-3.5' : undefined}>
             {group.label ? (
-              <div className="text-text-2 text-10px px-2.5 pb-1 font-bold tracking-wider uppercase">
+              <div className="text-muted-foreground text-11px px-3 pb-1.5 font-semibold tracking-wider uppercase">
                 {group.label}
               </div>
             ) : null}

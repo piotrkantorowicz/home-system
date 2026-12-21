@@ -142,9 +142,11 @@ export function CommandPalette() {
                   onClick={() => {
                     go(d.href);
                   }}
-                  className="hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent rounded-10px text-13px flex w-full items-center gap-3 px-3 py-2.5 text-left font-semibold outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                  className="hover:bg-secondary focus-visible:bg-secondary text-14px flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left font-medium outline-none disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <d.Icon className="text-muted-foreground size-4 shrink-0" strokeWidth={1.9} />
+                  <span className="bg-tint size-30px grid shrink-0 place-items-center rounded-sm">
+                    <d.Icon className="size-4" strokeWidth={1.9} />
+                  </span>
                   <span className="min-w-0 flex-1 truncate">{d.label}</span>
                   <span className="text-muted-foreground text-11px shrink-0 font-medium">
                     {d.moduleLabel}

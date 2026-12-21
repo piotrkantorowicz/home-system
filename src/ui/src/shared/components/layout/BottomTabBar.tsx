@@ -53,7 +53,7 @@ export function BottomTabBar() {
   const tabClass = (isActive: boolean) =>
     cn(
       'rounded-12px text-label relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 font-semibold transition-colors',
-      isActive ? 'text-primary' : 'text-muted-foreground',
+      isActive ? 'bg-highlight text-highlight-ink' : 'text-muted-foreground',
     );
   const tab = (item: (typeof nav.tabs)[number]) => (
     <GatedNavLink key={item.href} href={item.href} end={item.end} className={tabClass}>
@@ -71,7 +71,7 @@ export function BottomTabBar() {
     <>
       <nav
         aria-label={labels[mod.name] ?? t(mod.translationKey)}
-        className="border-border bg-card fixed inset-x-0 bottom-0 z-20 flex items-stretch gap-1 border-t px-2 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
+        className="border-border bg-card fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex items-stretch gap-1 rounded-lg border p-1.5 shadow-lg md:hidden"
       >
         {nav.tabs.slice(0, 2).map(tab)}
         {nav.action ? (
@@ -79,7 +79,7 @@ export function BottomTabBar() {
             href={nav.action.href}
             end
             className={() =>
-              'bg-primary text-primary-foreground focus-visible:ring-primary -mt-5 grid size-14 flex-none place-items-center self-start rounded-full shadow-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
+              'bg-highlight text-highlight-ink hover:bg-highlight-strong focus-visible:ring-primary -mt-5 grid size-14 flex-none place-items-center self-start rounded-full shadow-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
             }
           >
             <nav.action.icon className="size-6" strokeWidth={2.2} />
