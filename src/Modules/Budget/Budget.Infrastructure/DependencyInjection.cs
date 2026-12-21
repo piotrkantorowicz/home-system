@@ -40,7 +40,7 @@ public static partial class InfrastructureDependencyInjection
         services.AddHealthChecks().AddDbContextCheck<BudgetDbContext>("budget-db", tags: ["ready"]);
 
         // Registered per repository convention; Budget publishes no integration events yet.
-        services.AddOutbox<BudgetDbContext>();
+        services.AddOutbox<BudgetDbContext>(configuration);
 
         // Module-scoped unit of work + read context — never the global IUnitOfWork
         // (owned by the first Style-1 module). See docs/rules/backend-module-structure.md.

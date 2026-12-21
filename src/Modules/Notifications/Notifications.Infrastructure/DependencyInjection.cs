@@ -19,6 +19,7 @@ using Shared.Abstractions.Messaging;
 using Shared.Infrastructure.Cqrs.Extensions;
 using Shared.Infrastructure.Messaging.Dapper;
 using Shared.Infrastructure.Messaging.Dapper.Extensions;
+using Shared.Infrastructure.Messaging.Extensions;
 
 /// <summary>
 /// Wires the Notifications Dapper persistence, inbox executor, integration-event consumers,
@@ -70,7 +71,7 @@ public static class InfrastructureDependencyInjection
 
         services.AddOptions<RetryDeliveryWorkerOptions>()
             .BindConfiguration(RetryDeliveryWorkerOptions.SectionName);
-        services.AddHostedService<RetryDeliveryWorker>();
+        services.AddWorker<RetryDeliveryWorker>(configuration);
 
         // Idempotent inbox for incoming integration events (Dapper-backed; uses inbox_messages)
         services.AddDapperInbox<NotificationsConnectionFactory>();
