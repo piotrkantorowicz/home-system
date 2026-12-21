@@ -7,9 +7,9 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' http://localhost:* https://* ws://localhost:* wss://*; frame-src 'self'" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>HomeSystem</title>
-    <!-- Prevent flash of wrong theme -->
+    <!-- Prevent flash of wrong theme / palette -->
     <script>
       (function() {
         const stored = localStorage.getItem('home-system-theme');
@@ -18,6 +18,10 @@
           ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
           : theme;
         document.documentElement.classList.add(resolved);
+        try {
+          const palette = JSON.parse(localStorage.getItem('home-system-prefs') || '{}').palette;
+          if (['lime', 'lilac', 'peach', 'ocean'].includes(palette)) document.documentElement.dataset.palette = palette;
+        } catch (e) {}
       })();
     </script>
   </head>

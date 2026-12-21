@@ -11,6 +11,7 @@ beforeEach(() => {
   __resetPreferences();
   setThousandsSeparator(THIN);
   delete document.documentElement.dataset.density;
+  delete document.documentElement.dataset.palette;
 });
 
 afterEach(() => {
@@ -32,6 +33,24 @@ describe('usePreferences', () => {
     expect(result.current.prefs.weekStart).toBe('sunday');
     const raw = window.localStorage.getItem('home-system-prefs');
     expect(raw).toContain('sunday');
+  });
+
+  it('defaults the palette to lime', () => {
+    const { result } = renderHook(() => usePreferences());
+    expect(result.current.prefs.palette).toBe('lime');
+  });
+
+  it('falls back to lime when the stored palette is unknown', () => {
+    const { result } = renderHook(() => usePreferences());
+    window.localStorage.setItem(
+      'home-system-prefs',
+      JSON.stringify({ palette: 'neon', weekStart: 'sunday' }),
+    );
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'home-system-prefs' }));
+    });
+    expect(result.current.prefs.palette).toBe('lime');
+    expect(result.current.prefs.weekStart).toBe('sunday');
   });
 });
 
@@ -64,5 +83,21 @@ describe('usePreferenceEffects', () => {
     });
 
     expect(document.documentElement.dataset.density).toBe('compact');
+  });
+
+  it('applies the palette as data-palette on the root and persists it', () => {
+    const { result } = renderHook(() => {
+      usePreferenceEffects();
+      return usePreferences();
+    });
+
+    expect(document.documentElement.dataset.palette).toBe('lime');
+
+    act(() => {
+      result.current.set('palette', 'ocean');
+    });
+
+    expect(document.documentElement.dataset.palette).toBe('ocean');
+    expect(window.localStorage.getItem('home-system-prefs')).toContain('"palette":"ocean"');
   });
 });
