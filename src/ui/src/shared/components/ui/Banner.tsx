@@ -40,18 +40,18 @@ export function Banner({
       role={variant === 'error' ? 'alert' : 'status'}
       className={cn('flex gap-3 rounded-lg border p-4', className)}
       style={{
-        background: `color-mix(in oklab, hsl(var(${token})) 12%, transparent)`,
-        borderColor: `color-mix(in oklab, hsl(var(${token})) 28%, transparent)`,
+        background: `color-mix(in oklab, var(${token}) 12%, transparent)`,
+        borderColor: `color-mix(in oklab, var(${token}) 28%, transparent)`,
       }}
     >
       <Icon
         className="mt-0.5 size-4 shrink-0"
-        style={{ color: `hsl(var(${token}))` }}
+        style={{ color: `var(${token})` }}
         strokeWidth={2.2}
       />
       <div className="text-label min-w-0 flex-1">
         {title ? (
-          <div className="font-bold" style={{ color: `hsl(var(${token}))` }}>
+          <div className="font-bold" style={{ color: `var(${token})` }}>
             {title}
           </div>
         ) : null}

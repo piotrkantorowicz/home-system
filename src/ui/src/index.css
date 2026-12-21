@@ -162,7 +162,8 @@
   /* Surfaces are near-flat: only popovers, dialogs and menus (shadow-lg) float. */
   --shadow-sm: none;
   --shadow-md: none;
-  --shadow-lg: 0 2px 4px oklch(20% 0.02 286 / 0.06), 0 24px 48px -20px oklch(20% 0.02 286 / 0.28);
+  /* Per-theme value lives in `--shadow-float` (:root / .dark): Tailwind inlines this into `shadow-lg`. */
+  --shadow-lg: var(--shadow-float);
 }
 
 /* Light theme — Lime Mint by default; palette-specific values come from the blocks below. */
@@ -217,7 +218,7 @@
   --color-tint: #d9f3ea;
 
   --shadow: 0 1px 2px rgb(16 24 20 / 4%), 0 0 0 1px rgb(16 24 20 / 2%);
-  --shadow-lg: 0 2px 4px rgb(16 24 20 / 6%), 0 24px 48px -20px rgb(16 24 20 / 24%);
+  --shadow-float: 0 2px 4px rgb(16 24 20 / 6%), 0 24px 48px -20px rgb(16 24 20 / 24%);
 
   --gradient-primary: linear-gradient(135deg, var(--color-primary), var(--color-water));
   --gradient-accent: linear-gradient(140deg, var(--color-primary), var(--color-water));
@@ -276,7 +277,7 @@
   --shadow: 0 0 0 1px rgb(255 255 255 / 4%);
   --shadow-sm: none;
   --shadow-md: none;
-  --shadow-lg: 0 2px 4px #0006, 0 24px 48px -20px #000c;
+  --shadow-float: 0 2px 4px #0006, 0 24px 48px -20px #000c;
 
   --glass-bg: color-mix(in oklab, var(--color-background) 88%, transparent);
   --glass-border: var(--color-border);
