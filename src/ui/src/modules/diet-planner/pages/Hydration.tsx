@@ -49,7 +49,7 @@ export default function Hydration() {
   const intake = intakeQuery?.data;
   const totalMl = intake?.totalMl ?? 0;
   // Newest first.
-  const entries = [...(intake?.entries ?? [])].sort((a, b) =>
+  const entries = (intake?.entries ?? []).toSorted((a, b) =>
     b.timestamp.localeCompare(a.timestamp),
   );
 

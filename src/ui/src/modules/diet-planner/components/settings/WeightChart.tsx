@@ -29,7 +29,7 @@ interface ChartPoint {
 function buildChartPoints(entries: WeightEntryDto[], locale: string): ChartPoint[] {
   if (entries.length === 0) return [];
 
-  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = entries.toSorted((a, b) => a.date.localeCompare(b.date));
   const first = sorted[0];
   if (!first) return [];
   const baseTime = new Date(first.date).getTime();

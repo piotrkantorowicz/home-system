@@ -8,6 +8,7 @@ import {
 import { useHouseholdRole } from '@shared/context/HouseholdRoleContext';
 import { useModuleLabels } from '@shared/context/ModuleLabelsContext';
 import { useNavigationAccess } from '@shared/context/NavigationAccessContext';
+import { isSubmitEnter } from '@shared/lib/keyboard';
 import { getModules } from '@shared/lib/module-registry';
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -114,7 +115,7 @@ export function CommandPalette() {
               setQuery(e.target.value);
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && filtered[0]) go(filtered[0].href);
+              if (isSubmitEnter(e.nativeEvent) && filtered[0]) go(filtered[0].href);
             }}
             placeholder={t('common.search_everything')}
             aria-label={t('common.search_everything')}

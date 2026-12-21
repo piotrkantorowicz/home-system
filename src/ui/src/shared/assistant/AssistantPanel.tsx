@@ -8,6 +8,7 @@ import {
   SheetTitle,
   Textarea,
 } from '@shared/components/ui';
+import { isSubmitEnter } from '@shared/lib/keyboard';
 import { cn } from '@shared/lib/utils';
 import {
   Check,
@@ -104,7 +105,7 @@ export function AssistantPanel({ subject }: AssistantPanelProps) {
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (isSubmitEnter(event.nativeEvent) && !event.shiftKey) {
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
     }
