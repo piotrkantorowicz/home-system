@@ -211,6 +211,14 @@ Skills marked † live in the shared `dev-loop` plugin ([agent-skills](https://g
 | `/dependabot-pr-triage` | Triage Dependabot PRs: secret scope, E2E flakes, major bumps |
 | `/github-code-scanning-alerts` † | Check CodeQL / code scanning alerts, browser fallback on 403 |
 
+**Third-party** (vendored, do not edit — re-copy from upstream to update):
+
+| Skill | What it does |
+|---|---|
+| `/modern-web-guidance` | Google Chrome's modern web best practices — search + retrieve a guide before any HTML/CSS/client-side JS change; `legacy-scan` for audits. **Safety requirement:** do not run `npx ...@latest`; pin to a specific CLI version (or use a vendored copy) and require explicit human approval/allowlisting before any networked command execution. |
+
+**Browser support** (for `modern-web-guidance`): Baseline *Widely available* features are used without fallbacks; *Newly available* ones only with the guide's fallback (`@supports` / feature detection).
+
 ---
 
 ## Non-negotiable Rules (Always Apply)
