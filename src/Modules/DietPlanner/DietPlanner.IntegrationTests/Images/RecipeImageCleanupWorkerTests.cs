@@ -26,7 +26,7 @@ public sealed class RecipeImageCleanupWorkerTests
         });
         using IHost host = builder.Build();
         using var worker = new RecipeImageCleanupWorker(host.Services.GetRequiredService<IServiceScopeFactory>(), clock,
-            NullLogger<RecipeImageCleanupWorker>.Instance, builder.Environment,
+            NullLogger<RecipeImageCleanupWorker>.Instance,
             new WorkerTelemetry(host.Services.GetRequiredService<IMeterFactory>()));
         await worker.RunOnceAsync(ct);
         await worker.RunOnceAsync(ct);

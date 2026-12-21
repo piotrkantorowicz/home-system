@@ -14,6 +14,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Shared.Infrastructure.Cqrs.Extensions;
+using Shared.Infrastructure.Messaging.Extensions;
 using Shared.Infrastructure.Persistence.Extensions;
 
 /// <summary>
@@ -62,7 +63,8 @@ public static partial class InfrastructureDependencyInjection
         services.AddScoped<FxRateSync>();
         services.AddOptions<NbpFxOptions>().BindConfiguration(NbpFxOptions.SectionName);
         services.AddSingleton<NbpFxWorker>();
-        services.AddHostedService(sp => sp.GetRequiredService<NbpFxWorker>());
+        if (configuration.WorkersEnabled())
+            services.AddHostedService(sp => sp.GetRequiredService<NbpFxWorker>());
 
         services.AddCqrsHandlers(AssemblyReference.Assembly);
 

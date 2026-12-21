@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -32,8 +31,7 @@ public sealed class HomeSystemDocumentTransformerTests
             builder.UseEnvironment("Testing");
             // Outside Development the bearer handler refuses an http:// authority on every request.
             builder.UseSetting("Authentication:Authentik:Authority", "https://auth.example.test");
-            // Only the document is under test — no outbox worker or reminder tick touching a database.
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
+            // Testing turns workers off (appsettings.Testing.json): no outbox or reminder tick touches a database.
         });
         using var client = factory.CreateClient();
 

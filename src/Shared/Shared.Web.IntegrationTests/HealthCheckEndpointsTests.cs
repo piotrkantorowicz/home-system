@@ -3,7 +3,6 @@ namespace Shared.Web.IntegrationTests;
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 /// <summary>
@@ -30,8 +29,6 @@ public sealed class HealthCheckEndpointsTests
                 // Port 1 refuses at once, so the check fails without waiting for a connect timeout.
                 builder.UseSetting($"ConnectionStrings:{module}", "Host=127.0.0.1;Port=1;Database=none;Username=none;Timeout=2");
             }
-
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
         });
         using var client = factory.CreateClient();
 

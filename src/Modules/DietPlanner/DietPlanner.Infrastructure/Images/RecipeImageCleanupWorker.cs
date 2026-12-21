@@ -6,12 +6,10 @@ using Microsoft.Extensions.Logging;
 using Shared.Abstractions.Core.Telemetry;
 
 internal sealed partial class RecipeImageCleanupWorker(IServiceScopeFactory scopes, TimeProvider clock,
-    ILogger<RecipeImageCleanupWorker> logger, IHostEnvironment environment, IWorkerTelemetry telemetry) : BackgroundService
+    ILogger<RecipeImageCleanupWorker> logger, IWorkerTelemetry telemetry) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        if (environment.IsEnvironment("Testing"))
-            return;
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), clock);
         while (await timer.WaitForNextTickAsync(ct))
             await RunOnceAsync(ct);

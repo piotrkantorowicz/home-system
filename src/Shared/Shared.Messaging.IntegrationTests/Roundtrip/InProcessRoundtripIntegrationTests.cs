@@ -3,6 +3,7 @@ namespace Shared.Messaging.IntegrationTests.Roundtrip;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -70,7 +71,7 @@ public sealed class InProcessRoundtripIntegrationTests : IAsyncLifetime
 
         services.AddDbContext<MessagingTestDbContext>(o => o.UseNpgsql(_fixture.ConnectionString));
         services.AddIntegrationEventBus().UseInProcessTransport();
-        services.AddOutbox<MessagingTestDbContext>();
+        services.AddOutbox<MessagingTestDbContext>(new ConfigurationBuilder().Build());
 
         services.AddSingleton<HelloReceiver>();
         services.AddSingleton<IWorkerTelemetry, WorkerTelemetry>();

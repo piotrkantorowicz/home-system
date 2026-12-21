@@ -1,6 +1,7 @@
 namespace Shared.Messaging.IntegrationTests.Roundtrip;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Shared.Abstractions.Core.Domain;
@@ -99,7 +100,7 @@ public sealed class DomainEventToOutboxIntegrationTests : IAsyncLifetime
              .AddInterceptors(sp.GetRequiredService<DomainEventDispatcherInterceptor>()));
 
         services.AddIntegrationEventBus().UseInProcessTransport();
-        services.AddOutbox<DomainEventTestDbContext>();
+        services.AddOutbox<DomainEventTestDbContext>(new ConfigurationBuilder().Build());
 
         services.AddScoped<IDomainEventHandler<TestAggregateCreatedDomainEvent>, CreatedDomainEventHandler>();
 

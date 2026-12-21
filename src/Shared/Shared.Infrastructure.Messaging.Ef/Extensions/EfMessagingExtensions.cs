@@ -1,6 +1,7 @@
 namespace Shared.Infrastructure.Messaging.Ef.Extensions;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shared.Abstractions.Messaging;
@@ -24,7 +25,7 @@ public static class EfMessagingExtensions
     /// <c>OutboxIntegrationEventBus</c> resolves routes to the right one via
     /// <see cref="OutboxScope.CurrentKey"/> (set by the domain-event dispatch boundary).
     /// </summary>
-    public static IServiceCollection AddOutbox<TDbContext>(this IServiceCollection services)
+    public static IServiceCollection AddOutbox<TDbContext>(this IServiceCollection services, IConfiguration configuration)
         where TDbContext : DbContext
     {
         services.AddScoped<EfOutboxStore<TDbContext>>();
@@ -53,7 +54,7 @@ public static class EfMessagingExtensions
             typeof(TDbContext)));
 
         services.AddMessagingMetrics();
-        services.AddHostedService<OutboxWorker<TDbContext>>();
+        services.AddWorker<OutboxWorker<TDbContext>>(configuration);
         return services;
     }
 

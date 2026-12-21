@@ -41,7 +41,7 @@ public static partial class InfrastructureDependencyInjection
         // /health/ready fails while the module cannot reach its database.
         services.AddHealthChecks().AddDbContextCheck<HouseholdDbContext>("household-db", tags: ["ready"]);
 
-        services.AddOutbox<HouseholdDbContext>();
+        services.AddOutbox<HouseholdDbContext>(configuration);
 
         // Module-scoped unit of work + read context — never the global IUnitOfWork
         // (owned by the first Style-1 module). See docs/rules/backend-module-structure.md.

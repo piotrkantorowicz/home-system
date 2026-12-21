@@ -29,6 +29,7 @@ using Microsoft.Extensions.Options;
 using Shared.Abstractions.Core.Domain;
 using Shared.Infrastructure.Cqrs.Extensions;
 using Shared.Infrastructure.Messaging.Ef.Extensions;
+using Shared.Infrastructure.Messaging.Extensions;
 using Shared.Infrastructure.Persistence.Extensions;
 
 /// <summary>
@@ -55,7 +56,7 @@ public static partial class InfrastructureDependencyInjection
         // /health/ready fails while the module cannot reach its database.
         services.AddHealthChecks().AddDbContextCheck<DietPlannerDbContext>("diet-planner-db", tags: ["ready"]);
 
-        services.AddOutbox<DietPlannerDbContext>();
+        services.AddOutbox<DietPlannerDbContext>(configuration);
 
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IRecipeRepository, RecipeRepository>();
@@ -77,7 +78,7 @@ public static partial class InfrastructureDependencyInjection
         services.AddScoped<IRecipeImageProcessor, RecipeImageProcessor>();
         services.AddScoped<IRecipeImagePersistence, RecipeImagePersistence>();
         services.AddScoped<RecipeImageCleanup>();
-        services.AddHostedService<RecipeImageCleanupWorker>();
+        services.AddWorker<RecipeImageCleanupWorker>(configuration);
 
         services.AddCqrsHandlers(AssemblyReference.Assembly);
 
@@ -106,7 +107,7 @@ public static partial class InfrastructureDependencyInjection
             .BindConfiguration(DietReminderTickServiceOptions.SectionName)
             .Validate(o => TimeZoneInfo.TryFindSystemTimeZoneById(o.TimeZoneId, out _), "TimeZoneId is not a known time zone.")
             .ValidateOnStart();
-        services.AddHostedService<DietReminderTickService>();
+        services.AddWorker<DietReminderTickService>(configuration);
 
         services.AddOptions<ImageStorageOptions>()
             .BindConfiguration(ImageStorageOptions.SectionName)
