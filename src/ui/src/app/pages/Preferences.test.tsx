@@ -20,7 +20,7 @@ vi.mock('@modules/notifications', () => ({
   ChannelPreferencesSection: () => <div>channel-section</div>,
 }));
 vi.mock('@shared/context/ThemeContext', () => ({
-  useTheme: () => ({ theme: 'system', setTheme }),
+  useTheme: () => ({ theme: 'system', resolvedTheme: 'light', setTheme }),
 }));
 vi.mock('react-oidc-context', () => ({
   useAuth: () => ({

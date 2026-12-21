@@ -16,17 +16,29 @@ import { Link } from 'react-router-dom';
 
 type ThemeChoice = 'light' | 'dark' | 'system';
 
-/** Swatch preview per palette: its highlight and its deep tone (light values from `index.css`). */
-const PALETTE_SWATCH: Record<Palette, readonly [string, string]> = {
-  lime: ['#e4f58a', '#4a6b1a'],
-  lilac: ['#dcd6ff', '#5b4bc4'],
-  peach: ['#ffd9c2', '#9a4a22'],
-  ocean: ['#bdebf0', '#1d6e79'],
+/**
+ * Swatch preview per palette and theme: [highlight, accent].
+ * Light accent = `--palette-deep`, dark accent = `--color-highlight-strong`.
+ * Keep in sync with the palette blocks in `src/index.css`.
+ */
+const PALETTE_SWATCH: Record<'light' | 'dark', Record<Palette, readonly [string, string]>> = {
+  light: {
+    lime: ['#e4f58a', '#4a6b1a'],
+    lilac: ['#dcd6ff', '#5b4bc4'],
+    peach: ['#ffd9c2', '#9a4a22'],
+    ocean: ['#bdebf0', '#1d6e79'],
+  },
+  dark: {
+    lime: ['#d4f25a', '#a9c93e'],
+    lilac: ['#a99bff', '#7f6ef0'],
+    peach: ['#ffaf85', '#e98b5c'],
+    ocean: ['#6fd3e0', '#3fb2c2'],
+  },
 };
 
 export default function Preferences() {
   const { t, i18n } = useTranslation();
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const { prefs, set } = usePreferences();
   const fmt = useFormat();
   const auth = useAuth();
@@ -101,7 +113,7 @@ export default function Preferences() {
             </legend>
             <div className="grid grid-cols-4 gap-2">
               {PALETTES.map((palette) => {
-                const [hl, deep] = PALETTE_SWATCH[palette];
+                const [hl, deep] = PALETTE_SWATCH[resolvedTheme][palette];
                 return (
                   <label
                     key={palette}
