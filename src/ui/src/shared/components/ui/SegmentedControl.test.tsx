@@ -47,4 +47,13 @@ describe('SegmentedControl', () => {
     await userEvent.keyboard('{ArrowRight}');
     expect(onChange).toHaveBeenCalledWith('month');
   });
+
+  it('puts the highlight on the selected option only', () => {
+    render(
+      <SegmentedControl options={[...options]} value="week" onChange={vi.fn()} label="Range" />,
+    );
+
+    expect(screen.getByRole('radio', { name: 'Week' })).toHaveClass('bg-highlight');
+    expect(screen.getByRole('radio', { name: 'Day' })).not.toHaveClass('bg-highlight');
+  });
 });

@@ -35,4 +35,23 @@ describe('Button', () => {
 
     expect(screen.getByRole('button', { name: 'Row' })).toHaveClass('max-md:h-11');
   });
+
+  it('fills the default action with the highlight', () => {
+    render(<Button>Save</Button>);
+
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass(
+      'bg-highlight',
+      'text-highlight-ink',
+    );
+  });
+
+  it('marks a pressed filter chip with the highlight', () => {
+    render(
+      <Button variant="outline" size="chip" aria-pressed="true">
+        Unpaid
+      </Button>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Unpaid' })).toHaveClass('aria-pressed:bg-highlight');
+  });
 });

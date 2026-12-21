@@ -33,7 +33,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn('border-border bg-muted p-3px flex rounded-md border', className)}
+      className={cn('border-border bg-card flex gap-0.5 rounded-md border p-1', className)}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -58,10 +58,10 @@ export function SegmentedControl<T extends string>({
               }
             }}
             className={cn(
-              'text-label focus-visible:ring-ring rounded-sm px-3.5 py-[7px] transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none',
+              'text-meta focus-visible:ring-ring rounded-9px px-3.5 py-[7px] transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none',
               active
-                ? 'bg-card text-foreground font-bold shadow-sm'
-                : 'text-text-2 hover:text-foreground font-semibold',
+                ? 'bg-highlight text-highlight-ink font-semibold'
+                : 'text-muted-foreground hover:text-foreground font-medium',
             )}
           >
             {option.label}

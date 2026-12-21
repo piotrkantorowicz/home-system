@@ -4,7 +4,7 @@ export function Card({ ref, className, ...props }: React.ComponentProps<'div'>) 
     <div
       ref={ref}
       className={cn(
-        // Refresh: 22px radius (rounded-lg), 1px --border hairline, exactly one shadow level.
+        // Pastel: white card on the pale canvas, 18px radius (rounded-lg), 1px --border hairline, flat.
         'bg-card text-card-foreground rounded-lg border transition-colors duration-200',
         className,
       )}
@@ -19,7 +19,11 @@ export function CardHeader({ ref, className, ...props }: React.ComponentProps<'d
 
 export function CardTitle({ ref, className, children, ...props }: React.ComponentProps<'h3'>) {
   return (
-    <h3 ref={ref} className={cn('text-section font-semibold tracking-tight', className)} {...props}>
+    <h3
+      ref={ref}
+      className={cn('font-display text-section font-semibold tracking-tight', className)}
+      {...props}
+    >
       {children}
     </h3>
   );

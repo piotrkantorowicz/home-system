@@ -12,29 +12,22 @@ export interface StatusPillProps {
   className?: string;
 }
 
-const variantText: Record<StatusPillVariant, string> = {
-  good: 'text-success',
-  over: 'text-destructive',
-  neutral: 'text-muted-foreground',
-};
-
-const variantBg: Record<StatusPillVariant, string> = {
-  good: 'color-mix(in oklab, var(--color-good) 14%, transparent)',
-  over: 'color-mix(in oklab, var(--color-fat) 14%, transparent)',
-  neutral: 'var(--color-muted)',
+const variantClass: Record<StatusPillVariant, string> = {
+  good: 'bg-good-soft text-good',
+  over: 'bg-over-soft text-over',
+  neutral: 'border-border bg-secondary text-muted-foreground border',
 };
 
 export function StatusPill({ variant, icon: Icon, children, className }: StatusPillProps) {
   return (
     <span
       className={cn(
-        'h-30px inline-flex items-center gap-1.5 rounded-full px-3 text-xs font-bold',
-        variantText[variant],
+        'inline-flex h-6 items-center gap-1 rounded-sm px-2 text-xs font-semibold',
+        variantClass[variant],
         className,
       )}
-      style={{ background: variantBg[variant] }}
     >
-      {Icon ? <Icon className="size-3.5" strokeWidth={2.6} /> : null}
+      {Icon ? <Icon className="size-[13px]" strokeWidth={2.4} /> : null}
       {children}
     </span>
   );

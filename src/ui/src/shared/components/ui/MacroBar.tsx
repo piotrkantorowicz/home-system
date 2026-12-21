@@ -51,10 +51,10 @@ export function MacroBar({
       {loading ? (
         <Skeleton className="h-2 w-full rounded-full" />
       ) : (
-        <div className="bg-muted relative h-2 overflow-hidden rounded-full">
+        <div className="bg-track relative h-2 overflow-hidden rounded-full">
           <div
             className={cn(
-              'h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-out',
+              'motion-safe:animate-bar-fill h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-out',
               fillClass[macro],
             )}
             style={{ width: `${String(pct)}%` }}
