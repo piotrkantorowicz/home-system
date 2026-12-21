@@ -64,6 +64,8 @@
     <!-- Transitive override: pin to patched version per NU1903 advisories
          GHSA-37gx-xxp4-5rgx and GHSA-w3x6-4m5h-cxqf -->
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.14" />
+    <!-- Transitive override (via JwtBearer → Microsoft.IdentityModel.Tokens): NU1903 GHSA-jhxf-6qff-p2jg -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 
     <!-- Testing -->
     <PackageVersion Include="coverlet.collector" Version="10.1.0" />
