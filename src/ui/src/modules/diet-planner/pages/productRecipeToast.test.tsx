@@ -62,8 +62,6 @@ vi.mock('../components/products/ProductForm', () => ({
       defaultUnit: string;
     }) => Promise<void>;
     submitLabel: string;
-    isSubmitting: boolean;
-    defaultValues?: object;
   }) => (
     <button
       onClick={() =>
@@ -96,8 +94,6 @@ vi.mock('../components/recipes/RecipeForm', () => ({
       prepTimeMinutes?: number;
     }) => Promise<void>;
     submitLabel: string;
-    isSubmitting: boolean;
-    defaultValues?: object;
   }) => (
     <button
       onClick={() =>

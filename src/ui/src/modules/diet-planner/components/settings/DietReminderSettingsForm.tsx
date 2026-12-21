@@ -55,7 +55,7 @@ const dietReminderSettingsSchema = z
   })
   .refine((d) => d.waterWindowEndLocal > d.waterWindowStartLocal, {
     path: ['waterWindowEndLocal'],
-    message: 'End must be after start',
+    error: 'End must be after start',
   });
 
 type FormInput = z.input<typeof dietReminderSettingsSchema>;

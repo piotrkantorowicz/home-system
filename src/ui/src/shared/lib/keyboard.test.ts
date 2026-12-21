@@ -4,6 +4,7 @@ import { isSubmitEnter } from './keyboard';
 
 describe('isSubmitEnter', () => {
   it('accepts a plain Enter', () => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- REASON: keyCode 229 is the Safari IME signal under test
     expect(isSubmitEnter(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13 }))).toBe(true);
   });
 
@@ -11,6 +12,7 @@ describe('isSubmitEnter', () => {
     expect(isSubmitEnter(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }))).toBe(
       false,
     );
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- REASON: keyCode 229 is the Safari IME signal under test
     expect(isSubmitEnter(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229 }))).toBe(false);
   });
 
