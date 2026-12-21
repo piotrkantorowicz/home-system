@@ -81,6 +81,9 @@ jobs:
           load: true
           tags: home-system-ui:ci
           cache-from: type=gha,scope=ui
+          # Rebuild the runtime stage every run: a cached `apk upgrade` layer keeps
+          # stale Alpine packages while the base digest is unchanged.
+          no-cache-filters: runtime
           cache-to: type=gha,scope=ui,mode=max
 
       - name: Smoke test
@@ -165,3 +168,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=ui
+          # Rebuild the runtime stage every run: a cached `apk upgrade` layer keeps
+          # stale Alpine packages while the base digest is unchanged.
+          no-cache-filters: runtime
