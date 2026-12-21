@@ -25,7 +25,7 @@ import type { RefObject } from 'react';
 
 const itemClass = (isActive: boolean) =>
   cn(
-    'text-body focus-visible:ring-primary flex min-h-11 items-center gap-3 rounded-md px-3 transition-colors focus-visible:ring-2 focus-visible:outline-none',
+    'text-body focus-visible:ring-foreground flex min-h-11 items-center gap-3 rounded-md px-3 transition-colors focus-visible:ring-2 focus-visible:outline-none',
     isActive
       ? 'bg-highlight text-highlight-ink font-semibold'
       : 'text-muted-foreground hover:bg-secondary hover:text-foreground font-medium',

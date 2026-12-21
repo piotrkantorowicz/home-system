@@ -23,7 +23,7 @@ import type { ReactNode } from 'react';
 
 const itemClass = (isActive: boolean) =>
   cn(
-    'text-14px focus-visible:ring-primary flex items-center gap-3 rounded-md px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none',
+    'text-14px focus-visible:ring-foreground flex items-center gap-3 rounded-md px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none',
     isActive
       ? 'bg-highlight text-highlight-ink font-semibold'
       : 'text-muted-foreground hover:bg-secondary hover:text-foreground font-medium',

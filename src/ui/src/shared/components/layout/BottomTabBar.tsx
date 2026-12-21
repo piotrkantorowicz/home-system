@@ -52,7 +52,7 @@ export function BottomTabBar() {
 
   const tabClass = (isActive: boolean) =>
     cn(
-      'rounded-12px text-label relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 font-semibold transition-colors',
+      'rounded-12px text-label focus-visible:ring-foreground relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none',
       isActive ? 'bg-highlight text-highlight-ink' : 'text-muted-foreground',
     );
   const tab = (item: (typeof nav.tabs)[number]) => (
