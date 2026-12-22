@@ -37,6 +37,11 @@ export class DashboardPage extends BasePage {
     await this.heading.waitFor();
   }
 
+  /** The header subtitle's "Week N of your plan". */
+  planWeek(week: number) {
+    return this.page.getByText(new RegExp(`week ${String(week)} of your plan`, 'i'));
+  }
+
   /** The Water summary writes progress as "0.8 of 2.5 L" (litres, one decimal). */
   waterTotal(amountMl: number, goalMl: number) {
     const litres = (ml: number) => (Math.round(ml / 100) / 10).toFixed(1);

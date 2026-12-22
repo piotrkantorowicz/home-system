@@ -2,7 +2,7 @@ import { queryKeys } from '@modules/diet-planner/api/queryKeys';
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -26,6 +26,7 @@ const goalsBody = () => ({
   carbsGrams: null,
   fatGrams: null,
   fiberGrams: null,
+  planStartDate: '2026-01-01',
   createdAt: '2024-01-01T00:00:00Z',
   updatedAt: null,
 });
@@ -90,5 +91,47 @@ describe('GoalsForm', () => {
       expect(save).toBeDisabled();
     });
     expect(input).toHaveValue(1500);
+  });
+
+  it('saves the edited plan start date', async () => {
+    const { save } = await renderLoadedForm();
+
+    const date = screen.getByLabelText(/plan start date/i);
+    await userEvent.clear(date);
+    await userEvent.type(date, '2026-01-05');
+    await userEvent.click(save);
+
+    await waitFor(() => {
+      expect(stored).toMatchObject({ planStartDate: '2026-01-05' });
+    });
+  });
+
+  it.each([
+    ['', /enter the date your plan started/i],
+    ['0202-01-05', /enter a date from 2000/i],
+    ['2999-01-05', /enter a date from 2000/i],
+  ])('shows an error and saves nothing for the start date "%s"', async (value, message) => {
+    const { save } = await renderLoadedForm();
+
+    fireEvent.change(screen.getByLabelText(/plan start date/i), { target: { value } });
+    await userEvent.click(save);
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(stored).not.toHaveProperty('planStartDate');
+  });
+
+  // "20e" is not covered here: jsdom has no bad-input state for number fields.
+  it.each([
+    [/daily calorie target/i, '2000.5'],
+    [/protein/i, '12.34'],
+  ])('leaves a value off the step of %s to the browser and saves nothing', async (label, value) => {
+    const { save } = await renderLoadedForm();
+    const field = screen.getByLabelText<HTMLInputElement>(label);
+
+    fireEvent.change(field, { target: { value } });
+    await userEvent.click(save);
+
+    expect(field.validity.stepMismatch).toBe(true);
+    expect(stored).not.toHaveProperty('planStartDate');
   });
 });

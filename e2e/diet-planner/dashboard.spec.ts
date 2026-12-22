@@ -1,5 +1,10 @@
+import { format, subDays } from 'date-fns';
+
 import { test, expect } from './fixtures';
-import { DashboardPage } from './pages';
+import { DashboardPage, GoalsSettingsPage } from './pages';
+import { seedGoals } from './utils/seed';
+
+const daysAgo = (days: number) => format(subDays(new Date(), days), 'yyyy-MM-dd');
 
 test.describe('Dashboard', () => {
   test('shows the today hero and quick actions on load', async ({ page }) => {
@@ -37,6 +42,30 @@ test.describe('Dashboard', () => {
 
     await page.reload();
     await expect(dashboard.monthToggle).toBeChecked();
+  });
+
+  test('the subtitle shows the week of the plan when goals have a start date', async ({ page }) => {
+    const dashboard = new DashboardPage(page);
+    await dashboard.goto();
+    // Ten days back is in week 2 whatever the time zone.
+    await seedGoals(page, { planStartDate: daysAgo(10) });
+    await page.reload();
+
+    await expect(dashboard.planWeek(2)).toBeVisible();
+  });
+
+  test('a start date edited in goals settings changes the week on Today', async ({ page }) => {
+    const dashboard = new DashboardPage(page);
+    const goals = new GoalsSettingsPage(page);
+    await dashboard.goto();
+    await seedGoals(page, { planStartDate: daysAgo(10) });
+
+    await goals.goto();
+    await goals.saveStartDate(daysAgo(24));
+    await expect(goals.savedToast).toBeVisible();
+    await dashboard.goto();
+
+    await expect(dashboard.planWeek(4)).toBeVisible();
   });
 
   test('the "Open meal plan" link on the Meals card opens the calendar', async ({ page }) => {

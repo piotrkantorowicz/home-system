@@ -127,4 +127,25 @@ public sealed class UserGoalMilestoneTests
 
         goal.MilestoneAchievedAt.ShouldBe(first);
     }
+
+    /// <summary>Without a start date: <c>Create</c> starts the plan on the creation date.</summary>
+    [Fact]
+    public void Create_WithoutPlanStartDate_UsesCreationDate()
+    {
+        var goal = UserGoal.Create(UserGoalId.New(), Guid.CreateVersion7(), TestClock.UtcNow, null, null, null, null, null);
+
+        goal.PlanStartDate.ShouldBe(DateOnly.FromDateTime(TestClock.UtcNow));
+    }
+
+    /// <summary>Start date is replaced when given and kept when omitted.</summary>
+    [Fact]
+    public void Update_PlanStartDate_ReplacesWhenGivenAndKeepsWhenOmitted()
+    {
+        var goal = UserGoal.Create(UserGoalId.New(), Guid.CreateVersion7(), TestClock.UtcNow, null, null, null, null, null);
+
+        goal.Update(null, null, null, null, null, TestClock.UtcNow, planStartDate: new DateOnly(2026, 1, 5));
+        goal.Update(1800, null, null, null, null, TestClock.UtcNow);
+
+        goal.PlanStartDate.ShouldBe(new DateOnly(2026, 1, 5));
+    }
 }

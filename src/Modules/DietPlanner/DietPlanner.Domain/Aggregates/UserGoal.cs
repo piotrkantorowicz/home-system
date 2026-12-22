@@ -21,6 +21,7 @@ public sealed class UserGoal : AggregateRoot<UserGoalId>
     /// <param name="fatGrams">Daily fat target in grams.</param>
     /// <param name="fiberGrams">Daily fibre target in grams.</param>
     /// <param name="targetWeightKg">Weight to reach, in kilograms; enables the milestone notification.</param>
+    /// <param name="planStartDate">First day of the plan; defaults to the date of <paramref name="now"/>.</param>
     /// <exception cref="ArgumentException"><paramref name="personId"/> is empty.</exception>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
     public static UserGoal Create(
@@ -32,7 +33,8 @@ public sealed class UserGoal : AggregateRoot<UserGoalId>
         decimal? carbsGrams,
         decimal? fatGrams,
         decimal? fiberGrams,
-        decimal? targetWeightKg = null)
+        decimal? targetWeightKg = null,
+        DateOnly? planStartDate = null)
     {
         if (personId == Guid.Empty)
             throw new ArgumentException("PersonId is required.", nameof(personId));
@@ -47,6 +49,7 @@ public sealed class UserGoal : AggregateRoot<UserGoalId>
             FatGrams = fatGrams,
             FiberGrams = fiberGrams,
             TargetWeightKg = targetWeightKg,
+            PlanStartDate = planStartDate ?? DateOnly.FromDateTime(now),
             CreatedAt = now,
         };
     }
@@ -65,6 +68,8 @@ public sealed class UserGoal : AggregateRoot<UserGoalId>
     public decimal? FiberGrams { get; private set; }
     /// <summary>Weight to reach in kilograms, if set.</summary>
     public decimal? TargetWeightKg { get; private set; }
+    /// <summary>First day of the diet plan, used to count the week of the plan.</summary>
+    public DateOnly? PlanStartDate { get; private set; }
     /// <summary>When the target weight was first reached, UTC; <see langword="null"/> until then.</summary>
     public DateTime? MilestoneAchievedAt { get; private set; }
     /// <summary>Creation time, UTC.</summary>
@@ -80,6 +85,7 @@ public sealed class UserGoal : AggregateRoot<UserGoalId>
     /// <param name="fiberGrams">New daily fibre target in grams.</param>
     /// <param name="targetWeightKg">New target weight in kilograms.</param>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
+    /// <param name="planStartDate">New first day of the plan; <see langword="null"/> keeps the current one.</param>
     public void Update(
         int? dailyCalorieTarget,
         decimal? proteinGrams,
@@ -87,8 +93,10 @@ public sealed class UserGoal : AggregateRoot<UserGoalId>
         decimal? fatGrams,
         decimal? fiberGrams,
         DateTime now,
-        decimal? targetWeightKg = null)
+        decimal? targetWeightKg = null,
+        DateOnly? planStartDate = null)
     {
+        PlanStartDate = planStartDate ?? PlanStartDate;
         DailyCalorieTarget = dailyCalorieTarget;
         ProteinGrams = proteinGrams;
         CarbsGrams = carbsGrams;

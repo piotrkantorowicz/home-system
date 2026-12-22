@@ -20,7 +20,7 @@ internal sealed class UpdateGoalCommandHandler(
             throw new DietPlannerDomainException("You can only update your own goals.");
 
         goal.Update(command.DailyCalorieTarget, command.ProteinGrams, command.CarbsGrams,
-            command.FatGrams, command.FiberGrams, now);
+            command.FatGrams, command.FiberGrams, now, planStartDate: command.PlanStartDate);
 
         repository.Update(goal);
         await unitOfWork.CommitAsync(ct);

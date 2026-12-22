@@ -95,9 +95,11 @@ export interface GoalsSeed {
   carbsGrams?: number;
   fatGrams?: number;
   fiberGrams?: number;
+  /** `yyyy-MM-dd`; left as it is when omitted. */
+  planStartDate?: string;
 }
 
-const DEFAULT_GOALS: Required<GoalsSeed> = {
+const DEFAULT_GOALS: Required<Omit<GoalsSeed, 'planStartDate'>> = {
   dailyCalorieTarget: 2150,
   proteinGrams: 140,
   carbsGrams: 240,

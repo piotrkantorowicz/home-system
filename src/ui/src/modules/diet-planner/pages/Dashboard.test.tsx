@@ -10,8 +10,9 @@ vi.mock('@shared/context/ToastContext', () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 
+const goals = vi.hoisted(() => ({ data: null as null | { planStartDate: string } }));
 vi.mock('@modules/diet-planner/api/hooks/useGoals', () => ({
-  useGoals: () => ({ data: null }),
+  useGoals: () => goals,
 }));
 
 vi.mock('@modules/diet-planner/api/hooks/useMeals', () => ({
@@ -52,5 +53,23 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('today-summary')).toBeInTheDocument();
     expect(screen.getByTestId('today-meals')).toBeInTheDocument();
     expect(screen.getByTestId('week-review')).toBeInTheDocument();
+  });
+
+  it('adds the week of the plan to the subtitle only when a start date exists', async () => {
+    const Dashboard = (await import('./Dashboard')).default;
+    const renderDashboard = () =>
+      render(
+        <MemoryRouter>
+          <Dashboard />
+        </MemoryRouter>,
+      );
+
+    const without = renderDashboard();
+    expect(screen.queryByText(/dashboard\.plan_week/)).not.toBeInTheDocument();
+    without.unmount();
+
+    goals.data = { planStartDate: '2026-01-01' };
+    renderDashboard();
+    expect(screen.getByText(/dashboard\.plan_week/)).toBeInTheDocument();
   });
 });

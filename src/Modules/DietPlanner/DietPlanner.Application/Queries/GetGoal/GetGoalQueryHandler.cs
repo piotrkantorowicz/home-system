@@ -24,6 +24,7 @@ internal sealed class GetGoalQueryHandler : IQueryHandler<GetGoalQuery, GoalDto?
                 g.FatGrams,
                 g.FiberGrams,
                 g.CreatedAt,
-                g.UpdatedAt))
+                g.UpdatedAt,
+                g.PlanStartDate))
             .FirstOrDefaultAsync(ct);
 }

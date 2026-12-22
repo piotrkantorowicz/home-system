@@ -2,7 +2,7 @@ namespace DietPlanner.Application.Commands.UpdateGoal;
 
 using Shared.Abstractions.Cqrs;
 
-internal sealed class UpdateGoalCommandValidator : ICommandValidator<UpdateGoalCommand>
+internal sealed class UpdateGoalCommandValidator(TimeProvider clock) : ICommandValidator<UpdateGoalCommand>
 {
     public IEnumerable<ValidationError> Validate(UpdateGoalCommand command)
     {
@@ -23,5 +23,8 @@ internal sealed class UpdateGoalCommandValidator : ICommandValidator<UpdateGoalC
 
         if (command.FiberGrams is < 0)
             yield return new ValidationError(nameof(command.FiberGrams), "FiberGrams must be non-negative.");
+
+        foreach (var error in PlanStartDateRule.Validate(command.PlanStartDate, clock))
+            yield return error;
     }
 }

@@ -33,6 +33,7 @@ internal sealed class UserGoalConfiguration : IEntityTypeConfiguration<UserGoal>
             .HasPrecision(8, 2)
             .HasColumnName("target_weight_kg");
         builder.Property(x => x.MilestoneAchievedAt).HasColumnName("milestone_achieved_at");
+        builder.Property(x => x.PlanStartDate).HasColumnName("plan_start_date");
         builder.Property(x => x.CreatedAt).HasColumnName("created_at");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at");
     }

@@ -11,10 +11,12 @@ using Shared.Abstractions.Cqrs;
 /// <param name="CarbsGrams">Daily carbohydrate target in grams, or <see langword="null"/>.</param>
 /// <param name="FatGrams">Daily fat target in grams, or <see langword="null"/>.</param>
 /// <param name="FiberGrams">Daily fibre target in grams, or <see langword="null"/>.</param>
+/// <param name="PlanStartDate">First day of the plan, or <see langword="null"/> for today.</param>
 public sealed record CreateGoalCommand(
     Guid PersonId,
     int? DailyCalorieTarget,
     decimal? ProteinGrams,
     decimal? CarbsGrams,
     decimal? FatGrams,
-    decimal? FiberGrams) : ICommand<Guid>;
+    decimal? FiberGrams,
+    DateOnly? PlanStartDate = null) : ICommand<Guid>;
