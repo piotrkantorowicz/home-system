@@ -18,16 +18,17 @@ export interface MetricTileProps {
 
 const accentValueClass: Record<MetricTileAccent, string> = {
   default: 'text-foreground',
-  good: 'text-success',
-  fat: 'text-destructive',
-  primary: 'text-primary',
+  good: 'text-good',
+  fat: 'text-over',
+  primary: 'text-highlight-ink',
 };
 
-const accentTint: Record<MetricTileAccent, string | undefined> = {
-  default: undefined,
-  good: 'color-mix(in oklab, var(--color-good) 12%, transparent)',
-  fat: 'color-mix(in oklab, var(--color-fat) 12%, transparent)',
-  primary: 'color-mix(in oklab, var(--color-primary) 10%, transparent)',
+/** `primary` is the hero tile: the one figure per view that gets the highlight fill. */
+const accentTileClass: Record<MetricTileAccent, string> = {
+  default: 'border-border bg-secondary border',
+  good: 'bg-good-soft',
+  fat: 'bg-over-soft',
+  primary: 'bg-highlight text-highlight-ink',
 };
 
 export function MetricTile({
@@ -39,25 +40,32 @@ export function MetricTile({
   className,
 }: MetricTileProps) {
   return (
-    <div
-      className={cn(
-        'border-border rounded-lg border p-3.5',
-        accent === 'default' && 'bg-secondary',
-        className,
-      )}
-      style={accent === 'default' ? undefined : { background: accentTint[accent] }}
-    >
-      <div className="text-muted-foreground text-label tracking-0-05em font-semibold uppercase">
+    <div className={cn('rounded-lg p-4', accentTileClass[accent], className)}>
+      <div
+        className={cn(
+          'text-label tracking-0-05em font-semibold uppercase',
+          accent === 'primary' ? 'opacity-75' : 'text-muted-foreground',
+        )}
+      >
         {label}
       </div>
       {loading ? (
         <Skeleton className="mt-1 h-5 w-16" />
       ) : (
-        <div className={cn('numeral text-section mt-0.5 font-bold', accentValueClass[accent])}>
+        <div className={cn('numeral text-section mt-1 font-semibold', accentValueClass[accent])}>
           {value}
         </div>
       )}
-      {hint ? <div className="text-muted-foreground text-label">{hint}</div> : null}
+      {hint ? (
+        <div
+          className={cn(
+            'text-label',
+            accent === 'primary' ? 'opacity-75' : 'text-muted-foreground',
+          )}
+        >
+          {hint}
+        </div>
+      ) : null}
     </div>
   );
 }
