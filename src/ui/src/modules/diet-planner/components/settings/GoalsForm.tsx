@@ -70,6 +70,8 @@ const MACRO_FIELDS = [
 ] as const;
 
 export function GoalsForm({ onSuccess }: GoalsFormProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
   const { data: goals, isLoading } = useGoals();

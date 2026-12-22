@@ -30,6 +30,8 @@ export interface WeightLogFormProps {
 }
 
 export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFormProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
   const mutation = useLogWeightEntry();

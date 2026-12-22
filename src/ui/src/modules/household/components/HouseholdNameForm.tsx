@@ -13,6 +13,8 @@ interface HouseholdNameFormProps {
 }
 
 export function HouseholdNameForm({ household }: HouseholdNameFormProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation('household');
   const mutation = useHouseholdMutation();
   const toast = useToast();

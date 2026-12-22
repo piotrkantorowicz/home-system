@@ -53,6 +53,8 @@ const MAX_DESCRIPTION = 80;
 const HOUSEHOLD_PAYER = 'household';
 
 function ExpenseFormDialogContent({ expense, onClose, onReload }: ExpenseFormDialogProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation('budget');
   const toast = useToast();
   const mutation = useExpenseMutation();

@@ -80,6 +80,8 @@ export interface DietReminderSettingsFormProps {
 }
 
 export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsFormProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
   const { data: settings, isLoading } = useDietReminderSettings();

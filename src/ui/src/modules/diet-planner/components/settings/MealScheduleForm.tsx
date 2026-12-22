@@ -35,6 +35,8 @@ export interface MealScheduleFormProps {
 }
 
 export function MealScheduleForm({ onSuccess }: MealScheduleFormProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
   const { data: schedule, isLoading } = useMealSchedule();

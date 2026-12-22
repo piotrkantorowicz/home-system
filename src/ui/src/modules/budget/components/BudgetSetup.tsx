@@ -10,6 +10,8 @@ import { BUDGET_CURRENCIES } from '../types';
 const schema = z.object({ currency: z.enum(BUDGET_CURRENCIES) });
 
 export function BudgetSetup() {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation('budget');
   const mutation = useBudgetMutation();
   const { register, handleSubmit } = useForm({
