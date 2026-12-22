@@ -11,6 +11,15 @@ test.describe('Dashboard', () => {
     await expect(dashboard.logMealButton).toBeVisible();
   });
 
+  test('the KPI row shows its four tiles', async ({ page }) => {
+    const dashboard = new DashboardPage(page);
+    await dashboard.goto();
+
+    for (const name of [/calories (left|over)/i, 'Protein', 'Water', 'Weight']) {
+      await expect(dashboard.kpiRow.getByRole('group', { name })).toBeVisible();
+    }
+  });
+
   test('water summary and week review card are visible', async ({ page }) => {
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
