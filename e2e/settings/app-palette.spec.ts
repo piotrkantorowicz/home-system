@@ -8,7 +8,7 @@ test.describe('App palette', () => {
     const settings = new AppSettingsPage(page);
     await settings.goto();
 
-    await settings.palette(/ocean teal/i).check();
+    await settings.choosePalette(/ocean teal/i);
     await expect.poll(() => settings.appliedPalette()).toBe('ocean');
 
     await page.reload();
