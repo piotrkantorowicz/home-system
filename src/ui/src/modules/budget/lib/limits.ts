@@ -27,3 +27,10 @@ export function limitStatus(spent: string, limit: string): LimitStatus | null {
 export function sumMinor(values: readonly string[]): bigint {
   return values.reduce((total, v) => total + (toMinorUnits(v) ?? 0n), 0n);
 }
+
+/** Change against the previous month in whole percent; `null` when that month had no spending. */
+export function monthDelta(spent: string, previous: string): number | null {
+  const before = sumMinor([previous]);
+  if (before <= 0n) return null;
+  return Math.round(Number(((sumMinor([spent]) - before) * 10000n) / before) / 100);
+}

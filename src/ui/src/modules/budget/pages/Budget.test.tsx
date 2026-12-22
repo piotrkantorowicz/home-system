@@ -424,3 +424,45 @@ describe('Envelopes', () => {
     await screen.findByText('No envelopes yet');
   });
 });
+
+describe('Overview month figures', () => {
+  const totals = (current: string, previous: string) => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const month = new URL(request.url).searchParams.get('month');
+        return HttpResponse.json({
+          month,
+          scope: 'shared',
+          currency: 'PLN',
+          totalSpent: month === currentMonth() ? current : previous,
+          expenseCount: 1,
+          envelopes: [envelopeSummary(shared, 1, '3000.00')],
+          categories: [],
+        });
+      }),
+    );
+  };
+
+  it('compares spending with the previous month', async () => {
+    totals('108.00', '100.00');
+    renderAt();
+    expect(await screen.findByText('+8%')).toBeInTheDocument();
+    expect(screen.getByText(/^vs\. /)).toBeInTheDocument();
+  });
+
+  it('hides the change when the previous month had no spending', async () => {
+    totals('108.00', '0.00');
+    renderAt();
+    await screen.findByText(/days? left/);
+    expect(screen.queryByText(/^vs\. /)).not.toBeInTheDocument();
+  });
+
+  it('hides days left for a past month', async () => {
+    totals('108.00', '100.00');
+    renderAt();
+    await screen.findByText(/days? left/);
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    await screen.findByText(/^vs\. /);
+    expect(screen.queryByText(/days? left/)).not.toBeInTheDocument();
+  });
+});
