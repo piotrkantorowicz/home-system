@@ -29,7 +29,8 @@ export interface DailyBarsProps {
   compact?: boolean;
   /**
    * Bar colour family; `water` for hydration, `series` for chart-series bars with a highlighted
-   * today and filled empty days. Over-target days always use the destructive colour.
+   * today and filled empty days. The series fills are too pale to see on their own, so logged
+   * bars carry an outline (heavier for today). Over-target days always use the destructive colour.
    */
   tone?: 'primary' | 'water' | 'series';
   className?: string;
@@ -95,9 +96,12 @@ export function DailyBars({
                   'w-full rounded-t-md',
                   !compact && 'max-w-[46px]',
                   day.value === null && !series && 'border-border-strong border border-dashed',
+                  series &&
+                    day.value !== null &&
+                    (day.isToday ? 'border-foreground border-2' : 'border-muted-foreground border'),
                 )}
                 style={{
-                  height: day.value === null ? (series ? 6 : 2) : Math.max(2, px(day.value)),
+                  height: day.value === null ? 2 : Math.max(2, px(day.value)),
                   background: fill(day),
                 }}
               />

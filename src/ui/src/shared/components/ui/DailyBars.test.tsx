@@ -61,4 +61,19 @@ describe('DailyBars', () => {
       'var(--color-series-4)',
     ]);
   });
+
+  it('series tone outlines logged bars, today heavier, and keeps the empty stub the smallest', () => {
+    const { container } = render(
+      <DailyBars
+        {...props}
+        tone="series"
+        days={[bar('a', 0), bar('b', 100, { isToday: true }), bar('c', null)]}
+      />,
+    );
+    const [logged, today, empty] = [...container.querySelectorAll<HTMLElement>('.rounded-t-md')];
+    expect(logged).toHaveClass('border', 'border-muted-foreground');
+    expect(today).toHaveClass('border-2', 'border-foreground');
+    expect(empty?.className).not.toMatch(/\bborder/);
+    expect(empty?.style.height).toBe(logged?.style.height);
+  });
 });
