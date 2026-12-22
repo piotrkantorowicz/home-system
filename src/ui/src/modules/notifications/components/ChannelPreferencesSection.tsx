@@ -25,7 +25,7 @@ export function ChannelPreferencesSection() {
       {isLoading && (
         <ul aria-busy="true" aria-label={t('preferences.loading')} className="space-y-3">
           {Array.from({ length: 2 }).map((_, i) => (
-            <li key={i} className="bg-muted rounded-13px h-20 animate-pulse" />
+            <li key={i} className="bg-track rounded-13px h-20 animate-pulse" />
           ))}
         </ul>
       )}
