@@ -15,7 +15,7 @@ const schema = z.object({
     .min(1, 'Date is required')
     .refine((d) => d <= todayIso(), 'Date cannot be in the future'),
   weightKg: z.coerce
-    .number({ message: 'Weight is required' })
+    .number({ error: 'Weight is required' })
     .positive('Weight must be positive')
     .max(999, 'Weight is too large'),
 });

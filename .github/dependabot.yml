@@ -32,6 +32,10 @@ updates:
       # installed next to them — drop this once both support eslint 10 (#328).
       - dependency-name: "@eslint/js"
         update-types: ["version-update:semver-major"]
+      # jsdom 31.3 Blobs cannot be read by vitest 5.1.2 ("Vitest cannot read the bytes of a
+      # jsdom Blob"), so every FormData upload test fails. Drop once vitest reads them again.
+      - dependency-name: "jsdom"
+        versions: [">=31.3.0"]
 
   - package-ecosystem: npm
     directory: /e2e

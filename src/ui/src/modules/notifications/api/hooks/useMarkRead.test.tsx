@@ -1,7 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 
 import { notificationsQueryKeys } from '../queryKeys';
@@ -9,6 +8,7 @@ import { notificationsQueryKeys } from '../queryKeys';
 import { useMarkRead } from './useMarkRead';
 
 import { server } from '@/test/mocks/server';
+import { createWrapper } from '@/test/utils/queryWrapper';
 
 vi.mock('@shared/api/tokenInterceptor', () => ({
   getValidToken: vi.fn().mockResolvedValue(null),
@@ -44,9 +44,7 @@ function setup() {
     notificationsQueryKeys.notifications.list({ page: 1, pageSize: 20 }),
     makePage(),
   );
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
+  const wrapper = createWrapper(client);
   return { client, wrapper };
 }
 

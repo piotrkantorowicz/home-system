@@ -1,14 +1,11 @@
+import { context, propagation, trace } from '@opentelemetry/api';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { DocumentLoadInstrumentation } from '@opentelemetry/instrumentation-document-load';
 import { FetchInstrumentation } from '@opentelemetry/instrumentation-fetch';
 import { resourceFromAttributes } from '@opentelemetry/resources';
-import {
-  BatchSpanProcessor,
-  StackContextManager,
-  WebTracerProvider,
-} from '@opentelemetry/sdk-trace-web';
+import { BatchSpanProcessor, StackContextManager, TracerProvider } from '@opentelemetry/sdk-trace';
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 import { onCLS, onINP, onLCP } from 'web-vitals';
 
@@ -17,7 +14,7 @@ import { stripQueryAndFragment } from './sanitizeUrl';
 import { ignoredUrls, propagationUrls } from './telemetryConfig';
 
 import type { TelemetryConfig } from './telemetryConfig';
-import type { Span, SpanProcessor } from '@opentelemetry/sdk-trace-web';
+import type { Span, SpanProcessor } from '@opentelemetry/sdk-trace';
 import type { DataRouter } from 'react-router-dom';
 
 const URL_ATTRIBUTES = ['url.full', 'http.url'];
@@ -39,25 +36,26 @@ const urlSanitizer: SpanProcessor = {
 };
 
 export function startTelemetry(router: DataRouter, config: TelemetryConfig): void {
-  const provider = new WebTracerProvider({
+  const provider = new TracerProvider({
     resource: resourceFromAttributes({
       [ATTR_SERVICE_NAME]: 'home-system-ui',
       [ATTR_SERVICE_VERSION]: config.serviceVersion,
     }),
     spanProcessors: [
       urlSanitizer,
-      new BatchSpanProcessor(new OTLPTraceExporter({ url: OTLP_PATH })),
+      new BatchSpanProcessor({ exporter: new OTLPTraceExporter({ url: OTLP_PATH }) }),
     ],
   });
-  provider.register({
-    contextManager: new StackContextManager(),
-    propagator: new W3CTraceContextPropagator(),
-  });
+  // SDK 3 dropped WebTracerProvider.register(): wire the globals through the API instead.
+  context.setGlobalContextManager(new StackContextManager().enable());
+  propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+  trace.setGlobalTracerProvider(provider);
 
   registerInstrumentations({
     tracerProvider: provider,
     instrumentations: [
       new DocumentLoadInstrumentation(),
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- REASON: successor (@opentelemetry/browser-instrumentation) is experimental-only; migrate in a follow-up
       new FetchInstrumentation({
         propagateTraceHeaderCorsUrls: propagationUrls(config.apiOrigin),
         ignoreUrls: ignoredUrls(window.location.origin),

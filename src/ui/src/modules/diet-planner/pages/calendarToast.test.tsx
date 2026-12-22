@@ -74,7 +74,6 @@ vi.mock('../components/diet-plans/MealForm', () => ({
     mode,
   }: {
     open: boolean;
-    onClose: () => void;
     onSubmit: (data: {
       date: string;
       mealSlotId: string;
@@ -82,10 +81,6 @@ vi.mock('../components/diet-plans/MealForm', () => ({
       servings: number;
       notes: string;
     }) => void;
-    initialDate?: string;
-    initialMealSlotId?: string;
-    initialValues?: object;
-    isSubmitting?: boolean;
     mode: 'create' | 'edit';
   }) => {
     if (!open) return null;
