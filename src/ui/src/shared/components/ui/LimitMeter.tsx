@@ -15,10 +15,13 @@ export function LimitMeter({ percent, over = false, limitAt = 100, className }: 
   return (
     <div
       aria-hidden="true"
-      className={cn('bg-muted relative h-2 overflow-visible rounded-full', className)}
+      className={cn('bg-track relative h-2.5 overflow-visible rounded-full', className)}
     >
       <div
-        className={cn('h-full rounded-full', over ? 'bg-destructive' : 'bg-primary')}
+        className={cn(
+          'motion-safe:animate-bar-fill h-full rounded-full',
+          over ? 'bg-over' : 'bg-primary',
+        )}
         style={{ width: `${String(Math.min(100, Math.max(0, percent)))}%` }}
       />
       {over && (

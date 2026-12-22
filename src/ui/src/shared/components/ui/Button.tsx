@@ -7,12 +7,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:brightness-110',
+        // Highlight is reserved for the primary action — one per view.
+        default: 'bg-highlight text-highlight-ink hover:bg-highlight-strong',
         destructive: 'bg-destructive text-destructive-foreground hover:brightness-110',
-        outline:
-          'border border-input bg-background hover:bg-accent hover:text-accent-foreground hover:border-primary/40',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
+        outline: 'border border-border bg-card hover:bg-secondary',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-muted',
+        ghost: 'hover:bg-secondary',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
@@ -22,7 +22,8 @@ const buttonVariants = cva(
         icon: 'h-10 w-10 max-md:h-11 max-md:w-11',
         // Refresh scale — primary CTA / row action / chip.
         xl: 'h-42px max-md:h-11 gap-2 rounded-md px-4 text-meta',
-        chip: 'h-8 max-md:h-11 gap-1.5 rounded-md px-3.5 text-label',
+        // Filter chip: pill; `aria-pressed` marks the selected filter with the highlight.
+        chip: 'h-8 max-md:h-11 gap-1.5 rounded-full px-3.5 text-meta aria-pressed:border-transparent aria-pressed:bg-highlight aria-pressed:font-semibold aria-pressed:text-highlight-ink',
         xs: 'h-30px max-md:h-11 gap-1.5 rounded-md px-3 text-label',
       },
     },
