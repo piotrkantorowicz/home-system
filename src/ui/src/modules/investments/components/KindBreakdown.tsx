@@ -12,7 +12,7 @@ const KIND_COLOR: Record<string, string> = {
   IKE: 'bg-series-2',
   IKZE: 'bg-series-3',
   PPK: 'bg-carbs',
-  TreasuryBonds: 'bg-highlight',
+  TreasuryBonds: 'bg-fat',
   Savings: 'bg-water',
   Cash: 'bg-muted-foreground',
 };
