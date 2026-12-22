@@ -91,8 +91,9 @@ export default function BudgetPage() {
     return diff > 0n ? 1 : diff < 0n ? -1 : 0;
   });
   const topCategory = sumMinor([categories[0]?.spent ?? '0']);
+  // A month that has not started has nothing to compare: it would read as a 100% saving.
   const delta =
-    summary.data && previous.data
+    month <= currentMonth() && summary.data && previous.data
       ? monthDelta(summary.data.totalSpent, previous.data.totalSpent)
       : null;
   const remainingDays = daysLeft(month);
