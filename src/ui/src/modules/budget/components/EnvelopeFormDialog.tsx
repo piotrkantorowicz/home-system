@@ -29,6 +29,8 @@ interface EnvelopeFormDialogProps {
 }
 
 export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation('budget');
   const toast = useToast();
   const mutation = useBudgetMutation();

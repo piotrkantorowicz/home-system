@@ -1,0 +1,159 @@
+import { ToastProvider } from '@shared/context/ToastContext';
+import { initI18n } from '@shared/lib/i18n';
+import { QueryClient } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { dietPlannerModule } from '../../index';
+
+import { BodyStatsForm } from './BodyStatsForm';
+import { DietReminderSettingsForm } from './DietReminderSettingsForm';
+import { GoalsForm } from './GoalsForm';
+import { HydrationConfigForm } from './HydrationConfigForm';
+import { MealScheduleForm } from './MealScheduleForm';
+import { WeightLogForm } from './WeightLogForm';
+
+import { server } from '@/test/mocks/server';
+import { createWrapper } from '@/test/utils/queryWrapper';
+
+const API = 'http://localhost:5050/api/v1';
+
+// Every form must stay usable after its first save, without a reload (#953).
+const FORMS = [
+  {
+    name: 'goals',
+    Form: GoalsForm,
+    path: 'goals',
+    server: { dailyCalorieTarget: 2000, planStartDate: '2026-01-01' },
+    field: /daily calorie target/i,
+    loaded: '2000',
+    edits: ['1500', '1600'],
+    saved: (value: string) => ({ dailyCalorieTarget: Number(value) }),
+  },
+  {
+    name: 'water target',
+    Form: HydrationConfigForm,
+    path: 'hydration/config',
+    server: { dailyWaterTargetMl: 2100, glassSizeMl: 250, trackWaterIntake: true },
+    field: /daily water target/i,
+    loaded: '2100',
+    edits: ['3000', '3100'],
+    saved: (value: string) => ({ dailyWaterTargetMl: Number(value) }),
+  },
+  {
+    name: 'reminders',
+    Form: DietReminderSettingsForm,
+    path: 'diet-reminder-settings',
+    server: {
+      mealRemindersEnabled: true,
+      mealReminderLeadTimeMinutes: 15,
+      mealMissedGraceMinutes: 30,
+      waterRemindersEnabled: true,
+      waterReminderIntervalMinutes: 60,
+      waterWindowStart: '07:00:00',
+      waterWindowEnd: '22:00:00',
+      weeklySummaryEnabled: true,
+      weeklySummaryDayOfWeek: 0,
+      weeklySummaryTimeOfDay: '08:00:00',
+      goalAlertsEnabled: true,
+    },
+    field: /active from/i,
+    loaded: '07:00',
+    edits: ['08:00', '09:00'],
+    saved: (value: string) => ({ waterWindowStart: `${value}:00` }),
+  },
+  {
+    name: 'meal schedule',
+    Form: MealScheduleForm,
+    path: 'meal-schedule',
+    server: { slots: [{ id: 'slot-1', name: 'Breakfast', defaultTime: '07:00', sortOrder: 0 }] },
+    field: /slot name/i,
+    loaded: 'Breakfast',
+    edits: ['Brunch', 'Lunch'],
+    saved: (value: string) => ({ slots: [expect.objectContaining({ name: value })] }),
+  },
+  {
+    name: 'profile',
+    Form: BodyStatsForm,
+    path: 'profile',
+    server: { heightCm: 180 },
+    field: /height/i,
+    loaded: '180',
+    edits: ['181', '182'],
+    saved: (value: string) => ({ heightCm: Number(value) }),
+  },
+];
+
+function renderForm(Form: (typeof FORMS)[number]['Form'] | typeof WeightLogForm) {
+  const Wrapper = createWrapper(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  render(
+    <Wrapper>
+      <ToastProvider>
+        <Form />
+      </ToastProvider>
+    </Wrapper>,
+  );
+}
+
+beforeEach(() => {
+  initI18n([dietPlannerModule]);
+});
+
+describe('settings forms', () => {
+  it.each(FORMS)('saves $name twice in a row', async (form) => {
+    let stored: object = form.server;
+    server.use(
+      http.get(`${API}/${form.path}`, () => HttpResponse.json(stored)),
+      http.put(`${API}/${form.path}`, async ({ request }) => {
+        stored = { ...stored, ...((await request.json()) as object) };
+        return HttpResponse.json(stored);
+      }),
+    );
+    renderForm(form.Form);
+    await screen.findByDisplayValue(form.loaded);
+
+    for (const value of form.edits) {
+      fireEvent.change(screen.getByLabelText(form.field), { target: { value } });
+      const save = screen.getByRole('button', { name: /^save/i });
+      await waitFor(() => {
+        expect(save).toBeEnabled();
+      });
+      await userEvent.click(save);
+
+      await waitFor(() => {
+        expect(stored).toMatchObject(form.saved(value));
+      });
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /^save/i })).toBeDisabled();
+      });
+      expect(screen.getByLabelText(form.field)).toHaveDisplayValue(value);
+    }
+  });
+
+  it('logs two weights in a row', async () => {
+    const logged: number[] = [];
+    server.use(
+      http.post(`${API}/weight-entries`, async ({ request }) => {
+        logged.push(((await request.json()) as { weightKg: number }).weightKg);
+        return HttpResponse.json({ id: 'entry-1', created: true }, { status: 201 });
+      }),
+    );
+    renderForm(WeightLogForm);
+
+    for (const [index, value] of ['80.5', '79.5'].entries()) {
+      const input = screen.getByLabelText(/weight \(kg\)/i);
+      await userEvent.type(input, value);
+      await userEvent.click(screen.getByRole('button', { name: /log weight/i }));
+
+      await waitFor(() => {
+        expect(logged).toHaveLength(index + 1);
+      });
+      await waitFor(() => {
+        expect(input).toHaveDisplayValue('');
+      });
+    }
+    expect(logged).toEqual([80.5, 79.5]);
+  });
+});

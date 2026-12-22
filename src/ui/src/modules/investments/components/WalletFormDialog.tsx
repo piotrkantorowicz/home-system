@@ -37,6 +37,8 @@ const NAME_MAX = 80;
 
 /** Add or edit a wallet. Owner, institution, kind and currency are fixed once the wallet exists. */
 export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation('investments');
   const toast = useToast();
   const mutation = useWalletMutation();

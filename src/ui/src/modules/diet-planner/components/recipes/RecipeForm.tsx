@@ -198,6 +198,8 @@ export function RecipeForm({
   submitLabel,
   canChangeVisibility = true,
 }: RecipeFormProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation();
 
   const {

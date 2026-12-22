@@ -48,6 +48,8 @@ export function ProductForm({
   submitLabel,
   canChangeVisibility = true,
 }: ProductFormProps) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation();
   const {
     register,

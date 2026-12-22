@@ -84,6 +84,8 @@ export function AddMemberDialog({ id, onClose }: AddMemberDialogProps) {
 }
 
 function AddMemberForm({ mode, id, onClose }: AddMemberDialogProps & { mode: AddMode }) {
+  // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
+  'use no memo';
   const { t } = useTranslation('household');
   const toast = useToast();
   const persons = usePickablePersons(mode === 'existing');
