@@ -179,8 +179,11 @@ public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>, I
         var empty = await InvestmentsScenario.CreateWalletAsync(h.Owner, "New");
         var single = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Once");
         (await PutAsync(h.Owner, single.Id, "2026-08-31", "50")).EnsureSuccessStatusCode();
-        (await PutAsync(h.Owner, wallet.Id, "2026-08-31", "200")).EnsureSuccessStatusCode();
+        // Out of date order, with older ones, so "previous" is neither the first saved nor the oldest.
         (await PutAsync(h.Owner, wallet.Id, "2026-07-31", "100")).EnsureSuccessStatusCode();
+        (await PutAsync(h.Owner, wallet.Id, "2026-08-31", "200")).EnsureSuccessStatusCode();
+        (await PutAsync(h.Owner, wallet.Id, "2026-06-30", "60")).EnsureSuccessStatusCode();
+        (await PutAsync(h.Owner, wallet.Id, "2026-05-31", "50")).EnsureSuccessStatusCode();
 
         var page = await h.Owner.GetFromJsonAsync<LatestPage>("/api/investments/wallets", Ct);
         var detail = await h.Owner.GetFromJsonAsync<Latest>($"/api/investments/wallets/{wallet.Id}", Ct);

@@ -8,6 +8,7 @@ import {
   StatusPill,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { cn } from '@shared/lib/utils';
 import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -61,45 +62,54 @@ export function WalletRow({
         </div>
         <p className="text-muted-foreground text-meta">{meta.join(' · ')}</p>
       </div>
-      <div className="text-right">
-        <p className="tnum font-semibold">
-          {wallet.latestBalance === null
-            ? '—'
-            : money(wallet.latestBalance, { currency: wallet.currency })}
-        </p>
-        {wallet.currency !== 'PLN' && wallet.latestBalancePln !== null && (
-          <p className="text-text-2 text-meta tnum">
-            ≈ {money(wallet.latestBalancePln, { currency: 'PLN' })}
+      {/* The change sits under the balance on phones, where a column would squeeze the name. */}
+      <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+        <div className="text-right">
+          <p className="tnum font-semibold">
+            {wallet.latestBalance === null
+              ? '—'
+              : money(wallet.latestBalance, { currency: wallet.currency })}
           </p>
-        )}
-        {gainPln !== null && (
-          <p className="text-meta">
-            <span className="text-muted-foreground">{t('gain')} </span>
-            <Gain amount={gainPln} currency="PLN" />
-          </p>
-        )}
-        {wallet.rateMissing && <p className="text-warning text-meta">{t('rate_missing_short')}</p>}
-        {wallet.latestAsOf && !wallet.isArchived && isStale(wallet.latestAsOf, todayInWarsaw()) ? (
-          <p className="text-warning text-meta">
-            {t('updated_days_ago', { count: daysBetween(wallet.latestAsOf, todayInWarsaw()) })}
-          </p>
-        ) : (
-          <p className="text-muted-foreground text-meta">
-            {wallet.latestAsOf ? formatDate(wallet.latestAsOf, i18n.language) : t('no_balance_yet')}
-          </p>
-        )}
-      </div>
-      {/* Always rendered, so the balances stay aligned when a wallet has no change to show. */}
-      <div className="flex w-16 shrink-0 justify-end sm:w-20">
-        {change !== null && (
-          <StatusPill
-            variant={change > 0 ? 'good' : change < 0 ? 'over' : 'neutral'}
-            className="tnum"
-          >
-            <span className="sr-only">{t('change_previous')} </span>
-            {`${percent.format(change)}%`}
-          </StatusPill>
-        )}
+          {wallet.currency !== 'PLN' && wallet.latestBalancePln !== null && (
+            <p className="text-text-2 text-meta tnum">
+              ≈ {money(wallet.latestBalancePln, { currency: 'PLN' })}
+            </p>
+          )}
+          {gainPln !== null && (
+            <p className="text-meta">
+              <span className="text-muted-foreground">{t('gain')} </span>
+              <Gain amount={gainPln} currency="PLN" />
+            </p>
+          )}
+          {wallet.rateMissing && (
+            <p className="text-warning text-meta">{t('rate_missing_short')}</p>
+          )}
+          {wallet.latestAsOf &&
+          !wallet.isArchived &&
+          isStale(wallet.latestAsOf, todayInWarsaw()) ? (
+            <p className="text-warning text-meta">
+              {t('updated_days_ago', { count: daysBetween(wallet.latestAsOf, todayInWarsaw()) })}
+            </p>
+          ) : (
+            <p className="text-muted-foreground text-meta">
+              {wallet.latestAsOf
+                ? formatDate(wallet.latestAsOf, i18n.language)
+                : t('no_balance_yet')}
+            </p>
+          )}
+        </div>
+        {/* From `sm` up it is a column, kept when blank so the balances stay aligned. */}
+        <div className={cn('sm:flex sm:w-20 sm:justify-end', change === null ? 'hidden' : 'flex')}>
+          {change !== null && (
+            <StatusPill
+              variant={change > 0 ? 'good' : change < 0 ? 'over' : 'neutral'}
+              className="tnum"
+            >
+              <span className="sr-only">{t('change_previous')} </span>
+              {`${percent.format(change)}%`}
+            </StatusPill>
+          )}
+        </div>
       </div>
       {wallet.isArchived ? (
         <Button
