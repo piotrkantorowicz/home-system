@@ -553,8 +553,12 @@ describe('Envelope filters', () => {
 });
 
 describe('Spending by envelope', () => {
-  it('draws six months from the summaries, leaving empty months as gaps', async () => {
-    const thisMonth = currentMonth();
+  const thisMonth = currentMonth();
+  const spent = (id: string, amount: string) => ({
+    ...envelopeSummary({ ...shared, id, name: `Envelope ${id}` }, 1, null),
+    spent: amount,
+  });
+  const renderChart = async () => {
     server.use(
       http.get(`${BASE}/api/budget/summary`, ({ request }) => {
         const month = new URL(request.url).searchParams.get('month');
@@ -562,20 +566,65 @@ describe('Spending by envelope', () => {
           month,
           scope: 'shared',
           currency: 'PLN',
-          totalSpent: '10.00',
-          expenseCount: 1,
-          envelopes: month === thisMonth ? [envelopeSummary(shared, 1, null)] : [],
+          totalSpent: '96.00',
+          expenseCount: 5,
+          envelopes:
+            month === thisMonth
+              ? [
+                  spent('a', '40.00'),
+                  spent('b', '30.00'),
+                  spent('c', '20.00'),
+                  spent('d', '5.00'),
+                  spent('e', '1.00'),
+                ]
+              : [],
           categories: [],
         });
       }),
     );
     renderAt();
+    return screen.findByRole('table', { name: 'Spending by envelope' });
+  };
+  const bars = (month: string) =>
+    screen.getByTestId(`spending-${month}`).querySelectorAll('div > span');
 
-    const table = await screen.findByRole('table', { name: 'Spending by envelope' });
+  it('adds the smaller envelopes up as Other', async () => {
+    const table = await renderChart();
+
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((c) => c.textContent),
+    ).toEqual(['Month', 'Envelope a', 'Envelope b', 'Envelope c', 'Other', 'Total']);
+    const row = within(table).getAllByRole('row').at(-1);
+    const cells = [...(row?.querySelectorAll('td') ?? [])];
+    expect(cells.map((c) => c.textContent.replace(/[^\d.]/g, ''))).toEqual([
+      '40.00',
+      '30.00',
+      '20.00',
+      '6.00',
+      '96.00',
+    ]);
+    expect(bars(thisMonth)).toHaveLength(4);
+  });
+
+  it('outlines every bar and leaves months without spending as gaps', async () => {
+    const table = await renderChart();
+
     expect(within(table).getAllByRole('row')).toHaveLength(7);
-    expect(within(table).getByRole('columnheader', { name: 'Everyday' })).toBeInTheDocument();
-    expect(screen.getByTestId(`spending-${thisMonth}`).querySelectorAll('span')).toHaveLength(1);
-    const gap = screen.getByTestId(`spending-${shiftMonth(thisMonth, -5)}`);
-    expect(gap.querySelectorAll('span')).toHaveLength(0);
+    for (const bar of bars(thisMonth)) expect(bar).toHaveClass('border', 'border-muted-foreground');
+    expect(bars(shiftMonth(thisMonth, -5))).toHaveLength(0);
+  });
+
+  it('highlights only the selected month', async () => {
+    await renderChart();
+
+    const highlighted = [-5, -4, -3, -2, -1, 0].filter((back) =>
+      screen
+        .getByTestId(`spending-${shiftMonth(thisMonth, back)}`)
+        .querySelector('p > span')
+        ?.classList.contains('font-bold'),
+    );
+    expect(highlighted).toEqual([0]);
   });
 });

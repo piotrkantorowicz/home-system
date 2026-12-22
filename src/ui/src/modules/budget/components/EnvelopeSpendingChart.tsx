@@ -13,6 +13,8 @@ import type { SummaryScope } from '../api/queries';
 const MONTHS = 6;
 const SERIES = ['bg-series-1', 'bg-series-2', 'bg-series-3'];
 const OTHER = 'bg-muted-foreground/40';
+// The series fills are pale; this outline is what keeps bars and swatches at 3:1 against the card.
+const OUTLINE = 'border border-muted-foreground';
 
 export interface EnvelopeSpendingChartProps {
   /** Last and highlighted month of the range, `YYYY-MM`. */
@@ -61,25 +63,21 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
             <ul aria-hidden="true" className="flex flex-wrap gap-x-4 gap-y-1">
               {series.map((s) => (
                 <li key={s.key} className="text-meta flex items-center gap-1.5">
-                  <span className={cn('size-3 rounded-sm', s.color)} />
+                  <span className={cn('size-3 rounded-sm', OUTLINE, s.color)} />
                   {s.name}
                 </li>
               ))}
             </ul>
             <div aria-hidden="true" className="flex gap-2 sm:gap-5">
               {data.months.map((m) => (
-                <div
-                  key={m.month}
-                  data-testid={`spending-${m.month}`}
-                  className={cn('min-w-0 flex-1 rounded-md p-1', m.month === month && 'bg-tint')}
-                >
+                <div key={m.month} data-testid={`spending-${m.month}`} className="min-w-0 flex-1">
                   <div className="flex h-40 flex-col-reverse items-center gap-0.5">
                     {amountsOf(m).map((amount, i) => {
                       const s = series[i];
                       return s && amount > 0n ? (
                         <span
                           key={s.key}
-                          className={cn('w-full max-w-14 rounded-sm', s.color)}
+                          className={cn('w-full max-w-14 rounded-sm', OUTLINE, s.color)}
                           style={{
                             height: `${String(Number((amount * 1000n) / data.max) / 10)}%`,
                           }}
@@ -87,13 +85,17 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
                       ) : null;
                     })}
                   </div>
-                  <p
-                    className={cn(
-                      'text-meta mt-1 text-center',
-                      m.month === month ? 'font-bold' : 'text-text-2',
-                    )}
-                  >
-                    {shortMonth.format(new Date(`${m.month}-01T00:00:00Z`))}
+                  <p className="text-meta mt-1 text-center">
+                    <span
+                      className={cn(
+                        'inline-block rounded-full border px-2',
+                        m.month === month
+                          ? 'border-muted-foreground bg-tint font-bold'
+                          : 'text-text-2 border-transparent',
+                      )}
+                    >
+                      {shortMonth.format(new Date(`${m.month}-01T00:00:00Z`))}
+                    </span>
                   </p>
                 </div>
               ))}
