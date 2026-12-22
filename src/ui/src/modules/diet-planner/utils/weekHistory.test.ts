@@ -51,4 +51,18 @@ describe('buildWeekHistory', () => {
     expect(buildWeekHistory(data, '2026-10-03', 2000).overDays).toBe(1);
     expect(buildWeekHistory(data, '2026-10-03', null).overDays).toBe(0);
   });
+
+  it('builds a 30-day range and recomputes averages and over days across it', () => {
+    const h = buildWeekHistory(
+      [row('2026-09-05', 2400), row('2026-10-02', 1800)],
+      '2026-10-03',
+      2000,
+      30,
+    );
+    expect(h.days).toHaveLength(30);
+    expect(h.days[0]?.date).toBe('2026-09-04');
+    expect(h.days[29]?.isToday).toBe(true);
+    expect(h.avgCalories).toBe(2100);
+    expect(h.overDays).toBe(1);
+  });
 });

@@ -26,17 +26,18 @@ export function iso(d: Date): string {
   ).padStart(2, '0')}`;
 }
 
-/** The 7 calendar days ending on `today` (`YYYY-MM-DD`), oldest first. */
+/** The `count` calendar days ending on `today` (`YYYY-MM-DD`), oldest first. */
 export function buildWeekHistory(
   nutrition: DailyNutrition[],
   today: string,
   target: number | null,
+  count = 7,
 ): WeekHistory {
   const [y, m, d] = today.split('-').map(Number) as [number, number, number];
   const byDate = new Map(nutrition.map((n) => [n.date.slice(0, 10), n]));
 
   const days: HistoryDay[] = [];
-  for (let i = 6; i >= 0; i--) {
+  for (let i = count - 1; i >= 0; i--) {
     const date = iso(new Date(y, m - 1, d - i));
     const row = byDate.get(date);
     const calories = row ? Math.round(row.calories) : null;

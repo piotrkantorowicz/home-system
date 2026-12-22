@@ -28,6 +28,17 @@ test.describe('Dashboard', () => {
     await expect(page.getByText('Last 7 days', { exact: true })).toBeVisible();
   });
 
+  test('the calories card switches to the month and keeps it after a reload', async ({ page }) => {
+    const dashboard = new DashboardPage(page);
+    await dashboard.goto();
+
+    await dashboard.monthToggle.click();
+    await expect(page.getByText('Last 30 days', { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(dashboard.monthToggle).toBeChecked();
+  });
+
   test('the "Open meal plan" link on the Meals card opens the calendar', async ({ page }) => {
     const dashboard = new DashboardPage(page);
     await dashboard.goto();

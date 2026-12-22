@@ -43,4 +43,22 @@ describe('DailyBars', () => {
     render(<DailyBars {...props} compact days={[bar('a', 1800)]} />);
     expect(screen.getByText('1800').className).toContain('hidden');
   });
+
+  it('series tone fills bars from the series tokens, today highlighted and empty days muted', () => {
+    const { container } = render(
+      <DailyBars
+        {...props}
+        tone="series"
+        days={[bar('a', 100), bar('b', 100, { isToday: true }), bar('c', null)]}
+      />,
+    );
+    const fills = [...container.querySelectorAll<HTMLElement>('.rounded-t-md')].map(
+      (el) => el.style.background,
+    );
+    expect(fills).toEqual([
+      'var(--color-series-1)',
+      'var(--color-highlight)',
+      'var(--color-series-4)',
+    ]);
+  });
 });
