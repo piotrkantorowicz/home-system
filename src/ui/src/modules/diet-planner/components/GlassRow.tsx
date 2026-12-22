@@ -112,7 +112,7 @@ export function GlassRow({
           return (
             <div
               key={i}
-              className={cn('bg-water/55 grid flex-1 place-items-center', heightClass, radiusClass)}
+              className={cn('bg-water/45 grid flex-1 place-items-center', heightClass, radiusClass)}
             >
               <span className={cn('text-foreground font-bold', textClass)}>{partialMl}</span>
             </div>
