@@ -20,7 +20,7 @@ vi.mock('@modules/notifications', () => ({
   ChannelPreferencesSection: () => <div>channel-section</div>,
 }));
 vi.mock('@shared/context/ThemeContext', () => ({
-  useTheme: () => ({ theme: 'system', setTheme }),
+  useTheme: () => ({ theme: 'system', resolvedTheme: 'light', setTheme }),
 }));
 vi.mock('react-oidc-context', () => ({
   useAuth: () => ({
@@ -55,6 +55,27 @@ describe('Preferences', () => {
     renderPage();
     await userEvent.click(screen.getByRole('radio', { name: 'Polski' }));
     expect(changeLanguage).toHaveBeenCalledWith('pl');
+  });
+
+  it('switches the palette with a radio and persists it', async () => {
+    renderPage();
+    const lime = screen.getByRole('radio', { name: 'preferences.palette_lime' });
+    const ocean = screen.getByRole('radio', { name: 'preferences.palette_ocean' });
+    expect(lime).toBeChecked();
+
+    await userEvent.click(ocean);
+
+    expect(ocean).toBeChecked();
+    expect(window.localStorage.getItem('home-system-prefs')).toContain('"palette":"ocean"');
+  });
+
+  it('moves between palettes with the arrow keys', async () => {
+    renderPage();
+    screen.getByRole('radio', { name: 'preferences.palette_lime' }).focus();
+
+    await userEvent.keyboard('{ArrowRight}');
+
+    expect(screen.getByRole('radio', { name: 'preferences.palette_lilac' })).toBeChecked();
   });
 
   it('persists a unit change to localStorage', async () => {
