@@ -35,10 +35,17 @@ import { ExpenseRow } from '../components/ExpenseRow';
 import { LimitDialog } from '../components/LimitDialog';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
 import { currentMonth, daysLeft, formatMonth, monthEnd, shiftMonth } from '../lib/dates';
-import { limitStatus, monthDelta, sumMinor } from '../lib/limits';
+import {
+  ENVELOPE_FILTERS,
+  limitStatus,
+  matchesLimitFilter,
+  monthDelta,
+  sumMinor,
+} from '../lib/limits';
 import { minorToDecimal } from '../lib/money';
 
 import type { SummaryScope } from '../api/queries';
+import type { EnvelopeFilter } from '../lib/limits';
 
 export default function BudgetPage() {
   const { t, i18n } = useTranslation('budget');
@@ -50,6 +57,7 @@ export default function BudgetPage() {
   const [month, setMonth] = useState(currentMonth());
   const [scope, setScope] = useState<SummaryScope>(level === 'adult' ? 'shared' : 'personal');
   const [owner, setOwner] = useState<string | null>(null);
+  const [filter, setFilter] = useState<EnvelopeFilter>('all');
   const [adding, setAdding] = useState(false);
   const [limitFor, setLimitFor] = useState<string | null>(null);
 
@@ -96,6 +104,7 @@ export default function BudgetPage() {
       ? monthDelta(summary.data.totalSpent, previous.data.totalSpent)
       : null;
   const remainingDays = daysLeft(month);
+  const shownEnvelopes = summary.data?.envelopes.filter((e) => matchesLimitFilter(e, filter)) ?? [];
   const transfers =
     showSettle && settlement.data && !settlement.data.isSettled ? settlement.data.suggestions : [];
   const owes = transfers.find((s) => s.fromPersonId === myPersonId);
@@ -271,11 +280,34 @@ export default function BudgetPage() {
                 {t('manage_envelopes')}
               </Link>
             </div>
-            {summary.data.envelopes.length === 0 ? (
-              <p className="text-text-2 text-sm">{t('no_envelopes_in_scope')}</p>
+            {summary.data.envelopes.length > 0 && (
+              <div role="group" aria-label={t('envelope_filter')} className="flex flex-wrap gap-2">
+                {ENVELOPE_FILTERS.map((f) => (
+                  <Button
+                    key={f}
+                    size="sm"
+                    variant={filter === f ? 'default' : 'outline'}
+                    aria-pressed={filter === f}
+                    onClick={() => {
+                      setFilter(f);
+                    }}
+                  >
+                    {t(`envelope_filters.${f}`)}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {shownEnvelopes.length === 0 ? (
+              <p className="text-text-2 text-sm">
+                {t(
+                  summary.data.envelopes.length === 0 || filter === 'all'
+                    ? 'no_envelopes_in_scope'
+                    : `envelope_filter_empty.${filter}`,
+                )}
+              </p>
             ) : (
               <ul className="space-y-3">
-                {summary.data.envelopes.map((e) => {
+                {shownEnvelopes.map((e) => {
                   const status = e.limit === null ? null : limitStatus(e.spent, e.limit);
                   return (
                     <li key={e.accountId} className="border-border space-y-2 rounded-xl border p-4">
