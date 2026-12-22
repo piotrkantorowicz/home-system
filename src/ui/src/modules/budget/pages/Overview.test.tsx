@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
-import { currentMonth, shiftMonth } from '../lib/dates';
+import { currentMonth, formatMonth, shiftMonth } from '../lib/dates';
 
 import BudgetPage from './BudgetPage';
 
@@ -209,14 +209,22 @@ describe('Overview', () => {
   it('moves between months, across the year end, and asks the server for that month', async () => {
     renderPage();
     await screen.findByText('12.34');
-    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    const shown = () => screen.getByRole('group', { name: 'Month' }).querySelector('p');
+    const label = (delta: number) => formatMonth(shiftMonth(currentMonth(), delta), 'en');
     const asked = () => summaryParams.map((p) => p.get('month'));
-    // The month before the shown one is asked for too, so stepping back reaches two months ago.
+
+    // The chart already holds six months, so clear and look for what the step newly needs.
+    summaryParams = [];
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(shown()).toHaveTextContent(label(-1));
     await waitFor(() => {
-      expect(asked()).toContain(shiftMonth(currentMonth(), -2));
+      expect(asked()).toContain(shiftMonth(currentMonth(), -6));
     });
+
+    summaryParams = [];
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
+    expect(shown()).toHaveTextContent(label(1));
     await waitFor(() => {
       expect(asked()).toContain(shiftMonth(currentMonth(), 1));
     });

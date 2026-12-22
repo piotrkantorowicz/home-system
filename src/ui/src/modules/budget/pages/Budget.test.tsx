@@ -1,7 +1,7 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
-import { currentMonth } from '../lib/dates';
+import { currentMonth, shiftMonth } from '../lib/dates';
 
 import BudgetPage from './BudgetPage';
 import EnvelopesPage from './EnvelopesPage';
@@ -538,15 +538,105 @@ describe('Envelope filters', () => {
     const near = await screen.findByRole('button', { name: 'Near limit' });
     expect(near).toHaveAttribute('aria-pressed', 'false');
 
+    const list = within(screen.getByRole('region', { name: 'Envelopes' }));
     await userEvent.click(near);
     expect(near).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Change limit for Everyday' })).toBeInTheDocument();
-    expect(screen.queryByText('Holidays')).not.toBeInTheDocument();
+    expect(list.queryByText('Holidays')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Over limit' }));
     expect(screen.getByText('No envelopes over the limit.')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'All' }));
-    expect(screen.getByText('Holidays')).toBeInTheDocument();
+    expect(list.getByText('Holidays')).toBeInTheDocument();
+  });
+});
+
+describe('Spending by envelope', () => {
+  const thisMonth = currentMonth();
+  const spent = (id: string, amount: string) => ({
+    ...envelopeSummary({ ...shared, id, name: `Envelope ${id}` }, 1, null),
+    spent: amount,
+  });
+  const renderChart = async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const month = new URL(request.url).searchParams.get('month');
+        return HttpResponse.json({
+          month,
+          scope: 'shared',
+          currency: 'PLN',
+          totalSpent: '96.00',
+          expenseCount: 5,
+          envelopes:
+            month === thisMonth
+              ? [
+                  spent('a', '40.00'),
+                  spent('b', '30.00'),
+                  spent('c', '20.00'),
+                  spent('d', '5.00'),
+                  spent('e', '1.00'),
+                ]
+              : [],
+          categories: [],
+        });
+      }),
+    );
+    renderAt();
+    return screen.findByRole('table', { name: 'Spending by envelope' });
+  };
+  const bars = (month: string) =>
+    screen.getByTestId(`spending-${month}`).querySelectorAll('div > span');
+
+  it('adds the smaller envelopes up as Other', async () => {
+    const table = await renderChart();
+
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((c) => c.textContent),
+    ).toEqual(['Month', 'Envelope a', 'Envelope b', 'Envelope c', 'Other', 'Total']);
+    const row = within(table).getAllByRole('row').at(-1);
+    const cells = [...(row?.querySelectorAll('td') ?? [])];
+    expect(cells.map((c) => c.textContent.replace(/[^\d.]/g, ''))).toEqual([
+      '40.00',
+      '30.00',
+      '20.00',
+      '6.00',
+      '96.00',
+    ]);
+    expect(bars(thisMonth)).toHaveLength(4);
+  });
+
+  it('shows the amounts to everyone through a disclosure', async () => {
+    const table = await renderChart();
+    expect(screen.getByRole('img', { name: /spending by envelope/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(table).not.toBeVisible();
+
+    await userEvent.click(screen.getByText('Show amounts'));
+
+    expect(table).toBeVisible();
+    expect(table.closest('.sr-only')).toBeNull();
+  });
+
+  it('outlines every bar and leaves months without spending as gaps', async () => {
+    const table = await renderChart();
+
+    expect(within(table).getAllByRole('row')).toHaveLength(7);
+    for (const bar of bars(thisMonth)) expect(bar).toHaveClass('border', 'border-muted-foreground');
+    expect(bars(shiftMonth(thisMonth, -5))).toHaveLength(0);
+  });
+
+  it('highlights only the selected month', async () => {
+    await renderChart();
+
+    const highlighted = [-5, -4, -3, -2, -1, 0].filter((back) =>
+      screen
+        .getByTestId(`spending-${shiftMonth(thisMonth, back)}`)
+        .querySelector('p > span')
+        ?.classList.contains('font-bold'),
+    );
+    expect(highlighted).toEqual([0]);
   });
 });

@@ -274,6 +274,28 @@ export function useSummaryQuery(
   });
 }
 
+/** The month summaries for a range, one request each, sharing the overview's cache. */
+export function useSummariesQuery(months: string[], scope: SummaryScope, owner: string | null) {
+  const auth = useAuth();
+  const { household } = useHousehold();
+  return useQueries({
+    queries: months.map((month) => ({
+      ...summaryOptions(auth.user?.profile.sub, household?.id, month, scope, owner),
+      enabled: auth.isAuthenticated && !!household,
+    })),
+    combine: (results) => ({
+      isPending: results.some((r) => r.isPending),
+      isError: results.some((r) => r.isError),
+      refetch: () => {
+        results.forEach((r) => {
+          void r.refetch();
+        });
+      },
+      data: months.map((month, i) => ({ month, envelopes: results[i]?.data?.envelopes ?? [] })),
+    }),
+  });
+}
+
 type LimitAction =
   | {
       kind: 'set';
