@@ -125,7 +125,7 @@ export function TodaySummary({ goals, nutrition, date, onSetGoals }: TodaySummar
               aria-valuemin={0}
               aria-valuemax={target}
               aria-valuenow={Math.min(eaten, target)}
-              className="bg-muted mt-4 h-2 overflow-hidden rounded-full"
+              className="bg-track mt-4 h-2 overflow-hidden rounded-full"
             >
               <div
                 className={cn('h-full rounded-full', over ? 'bg-fat' : 'bg-primary')}

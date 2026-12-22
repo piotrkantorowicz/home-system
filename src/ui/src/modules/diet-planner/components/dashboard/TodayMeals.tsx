@@ -214,7 +214,7 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
                         className={cn(
                           'grid size-7 place-items-center rounded-full border-2',
                           consumed
-                            ? 'bg-primary border-primary text-primary-foreground'
+                            ? 'bg-series-2 border-series-2 text-highlight-ink'
                             : isNext
                               ? 'border-primary'
                               : 'border-input',

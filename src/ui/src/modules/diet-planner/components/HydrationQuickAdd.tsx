@@ -38,8 +38,8 @@ export function HydrationQuickAdd() {
     <Card className="animate-fade-in-up mt-6">
       <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
         <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-blue-500/10 p-2">
-            <Droplets className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+          <div className="bg-water/10 rounded-xl p-2">
+            <Droplets className="text-water h-5 w-5" />
           </div>
           <span className="text-sm font-medium">{t('hydration.quick_title')}</span>
         </div>
@@ -56,7 +56,7 @@ export function HydrationQuickAdd() {
             }}
             disabled={isPending}
             aria-label={t('hydration.add_btn')}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 flex h-11 w-11 items-center justify-center rounded-lg transition-colors disabled:opacity-40"
+            className="bg-highlight text-highlight-ink hover:bg-highlight-strong flex h-11 w-11 items-center justify-center rounded-lg transition-colors disabled:opacity-40"
           >
             {isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />

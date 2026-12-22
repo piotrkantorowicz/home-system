@@ -299,7 +299,7 @@ export default function RecipeDetail() {
                     carbs: Math.round(shares.carbs),
                     fat: Math.round(shares.fat),
                   })}
-                  className="bg-muted flex h-2 overflow-hidden rounded-full"
+                  className="bg-track flex h-2 overflow-hidden rounded-full"
                 >
                   <span className="bg-protein" style={{ width: `${String(shares.protein)}%` }} />
                   <span className="bg-carbs" style={{ width: `${String(shares.carbs)}%` }} />

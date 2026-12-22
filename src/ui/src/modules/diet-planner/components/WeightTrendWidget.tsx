@@ -65,7 +65,7 @@ export function WeightTrendWidget() {
         ? false
         : (target < summary.current && summary.delta < 0) ||
           (target > summary.current && summary.delta > 0);
-    deltaColor = movingTowardsTarget ? 'text-emerald-500' : 'text-rose-500';
+    deltaColor = movingTowardsTarget ? 'text-good' : 'text-over';
     DeltaIcon = summary.delta < 0 ? ArrowDown : ArrowUp;
   }
 

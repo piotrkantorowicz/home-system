@@ -52,7 +52,7 @@ export function GlassRow({
         aria-valuemin={0}
         aria-valuemax={targetMl}
         aria-valuenow={Math.min(totalMl, targetMl)}
-        className="bg-muted h-2 overflow-hidden rounded-full"
+        className="bg-track h-2 overflow-hidden rounded-full"
       >
         <div className="bg-water h-full rounded-full" style={{ width: `${String(percent)}%` }} />
       </div>
@@ -87,10 +87,10 @@ export function GlassRow({
               aria-label={t('hydration.remove_glass_aria')}
               className={cn(
                 'group focus-visible:ring-primary relative flex-1 place-items-center overflow-hidden focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60',
+                'bg-water',
                 heightClass,
                 radiusClass,
               )}
-              style={{ background: 'var(--color-water)' }}
             >
               <span
                 className={cn(
@@ -112,8 +112,7 @@ export function GlassRow({
           return (
             <div
               key={i}
-              className={cn('grid flex-1 place-items-center', heightClass, radiusClass)}
-              style={{ background: 'color-mix(in oklab, var(--color-water) 55%, transparent)' }}
+              className={cn('bg-water/55 grid flex-1 place-items-center', heightClass, radiusClass)}
             >
               <span className={cn('font-bold text-white opacity-90', textClass)}>{partialMl}</span>
             </div>
