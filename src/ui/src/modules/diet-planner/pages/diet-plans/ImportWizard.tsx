@@ -433,10 +433,7 @@ export default function ImportWizard() {
             {importError ? (
               <p
                 role="alert"
-                className="border-destructive/30 text-destructive rounded-16px text-12-5px border px-4 py-3"
-                style={{
-                  background: 'color-mix(in oklab, var(--color-fat) 12%, transparent)',
-                }}
+                className="border-destructive/30 text-destructive bg-destructive/12 rounded-16px text-12-5px border px-4 py-3"
               >
                 {importError}
               </p>
@@ -470,10 +467,7 @@ export default function ImportWizard() {
 
         {step === 'done' ? (
           <div className="flex flex-col items-center gap-4 px-6 py-10 text-center">
-            <div
-              className="grid size-14 place-items-center rounded-2xl"
-              style={{ background: 'color-mix(in oklab, var(--color-good) 14%, transparent)' }}
-            >
+            <div className="bg-good/14 grid size-14 place-items-center rounded-2xl">
               <Check className="text-good size-7" strokeWidth={2.4} />
             </div>
             <h2 className="text-22px font-bold">{t('import_wizard.done.title')}</h2>
@@ -541,8 +535,8 @@ function StepBar({ step }: { step: Step }) {
             <span
               className={cn(
                 'text-12-5px grid size-6 flex-none place-items-center rounded-full font-bold',
-                state === 'done' && 'bg-primary text-primary-foreground',
-                state === 'current' && 'bg-primary text-primary-foreground',
+                state === 'done' && 'bg-series-2 text-highlight-ink',
+                state === 'current' && 'bg-highlight text-highlight-ink',
                 state === 'upcoming' && 'bg-muted border-border-strong border',
               )}
             >

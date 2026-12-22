@@ -15,10 +15,10 @@ import { useTranslation } from 'react-i18next';
 
 function WeightTrendIcon({ weeklyChange }: { weeklyChange: number }) {
   if (weeklyChange < -0.01) {
-    return <TrendingDown className="h-5 w-5 text-emerald-500" aria-hidden />;
+    return <TrendingDown className="text-good h-5 w-5" aria-hidden />;
   }
   if (weeklyChange > 0.01) {
-    return <TrendingUp className="h-5 w-5 text-orange-500" aria-hidden />;
+    return <TrendingUp className="text-warning h-5 w-5" aria-hidden />;
   }
   return <Minus className="text-muted-foreground h-5 w-5" aria-hidden />;
 }
@@ -31,10 +31,10 @@ function BmiCategory(bmi: number): string {
 }
 
 const BMI_COLORS: Record<string, string> = {
-  underweight: 'text-blue-500',
-  normal: 'text-emerald-500',
-  overweight: 'text-orange-500',
-  obese: 'text-red-500',
+  underweight: 'text-water',
+  normal: 'text-good',
+  overweight: 'text-warning',
+  obese: 'text-over',
 };
 
 const BMI_LABELS: Record<string, string> = {
@@ -99,7 +99,7 @@ export function WeightPredictionCard({ hasProfile, goalCalories }: WeightPredict
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
-          <Activity className="h-5 w-5 text-blue-600 dark:text-blue-400" aria-hidden />
+          <Activity className="text-primary h-5 w-5" aria-hidden />
           <CardTitle className="text-lg">{t('prediction.header')}</CardTitle>
         </div>
         <CardDescription>{t('prediction.desc')}</CardDescription>
@@ -175,7 +175,7 @@ export function WeightPredictionCard({ hasProfile, goalCalories }: WeightPredict
               <p
                 className={cn(
                   'mt-1 text-2xl font-bold',
-                  prediction.dailyDeficit < 0 ? 'text-emerald-500' : 'text-orange-500',
+                  prediction.dailyDeficit < 0 ? 'text-good' : 'text-warning',
                 )}
               >
                 {Math.abs(prediction.dailyDeficit).toFixed(0)}

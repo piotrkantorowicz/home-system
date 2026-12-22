@@ -161,7 +161,7 @@ export default function Hydration() {
                 aria-valuemin={0}
                 aria-valuemax={goalMl}
                 aria-valuenow={Math.min(totalMl, goalMl)}
-                className="bg-muted h-2 overflow-hidden rounded-full"
+                className="bg-track h-2 overflow-hidden rounded-full"
               >
                 <div
                   className="bg-water h-full rounded-full"

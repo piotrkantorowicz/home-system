@@ -68,7 +68,7 @@ export function WaterSummary({ date }: { date: string }) {
         aria-valuemin={0}
         aria-valuemax={target}
         aria-valuenow={Math.min(total, target)}
-        className="bg-muted h-2 overflow-hidden rounded-full"
+        className="bg-track h-2 overflow-hidden rounded-full"
       >
         <div
           className="bg-water h-full rounded-full"

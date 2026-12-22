@@ -385,10 +385,7 @@ export default function ProductList() {
 
 function IncompleteBadge({ label }: { label: string }) {
   return (
-    <span
-      className="rounded-6px text-10px text-carbs px-1.5 py-0.5 font-bold"
-      style={{ background: 'color-mix(in oklab, var(--color-carbs) 22%, transparent)' }}
-    >
+    <span className="rounded-6px text-10px text-warning bg-warning-soft px-1.5 py-0.5 font-bold">
       {label}
     </span>
   );

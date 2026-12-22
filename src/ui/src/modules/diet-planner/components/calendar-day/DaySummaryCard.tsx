@@ -69,9 +69,9 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
             </p>
           )}
           {pct !== null && (
-            <div className="bg-muted mt-3 h-2 overflow-hidden rounded-full">
+            <div className="bg-track mt-3 h-2 overflow-hidden rounded-full">
               <div
-                className="h-full bg-gradient-to-r from-rose-500 to-orange-500 transition-all"
+                className="bg-primary h-full transition-all"
                 style={{ width: `${String(pct)}%` }}
                 data-testid="day-summary-calorie-bar"
               />
@@ -89,25 +89,25 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
               label={t('nutrition_summary.protein')}
               actual={totals.protein}
               goal={goals?.proteinGrams ?? null}
-              gradient="from-blue-500 to-indigo-500"
+              fill="bg-protein"
             />
             <MacroProgressBar
               label={t('nutrition_summary.carbs')}
               actual={totals.carbs}
               goal={goals?.carbsGrams ?? null}
-              gradient="from-emerald-500 to-teal-500"
+              fill="bg-carbs"
             />
             <MacroProgressBar
               label={t('nutrition_summary.fat')}
               actual={totals.fat}
               goal={goals?.fatGrams ?? null}
-              gradient="from-amber-500 to-orange-500"
+              fill="bg-fat"
             />
             <MacroProgressBar
               label={t('nutrition_summary.fiber')}
               actual={totals.fiber}
               goal={goals?.fiberGrams ?? null}
-              gradient="from-violet-500 to-purple-500"
+              fill="bg-fiber"
             />
           </div>
         </section>
@@ -123,9 +123,9 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
             </span>
           </div>
           {total > 0 && (
-            <div className="bg-muted h-2 overflow-hidden rounded-full">
+            <div className="bg-track h-2 overflow-hidden rounded-full">
               <div
-                className="h-full bg-emerald-500 transition-all"
+                className="bg-good h-full transition-all"
                 style={{ width: `${String((completed / total) * 100)}%` }}
               />
             </div>
@@ -146,9 +146,9 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
               </span>
             </span>
           </div>
-          <div className="bg-muted h-2 overflow-hidden rounded-full">
+          <div className="bg-track h-2 overflow-hidden rounded-full">
             <div
-              className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all"
+              className="bg-water h-full transition-all"
               style={{ width: `${String(waterPct)}%` }}
             />
           </div>
