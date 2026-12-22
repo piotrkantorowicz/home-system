@@ -36,10 +36,10 @@ export function BalanceBars({ balances, currency }: Pick<Settlement, 'balances' 
                 )}
               </span>
             </div>
-            <div aria-hidden="true" className="bg-muted relative h-2 rounded-full">
+            <div aria-hidden="true" className="bg-track relative h-2 rounded-full">
               <span className="bg-border absolute inset-y-0 left-1/2 w-px" />
               <span
-                className="bg-text-2 absolute inset-y-0 rounded-full"
+                className="bg-series-2 absolute inset-y-0 rounded-full"
                 style={net < 0 ? { right: '50%', width } : { left: '50%', width }}
               />
             </div>

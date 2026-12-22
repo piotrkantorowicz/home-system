@@ -57,7 +57,7 @@ export function ExpenseRow({ expense: e, envelopeName, myPersonId }: ExpenseRowP
     >
       <span
         aria-hidden="true"
-        className="bg-muted text-text-2 flex size-10 shrink-0 items-center justify-center rounded-lg"
+        className="bg-tint text-foreground flex size-10 shrink-0 items-center justify-center rounded-lg"
       >
         <Icon className="size-5" />
       </span>
