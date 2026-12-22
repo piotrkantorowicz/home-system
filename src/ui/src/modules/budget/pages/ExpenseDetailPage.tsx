@@ -17,7 +17,7 @@ import { useBudgetAccess } from '../hooks/useBudgetAccess';
 import { toMinor } from '../lib/money';
 
 /** Payer shares cycle through the chart series (series-4 is too pale on the track). */
-const SHARE_FILLS = ['bg-series-2', 'bg-series-3', 'bg-series-1', 'bg-highlight'] as const;
+const SHARE_FILLS = ['bg-series-2', 'bg-series-3', 'bg-highlight'] as const;
 
 export default function ExpenseDetailPage() {
   const { t } = useTranslation('budget');
