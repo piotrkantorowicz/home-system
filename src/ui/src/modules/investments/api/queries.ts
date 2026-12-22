@@ -270,9 +270,9 @@ export function netWorthHistoryOptions(
   return queryOptions({
     queryKey: investmentsQueryKeys.netWorthHistory(subject, householdId, scope, range),
     queryFn: async ({ signal }) => {
-      const to = todayInWarsaw();
+      // No `to`: the server's own today is the default, so a fast device clock can't be rejected.
       const result = await api.GET('/api/investments/net-worth/history', {
-        params: { query: { scope, from: rangeFrom(to, range), to } },
+        params: { query: { scope, from: rangeFrom(todayInWarsaw(), range) } },
         signal,
       });
       checkResponse(result);

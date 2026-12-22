@@ -105,6 +105,7 @@
   "history_chart": "Net worth over time",
   "by_kind": "By kind",
   "net_worth_load_error": "Couldn't load net worth.",
+  "history_load_error": "Couldn't load net worth history.",
   "updated_days_ago_one": "Updated {{count}} day ago",
   "updated_days_ago_other": "Updated {{count}} days ago",
   "update_balances": "Update balances",
