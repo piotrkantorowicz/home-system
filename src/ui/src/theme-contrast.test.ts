@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const css = readFileSync(resolve(__dirname, 'index.css'), 'utf8');
 
@@ -59,14 +59,24 @@ function linear(channel: number) {
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 }
 
-function luminance(color: string) {
-  const [r, g, b] = rgb(color);
+function luminance([r, g, b]: Rgb) {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
-function contrast(a: string, b: string) {
+function contrast(a: Rgb, b: Rgb) {
   const [la, lb] = [luminance(a), luminance(b)];
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** `water/45` = the water token at 45% opacity over the card, as Tailwind's `/45` renders it. */
+function surface(color: (name: string) => string, spec: string): Rgb {
+  const [name = '', percent] = spec.split('/');
+  const top = rgb(color(name));
+  if (percent === undefined) return top;
+  const alpha = Number(percent) / 100;
+  const [br, bg, bb] = rgb(color('card'));
+  const blend = (t: number, b: number) => t * alpha + b * (1 - alpha);
+  return [blend(top[0], br), blend(top[1], bg), blend(top[2], bb)];
 }
 
 // [text, surface]: every pairing the restyled screens put text on.
@@ -92,20 +102,42 @@ const PAIRS: [string, string][] = [
   ['warning', 'warning-soft'],
   ['muted-foreground', 'secondary'],
   ['highlight-ink', 'water'],
+  ['foreground', 'water/45'],
+  ['good', 'card'],
+  ['warning', 'card'],
+  ['over', 'card'],
 ];
+
+// Macro tokens are fills only: in light they are under 4.5:1 as text on a card.
+const MACRO_TEXT = /\btext-(protein|carbs|fat|fiber|water)\b/;
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(entry.name) && !entry.name.includes('.test.') ? [path] : [];
+  });
+}
 
 describe('theme contrast (WCAG AA 4.5:1)', () => {
   it('measures black on white as 21:1', () => {
-    expect(contrast('#000000', '#ffffff')).toBeCloseTo(21);
+    expect(contrast(rgb('#000000'), rgb('#ffffff'))).toBeCloseTo(21);
+  });
+
+  it('never uses a macro token as a text colour', () => {
+    const offenders = sourceFiles(__dirname).filter((file) =>
+      MACRO_TEXT.test(readFileSync(file, 'utf8')),
+    );
+    expect(offenders).toEqual([]);
   });
 
   for (const theme of THEMES)
     for (const palette of PALETTES)
       it(`passes every text pairing in ${theme} × ${palette}`, () => {
         const color = tokens(theme, palette);
-        const failures = PAIRS.map(([text, surface]) => ({
-          pair: `${text} on ${surface}`,
-          ratio: Math.round(contrast(color(text), color(surface)) * 100) / 100,
+        const failures = PAIRS.map(([text, on]) => ({
+          pair: `${text} on ${on}`,
+          ratio: Math.round(contrast(rgb(color(text)), surface(color, on)) * 100) / 100,
         })).filter((r) => r.ratio < 4.5);
         expect(failures).toEqual([]);
       });

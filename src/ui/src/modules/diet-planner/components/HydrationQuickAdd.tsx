@@ -39,7 +39,7 @@ export function HydrationQuickAdd() {
       <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
         <div className="flex items-center gap-3">
           <div className="bg-water/10 rounded-xl p-2">
-            <Droplets className="text-water h-5 w-5" />
+            <Droplets className="stroke-water h-5 w-5" />
           </div>
           <span className="text-sm font-medium">{t('hydration.quick_title')}</span>
         </div>

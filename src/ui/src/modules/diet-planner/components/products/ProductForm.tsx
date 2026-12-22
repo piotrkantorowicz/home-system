@@ -33,11 +33,12 @@ interface ProductFormProps {
   canChangeVisibility?: boolean;
 }
 
-const MACRO_LABEL_CLASS: Record<string, string> = {
-  proteinPer100g: 'text-protein',
-  carbsPer100g: 'text-carbs',
-  fatPer100g: 'text-fat',
-  fiberPer100g: 'text-fiber',
+// Macro colour sits on a dot, not the label text: the light macro tokens are under 4.5:1 as text.
+const MACRO_DOT_CLASS: Record<string, string> = {
+  proteinPer100g: 'bg-protein',
+  carbsPer100g: 'bg-carbs',
+  fatPer100g: 'bg-fat',
+  fiberPer100g: 'bg-fiber',
 };
 
 export function ProductForm({
@@ -271,14 +272,14 @@ function inputClass(invalid: boolean): string {
 function Field({
   id,
   label,
-  labelClassName,
+  dotClassName,
   error,
   hint,
   children,
 }: {
   id: string;
   label: string;
-  labelClassName?: string;
+  dotClassName?: string;
   error?: FieldError | undefined;
   hint?: string;
   children: ReactNode;
@@ -289,9 +290,15 @@ function Field({
         htmlFor={id}
         className={cn(
           'text-12px mb-1 block font-semibold',
-          error ? 'text-destructive' : (labelClassName ?? 'text-text-2'),
+          error ? 'text-destructive' : 'text-text-2',
         )}
       >
+        {dotClassName ? (
+          <span
+            aria-hidden="true"
+            className={cn('mr-1.5 inline-block size-2 rounded-full', dotClassName)}
+          />
+        ) : null}
         {label}
       </label>
       <div className={cn(error && 'bg-destructive/7 rounded-13px')}>{children}</div>
@@ -330,7 +337,7 @@ function NumField({
       label={label}
       error={error}
       {...(hint ? { hint } : {})}
-      {...(MACRO_LABEL_CLASS[id] ? { labelClassName: MACRO_LABEL_CLASS[id] } : {})}
+      {...(MACRO_DOT_CLASS[id] ? { dotClassName: MACRO_DOT_CLASS[id] } : {})}
     >
       <input
         id={id}

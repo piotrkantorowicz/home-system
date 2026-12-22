@@ -169,7 +169,7 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
                     className="bg-muted/40 flex items-center justify-between rounded-lg px-4 py-3"
                   >
                     <div className="flex items-center gap-3">
-                      <Droplets className="text-water h-4 w-4" />
+                      <Droplets className="stroke-water h-4 w-4" />
                       <div>
                         <span className="font-medium">{entry.amountMl} ml</span>
                         {entry.note && (
