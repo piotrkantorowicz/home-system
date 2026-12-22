@@ -433,10 +433,7 @@ export default function ImportWizard() {
             {importError ? (
               <p
                 role="alert"
-                className="border-destructive/30 text-destructive rounded-16px text-12-5px border px-4 py-3"
-                style={{
-                  background: 'color-mix(in oklab, var(--color-fat) 12%, transparent)',
-                }}
+                className="border-destructive/30 text-destructive bg-destructive/12 rounded-16px text-12-5px border px-4 py-3"
               >
                 {importError}
               </p>

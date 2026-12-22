@@ -94,14 +94,14 @@ export function GlassRow({
             >
               <span
                 className={cn(
-                  'font-bold text-white opacity-85 group-hover:opacity-0 group-focus-visible:opacity-0',
+                  'text-highlight-ink font-bold group-hover:opacity-0 group-focus-visible:opacity-0',
                   textClass,
                 )}
               >
                 {glassMl}
               </span>
               <Minus
-                className="absolute inset-0 m-auto size-4 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                className="text-highlight-ink absolute inset-0 m-auto size-4 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
                 strokeWidth={3}
               />
             </button>
@@ -114,7 +114,7 @@ export function GlassRow({
               key={i}
               className={cn('bg-water/55 grid flex-1 place-items-center', heightClass, radiusClass)}
             >
-              <span className={cn('font-bold text-white opacity-90', textClass)}>{partialMl}</span>
+              <span className={cn('text-foreground font-bold', textClass)}>{partialMl}</span>
             </div>
           );
         }
