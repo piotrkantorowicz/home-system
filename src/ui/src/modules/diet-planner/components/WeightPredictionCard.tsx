@@ -31,7 +31,7 @@ function BmiCategory(bmi: number): string {
 }
 
 const BMI_COLORS: Record<string, string> = {
-  underweight: 'text-water',
+  underweight: 'text-primary',
   normal: 'text-good',
   overweight: 'text-warning',
   obese: 'text-over',

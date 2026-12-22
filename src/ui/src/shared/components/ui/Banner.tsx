@@ -20,8 +20,8 @@ export interface BannerProps {
 
 const config: Record<BannerVariant, { token: string; icon: LucideIcon }> = {
   success: { token: '--color-good', icon: CircleCheck },
-  warning: { token: '--color-carbs', icon: TriangleAlert },
-  error: { token: '--color-fat', icon: CircleAlert },
+  warning: { token: '--color-warning', icon: TriangleAlert },
+  error: { token: '--color-over', icon: CircleAlert },
   info: { token: '--color-primary', icon: Info },
 };
 
