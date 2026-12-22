@@ -255,7 +255,7 @@
   "spending_range": "6 miesięcy do: {{month}}",
   "spending_other": "Inne",
   "spending_show_amounts": "Pokaż kwoty",
-  "spending_chart_label": "Słupki skumulowane: wydatki według kopert w kolejnych miesiącach. Kwoty są w tabeli poniżej.",
+  "spending_chart_label": "Słupki skumulowane: wydatki według kopert w kolejnych miesiącach. Liczby otworzysz przyciskiem „Pokaż kwoty” poniżej.",
   "spending_total": "Razem",
   "spending_empty": "Brak wydatków w tych 6 miesiącach.",
   "limits_summary": "Koperty z limitem",
