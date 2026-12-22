@@ -53,7 +53,7 @@ export default function HouseholdPage() {
         <div className="space-y-6">
           <MyInvitations />
           <Card className="max-w-xl space-y-5 p-6">
-            <House className="text-primary size-10" aria-hidden="true" />
+            <House className="text-foreground size-10" aria-hidden="true" />
             <div>
               <h2 className="text-xl font-semibold">{t('setup_title')}</h2>
               <p className="text-text-2 mt-2 text-sm">{t('setup_description')}</p>
@@ -64,7 +64,7 @@ export default function HouseholdPage() {
       ) : (
         <div className="space-y-4">
           {owner && household.members.length === 1 && (
-            <section className="bg-accent rounded-lg p-6">
+            <section className="bg-tint rounded-lg p-6">
               <h2 className="text-xl font-semibold">{t('ready_title')}</h2>
               <p className="text-text-2 mt-2 text-sm">{t('ready_description')}</p>
               <div className="mt-4 flex flex-wrap gap-3">

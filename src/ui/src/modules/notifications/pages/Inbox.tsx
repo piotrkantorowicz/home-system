@@ -136,7 +136,7 @@ export default function Inbox() {
       {isLoading && (
         <ul aria-busy="true" className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <li key={i} className="bg-muted rounded-13px h-20 animate-pulse" />
+            <li key={i} className="bg-track rounded-13px h-20 animate-pulse" />
           ))}
         </ul>
       )}
