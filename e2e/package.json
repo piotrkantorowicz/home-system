@@ -16,6 +16,6 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.11",
     "dotenv": "^18.0.10",
-    "typescript": "~7.0.2"
+    "typescript": "~7.1.2"
   }
 }
