@@ -6,7 +6,9 @@ using DietPlanner.Api;
 using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.GetShoppingList;
+using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.IntegrationTests.Infrastructure;
+using Shared.Abstractions.Core.Pagination;
 
 /// <summary>HTTP integration tests for the <c>Meal</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
 [Collection(DatabaseCollectionDefinition.Name)]
@@ -147,6 +149,44 @@ public sealed class MealEndpointsTests
         meals.ShouldNotBeNull();
         var meal = meals.Single(m => m.RecipeId == recipeId);
         meal.Calories.ShouldBe(80m);
+    }
+
+    /// <summary>Ingredients in pieces and millilitres: the recipe page, recipe list and meal plan show the same calories.</summary>
+    [Fact]
+    public async Task RecipeInPiecesAndMillilitres_HasSameCaloriesOnDetailListAndMealPlan()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = FreshClient($"meal-{Guid.NewGuid():N}");
+        var slotId = await EnsureBreakfastSlotAsync(client);
+        var name = $"Omelette-{Guid.NewGuid():N}";
+        var eggs = await CreateAsync("products", new CreateProductRequest($"{name}-egg", 160m, 12m, 1m, 11m, 0m, "piece", null, 50m));
+        var milk = await CreateAsync("products", new CreateProductRequest($"{name}-milk", 50m, 3m, 5m, 2m, 0m, "ml", 1.04m, null));
+        var recipeId = await CreateAsync("recipes", new CreateRecipeRequest(
+            Name: name,
+            Description: null,
+            Instructions: null,
+            Servings: 2,
+            PrepTimeMinutes: 5,
+            Ingredients: [new RecipeIngredientRequest(eggs, 3m, "piece"), new RecipeIngredientRequest(milk, 250m, "ml")]));
+        var date = TestClock.Today;
+        await CreateAsync("meals", new CreateMealEntryRequest(date, slotId, recipeId, 1m, null, null, 0));
+
+        var detail = await client.GetFromJsonAsync<RecipeDto>($"/api/v1/recipes/{recipeId}", ct);
+        var list = await client.GetFromJsonAsync<PagedList<RecipeDto>>($"/api/v1/recipes?search={name}", ct);
+        var meals = await client.GetFromJsonAsync<List<MealEntryDto>>($"/api/v1/meals?From={date:yyyy-MM-dd}&To={date:yyyy-MM-dd}", ct);
+
+        // 3 × 50 g × 160 kcal/100 g + 250 ml × 1.04 g/ml × 50 kcal/100 g = 240 + 130 = 370 kcal for 2 servings.
+        detail!.NutritionPerServing!.Calories.ShouldBe(185m);
+        detail.TotalNutrition!.Calories.ShouldBe(370m);
+        list!.Items.ShouldHaveSingleItem().NutritionPerServing.ShouldBe(detail.NutritionPerServing);
+        meals.ShouldNotBeNull().Single(m => m.RecipeId == recipeId).Calories.ShouldBe(185m);
+
+        async Task<Guid> CreateAsync<T>(string path, T body)
+        {
+            var response = await client.PostAsJsonAsync($"/api/v1/{path}", body, ct);
+            response.EnsureSuccessStatusCode();
+            return Guid.Parse((await response.Content.ReadAsStringAsync(ct)).Trim('"'));
+        }
     }
 
     /// <summary><c>GET</c> shopping list returns ok.</summary>
