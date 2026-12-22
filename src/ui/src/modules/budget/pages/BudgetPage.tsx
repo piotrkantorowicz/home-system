@@ -34,11 +34,18 @@ import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { LimitDialog } from '../components/LimitDialog';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
-import { currentMonth, formatMonth, monthEnd, shiftMonth } from '../lib/dates';
-import { limitStatus, sumMinor } from '../lib/limits';
+import { currentMonth, daysLeft, formatMonth, monthEnd, shiftMonth } from '../lib/dates';
+import {
+  ENVELOPE_FILTERS,
+  limitStatus,
+  matchesLimitFilter,
+  monthDelta,
+  sumMinor,
+} from '../lib/limits';
 import { minorToDecimal } from '../lib/money';
 
 import type { SummaryScope } from '../api/queries';
+import type { EnvelopeFilter } from '../lib/limits';
 
 export default function BudgetPage() {
   const { t, i18n } = useTranslation('budget');
@@ -50,11 +57,14 @@ export default function BudgetPage() {
   const [month, setMonth] = useState(currentMonth());
   const [scope, setScope] = useState<SummaryScope>(level === 'adult' ? 'shared' : 'personal');
   const [owner, setOwner] = useState<string | null>(null);
+  const [filter, setFilter] = useState<EnvelopeFilter>('all');
   const [adding, setAdding] = useState(false);
   const [limitFor, setLimitFor] = useState<string | null>(null);
 
   const summary = useSummaryQuery(month, scope, scope === 'personal' ? owner : null);
   const personal = scope === 'personal';
+  const previousMonth = shiftMonth(month, -1);
+  const previous = useSummaryQuery(previousMonth, scope, personal ? owner : null);
   // Settle up is household-wide: never in "Just mine", never for children.
   const showSettle = level === 'adult' && !personal;
   const settlement = useSettlementQuery(showSettle);
@@ -89,6 +99,13 @@ export default function BudgetPage() {
     return diff > 0n ? 1 : diff < 0n ? -1 : 0;
   });
   const topCategory = sumMinor([categories[0]?.spent ?? '0']);
+  // A month that has not started has nothing to compare: it would read as a 100% saving.
+  const delta =
+    month <= currentMonth() && summary.data && previous.data
+      ? monthDelta(summary.data.totalSpent, previous.data.totalSpent)
+      : null;
+  const remainingDays = daysLeft(month);
+  const shownEnvelopes = summary.data?.envelopes.filter((e) => matchesLimitFilter(e, filter)) ?? [];
   const transfers =
     showSettle && settlement.data && !settlement.data.isSettled ? settlement.data.suggestions : [];
   const owes = transfers.find((s) => s.fromPersonId === myPersonId);
@@ -197,6 +214,17 @@ export default function BudgetPage() {
                   amount={summary.data.totalSpent}
                   className="text-display block font-bold"
                 />
+                {delta !== null && (
+                  <p className="text-text-2 text-meta flex flex-wrap items-center gap-2">
+                    <StatusPill variant={delta > 0 ? 'over' : delta < 0 ? 'good' : 'neutral'}>
+                      {new Intl.NumberFormat(i18n.language, {
+                        style: 'percent',
+                        signDisplay: 'exceptZero',
+                      }).format(delta / 100)}
+                    </StatusPill>
+                    {t('vs_month', { month: formatMonth(previousMonth, i18n.language) })}
+                  </p>
+                )}
                 <p className="text-text-2 text-meta">
                   {t('across_envelopes', { count: summary.data.envelopes.length })} ·{' '}
                   {t('expense_count', { count: Number(summary.data.expenseCount) })}
@@ -209,11 +237,18 @@ export default function BudgetPage() {
                       {t('limits_summary')}:{' '}
                       {t('of_limit', { spent: minor(limitedSpent), limit: minor(limitedTotal) })}
                     </p>
-                    <StatusPill variant={limitedStatus.isOver ? 'over' : 'good'}>
-                      {limitedStatus.isOver
-                        ? t('over_short', { amount: minor(limitedStatus.over) })
-                        : t('left_short', { amount: minor(limitedStatus.left) })}
-                    </StatusPill>
+                    <p className="flex flex-wrap items-center gap-2">
+                      <StatusPill variant={limitedStatus.isOver ? 'over' : 'good'}>
+                        {limitedStatus.isOver
+                          ? t('over_short', { amount: minor(limitedStatus.over) })
+                          : t('left_short', { amount: minor(limitedStatus.left) })}
+                      </StatusPill>
+                      {remainingDays !== null && (
+                        <span className="text-text-2 text-meta">
+                          {t('days_left', { count: remainingDays })}
+                        </span>
+                      )}
+                    </p>
                   </div>
                   <LimitMeter
                     percent={limitedStatus.percent}
@@ -246,11 +281,34 @@ export default function BudgetPage() {
                 {t('manage_envelopes')}
               </Link>
             </div>
-            {summary.data.envelopes.length === 0 ? (
-              <p className="text-text-2 text-sm">{t('no_envelopes_in_scope')}</p>
+            {summary.data.envelopes.length > 0 && (
+              <div role="group" aria-label={t('envelope_filter')} className="flex flex-wrap gap-2">
+                {ENVELOPE_FILTERS.map((f) => (
+                  <Button
+                    key={f}
+                    size="chip"
+                    variant="outline"
+                    aria-pressed={filter === f}
+                    onClick={() => {
+                      setFilter(f);
+                    }}
+                  >
+                    {t(`envelope_filters.${f}`)}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {shownEnvelopes.length === 0 ? (
+              <p className="text-text-2 text-sm">
+                {t(
+                  summary.data.envelopes.length === 0 || filter === 'all'
+                    ? 'no_envelopes_in_scope'
+                    : `envelope_filter_empty.${filter}`,
+                )}
+              </p>
             ) : (
               <ul className="space-y-3">
-                {summary.data.envelopes.map((e) => {
+                {shownEnvelopes.map((e) => {
                   const status = e.limit === null ? null : limitStatus(e.spent, e.limit);
                   return (
                     <li key={e.accountId} className="border-border space-y-2 rounded-xl border p-4">

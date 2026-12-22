@@ -232,6 +232,15 @@
   "across_envelopes_other": "Across {{count}} envelopes",
   "expense_count_one": "{{count}} expense",
   "expense_count_other": "{{count}} expenses",
+  "vs_month": "vs. {{month}}",
+  "days_left_one": "{{count}} day left",
+  "days_left_other": "{{count}} days left",
+  "envelope_filter": "Filter envelopes",
+  "envelope_filters": { "all": "All", "over": "Over limit", "near": "Near limit" },
+  "envelope_filter_empty": {
+    "over": "No envelopes over the limit.",
+    "near": "No envelopes near the limit."
+  },
   "limits_summary": "Envelopes with a limit",
   "of_limit": "{{spent}} of {{limit}}",
   "left_short": "{{amount}} left",

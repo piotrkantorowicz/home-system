@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { currentMonth, isIsoDate, isMonth, shiftDays, shiftMonth, todayLocal } from './dates';
+import {
+  currentMonth,
+  daysLeft,
+  isIsoDate,
+  isMonth,
+  shiftDays,
+  shiftMonth,
+  todayLocal,
+} from './dates';
 import { minorToDecimal, normalizeAmount, normalizeLimit, splitEqual } from './money';
 
 describe('normalizeAmount', () => {
@@ -123,5 +131,18 @@ describe('minorToDecimal', () => {
     [-4050, '-40.50'],
   ])('writes %i as %s', (minor, expected) => {
     expect(minorToDecimal(minor)).toBe(expected);
+  });
+});
+
+describe('daysLeft', () => {
+  const now = new Date(2026, 11, 4);
+
+  it('counts the days after today in the current month', () => {
+    expect(daysLeft('2026-12', now)).toBe(27);
+    expect(daysLeft('2026-12', new Date(2026, 11, 31))).toBe(0);
+  });
+  it('is absent for any other month', () => {
+    expect(daysLeft('2026-11', now)).toBeNull();
+    expect(daysLeft('2027-01', now)).toBeNull();
   });
 });

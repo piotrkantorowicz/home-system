@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { investmentsModule } from '../index';
 import { todayInWarsaw } from '../lib/dates';
+import { rangeFrom } from '../lib/netWorth';
 
 import InvestmentsPage from './InvestmentsPage';
 
@@ -59,6 +60,7 @@ const xtb: Wallet = {
   latestBalance: '12450.10',
   latestAsOf: '2026-09-30',
   latestBalancePln: '12450.10',
+  previousBalance: null,
   rate: null,
   rateMissing: false,
 };
@@ -96,6 +98,7 @@ let client: QueryClient;
 let wallets: Wallet[];
 let netWorth: Record<string, unknown>;
 let netWorthScopes: string[];
+let historyQueries: URLSearchParams[];
 
 const year = Number(todayInWarsaw().slice(0, 4));
 const history = [
@@ -104,13 +107,13 @@ const history = [
   { date: todayInWarsaw(), total: '112500.00', incomplete: false },
 ];
 
-function renderPage() {
+function renderPage(url = '/') {
   const Wrapper = createWrapper(client);
   return render(
     <Wrapper>
       <HouseholdStateContext value={{ ...household }}>
         <ToastProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[url]}>
             <InvestmentsPage />
           </MemoryRouter>
         </ToastProvider>
@@ -131,6 +134,7 @@ beforeEach(() => {
   household.myRole = 'Owner';
   wallets = [xtb, ike, kidSavings, beaShared, oldDeposit];
   netWorthScopes = [];
+  historyQueries = [];
   netWorth = {
     asOf: todayInWarsaw(),
     scope: 'household',
@@ -152,9 +156,10 @@ beforeEach(() => {
       netWorthScopes.push(scope);
       return HttpResponse.json({ ...netWorth, scope });
     }),
-    http.get(`${BASE}/api/investments/net-worth/history`, () =>
-      HttpResponse.json({ scope: 'household', points: history }),
-    ),
+    http.get(`${BASE}/api/investments/net-worth/history`, ({ request }) => {
+      historyQueries.push(new URL(request.url).searchParams);
+      return HttpResponse.json({ scope: 'household', points: history });
+    }),
     http.get(`${BASE}/api/investments/wallets`, () =>
       HttpResponse.json({ items: wallets, totalCount: wallets.length, page: 1, pageSize: 100 }),
     ),
@@ -209,14 +214,97 @@ describe('InvestmentsPage net worth', () => {
     expect(other).not.toHaveTextContent('Gain');
   });
 
-  it('shows the household total and its change since 1 January', async () => {
+  it('shows the household total and its change over the last year', async () => {
     renderPage();
 
     expect(await screen.findByTestId('net-worth-total')).toHaveTextContent(/112.500.00 PLN/);
-    expect(
-      await screen.findByText(/\+12.500.00 PLN \(\+12\.5%\) since 1 January/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/\+22.500.00 PLN \(\+25%\) · 1Y/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '1Y' })).toBeChecked();
     expect(screen.getByText('Household net worth')).toBeInTheDocument();
+  });
+
+  it('asks for the range in the URL and switches it, keeping the scope', async () => {
+    renderPage('/?range=6m&scope=mine');
+
+    expect(await screen.findByRole('radio', { name: '6M' })).toBeChecked();
+    const to = todayInWarsaw();
+    expect(historyQueries.at(-1)?.get('from')).toBe(rangeFrom(to, '6m'));
+    expect(historyQueries.at(-1)?.has('to')).toBe(false);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'All' }));
+
+    expect(await screen.findByText(/· All/, { selector: 'span' })).toBeInTheDocument();
+    expect(historyQueries.at(-1)?.get('from')).toBe(rangeFrom(to, 'all'));
+    expect(historyQueries.at(-1)?.get('scope')).toBe('mine');
+  });
+
+  it('falls back to 1Y for an unknown range in the URL', async () => {
+    renderPage('/?range=bogus');
+
+    expect(await screen.findByRole('radio', { name: '1Y' })).toBeChecked();
+    expect(historyQueries.at(-1)?.get('from')).toBe(rangeFrom(todayInWarsaw(), '1y'));
+  });
+
+  it('draws no chart when one point remains after trimming the empty months', async () => {
+    server.use(
+      http.get(`${BASE}/api/investments/net-worth/history`, () =>
+        HttpResponse.json({
+          scope: 'household',
+          points: [
+            { date: `${String(year - 1)}-10-31`, total: '0.00', incomplete: false },
+            { date: todayInWarsaw(), total: '112500.00', incomplete: false },
+          ],
+        }),
+      ),
+    );
+    renderPage('/?range=all');
+
+    expect(await screen.findByTestId('net-worth-total')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByTestId('net-worth-chart-loading')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('figure', { name: 'Net worth over time' })).not.toBeInTheDocument();
+  });
+
+  it('reports a failed history request with a retry, without the previous change', async () => {
+    let failing = true;
+    server.use(
+      http.get(`${BASE}/api/investments/net-worth/history`, ({ request }) => {
+        const from = new URL(request.url).searchParams.get('from');
+        return failing && from === rangeFrom(todayInWarsaw(), '6m')
+          ? HttpResponse.json({ title: 'Boom' }, { status: 500 })
+          : HttpResponse.json({ scope: 'household', points: history });
+      }),
+    );
+    renderPage();
+    expect(await screen.findByText(/· 1Y/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: '6M' }));
+
+    expect(await screen.findByText("Couldn't load net worth history.")).toBeInTheDocument();
+    expect(screen.queryByText(/· (1Y|6M)/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('figure', { name: 'Net worth over time' })).not.toBeInTheDocument();
+
+    failing = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText(/· 6M/)).toBeInTheDocument();
+    expect(screen.getByRole('figure', { name: 'Net worth over time' })).toBeInTheDocument();
+  });
+
+  it('hides the change when the range starts before the first balance', async () => {
+    server.use(
+      http.get(`${BASE}/api/investments/net-worth/history`, () =>
+        HttpResponse.json({
+          scope: 'household',
+          points: [{ date: `${String(year - 1)}-10-31`, total: '0.00', incomplete: false }],
+        }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByTestId('net-worth-total')).toBeInTheDocument();
+    expect(screen.queryByText(/· 1Y/)).not.toBeInTheDocument();
   });
 
   it('switches to my net worth', async () => {
@@ -259,6 +347,34 @@ describe('InvestmentsPage net worth', () => {
     const breakdown = await screen.findByRole('region', { name: 'By kind' });
     expect(within(breakdown).getByText('80%')).toBeInTheDocument();
     expect(within(breakdown).getByText('20%')).toBeInTheDocument();
+  });
+
+  it('shows each wallet change since the previous balance, toned, blank without one', async () => {
+    wallets = [
+      { ...xtb, previousBalance: '10000.00' },
+      { ...kidSavings, previousBalance: '15000.00' },
+      { ...beaShared, previousBalance: '12450.10' },
+      { ...ike, id: 'w6', name: 'From zero', latestBalance: '5.00', previousBalance: '0.00' },
+      ike,
+    ];
+    renderPage();
+
+    const row = async (name: string) => {
+      const item = (await screen.findByRole('link', { name })).closest('li');
+      if (!item) throw new Error('wallet row not found');
+      return within(item);
+    };
+    const pill = async (name: string) =>
+      (await row(name)).getByText('Change since the previous balance:').parentElement;
+
+    expect(await pill('XTB main')).toHaveTextContent('+24.5%');
+    expect(await pill('XTB main')).toHaveClass('text-good');
+    expect(await pill('Sam savings')).toHaveTextContent('-17%');
+    expect(await pill('Sam savings')).toHaveClass('text-over');
+    expect(await pill('Joint deposit')).toHaveTextContent(/ 0%/);
+    expect(await pill('Joint deposit')).toHaveClass('text-muted-foreground');
+    for (const name of ['From zero', 'Retirement'])
+      expect((await row(name)).queryByText(/%/)).not.toBeInTheDocument();
   });
 
   it('flags a wallet whose latest balance is older than 45 days', async () => {

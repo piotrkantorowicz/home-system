@@ -27,3 +27,27 @@ export function limitStatus(spent: string, limit: string): LimitStatus | null {
 export function sumMinor(values: readonly string[]): bigint {
   return values.reduce((total, v) => total + (toMinorUnits(v) ?? 0n), 0n);
 }
+
+/** Change against the previous month in whole percent; `null` when that month had no spending. */
+export function monthDelta(spent: string, previous: string): number | null {
+  const before = sumMinor([previous]);
+  if (before <= 0n) return null;
+  return Math.round(Number(((sumMinor([spent]) - before) * 10000n) / before) / 100);
+}
+
+export const ENVELOPE_FILTERS = ['all', 'over', 'near'] as const;
+export type EnvelopeFilter = (typeof ENVELOPE_FILTERS)[number];
+
+/** Share of a limit from which an envelope that is not over counts as near it. */
+export const NEAR_LIMIT_PERCENT = 80;
+
+export function matchesLimitFilter(
+  envelope: { spent: string; limit: string | null },
+  filter: EnvelopeFilter,
+): boolean {
+  if (filter === 'all') return true;
+  const status = envelope.limit === null ? null : limitStatus(envelope.spent, envelope.limit);
+  if (!status) return false;
+  if (filter === 'over') return status.isOver;
+  return !status.isOver && status.percent >= NEAR_LIMIT_PERCENT;
+}

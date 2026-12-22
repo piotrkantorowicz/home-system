@@ -3158,6 +3158,7 @@ export interface components {
             latestBalancePln: null | string;
             rate: null | components["schemas"]["FxRateDto"];
             rateMissing: boolean;
+            previousBalance: null | string;
         };
         WaterIntakeEntryDto: {
             /** Format: uuid */
