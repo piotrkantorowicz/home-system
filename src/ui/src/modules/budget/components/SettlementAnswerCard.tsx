@@ -18,7 +18,7 @@ function Initial({ name }: { name: string }) {
   return (
     <span
       aria-hidden="true"
-      className="bg-muted text-text-2 flex size-10 items-center justify-center rounded-full font-semibold"
+      className="bg-series-3 text-highlight-ink flex size-10 items-center justify-center rounded-full font-semibold"
     >
       {name.slice(0, 1).toUpperCase()}
     </span>

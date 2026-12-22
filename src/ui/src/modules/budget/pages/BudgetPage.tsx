@@ -332,9 +332,9 @@ export default function BudgetPage() {
                   <li key={c.category} className="flex items-center gap-3">
                     <span className="w-28 shrink-0">{t(`categories.${c.category}`)}</span>
                     <span className="min-w-0 flex-1">
-                      <span aria-hidden="true" className="bg-muted block h-2 rounded-full">
+                      <span aria-hidden="true" className="bg-track block h-2 rounded-full">
                         <span
-                          className="bg-primary block h-full rounded-full"
+                          className="bg-series-2 block h-full rounded-full"
                           style={{
                             width: `${String(topCategory === 0n ? 0 : Number((sumMinor([c.spent]) * 100n) / topCategory))}%`,
                           }}
