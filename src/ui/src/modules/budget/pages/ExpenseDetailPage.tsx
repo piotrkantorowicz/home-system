@@ -1,6 +1,7 @@
 import { useHousehold } from '@modules/household';
 import { Badge, Banner, Button, MoneyText, PageContainer, PageHeader } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { cn } from '@shared/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,9 @@ import { ExpenseHistory } from '../components/ExpenseHistory';
 import { VoidExpenseDialog } from '../components/VoidExpenseDialog';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
 import { toMinor } from '../lib/money';
+
+/** Payer shares cycle through the chart series (series-4 is too pale on the track). */
+const SHARE_FILLS = ['bg-series-2', 'bg-series-3', 'bg-highlight'] as const;
 
 export default function ExpenseDetailPage() {
   const { t } = useTranslation('budget');
@@ -102,15 +106,15 @@ export default function ExpenseDetailPage() {
           <p className="text-sm">{sentence}</p>
           {expense.shares.length > 0 && totalMinor > 0 && (
             <>
-              <div aria-hidden="true" className="bg-muted flex h-3 overflow-hidden rounded-full">
+              <div aria-hidden="true" className="bg-track flex h-3 overflow-hidden rounded-full">
                 {expense.shares.map((s, i) => (
                   <span
                     key={s.personId}
-                    className="bg-primary h-full border-r border-white last:border-r-0 dark:border-black"
-                    style={{
-                      width: `${String((toMinor(s.amount) / totalMinor) * 100)}%`,
-                      opacity: 1 - (i % 4) * 0.22,
-                    }}
+                    className={cn(
+                      'border-card h-full border-r last:border-r-0',
+                      SHARE_FILLS[i % SHARE_FILLS.length],
+                    )}
+                    style={{ width: `${String((toMinor(s.amount) / totalMinor) * 100)}%` }}
                   />
                 ))}
               </div>
