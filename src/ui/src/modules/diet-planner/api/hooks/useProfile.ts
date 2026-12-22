@@ -46,6 +46,7 @@ export function useCreateProfile() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.profile.detail() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.weightPrediction.all() });
     },
   });
 }
@@ -63,6 +64,7 @@ export function useUpdateProfile() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.profile.detail() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.weightPrediction.all() });
     },
   });
 }

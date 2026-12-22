@@ -63,6 +63,7 @@ export const queryKeys = {
     detail: () => ['diet-reminder-settings'] as const,
   },
   weightPrediction: {
+    all: () => ['weight-prediction'] as const,
     detail: (dailyCalorieTarget: number | null | undefined) =>
       ['weight-prediction', dailyCalorieTarget] as const,
   },
