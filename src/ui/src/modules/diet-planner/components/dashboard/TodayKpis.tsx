@@ -34,8 +34,11 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
   const weightQuery = useWeightEntries();
 
   const nutrition = week.find((d) => d.date.slice(0, 10) === today);
+  // Sign, arrow and colour all follow the rounded value; no arrow for no change.
   const signed = (value: number, text: (abs: number) => string) =>
     `${value > 0 ? '+' : value < 0 ? '−' : '±'}${text(Math.abs(value))}`;
+  const arrow = (value: number) =>
+    value === 0 ? {} : { icon: value > 0 ? ArrowUpRight : ArrowDownRight };
 
   // Calories
   const target = goals?.dailyCalorieTarget ?? null;
@@ -46,12 +49,15 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
 
   // Protein
   const proteinTarget = goals?.proteinGrams ?? null;
-  const protein = proteinDelta(week, today);
+  const proteinChange = proteinDelta(week, today);
+  const protein = proteinChange === null ? null : Math.round(proteinChange);
 
   // Water
   const config = configQuery.data;
   const tracking = config?.trackWaterIntake !== false;
-  const water = configQuery.data && intakeQuery.data && tracking ? intakeQuery.data.totalMl : null;
+  // A successful `null` config means never saved: the defaults apply. Until then, no target.
+  const water =
+    configQuery.isSuccess && intakeQuery.data && tracking ? intakeQuery.data.totalMl : null;
   const waterTarget = config?.dailyWaterTargetMl ?? DEFAULT_TARGET_ML;
   const [amount = '', ...of] = fmt.waterProgress(water ?? 0, waterTarget, '/').split(' ');
   const glasses = Math.ceil(
@@ -60,6 +66,8 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
 
   // Weight
   const weight = weightSummary(weightQuery.data ?? [], today);
+  const weightChange =
+    weight?.deltaKg === null || !weight ? null : Math.round(weight.deltaKg * 10) / 10;
   const [kg = NO_DATA, kgUnit] = weight ? fmt.weight(weight.latestKg).split(' ') : [];
 
   return (
@@ -79,7 +87,7 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
           ? t('dashboard.kpi_no_goal')
           : nutrition
             ? t('dashboard.kpi_eaten_of', { eaten: figure(eaten), target: figure(target) })
-            : t('dashboard.nothing_logged')}
+            : t('dashboard.kpi_target', { target: figure(target) })}
       </KpiTile>
 
       <KpiTile
@@ -91,11 +99,8 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
       >
         {protein !== null && (
           <>
-            <StatusPill
-              variant={protein > 0 ? 'good' : 'neutral'}
-              icon={protein < 0 ? ArrowDownRight : ArrowUpRight}
-            >
-              {signed(Math.round(protein), (g) => `${fmt.grams(g)} g`)}
+            <StatusPill variant={protein > 0 ? 'good' : 'neutral'} {...arrow(protein)}>
+              {signed(protein, (g) => `${fmt.grams(g)} g`)}
             </StatusPill>
             {t('dashboard.kpi_vs_yesterday')}
           </>
@@ -107,7 +112,7 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
         iconClass="bg-series-2"
         label={t('dashboard.water_title')}
         value={water ? amount : NO_DATA}
-        unit={tracking ? of.join(' ') : undefined}
+        unit={tracking && configQuery.isSuccess ? of.join(' ') : undefined}
       >
         {!tracking ? (
           t('dashboard.kpi_water_off')
@@ -136,12 +141,12 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
       >
         {weightQuery.isError ? (
           t('dashboard.kpi_load_error')
-        ) : weight === null ? null : weight.deltaKg === null ? (
+        ) : weight === null ? null : weightChange === null ? (
           t('dashboard.kpi_weighed_on', { date: fmt.dayShort(weight.latestDate) })
         ) : (
           <>
-            <StatusPill variant="neutral" icon={weight.deltaKg < 0 ? ArrowDownRight : ArrowUpRight}>
-              {signed(Math.round(weight.deltaKg * 10) / 10, (d) => fmt.weight(d))}
+            <StatusPill variant="neutral" {...arrow(weightChange)}>
+              {signed(weightChange, (d) => fmt.weight(d))}
             </StatusPill>
             {t('dashboard.kpi_this_week')}
           </>

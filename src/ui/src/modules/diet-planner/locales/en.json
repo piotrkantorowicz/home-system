@@ -56,6 +56,7 @@
     "kpi_left": "Calories left",
     "kpi_over": "Calories over",
     "kpi_eaten_of": "{{eaten}} of {{target}} eaten",
+    "kpi_target": "Target: {{target}}",
     "kpi_no_goal": "No calorie target set",
     "kpi_vs_yesterday": "vs. yesterday",
     "kpi_water_off": "Tracking is off",
