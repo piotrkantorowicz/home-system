@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { changeSinceJanuary, gainPercent, isStale } from './netWorth';
+import { changeOverRange, gainPercent, isStale, rangeFrom, trimEmpty } from './netWorth';
 
 describe('isStale', () => {
   it('flags a balance only when it is older than 45 days', () => {
@@ -9,46 +9,60 @@ describe('isStale', () => {
   });
 });
 
-describe('changeSinceJanuary', () => {
-  const points = [
-    { date: '2025-11-30', total: '900.00', incomplete: false },
-    { date: '2025-12-31', total: '1000.00', incomplete: false },
-    { date: '2026-10-11', total: '1250.50', incomplete: false },
-  ];
+describe('rangeFrom', () => {
+  it('is the first day of the month the range ago', () => {
+    expect(rangeFrom('2026-08-31', '6m')).toBe('2026-02-01');
+    expect(rangeFrom('2026-10-11', '1y')).toBe('2025-10-01');
+  });
 
-  it('is the change from 31 December with a percent', () => {
-    expect(changeSinceJanuary(points, '2026-10-11', '1250.50')).toEqual({
+  it('keeps "all" inside the ten years the server allows', () => {
+    expect(rangeFrom('2026-10-11', 'all')).toBe('2016-11-01');
+  });
+});
+
+describe('trimEmpty', () => {
+  it('drops the months before the first balance, keeping incomplete ones', () => {
+    const points = [
+      { date: '2025-09-30', total: '0.00', incomplete: false },
+      { date: '2025-10-31', total: '0.00', incomplete: true },
+      { date: '2025-11-30', total: '0.00', incomplete: false },
+    ];
+    expect(trimEmpty(points)).toEqual(points.slice(1));
+    expect(trimEmpty(points.slice(0, 1))).toEqual([]);
+  });
+});
+
+describe('changeOverRange', () => {
+  const point = (date: string, total: string, incomplete = false) => ({ date, total, incomplete });
+  const points = [point('2025-10-31', '1000.00'), point('2026-10-11', '1250.50')];
+
+  it('is the change from the start of the range with a percent', () => {
+    expect(changeOverRange(points, '1y', '2026-10-11', '1250.50')).toEqual({
       amount: '250.50',
       percent: 25.1,
     });
-  });
-
-  it('can be negative', () => {
-    expect(changeSinceJanuary(points, '2026-10-11', '800.00')).toEqual({
+    expect(changeOverRange(points, '1y', '2026-10-11', '800.00')).toEqual({
       amount: '-200.00',
       percent: -20,
     });
   });
 
-  it('is unknown without a complete 31 December point', () => {
-    expect(changeSinceJanuary(points.slice(2), '2026-10-11', '1')).toBeNull();
+  it('is unknown without an earlier value at the start of the range', () => {
+    const late = [point('2025-10-31', '0.00'), ...points];
+    expect(changeOverRange(late, '1y', '2026-10-11', '1')).toBeNull();
+    expect(changeOverRange(points.slice(1), '1y', '2026-10-11', '1')).toBeNull();
+    expect(changeOverRange([], '1y', '2026-10-11', '1')).toBeNull();
     expect(
-      changeSinceJanuary(
-        [{ date: '2025-12-31', total: '5.00', incomplete: true }],
-        '2026-10-11',
-        '1',
-      ),
+      changeOverRange([point('2025-10-31', '5.00', true)], '1y', '2026-10-11', '1'),
     ).toBeNull();
   });
 
-  it('has no percent from a zero baseline', () => {
-    expect(
-      changeSinceJanuary(
-        [{ date: '2025-12-31', total: '0.00', incomplete: false }],
-        '2026-10-11',
-        '10.00',
-      ),
-    ).toEqual({ amount: '10.00', percent: null });
+  it('starts "all" at the first balance', () => {
+    const late = [point('2025-09-30', '0.00'), ...points];
+    expect(changeOverRange(late, 'all', '2026-10-11', '1100.00')).toEqual({
+      amount: '100.00',
+      percent: 10,
+    });
   });
 });
 

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { investmentsModule } from '../index';
 import { todayInWarsaw } from '../lib/dates';
+import { rangeFrom } from '../lib/netWorth';
 
 import InvestmentsPage from './InvestmentsPage';
 
@@ -96,6 +97,7 @@ let client: QueryClient;
 let wallets: Wallet[];
 let netWorth: Record<string, unknown>;
 let netWorthScopes: string[];
+let historyQueries: URLSearchParams[];
 
 const year = Number(todayInWarsaw().slice(0, 4));
 const history = [
@@ -104,13 +106,13 @@ const history = [
   { date: todayInWarsaw(), total: '112500.00', incomplete: false },
 ];
 
-function renderPage() {
+function renderPage(url = '/') {
   const Wrapper = createWrapper(client);
   return render(
     <Wrapper>
       <HouseholdStateContext value={{ ...household }}>
         <ToastProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[url]}>
             <InvestmentsPage />
           </MemoryRouter>
         </ToastProvider>
@@ -131,6 +133,7 @@ beforeEach(() => {
   household.myRole = 'Owner';
   wallets = [xtb, ike, kidSavings, beaShared, oldDeposit];
   netWorthScopes = [];
+  historyQueries = [];
   netWorth = {
     asOf: todayInWarsaw(),
     scope: 'household',
@@ -152,9 +155,10 @@ beforeEach(() => {
       netWorthScopes.push(scope);
       return HttpResponse.json({ ...netWorth, scope });
     }),
-    http.get(`${BASE}/api/investments/net-worth/history`, () =>
-      HttpResponse.json({ scope: 'household', points: history }),
-    ),
+    http.get(`${BASE}/api/investments/net-worth/history`, ({ request }) => {
+      historyQueries.push(new URL(request.url).searchParams);
+      return HttpResponse.json({ scope: 'household', points: history });
+    }),
     http.get(`${BASE}/api/investments/wallets`, () =>
       HttpResponse.json({ items: wallets, totalCount: wallets.length, page: 1, pageSize: 100 }),
     ),
@@ -209,14 +213,43 @@ describe('InvestmentsPage net worth', () => {
     expect(other).not.toHaveTextContent('Gain');
   });
 
-  it('shows the household total and its change since 1 January', async () => {
+  it('shows the household total and its change over the last year', async () => {
     renderPage();
 
     expect(await screen.findByTestId('net-worth-total')).toHaveTextContent(/112.500.00 PLN/);
-    expect(
-      await screen.findByText(/\+12.500.00 PLN \(\+12\.5%\) since 1 January/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/\+22.500.00 PLN \(\+25%\) · 1Y/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '1Y' })).toBeChecked();
     expect(screen.getByText('Household net worth')).toBeInTheDocument();
+  });
+
+  it('asks for the range in the URL and switches it, keeping the scope', async () => {
+    renderPage('/?range=6m&scope=mine');
+
+    expect(await screen.findByRole('radio', { name: '6M' })).toBeChecked();
+    const to = todayInWarsaw();
+    expect(historyQueries.at(-1)?.get('from')).toBe(rangeFrom(to, '6m'));
+    expect(historyQueries.at(-1)?.get('to')).toBe(to);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'All' }));
+
+    expect(await screen.findByText(/· All/, { selector: 'span' })).toBeInTheDocument();
+    expect(historyQueries.at(-1)?.get('from')).toBe(rangeFrom(to, 'all'));
+    expect(historyQueries.at(-1)?.get('scope')).toBe('mine');
+  });
+
+  it('hides the change when the range starts before the first balance', async () => {
+    server.use(
+      http.get(`${BASE}/api/investments/net-worth/history`, () =>
+        HttpResponse.json({
+          scope: 'household',
+          points: [{ date: `${String(year - 1)}-10-31`, total: '0.00', incomplete: false }],
+        }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByTestId('net-worth-total')).toBeInTheDocument();
+    expect(screen.queryByText(/· 1Y/)).not.toBeInTheDocument();
   });
 
   it('switches to my net worth', async () => {
