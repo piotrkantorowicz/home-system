@@ -119,4 +119,19 @@ describe('GoalsForm', () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(stored).not.toHaveProperty('planStartDate');
   });
+
+  // "20e" is not covered here: jsdom has no bad-input state for number fields.
+  it.each([
+    [/daily calorie target/i, '2000.5'],
+    [/protein/i, '12.34'],
+  ])('leaves a value off the step of %s to the browser and saves nothing', async (label, value) => {
+    const { save } = await renderLoadedForm();
+    const field = screen.getByLabelText<HTMLInputElement>(label);
+
+    fireEvent.change(field, { target: { value } });
+    await userEvent.click(save);
+
+    expect(field.validity.stepMismatch).toBe(true);
+    expect(stored).not.toHaveProperty('planStartDate');
+  });
 });

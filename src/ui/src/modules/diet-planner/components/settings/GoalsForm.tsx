@@ -26,7 +26,7 @@ function latestStart(): string {
 }
 
 const goalSchema = z.object({
-  dailyCalorieTarget: z.coerce.number().int().min(0).max(20000).nullable().optional(),
+  dailyCalorieTarget: z.coerce.number().min(0).max(20000).nullable().optional(),
   proteinGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
   carbsGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
   fatGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
@@ -141,8 +141,6 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
 
   return (
     <form
-      // zod reports every rule at its field; native bubbles would pre-empt the date messages.
-      noValidate
       onSubmit={(e) => {
         void handleSubmit(onSubmit)(e);
       }}
@@ -207,8 +205,8 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
               id="planStartDate"
               type="date"
               className="tnum"
-              min={EARLIEST_START}
-              max={latestStart()}
+              // No min/max/required: native validation would pre-empt the translated messages.
+              // It stays on for the number fields, where only the browser sees unparsable input.
               aria-invalid={!!errors.planStartDate}
               {...register('planStartDate')}
             />
