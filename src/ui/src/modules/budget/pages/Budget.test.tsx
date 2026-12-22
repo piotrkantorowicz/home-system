@@ -525,3 +525,28 @@ describe('Overview month figures', () => {
     expect(screen.queryByText(/days? left/)).not.toBeInTheDocument();
   });
 });
+
+describe('Envelope filters', () => {
+  it('narrows the list and says when a filter matches nothing', async () => {
+    summaries = {
+      shared: [
+        { ...envelopeSummary(shared, 1, '11.00'), spent: '10.00' },
+        envelopeSummary(holidays, 0, null),
+      ],
+    };
+    renderAt();
+    const near = await screen.findByRole('button', { name: 'Near limit' });
+    expect(near).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(near);
+    expect(near).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Change limit for Everyday' })).toBeInTheDocument();
+    expect(screen.queryByText('Holidays')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Over limit' }));
+    expect(screen.getByText('No envelopes over the limit.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getByText('Holidays')).toBeInTheDocument();
+  });
+});

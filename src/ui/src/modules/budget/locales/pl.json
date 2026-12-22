@@ -245,6 +245,12 @@
   "days_left_few": "Zostały {{count}} dni",
   "days_left_many": "Zostało {{count}} dni",
   "days_left_other": "Zostało {{count}} dnia",
+  "envelope_filter": "Filtruj koperty",
+  "envelope_filters": { "all": "Wszystkie", "over": "Ponad limit", "near": "Blisko limitu" },
+  "envelope_filter_empty": {
+    "over": "Żadna koperta nie przekracza limitu.",
+    "near": "Żadna koperta nie zbliża się do limitu."
+  },
   "limits_summary": "Koperty z limitem",
   "of_limit": "{{spent}} z {{limit}}",
   "left_short": "Zostało {{amount}}",
