@@ -244,6 +244,8 @@
   "spending_by_envelope": "Spending by envelope",
   "spending_range": "6 months to {{month}}",
   "spending_other": "Other",
+  "spending_show_amounts": "Show amounts",
+  "spending_chart_label": "Stacked bars of spending by envelope for each month. The amounts are in the table that follows.",
   "spending_total": "Total",
   "spending_empty": "No spending in these 6 months.",
   "limits_summary": "Envelopes with a limit",

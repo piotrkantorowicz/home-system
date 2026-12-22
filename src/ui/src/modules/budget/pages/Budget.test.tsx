@@ -608,6 +608,18 @@ describe('Spending by envelope', () => {
     expect(bars(thisMonth)).toHaveLength(4);
   });
 
+  it('shows the amounts to everyone through a disclosure', async () => {
+    const table = await renderChart();
+    expect(screen.getByRole('img', { name: /spending by envelope/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(table).not.toBeVisible();
+
+    await userEvent.click(screen.getByText('Show amounts'));
+
+    expect(table).toBeVisible();
+    expect(table.closest('.sr-only')).toBeNull();
+  });
+
   it('outlines every bar and leaves months without spending as gaps', async () => {
     const table = await renderChart();
 

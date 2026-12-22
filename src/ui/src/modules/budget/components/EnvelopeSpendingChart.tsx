@@ -23,7 +23,7 @@ export interface EnvelopeSpendingChartProps {
   owner: string | null;
 }
 
-/** Stacked bars of spending per envelope over six months, with a table for screen readers. */
+/** Stacked bars of spending per envelope over six months, with the amounts in a table behind a disclosure. */
 export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingChartProps) {
   const { t, i18n } = useTranslation('budget');
   const { money } = useFormat();
@@ -68,7 +68,7 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
                 </li>
               ))}
             </ul>
-            <div aria-hidden="true" className="flex gap-2 sm:gap-5">
+            <div role="img" aria-label={t('spending_chart_label')} className="flex gap-2 sm:gap-5">
               {data.months.map((m) => (
                 <div key={m.month} data-testid={`spending-${m.month}`} className="min-w-0 flex-1">
                   <div className="flex h-40 flex-col-reverse items-center gap-0.5">
@@ -100,33 +100,52 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
                 </div>
               ))}
             </div>
-            <div className="sr-only">
-              <table>
-                <caption>{t('spending_by_envelope')}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('month')}</th>
-                    {series.map((s) => (
-                      <th key={s.key} scope="col">
-                        {s.name}
+            {/* The fills alone do not tell envelopes apart for everyone: the named amounts are here. */}
+            <details>
+              <summary className="text-meta focus-visible:ring-ring cursor-pointer rounded-sm py-3 font-semibold focus-visible:ring-2 focus-visible:outline-none">
+                {t('spending_show_amounts')}
+              </summary>
+              <div className="overflow-x-auto">
+                <table className="text-meta w-full">
+                  <caption className="sr-only">{t('spending_by_envelope')}</caption>
+                  <thead>
+                    <tr className="border-border border-b">
+                      <th scope="col" className="py-1 pr-3 text-left">
+                        {t('month')}
                       </th>
-                    ))}
-                    <th scope="col">{t('spending_total')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.months.map((m) => (
-                    <tr key={m.month}>
-                      <th scope="row">{formatMonth(m.month, i18n.language)}</th>
-                      {amountsOf(m).map((amount, i) => (
-                        <td key={series[i]?.key}>{minor(amount)}</td>
+                      {series.map((s) => (
+                        <th key={s.key} scope="col" className="px-2 py-1 text-right">
+                          {s.name}
+                        </th>
                       ))}
-                      <td>{minor(m.total)}</td>
+                      <th scope="col" className="py-1 pl-2 text-right">
+                        {t('spending_total')}
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {data.months.map((m) => (
+                      <tr key={m.month} className="border-border border-b last:border-0">
+                        <th scope="row" className="py-1 pr-3 text-left font-medium">
+                          {formatMonth(m.month, i18n.language)}
+                        </th>
+                        {amountsOf(m).map((amount, i) => (
+                          <td
+                            key={series[i]?.key}
+                            className="px-2 py-1 text-right whitespace-nowrap"
+                          >
+                            {minor(amount)}
+                          </td>
+                        ))}
+                        <td className="py-1 pl-2 text-right font-semibold whitespace-nowrap">
+                          {minor(m.total)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
           </CardContent>
         </Card>
       )}
