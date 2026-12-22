@@ -130,9 +130,9 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
                 {totalMl} / {dailyTargetMl} ml
               </span>
             </div>
-            <div className="bg-muted h-3 w-full overflow-hidden rounded-full">
+            <div className="bg-track h-3 w-full overflow-hidden rounded-full">
               <div
-                className="h-full rounded-full bg-blue-500 transition-all duration-500"
+                className="bg-water h-full rounded-full transition-all duration-500"
                 style={{ width: `${String(progressPercent)}%` }}
                 role="progressbar"
                 aria-valuenow={totalMl}
@@ -169,7 +169,7 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
                     className="bg-muted/40 flex items-center justify-between rounded-lg px-4 py-3"
                   >
                     <div className="flex items-center gap-3">
-                      <Droplets className="h-4 w-4 text-blue-500" />
+                      <Droplets className="text-water h-4 w-4" />
                       <div>
                         <span className="font-medium">{entry.amountMl} ml</span>
                         {entry.note && (
@@ -190,7 +190,7 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
                         disabled={deleteIntakeMutation.isPending}
                         aria-label={t('hydration.delete_entry_aria')}
                       >
-                        <Trash2 className="h-4 w-4 text-red-500" />
+                        <Trash2 className="text-destructive h-4 w-4" />
                       </Button>
                     </div>
                   </li>

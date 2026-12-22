@@ -97,7 +97,7 @@ export function WeekMeters({ totals, goals }: WeekMetersProps) {
           <p className="text-muted-foreground text-sm">{t('nutrition_summary.goals_cta_title')}</p>
           <Link
             to="/diet-planner/profile?section=goals"
-            className="bg-primary text-primary-foreground inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-medium"
+            className="bg-highlight text-highlight-ink hover:bg-highlight-strong inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-medium"
           >
             {t('nutrition_summary.goals_cta_button')}
             <ArrowRight className="size-4" />
@@ -126,7 +126,7 @@ export function WeekMeters({ totals, goals }: WeekMetersProps) {
                     {amount(meter.key, value)} / {amount(meter.key, target)}
                   </span>
                 </div>
-                <div className="bg-muted relative mt-1.5 h-2 overflow-hidden rounded-full">
+                <div className="bg-track relative mt-1.5 h-2 overflow-hidden rounded-full">
                   <div
                     className={cn('h-full rounded-full', meter.fill)}
                     style={{ width: `${String(Math.min(100, (value / scale) * 100))}%` }}

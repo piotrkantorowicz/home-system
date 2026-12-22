@@ -113,13 +113,7 @@ export function WaterCustomAmountPopover({
               placeholder={t('hydration.custom_note_placeholder')}
               className="h-38px text-12-5px flex-1"
             />
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleAdd}
-              disabled={pending}
-              style={{ background: 'var(--color-water)' }}
-            >
+            <Button type="button" size="sm" onClick={handleAdd} disabled={pending}>
               <Waves className="size-3.5" />
               {t('hydration.add_btn')}
             </Button>

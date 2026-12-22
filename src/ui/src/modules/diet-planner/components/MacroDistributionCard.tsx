@@ -52,7 +52,7 @@ export function MacroDistributionCard({
                     <span className="ml-1.5 text-xs">({formatNumber(percent)}%)</span>
                   </span>
                 </div>
-                <div className="bg-muted h-2.5 overflow-hidden rounded-full">
+                <div className="bg-track h-2.5 overflow-hidden rounded-full">
                   <div
                     className="h-full rounded-full"
                     style={{

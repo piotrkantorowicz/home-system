@@ -11,9 +11,8 @@ export interface MealStatusBadgeProps {
 
 const STATUS_STYLES: Record<MealStatus, string> = {
   Planned: 'text-muted-foreground bg-muted/40 ring-border',
-  Done: 'text-emerald-700 bg-emerald-50 ring-emerald-300 dark:text-emerald-300 dark:bg-emerald-950/40 dark:ring-emerald-700',
-  Modified:
-    'text-amber-700 bg-amber-50 ring-amber-300 dark:text-amber-300 dark:bg-amber-950/40 dark:ring-amber-700',
+  Done: 'text-good bg-good-soft ring-good/40',
+  Modified: 'text-warning bg-warning-soft ring-warning/40',
 };
 
 const STATUS_ICONS: Record<MealStatus, typeof Clock> = {

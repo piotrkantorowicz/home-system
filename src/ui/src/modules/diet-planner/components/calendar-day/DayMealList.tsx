@@ -225,7 +225,7 @@ function MealRow({
               <span
                 className={cn(
                   'grid size-7 place-items-center rounded-full border-2',
-                  consumed ? 'bg-primary border-primary text-primary-foreground' : 'border-input',
+                  consumed ? 'bg-series-2 border-series-2 text-highlight-ink' : 'border-input',
                 )}
               >
                 {consumed && <Check className="size-4" strokeWidth={3} />}

@@ -33,8 +33,8 @@ export function WeightProgressCard({ entries, targetWeightKg }: WeightProgressCa
   });
 
   const directionColor = {
-    losing: 'text-emerald-500',
-    gaining: 'text-rose-500',
+    losing: 'text-good',
+    gaining: 'text-over',
     maintaining: 'text-muted-foreground',
   }[direction];
 
@@ -60,7 +60,7 @@ export function WeightProgressCard({ entries, targetWeightKg }: WeightProgressCa
           </p>
           <p className="text-2xl font-semibold">{kgRemaining.toFixed(1)} kg</p>
           <div className="mt-2 w-40 sm:w-56">
-            <div className="bg-muted h-2 overflow-hidden rounded-full">
+            <div className="bg-track h-2 overflow-hidden rounded-full">
               <div
                 className="bg-primary h-full transition-all"
                 style={{ width: `${String(percentComplete)}%` }}

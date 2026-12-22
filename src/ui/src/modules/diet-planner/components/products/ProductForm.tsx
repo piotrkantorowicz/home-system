@@ -294,18 +294,7 @@ function Field({
       >
         {label}
       </label>
-      <div
-        style={
-          error
-            ? {
-                background: 'color-mix(in oklab, var(--color-fat) 7%, transparent)',
-                borderRadius: 13,
-              }
-            : undefined
-        }
-      >
-        {children}
-      </div>
+      <div className={cn(error && 'bg-destructive/7 rounded-13px')}>{children}</div>
       {error ? (
         <p className="text-destructive text-11-5px mt-1">{error.message}</p>
       ) : hint ? (
