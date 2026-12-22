@@ -1,7 +1,8 @@
+import { lastDates } from '@modules/diet-planner/utils/waterHistory';
 import { iso } from '@modules/diet-planner/utils/weekHistory';
 import { render, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TodayKpis } from './TodayKpis';
 
@@ -26,6 +27,41 @@ const goals = {
 };
 
 const tile = (name: string) => within(screen.getByRole('group', { name }));
+const water = () => tile('dashboard.water_title');
+const day = (date: string, grams: number) => ({
+  date,
+  calories: 100,
+  protein: grams,
+  carbs: 0,
+  fat: 0,
+  fiber: 0,
+});
+const [yesterday = today] = lastDates(today, 2);
+
+function mockWater(totalMl: number, config: object | null = null) {
+  server.use(
+    http.get(`${BASE}/api/v1/hydration/config`, () => HttpResponse.json(config)),
+    http.get(`${BASE}/api/v1/hydration/intake`, () =>
+      HttpResponse.json({ date: today, totalMl, entries: [] }),
+    ),
+  );
+}
+
+const mockWeights = (...weights: [string, number][]) => {
+  server.use(
+    http.get(`${BASE}/api/v1/weight-entries`, () =>
+      HttpResponse.json(
+        weights.map(([date, weightKg]) => ({ id: date, date, weightKg, createdAt: date })),
+      ),
+    ),
+  );
+};
+
+const renderKpis = (week: ReturnType<typeof day>[] = []) =>
+  render(<TodayKpis goals={goals} week={week} today={today} />, { wrapper: createWrapper() });
+
+/** The arrow is the only svg in a delta pill. */
+const arrowIn = (text: string) => screen.getByText(text).querySelector('svg');
 
 describe('TodayKpis', () => {
   it('shows dashes and no deltas without data', async () => {
@@ -66,5 +102,94 @@ describe('TodayKpis', () => {
     expect(tile('dashboard.goal_protein').getByText('/ 140 g')).toBeInTheDocument();
     expect(await screen.findByText('81.4')).toBeInTheDocument();
     expect(screen.queryByText('dashboard.kpi_this_week')).not.toBeInTheDocument();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('uses the defaults for a user who never saved hydration settings', async () => {
+    mockWater(800);
+    renderKpis();
+
+    expect(await water().findByText('0.8')).toBeInTheDocument();
+    expect(water().getByText('/ 2.5 L')).toBeInTheDocument();
+    expect(water().getByText('dashboard.kpi_glasses')).toBeInTheDocument();
+  });
+
+  it('says "Behind" only when intake is under the pace for the time of day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 4, 18));
+    mockWater(500);
+    renderKpis();
+
+    expect(await water().findByText('dashboard.kpi_behind')).toBeInTheDocument();
+  });
+
+  it('does not say "Behind" early in the day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 4, 8));
+    mockWater(500);
+    renderKpis();
+
+    expect(await water().findByText('dashboard.kpi_glasses')).toBeInTheDocument();
+    expect(water().queryByText('dashboard.kpi_behind')).not.toBeInTheDocument();
+  });
+
+  it('shows the goal as reached', async () => {
+    mockWater(3000);
+    renderKpis();
+
+    expect(await water().findByText('dashboard.kpi_water_reached')).toBeInTheDocument();
+  });
+
+  it('shows neither intake nor target when tracking is off', async () => {
+    mockWater(800, { dailyWaterTargetMl: 3000, glassSizeMl: 250, trackWaterIntake: false });
+    renderKpis();
+
+    expect(await water().findByText('dashboard.kpi_water_off')).toBeInTheDocument();
+    expect(water().getByText('—')).toBeInTheDocument();
+    expect(water().queryByText(/ L$/)).not.toBeInTheDocument();
+  });
+
+  it('prints no target while the config loads or after it fails', async () => {
+    mockWater(800);
+    server.use(
+      http.get(`${BASE}/api/v1/hydration/config`, () =>
+        HttpResponse.json({ title: 'x' }, { status: 500 }),
+      ),
+    );
+    renderKpis();
+
+    expect(water().queryByText('/ 2.5 L')).not.toBeInTheDocument();
+    expect(await water().findByText('dashboard.kpi_load_error')).toBeInTheDocument();
+    expect(water().queryByText('/ 2.5 L')).not.toBeInTheDocument();
+  });
+
+  it('shows the protein and weight changes with an arrow', async () => {
+    mockWeights([yesterday, 81], [today, 80.4]);
+    renderKpis([day(yesterday, 80), day(today, 92)]);
+
+    expect(arrowIn('+12 g')).toHaveClass('lucide-arrow-up-right');
+    expect(screen.getByText('+12 g')).toHaveClass('text-good');
+    expect(await screen.findByText('−0.6 kg')).toBeInTheDocument();
+    expect(arrowIn('−0.6 kg')).toHaveClass('lucide-arrow-down-right');
+  });
+
+  it('shows a change that rounds to zero without an arrow or colour', async () => {
+    mockWeights([yesterday, 80], [today, 79.96]);
+    renderKpis([day(yesterday, 80), day(today, 80.3)]);
+
+    expect(arrowIn('±0 g')).toBeNull();
+    expect(screen.getByText('±0 g')).not.toHaveClass('text-good');
+    expect(await screen.findByText('±0 kg')).toBeInTheDocument();
+    expect(arrowIn('±0 kg')).toBeNull();
+  });
+
+  it('names the target rather than repeating "Nothing logged" when nothing is eaten', () => {
+    renderKpis();
+
+    expect(tile('dashboard.kpi_left').getByText('dashboard.kpi_target')).toBeInTheDocument();
+    expect(screen.queryByText('dashboard.nothing_logged')).not.toBeInTheDocument();
   });
 });
