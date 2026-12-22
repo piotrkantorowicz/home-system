@@ -5,6 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  StatusPill,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { Ellipsis } from 'lucide-react';
@@ -12,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { formatDate, todayInWarsaw } from '../lib/dates';
-import { daysBetween, isStale } from '../lib/netWorth';
+import { balanceChangePercent, daysBetween, isStale } from '../lib/netWorth';
 
 import { Gain } from './Gain';
 
@@ -43,6 +44,11 @@ export function WalletRow({
   const meta = [t(`institution_${wallet.institution}`), wallet.currency, ownerLabel].filter(
     Boolean,
   );
+  const change = balanceChangePercent(wallet.latestBalance, wallet.previousBalance);
+  const percent = new Intl.NumberFormat(i18n.language, {
+    maximumFractionDigits: 1,
+    signDisplay: 'exceptZero',
+  });
 
   return (
     <li className="bg-card flex items-center gap-3 rounded-lg border p-3">
@@ -81,6 +87,18 @@ export function WalletRow({
           <p className="text-muted-foreground text-meta">
             {wallet.latestAsOf ? formatDate(wallet.latestAsOf, i18n.language) : t('no_balance_yet')}
           </p>
+        )}
+      </div>
+      {/* Always rendered, so the balances stay aligned when a wallet has no change to show. */}
+      <div className="flex w-16 shrink-0 justify-end sm:w-20">
+        {change !== null && (
+          <StatusPill
+            variant={change > 0 ? 'good' : change < 0 ? 'over' : 'neutral'}
+            className="tnum"
+          >
+            <span className="sr-only">{t('change_previous')} </span>
+            {`${percent.format(change)}%`}
+          </StatusPill>
         )}
       </div>
       {wallet.isArchived ? (

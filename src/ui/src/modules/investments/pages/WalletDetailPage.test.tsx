@@ -55,6 +55,7 @@ const xtb: Wallet = {
   latestBalance: '300.00',
   latestAsOf: '2026-09-01',
   latestBalancePln: '300.00',
+  previousBalance: null,
   rate: null,
   rateMissing: false,
 };

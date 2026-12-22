@@ -20,6 +20,7 @@ using Investments.Application.Common;
 /// <param name="LatestBalancePln">The latest balance in PLN at the NBP rate for its date; <see langword="null"/> before the first balance or when the rate is missing.</param>
 /// <param name="Rate">The NBP rate used; <see langword="null"/> for PLN wallets.</param>
 /// <param name="RateMissing">A foreign wallet whose latest balance has no NBP rate on or before its date yet.</param>
+/// <param name="PreviousBalance">The balance recorded before <paramref name="LatestBalance"/>, in the wallet's currency; <see langword="null"/> with fewer than two.</param>
 public sealed record WalletDto(
     Guid Id,
     string Name,
@@ -37,4 +38,5 @@ public sealed record WalletDto(
     DateOnly? LatestAsOf,
     string? LatestBalancePln,
     FxRateDto? Rate,
-    bool RateMissing);
+    bool RateMissing,
+    string? PreviousBalance);

@@ -60,6 +60,7 @@ const xtb: Wallet = {
   latestBalance: '12450.10',
   latestAsOf: '2026-09-30',
   latestBalancePln: '12450.10',
+  previousBalance: null,
   rate: null,
   rateMissing: false,
 };
@@ -292,6 +293,34 @@ describe('InvestmentsPage net worth', () => {
     const breakdown = await screen.findByRole('region', { name: 'By kind' });
     expect(within(breakdown).getByText('80%')).toBeInTheDocument();
     expect(within(breakdown).getByText('20%')).toBeInTheDocument();
+  });
+
+  it('shows each wallet change since the previous balance, toned, blank without one', async () => {
+    wallets = [
+      { ...xtb, previousBalance: '10000.00' },
+      { ...kidSavings, previousBalance: '15000.00' },
+      { ...beaShared, previousBalance: '12450.10' },
+      { ...ike, id: 'w6', name: 'From zero', latestBalance: '5.00', previousBalance: '0.00' },
+      ike,
+    ];
+    renderPage();
+
+    const row = async (name: string) => {
+      const item = (await screen.findByRole('link', { name })).closest('li');
+      if (!item) throw new Error('wallet row not found');
+      return within(item);
+    };
+    const pill = async (name: string) =>
+      (await row(name)).getByText('Change since the previous balance:').parentElement;
+
+    expect(await pill('XTB main')).toHaveTextContent('+24.5%');
+    expect(await pill('XTB main')).toHaveClass('text-good');
+    expect(await pill('Sam savings')).toHaveTextContent('-17%');
+    expect(await pill('Sam savings')).toHaveClass('text-over');
+    expect(await pill('Joint deposit')).toHaveTextContent(/ 0%/);
+    expect(await pill('Joint deposit')).toHaveClass('text-muted-foreground');
+    for (const name of ['From zero', 'Retirement'])
+      expect((await row(name)).queryByText(/%/)).not.toBeInTheDocument();
   });
 
   it('flags a wallet whose latest balance is older than 45 days', async () => {
