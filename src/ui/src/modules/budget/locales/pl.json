@@ -251,6 +251,11 @@
     "over": "Żadna koperta nie przekracza limitu.",
     "near": "Żadna koperta nie zbliża się do limitu."
   },
+  "spending_by_envelope": "Wydatki według kopert",
+  "spending_range": "6 miesięcy do: {{month}}",
+  "spending_other": "Inne",
+  "spending_total": "Razem",
+  "spending_empty": "Brak wydatków w tych 6 miesiącach.",
   "limits_summary": "Koperty z limitem",
   "of_limit": "{{spent}} z {{limit}}",
   "left_short": "Zostało {{amount}}",

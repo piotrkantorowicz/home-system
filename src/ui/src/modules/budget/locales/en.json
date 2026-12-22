@@ -241,6 +241,11 @@
     "over": "No envelopes over the limit.",
     "near": "No envelopes near the limit."
   },
+  "spending_by_envelope": "Spending by envelope",
+  "spending_range": "6 months to {{month}}",
+  "spending_other": "Other",
+  "spending_total": "Total",
+  "spending_empty": "No spending in these 6 months.",
   "limits_summary": "Envelopes with a limit",
   "of_limit": "{{spent}} of {{limit}}",
   "left_short": "{{amount}} left",

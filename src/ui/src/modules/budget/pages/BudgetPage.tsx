@@ -30,6 +30,7 @@ import {
   useSummaryQuery,
 } from '../api/queries';
 import { budgetQueryKeys } from '../api/queryKeys';
+import { EnvelopeSpendingChart } from '../components/EnvelopeSpendingChart';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { LimitDialog } from '../components/LimitDialog';
@@ -441,6 +442,8 @@ export default function BudgetPage() {
               ))}
             </ul>
           </section>
+
+          <EnvelopeSpendingChart month={month} scope={scope} owner={personal ? owner : null} />
         </div>
       )}
 
