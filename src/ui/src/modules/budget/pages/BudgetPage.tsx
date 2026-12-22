@@ -286,8 +286,8 @@ export default function BudgetPage() {
                 {ENVELOPE_FILTERS.map((f) => (
                   <Button
                     key={f}
-                    size="sm"
-                    variant={filter === f ? 'default' : 'outline'}
+                    size="chip"
+                    variant="outline"
                     aria-pressed={filter === f}
                     onClick={() => {
                       setFilter(f);
