@@ -34,8 +34,8 @@ import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { LimitDialog } from '../components/LimitDialog';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
-import { currentMonth, formatMonth, monthEnd, shiftMonth } from '../lib/dates';
-import { limitStatus, sumMinor } from '../lib/limits';
+import { currentMonth, daysLeft, formatMonth, monthEnd, shiftMonth } from '../lib/dates';
+import { limitStatus, monthDelta, sumMinor } from '../lib/limits';
 import { minorToDecimal } from '../lib/money';
 
 import type { SummaryScope } from '../api/queries';
@@ -55,6 +55,8 @@ export default function BudgetPage() {
 
   const summary = useSummaryQuery(month, scope, scope === 'personal' ? owner : null);
   const personal = scope === 'personal';
+  const previousMonth = shiftMonth(month, -1);
+  const previous = useSummaryQuery(previousMonth, scope, personal ? owner : null);
   // Settle up is household-wide: never in "Just mine", never for children.
   const showSettle = level === 'adult' && !personal;
   const settlement = useSettlementQuery(showSettle);
@@ -89,6 +91,12 @@ export default function BudgetPage() {
     return diff > 0n ? 1 : diff < 0n ? -1 : 0;
   });
   const topCategory = sumMinor([categories[0]?.spent ?? '0']);
+  // A month that has not started has nothing to compare: it would read as a 100% saving.
+  const delta =
+    month <= currentMonth() && summary.data && previous.data
+      ? monthDelta(summary.data.totalSpent, previous.data.totalSpent)
+      : null;
+  const remainingDays = daysLeft(month);
   const transfers =
     showSettle && settlement.data && !settlement.data.isSettled ? settlement.data.suggestions : [];
   const owes = transfers.find((s) => s.fromPersonId === myPersonId);
@@ -197,6 +205,17 @@ export default function BudgetPage() {
                   amount={summary.data.totalSpent}
                   className="text-display block font-bold"
                 />
+                {delta !== null && (
+                  <p className="text-text-2 text-meta flex flex-wrap items-center gap-2">
+                    <StatusPill variant={delta > 0 ? 'over' : delta < 0 ? 'good' : 'neutral'}>
+                      {new Intl.NumberFormat(i18n.language, {
+                        style: 'percent',
+                        signDisplay: 'exceptZero',
+                      }).format(delta / 100)}
+                    </StatusPill>
+                    {t('vs_month', { month: formatMonth(previousMonth, i18n.language) })}
+                  </p>
+                )}
                 <p className="text-text-2 text-meta">
                   {t('across_envelopes', { count: summary.data.envelopes.length })} ·{' '}
                   {t('expense_count', { count: Number(summary.data.expenseCount) })}
@@ -209,11 +228,18 @@ export default function BudgetPage() {
                       {t('limits_summary')}:{' '}
                       {t('of_limit', { spent: minor(limitedSpent), limit: minor(limitedTotal) })}
                     </p>
-                    <StatusPill variant={limitedStatus.isOver ? 'over' : 'good'}>
-                      {limitedStatus.isOver
-                        ? t('over_short', { amount: minor(limitedStatus.over) })
-                        : t('left_short', { amount: minor(limitedStatus.left) })}
-                    </StatusPill>
+                    <p className="flex flex-wrap items-center gap-2">
+                      <StatusPill variant={limitedStatus.isOver ? 'over' : 'good'}>
+                        {limitedStatus.isOver
+                          ? t('over_short', { amount: minor(limitedStatus.over) })
+                          : t('left_short', { amount: minor(limitedStatus.left) })}
+                      </StatusPill>
+                      {remainingDays !== null && (
+                        <span className="text-text-2 text-meta">
+                          {t('days_left', { count: remainingDays })}
+                        </span>
+                      )}
+                    </p>
                   </div>
                   <LimitMeter
                     percent={limitedStatus.percent}

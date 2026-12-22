@@ -1,5 +1,6 @@
 import { useGoals } from '@modules/diet-planner/api/hooks/useGoals';
 import { useCreateMeal, useMeals } from '@modules/diet-planner/api/hooks/useMeals';
+import { TodayKpis } from '@modules/diet-planner/components/dashboard/TodayKpis';
 import { TodayMeals } from '@modules/diet-planner/components/dashboard/TodayMeals';
 import { TodaySummary } from '@modules/diet-planner/components/dashboard/TodaySummary';
 import { WeekReviewCard } from '@modules/diet-planner/components/dashboard/WeekReviewCard';
@@ -115,14 +116,17 @@ export default function Dashboard() {
       ) : goalsQuery.isPending || mealsLoading ? (
         <Skeleton className="h-52 w-full" />
       ) : (
-        <TodaySummary
-          goals={goalsData}
-          nutrition={todayNutrition}
-          date={today}
-          onSetGoals={() => {
-            setGoalsSheetOpen(true);
-          }}
-        />
+        <>
+          <TodayKpis goals={goalsData} week={week} today={today} />
+          <TodaySummary
+            goals={goalsData}
+            nutrition={todayNutrition}
+            date={today}
+            onSetGoals={() => {
+              setGoalsSheetOpen(true);
+            }}
+          />
+        </>
       )}
 
       <div className="gap-18px grid grid-cols-1 items-start xl:grid-cols-2">

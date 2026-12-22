@@ -424,3 +424,104 @@ describe('Envelopes', () => {
     await screen.findByText('No envelopes yet');
   });
 });
+
+describe('Overview month figures', () => {
+  const totals = (current: string, previous: string) => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const month = new URL(request.url).searchParams.get('month');
+        return HttpResponse.json({
+          month,
+          scope: 'shared',
+          currency: 'PLN',
+          totalSpent: month === currentMonth() ? current : previous,
+          expenseCount: 1,
+          envelopes: [envelopeSummary(shared, 1, '3000.00')],
+          categories: [],
+        });
+      }),
+    );
+  };
+
+  it('marks a rise in the over tone and a drop in the good tone', async () => {
+    totals('108.00', '100.00');
+    const view = renderAt();
+    expect(await screen.findByText('+8%')).toHaveClass('text-over');
+    expect(screen.getByText(/^vs\. /)).toBeInTheDocument();
+
+    view.unmount();
+    client.clear();
+    totals('92.00', '100.00');
+    renderAt();
+    expect(await screen.findByText('-8%')).toHaveClass('text-good');
+  });
+
+  it('compares with the previous month of the same scope and person', async () => {
+    // [this month, month before] per whose spending is shown.
+    const byWho: Record<string, [string, string]> = {
+      shared: ['108.00', '100.00'],
+      personal: ['50.00', '200.00'],
+      kid: ['130.00', '65.00'],
+    };
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const who = params.get('ownerPersonId') ?? params.get('scope') ?? '';
+        const [current, before] = byWho[who] ?? ['0.00', '0.00'];
+        return HttpResponse.json({
+          month: params.get('month'),
+          scope: params.get('scope'),
+          currency: 'PLN',
+          totalSpent: params.get('month') === currentMonth() ? current : before,
+          expenseCount: 1,
+          envelopes: [],
+          categories: [],
+        });
+      }),
+    );
+    renderAt();
+    await screen.findByText('+8%');
+    await userEvent.click(screen.getByRole('radio', { name: 'Just mine' }));
+    expect(await screen.findByText('-75%')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Whose spending'), 'kid');
+    expect(await screen.findByText('+100%')).toBeInTheDocument();
+  });
+
+  it('shows no change for a month that has not started', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const month = new URL(request.url).searchParams.get('month') ?? '';
+        return HttpResponse.json({
+          month,
+          scope: 'shared',
+          currency: 'PLN',
+          totalSpent: month > currentMonth() ? '0.00' : '108.00',
+          expenseCount: 1,
+          envelopes: [],
+          categories: [],
+        });
+      }),
+    );
+    renderAt();
+    await screen.findByText('0%');
+    await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
+    await screen.findByText('0.00');
+    expect(screen.queryByText(/^vs\. /)).not.toBeInTheDocument();
+  });
+
+  it('hides the change when the previous month had no spending', async () => {
+    totals('108.00', '0.00');
+    renderAt();
+    await screen.findByText(/days? left/);
+    expect(screen.queryByText(/^vs\. /)).not.toBeInTheDocument();
+  });
+
+  it('hides days left for a past month', async () => {
+    totals('108.00', '100.00');
+    renderAt();
+    await screen.findByText(/days? left/);
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    await screen.findByText(/^vs\. /);
+    expect(screen.queryByText(/days? left/)).not.toBeInTheDocument();
+  });
+});

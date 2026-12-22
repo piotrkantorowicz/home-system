@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { limitStatus } from './limits';
+import { limitStatus, monthDelta } from './limits';
 
 describe('limitStatus', () => {
   it('is exactly over by one cent', () => {
@@ -15,5 +15,16 @@ describe('limitStatus', () => {
   });
   it('places the limit tick inside the bar when over', () => {
     expect(limitStatus('400.00', '200.00')?.limitAt).toBe(50);
+  });
+});
+
+describe('monthDelta', () => {
+  it('is the signed change in whole percent', () => {
+    expect(monthDelta('108.00', '100.00')).toBe(8);
+    expect(monthDelta('50.00', '100.00')).toBe(-50);
+    expect(monthDelta('100.00', '100.00')).toBe(0);
+  });
+  it('is absent when the previous month had no spending', () => {
+    expect(monthDelta('10.00', '0.00')).toBeNull();
   });
 });

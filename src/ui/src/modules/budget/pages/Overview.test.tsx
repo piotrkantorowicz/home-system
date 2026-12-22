@@ -210,13 +210,15 @@ describe('Overview', () => {
     renderPage();
     await screen.findByText('12.34');
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    const asked = () => summaryParams.map((p) => p.get('month'));
+    // The month before the shown one is asked for too, so stepping back reaches two months ago.
     await waitFor(() => {
-      expect(summaryParams.at(-1)?.get('month')).toBe(shiftMonth(currentMonth(), -1));
+      expect(asked()).toContain(shiftMonth(currentMonth(), -2));
     });
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
     await waitFor(() => {
-      expect(summaryParams.at(-1)?.get('month')).toBe(shiftMonth(currentMonth(), 1));
+      expect(asked()).toContain(shiftMonth(currentMonth(), 1));
     });
   });
 
