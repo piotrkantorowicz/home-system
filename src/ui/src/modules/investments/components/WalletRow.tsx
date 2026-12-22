@@ -45,7 +45,7 @@ export function WalletRow({
   );
 
   return (
-    <li className="border-border flex items-center gap-3 rounded-xl border p-3">
+    <li className="bg-card flex items-center gap-3 rounded-lg border p-3">
       <div className="min-w-0 flex-1">
         <div className="text-body flex flex-wrap items-center gap-2 font-semibold break-words">
           <Link to={`/investments/wallets/${wallet.id}`} className="hover:underline">

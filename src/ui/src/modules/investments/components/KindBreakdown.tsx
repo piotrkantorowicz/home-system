@@ -9,11 +9,11 @@ import type { NetWorth } from '../types';
 // Full class strings so Tailwind sees them; colour always comes with a label in the legend.
 const KIND_COLOR: Record<string, string> = {
   Brokerage: 'bg-primary',
-  IKE: 'bg-protein',
-  IKZE: 'bg-fat',
-  PPK: 'bg-carbs',
-  TreasuryBonds: 'bg-fiber',
-  Savings: 'bg-water',
+  IKE: 'bg-series-2',
+  IKZE: 'bg-series-3',
+  PPK: 'bg-series-1',
+  TreasuryBonds: 'bg-highlight',
+  Savings: 'bg-series-4 border-border-strong border',
   Cash: 'bg-muted-foreground',
 };
 
@@ -41,7 +41,7 @@ export function KindBreakdown({ byKind, total }: KindBreakdownProps) {
       <h2 id="kind-breakdown-title" className="text-section font-semibold">
         {t('by_kind')}
       </h2>
-      <div className="bg-muted flex h-3 overflow-hidden rounded-full" aria-hidden="true">
+      <div className="bg-track flex h-3 overflow-hidden rounded-full" aria-hidden="true">
         {parts.map((p) => (
           <div
             key={p.kind}
