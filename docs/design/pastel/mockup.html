@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-palette="lime">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HomeSystem Pastel</title>
+<meta name="claude:search" content="Clickable UI mockup of a home management app restyled in a soft pastel dashboard look. Switch between diet planner, budget and investments screens from a left module rail. White cards on a pale canvas, one bright highlight colour, pastel charts, four palettes and dark mode. Similar to a SaaS CRM dashboard." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+/* ── Tokens: pale canvas, white cards, one actionable highlight, pastel data series ── */
+:root {
+  --font-ui: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Funnel Display", ui-sans-serif, system-ui, sans-serif;
+  --r-card: 18px; --r-ctl: 12px; --r-chip: 7px;
+  --ease: cubic-bezier(.2,.8,.2,1);
+}
+html[data-theme="light"] {
+  --text:#1E2321; --muted:#8A928E; --faint:#B5BCB8;
+  --surface:#FFFFFF; --border:#EEF1EF; --border-strong:#DDE3E0;
+  --shadow:0 1px 2px rgb(16 24 20/4%),0 0 0 1px rgb(16 24 20/2%);
+  --up-bg:#DDF6C8; --up-fg:#4D7A1F; --down-bg:#FCE1E1; --down-fg:#D64545; --warn-bg:#FFF0CC; --warn-fg:#A26A00;
+  --dot:#F04438; color-scheme:light;
+}
+html[data-theme="dark"] {
+  --text:#E8ECEA; --muted:#8B9591; --faint:#59625E;
+  --shadow:0 0 0 1px rgb(255 255 255/4%);
+  --up-bg:#1F3317; --up-fg:#9BDB6A; --down-bg:#3A1D1D; --down-fg:#FF8A8A; --warn-bg:#3A2E12; --warn-fg:#F2C14E;
+  --dot:#FF5A4F; color-scheme:dark;
+}
+html[data-palette="lime"][data-theme="light"]  { --bg:#F3F5F4; --surface-2:#F7F9F8; --hl:#E4F58A; --hl2:#C9E264; --ink:#1E2321; --c1:#CDEFE3; --c2:#9CCFBF; --c3:#B7C99A; --c4:#EAF2EE; --tint:#D9F3EA; }
+html[data-palette="lime"][data-theme="dark"]   { --bg:#0F1211; --surface:#171B1A; --surface-2:#1D2221; --border:#232927; --border-strong:#2F3734; --hl:#D4F25A; --hl2:#A9C93E; --ink:#10130F; --c1:#5CC4A6; --c2:#2F8F78; --c3:#8FA86A; --c4:#26302D; --tint:#1C2E28; }
+html[data-palette="lilac"][data-theme="light"] { --bg:#F4F5F8; --surface-2:#F8F8FC; --hl:#DCD6FF; --hl2:#BDB2FF; --ink:#1F1B3A; --c1:#CFE6FF; --c2:#9DC4F0; --c3:#C7BFEA; --c4:#EEF1FA; --tint:#E3EEFF; }
+html[data-palette="lilac"][data-theme="dark"]  { --bg:#0F1015; --surface:#171821; --surface-2:#1D1F2A; --border:#262836; --border-strong:#323547; --hl:#A99BFF; --hl2:#7F6EF0; --ink:#0F0C22; --c1:#5C9DE8; --c2:#3A6FB8; --c3:#8F84D6; --c4:#232838; --tint:#1E2540; }
+html[data-palette="peach"][data-theme="light"] { --bg:#F7F5F2; --surface-2:#FBF9F6; --hl:#FFD9C2; --hl2:#FBB894; --ink:#3A1F12; --c1:#F4E9D0; --c2:#E2CDA2; --c3:#E9C2B0; --c4:#F6F1E8; --tint:#FBEEDC; }
+html[data-palette="peach"][data-theme="dark"]  { --bg:#13110F; --surface:#1C1916; --surface-2:#221E1A; --border:#2D2823; --border-strong:#3A332C; --hl:#FFAF85; --hl2:#E98B5C; --ink:#2A1408; --c1:#D9B97A; --c2:#A88A4E; --c3:#C98F78; --c4:#2E2822; --tint:#2D241C; }
+html[data-palette="ocean"][data-theme="light"] { --bg:#F2F6F7; --surface-2:#F7FAFB; --hl:#BDEBF0; --hl2:#8ED8E2; --ink:#0E2A2E; --c1:#CFEDE7; --c2:#8FD3C7; --c3:#A9C8DA; --c4:#EAF4F5; --tint:#DDF3F5; }
+html[data-palette="ocean"][data-theme="dark"]  { --bg:#0D1314; --surface:#151C1E; --surface-2:#1A2325; --border:#222D30; --border-strong:#2E3B3F; --hl:#6FD3E0; --hl2:#3FB2C2; --ink:#06191C; --c1:#4DBFAE; --c2:#2D8C80; --c3:#6C98B3; --c4:#1F2C2F; --tint:#172C30; }
+
+*,*::before,*::after { box-sizing:border-box; }
+html,body { margin:0; }
+body { font:14px/1.45 var(--font-ui); background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; transition:background-color .3s var(--ease),color .3s var(--ease); }
+button,input,select { font:inherit; color:inherit; }
+button { cursor:pointer; border:0; background:none; padding:0; }
+h1,h2,h3,.num { font-family:var(--font-display); font-variant-numeric:tabular-nums; margin:0; }
+svg.lucide { width:18px; height:18px; stroke-width:1.75; flex:none; }
+:focus-visible { outline:2px solid var(--text); outline-offset:2px; border-radius:8px; }
+
+/* ── Shell: module rail + section panel (keeps our two-tier nav) ── */
+.app { display:grid; grid-template-columns:64px 216px minmax(0,1fr); min-height:100vh; }
+.rail { position:sticky; top:0; height:100vh; background:var(--surface); box-shadow:1px 0 0 var(--border); display:flex; flex-direction:column; align-items:center; gap:6px; padding:18px 0; }
+.rail .logo { width:36px; height:36px; border-radius:11px; background:var(--ink); color:var(--hl); display:grid; place-items:center; margin-bottom:14px; }
+.rail button { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; color:var(--muted); transition:background-color .2s,color .2s; }
+.rail button:hover { background:var(--surface-2); color:var(--text); }
+.rail button[aria-current="true"] { background:var(--tint); color:var(--text); }
+.rail .spacer { flex:1; }
+.panel { position:sticky; top:0; height:100vh; background:var(--surface); box-shadow:1px 0 0 var(--border); padding:24px 14px 18px; display:flex; flex-direction:column; gap:4px; }
+.panel h2 { font-size:20px; font-weight:600; letter-spacing:-.01em; padding:0 10px 14px; }
+.group { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--faint); padding:14px 12px 6px; }
+.nav a { display:flex; align-items:center; gap:12px; padding:9px 12px; border-radius:12px; color:var(--muted); text-decoration:none; font-weight:500; transition:background-color .2s,color .2s; }
+.nav a:hover { background:var(--surface-2); color:var(--text); }
+.nav a.active { background:var(--hl); color:var(--ink); font-weight:600; }
+.nav .badge { margin-left:auto; min-width:20px; height:20px; padding:0 6px; border-radius:99px; background:var(--dot); color:#fff; font-size:11px; font-weight:600; display:grid; place-items:center; }
+
+.main { padding:22px 28px 48px; min-width:0; }
+.top { display:flex; align-items:center; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+.top h1 { font-size:28px; font-weight:600; letter-spacing:-.02em; line-height:1.1; }
+.top p { margin:3px 0 0; color:var(--muted); font-size:13px; }
+.grow { flex:1; }
+.search { display:flex; align-items:center; gap:10px; height:42px; width:240px; padding:0 12px 0 14px; border-radius:var(--r-ctl); background:var(--surface); color:var(--muted); box-shadow:var(--shadow); }
+.search kbd { margin-left:auto; font:600 11px var(--font-ui); padding:2px 6px; border-radius:6px; background:var(--surface-2); color:var(--muted); }
+.icon-btn { width:42px; height:42px; border-radius:var(--r-ctl); background:var(--surface); box-shadow:var(--shadow); display:grid; place-items:center; position:relative; }
+.icon-btn .pip { position:absolute; top:10px; right:11px; width:7px; height:7px; border-radius:99px; background:var(--dot); box-shadow:0 0 0 2px var(--surface); }
+.avatar { width:42px; height:42px; border-radius:99px; background:var(--c3); color:var(--ink); display:grid; place-items:center; font-weight:600; }
+
+.btn { display:inline-flex; align-items:center; gap:8px; height:42px; padding:0 16px; border-radius:var(--r-ctl); font-weight:600; background:var(--surface); box-shadow:var(--shadow); }
+.btn.primary { background:var(--hl); color:var(--ink); box-shadow:none; }
+.btn.primary:hover { background:var(--hl2); }
+.btn.sm { height:34px; padding:0 12px; font-size:13px; border-radius:10px; }
+
+.seg { display:inline-flex; padding:4px; border-radius:var(--r-ctl); background:var(--surface); box-shadow:var(--shadow); gap:2px; }
+.seg button { height:34px; padding:0 14px; border-radius:9px; color:var(--muted); font-weight:500; font-size:13px; }
+.seg button[aria-pressed="true"] { background:var(--hl); color:var(--ink); font-weight:600; }
+
+.chips { display:flex; gap:6px; flex-wrap:wrap; }
+.fchip { height:32px; padding:0 12px; border-radius:99px; background:var(--surface); box-shadow:var(--shadow); font-size:13px; font-weight:500; color:var(--muted); }
+.fchip[aria-pressed="true"] { background:var(--hl); color:var(--ink); box-shadow:none; font-weight:600; }
+
+.chip { display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 8px; border-radius:var(--r-chip); font-size:12px; font-weight:600; }
+.chip svg.lucide { width:13px; height:13px; }
+.chip.up { background:var(--up-bg); color:var(--up-fg); }
+.chip.down { background:var(--down-bg); color:var(--down-fg); }
+.chip.warn { background:var(--warn-bg); color:var(--warn-fg); }
+.chip.soft { background:var(--surface-2); color:var(--muted); box-shadow:inset 0 0 0 1px var(--border); }
+
+/* ── Cards ── */
+.grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:16px; }
+.s3 { grid-column:span 3; } .s4 { grid-column:span 4; } .s5 { grid-column:span 5; } .s6 { grid-column:span 6; } .s7 { grid-column:span 7; } .s8 { grid-column:span 8; } .s12 { grid-column:span 12; }
+.card { background:var(--surface); border-radius:var(--r-card); padding:20px; box-shadow:var(--shadow); min-width:0; }
+.card-head { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+.card-title { font-family:var(--font-display); font-size:17px; font-weight:600; letter-spacing:-.01em; }
+.card-sub { color:var(--muted); font-size:12.5px; }
+.card.hero { background:var(--hl); color:var(--ink); box-shadow:none; }
+.card.hero .card-sub,.card.hero .lbl { color:color-mix(in srgb,var(--ink) 62%,transparent); }
+
+.kpi .lbl { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; font-weight:500; }
+.kpi .ico { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; background:var(--k,var(--tint)); color:var(--ink); }
+.kpi .ico svg.lucide { width:16px; height:16px; }
+.kpi .val { font-size:32px; font-weight:600; letter-spacing:-.02em; margin:14px 0 6px; line-height:1; }
+.kpi .val small { font-size:15px; color:var(--muted); font-weight:500; margin-left:4px; }
+.kpi .foot { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12.5px; }
+
+/* progress + bars */
+.track { height:10px; border-radius:99px; background:var(--c4); overflow:hidden; }
+.track > i { display:block; height:100%; border-radius:inherit; background:var(--k,var(--c2)); width:var(--w); transform-origin:left; animation:grow .9s var(--ease) both; }
+@keyframes grow { from { transform:scaleX(0); } }
+.macro { display:grid; grid-template-columns:90px 1fr 92px; align-items:center; gap:12px; padding:9px 0; }
+.macro b { font-weight:600; } .macro span { color:var(--muted); font-size:12.5px; text-align:right; font-variant-numeric:tabular-nums; }
+
+.bars { display:flex; align-items:flex-end; gap:10px; height:170px; padding-top:8px; }
+.bars .col { flex:1; display:flex; flex-direction:column; align-items:center; gap:8px; height:100%; justify-content:flex-end; }
+.bars .bar { width:100%; max-width:38px; border-radius:10px 10px 6px 6px; background:var(--k,var(--c1)); height:var(--h); animation:rise .9s var(--ease) both; }
+.bars .col.today .bar { background:var(--hl); }
+.bars label { font-size:12px; color:var(--muted); }
+@keyframes rise { from { height:0; } }
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); }
+.legend i { display:inline-block; width:10px; height:10px; border-radius:3px; background:var(--k); margin-right:6px; vertical-align:-1px; }
+
+/* ring */
+.ring { position:relative; width:150px; height:150px; flex:none; }
+.ring svg { width:100%; height:100%; transform:rotate(-90deg); }
+.ring .c { position:absolute; inset:0; display:grid; place-items:center; text-align:center; }
+.ring .c b { font-family:var(--font-display); font-size:30px; font-weight:600; display:block; line-height:1; }
+.ring .c small { color:var(--muted); font-size:12px; }
+
+/* list rows (icon + tint, no stripes or dots) */
+.rows { display:flex; flex-direction:column; }
+.row { display:flex; align-items:center; gap:12px; padding:11px 0; border-top:1px solid var(--border); }
+.row:first-child { border-top:0; padding-top:0; }
+.row .ri { width:38px; height:38px; border-radius:11px; background:var(--k,var(--tint)); color:var(--ink); display:grid; place-items:center; }
+.row .ri svg.lucide { width:17px; height:17px; }
+.row .rt { flex:1; min-width:0; }
+.row .rt b { display:block; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .rt small { color:var(--muted); font-size:12.5px; }
+.row .rv { font-family:var(--font-display); font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
+.row .rv small { display:block; font-family:var(--font-ui); font-weight:500; color:var(--muted); font-size:12px; }
+
+/* water glasses */
+.glasses { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 16px; }
+.glass { width:30px; height:40px; border-radius:6px 6px 10px 10px; background:var(--c4); position:relative; overflow:hidden; }
+.glass.full::after { content:""; position:absolute; inset:auto 0 0 0; height:78%; background:var(--c2); border-radius:inherit; }
+
+/* table */
+table { width:100%; border-collapse:collapse; }
+th { text-align:left; font-size:12px; font-weight:600; color:var(--muted); padding:0 10px 10px; }
+td { padding:12px 10px; border-top:1px solid var(--border); font-variant-numeric:tabular-nums; }
+td.r,th.r { text-align:right; }
+tbody tr:hover td { background:var(--surface-2); }
+
+/* sparkline area */
+.area { width:100%; height:180px; display:block; }
+
+.screen { display:none; } .screen.on { display:block; }
+
+/* style switcher (mockup only) */
+.switcher { position:fixed; right:18px; bottom:18px; display:flex; gap:8px; align-items:center; background:var(--surface); padding:8px; border-radius:14px; box-shadow:0 14px 34px rgb(16 24 20/14%),0 0 0 1px var(--border); z-index:10; }
+.sw { width:26px; height:26px; border-radius:99px; background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%); box-shadow:inset 0 0 0 1px rgb(0 0 0/8%); }
+.sw[aria-pressed="true"] { outline:2px solid var(--text); outline-offset:2px; }
+
+/* mobile tabs */
+.tabs { display:none; }
+@media (max-width:1100px) { .s3 { grid-column:span 6; } .s4,.s5,.s7,.s8 { grid-column:span 12; } .s6 { grid-column:span 12; } }
+@media (max-width:820px) {
+  .app { grid-template-columns:1fr; } .rail,.panel { display:none; }
+  .main { padding:16px 16px 96px; } .search { display:none; } .s3 { grid-column:span 12; }
+  .tabs { display:flex; position:fixed; left:12px; right:12px; bottom:12px; background:var(--surface); border-radius:18px; box-shadow:0 10px 30px rgb(16 24 20/14%),0 0 0 1px var(--border); padding:6px; justify-content:space-around; z-index:9; }
+  .tabs a { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:var(--muted); text-decoration:none; padding:6px 12px; border-radius:12px; }
+  .tabs a.active { background:var(--hl); color:var(--ink); font-weight:600; }
+  .switcher { bottom:84px; }
+}
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Module rail -->
+  <nav class="rail" aria-label="Modules">
+    <div class="logo"><i data-lucide="house"></i></div>
+    <button data-go="today" aria-current="true" title="Diet planner"><i data-lucide="salad"></i></button>
+    <button data-go="budget" title="Budget"><i data-lucide="wallet"></i></button>
+    <button data-go="wealth" title="Investments"><i data-lucide="trending-up"></i></button>
+    <button title="Household"><i data-lucide="users"></i></button>
+    <div class="spacer"></div>
+    <button title="Notifications"><i data-lucide="bell"></i></button>
+    <button title="Settings"><i data-lucide="settings"></i></button>
+  </nav>
+
+  <!-- Section panel (swapped per module) -->
+  <aside class="panel">
+    <div data-panel="today">
+      <h2>Diet planner</h2>
+      <div class="nav">
+        <div class="group">Plan</div>
+        <a class="active" href="#"><i data-lucide="home"></i>Dashboard</a>
+        <a href="#"><i data-lucide="calendar-days"></i>Meal plan</a>
+        <a href="#"><i data-lucide="upload"></i>Import plan</a>
+        <div class="group">Library</div>
+        <a href="#"><i data-lucide="package"></i>Products</a>
+        <a href="#"><i data-lucide="book-open"></i>Recipes</a>
+        <a href="#"><i data-lucide="shopping-cart"></i>Shopping list<span class="badge">4</span></a>
+        <div class="group">Track</div>
+        <a href="#"><i data-lucide="pie-chart"></i>Nutrition</a>
+        <a href="#"><i data-lucide="droplet"></i>Hydration</a>
+        <a href="#"><i data-lucide="user"></i>Profile &amp; goals</a>
+      </div>
+    </div>
+    <div data-panel="budget" hidden>
+      <h2>Budget</h2>
+      <div class="nav">
+        <a class="active" href="#"><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a href="#"><i data-lucide="receipt"></i>Expenses</a>
+        <a href="#"><i data-lucide="mail"></i>Envelopes</a>
+        <a href="#"><i data-lucide="file-up"></i>Import statement</a>
+        <a href="#"><i data-lucide="scale"></i>Settlement<span class="badge">1</span></a>
+      </div>
+    </div>
+    <div data-panel="wealth" hidden>
+      <h2>Investments</h2>
+      <div class="nav">
+        <a class="active" href="#"><i data-lucide="layout-dashboard"></i>Net worth</a>
+        <a href="#"><i data-lucide="briefcase"></i>Wallets</a>
+        <a href="#"><i data-lucide="clipboard-check"></i>Monthly check-in</a>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ════════ Diet planner · Today ════════ -->
+    <section class="screen on" data-screen="today">
+      <header class="top">
+        <div><h1>Good morning, Piotr</h1><p>Thursday, 4 December · Week 49 of your plan</p></div>
+        <div class="grow"></div>
+        <label class="search"><i data-lucide="search"></i>Search<kbd>⌘K</kbd></label>
+        <button class="icon-btn" aria-label="Notifications"><i data-lucide="bell"></i><span class="pip"></span></button>
+        <button class="btn primary"><i data-lucide="plus"></i>Log meal</button>
+      </header>
+
+      <div class="grid">
+        <div class="card hero kpi s3">
+          <div class="lbl"><span class="ico" style="--k:rgb(255 255 255/55%)"><i data-lucide="flame"></i></span>Calories left</div>
+          <div class="val num">642<small>kcal</small></div>
+          <div class="foot">1 358 of 2 000 eaten · on track</div>
+        </div>
+        <div class="card kpi s3">
+          <div class="lbl"><span class="ico" style="--k:var(--c1)"><i data-lucide="beef"></i></span>Protein</div>
+          <div class="val num">96<small>/ 140 g</small></div>
+          <div class="foot"><span class="chip up"><i data-lucide="arrow-up-right"></i>+12 g</span>vs. yesterday</div>
+        </div>
+        <div class="card kpi s3">
+          <div class="lbl"><span class="ico" style="--k:var(--c4)"><i data-lucide="droplet"></i></span>Water</div>
+          <div class="val num">1.5<small>/ 2.5 L</small></div>
+          <div class="foot"><span class="chip warn"><i data-lucide="clock"></i>Behind</span>3 glasses to go</div>
+        </div>
+        <div class="card kpi s3">
+          <div class="lbl"><span class="ico" style="--k:var(--c3)"><i data-lucide="scale"></i></span>Weight</div>
+          <div class="val num">81.4<small>kg</small></div>
+          <div class="foot"><span class="chip up"><i data-lucide="arrow-down-right"></i>−0.6</span>this week</div>
+        </div>
+
+        <div class="card s8">
+          <div class="card-head"><h3 class="card-title">Calories this week</h3><span class="card-sub">Target 2 000 kcal</span><div class="grow"></div>
+            <div class="seg"><button aria-pressed="true">Week</button><button>Month</button></div></div>
+          <div class="bars">
+            <div class="col"><div class="bar" style="--h:82%"></div><label>Mon</label></div>
+            <div class="col"><div class="bar" style="--h:94%"></div><label>Tue</label></div>
+            <div class="col"><div class="bar" style="--h:76%"></div><label>Wed</label></div>
+            <div class="col today"><div class="bar" style="--h:58%"></div><label>Thu</label></div>
+            <div class="col"><div class="bar" style="--h:0%;--k:var(--c4)"></div><label>Fri</label></div>
+            <div class="col"><div class="bar" style="--h:0%;--k:var(--c4)"></div><label>Sat</label></div>
+            <div class="col"><div class="bar" style="--h:0%;--k:var(--c4)"></div><label>Sun</label></div>
+          </div>
+        </div>
+
+        <div class="card s4">
+          <div class="card-head"><h3 class="card-title">Macros</h3><span class="card-sub">Today</span></div>
+          <div style="display:flex;justify-content:center;margin-bottom:8px">
+            <div class="ring">
+              <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c4)" stroke-width="4"/>
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c2)" stroke-width="4" stroke-dasharray="29 97.4" stroke-linecap="round"/>
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c3)" stroke-width="4" stroke-dasharray="40 97.4" stroke-dashoffset="-31" stroke-linecap="round"/>
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c1)" stroke-width="4" stroke-dasharray="20 97.4" stroke-dashoffset="-73" stroke-linecap="round"/></svg>
+              <div class="c"><div><b>68%</b><small>of goal</small></div></div>
+            </div>
+          </div>
+          <div class="macro"><b>Protein</b><div class="track"><i style="--w:69%;--k:var(--c2)"></i></div><span>96 / 140 g</span></div>
+          <div class="macro"><b>Carbs</b><div class="track"><i style="--w:72%;--k:var(--c3)"></i></div><span>162 / 225 g</span></div>
+          <div class="macro"><b>Fat</b><div class="track"><i style="--w:55%;--k:var(--c1)"></i></div><span>36 / 65 g</span></div>
+        </div>
+
+        <div class="card s7">
+          <div class="card-head"><h3 class="card-title">Today's meals</h3><span class="card-sub">3 of 5 eaten</span><div class="grow"></div><button class="btn sm">Open plan</button></div>
+          <div class="rows">
+            <div class="row"><span class="ri" style="--k:var(--c1)"><i data-lucide="check"></i></span><div class="rt"><b>Overnight oats with blueberries</b><small>Breakfast · 07:30</small></div><div class="rv">412<small>kcal</small></div></div>
+            <div class="row"><span class="ri" style="--k:var(--c1)"><i data-lucide="check"></i></span><div class="rt"><b>Greek yoghurt &amp; walnuts</b><small>Snack · 10:30</small></div><div class="rv">238<small>kcal</small></div></div>
+            <div class="row"><span class="ri" style="--k:var(--c1)"><i data-lucide="check"></i></span><div class="rt"><b>Chicken bowl with bulgur</b><small>Lunch · 13:00</small></div><div class="rv">708<small>kcal</small></div></div>
+            <div class="row"><span class="ri" style="--k:var(--hl)"><i data-lucide="utensils"></i></span><div class="rt"><b>Cottage cheese, tomato, rye toast</b><small>Snack · 16:30 · up next</small></div><div class="rv">286<small>kcal</small></div></div>
+            <div class="row"><span class="ri" style="--k:var(--c4)"><i data-lucide="moon"></i></span><div class="rt"><b>Salmon, potatoes, green beans</b><small>Dinner · 19:00</small></div><div class="rv">356<small>kcal</small></div></div>
+          </div>
+        </div>
+
+        <div class="card s5">
+          <div class="card-head"><h3 class="card-title">Hydration</h3><span class="card-sub">6 of 10 glasses</span></div>
+          <div class="glasses">
+            <span class="glass full"></span><span class="glass full"></span><span class="glass full"></span><span class="glass full"></span><span class="glass full"></span><span class="glass full"></span>
+            <span class="glass"></span><span class="glass"></span><span class="glass"></span><span class="glass"></span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn primary sm"><i data-lucide="plus"></i>250 ml</button>
+            <button class="btn sm">500 ml</button>
+            <button class="btn sm">Custom</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════ Budget · Overview ════════ -->
+    <section class="screen" data-screen="budget">
+      <header class="top">
+        <div><h1>Budget</h1><p>December 2026 · Shared household budget</p></div>
+        <div class="grow"></div>
+        <div class="seg"><button aria-pressed="true">Household</button><button>Mine</button></div>
+        <button class="btn"><i data-lucide="file-up"></i>Import</button>
+        <button class="btn primary"><i data-lucide="plus"></i>Add expense</button>
+      </header>
+      <div class="grid">
+        <div class="card hero kpi s4">
+          <div class="lbl"><span class="ico" style="--k:rgb(255 255 255/55%)"><i data-lucide="piggy-bank"></i></span>Left to spend</div>
+          <div class="val num">3 184<small>zł</small></div>
+          <div class="foot">of 8 500 zł · 27 days left</div>
+          <div class="track" style="margin-top:14px;background:rgb(255 255 255/45%)"><i style="--w:63%;--k:var(--ink)"></i></div>
+        </div>
+        <div class="card kpi s4">
+          <div class="lbl"><span class="ico" style="--k:var(--c1)"><i data-lucide="receipt"></i></span>Spent this month</div>
+          <div class="val num">5 316<small>zł</small></div>
+          <div class="foot"><span class="chip down"><i data-lucide="arrow-up-right"></i>+8%</span>vs. November</div>
+        </div>
+        <div class="card kpi s4">
+          <div class="lbl"><span class="ico" style="--k:var(--c3)"><i data-lucide="scale"></i></span>Settlement</div>
+          <div class="val num">412<small>zł</small></div>
+          <div class="foot">Anna owes you · <a href="#" style="color:var(--text);font-weight:600">Settle up</a></div>
+        </div>
+
+        <div class="card s7">
+          <div class="card-head"><h3 class="card-title">Envelopes</h3><span class="card-sub">Monthly limits</span></div>
+          <div class="chips" style="margin-bottom:14px"><button class="fchip" aria-pressed="true">All</button><button class="fchip">Over limit</button><button class="fchip">Near limit</button></div>
+          <div class="macro" style="grid-template-columns:130px 1fr 120px"><b>Groceries</b><div class="track"><i style="--w:78%;--k:var(--c2)"></i></div><span>1 950 / 2 500 zł</span></div>
+          <div class="macro" style="grid-template-columns:130px 1fr 120px"><b>Home</b><div class="track"><i style="--w:41%;--k:var(--c2)"></i></div><span>820 / 2 000 zł</span></div>
+          <div class="macro" style="grid-template-columns:130px 1fr 120px"><b>Transport</b><div class="track"><i style="--w:92%;--k:var(--hl2)"></i></div><span>552 / 600 zł</span></div>
+          <div class="macro" style="grid-template-columns:130px 1fr 120px"><b>Eating out</b><div class="track"><i style="--w:100%;--k:var(--down-fg)"></i></div><span style="color:var(--down-fg)">684 / 600 zł</span></div>
+          <div class="macro" style="grid-template-columns:130px 1fr 120px"><b>Kids</b><div class="track"><i style="--w:55%;--k:var(--c2)"></i></div><span>660 / 1 200 zł</span></div>
+        </div>
+
+        <div class="card s5">
+          <div class="card-head"><h3 class="card-title">Recent expenses</h3><div class="grow"></div><button class="btn sm">See all</button></div>
+          <div class="rows">
+            <div class="row"><span class="ri" style="--k:var(--c1)"><i data-lucide="shopping-basket"></i></span><div class="rt"><b>Biedronka</b><small>Groceries · Today · Anna</small></div><div class="rv">184.20 zł</div></div>
+            <div class="row"><span class="ri" style="--k:var(--c3)"><i data-lucide="fuel"></i></span><div class="rt"><b>Orlen</b><small>Transport · Yesterday · You</small></div><div class="rv">262.00 zł</div></div>
+            <div class="row"><span class="ri" style="--k:var(--down-bg)"><i data-lucide="pizza"></i></span><div class="rt"><b>Pizzeria Da Grasso</b><small>Eating out · 2 Dec · You</small></div><div class="rv">96.00 zł</div></div>
+            <div class="row"><span class="ri" style="--k:var(--c4)"><i data-lucide="lamp"></i></span><div class="rt"><b>IKEA</b><small>Home · 1 Dec · Anna</small></div><div class="rv">539.99 zł</div></div>
+          </div>
+        </div>
+
+        <div class="card s12">
+          <div class="card-head"><h3 class="card-title">Spending by envelope</h3><span class="card-sub">Last 6 months</span><div class="grow"></div>
+            <div class="legend"><span><i style="--k:var(--c2)"></i>Groceries</span><span><i style="--k:var(--c3)"></i>Home</span><span><i style="--k:var(--c1)"></i>Other</span></div></div>
+          <div class="bars" style="gap:22px">
+            <div class="col"><div style="display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:56px;height:100%;gap:3px"><div class="bar" style="--h:22%;--k:var(--c1);max-width:none"></div><div class="bar" style="--h:24%;--k:var(--c3);max-width:none;border-radius:6px"></div><div class="bar" style="--h:30%;--k:var(--c2);max-width:none;border-radius:6px"></div></div><label>Jul</label></div>
+            <div class="col"><div style="display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:56px;height:100%;gap:3px"><div class="bar" style="--h:18%;--k:var(--c1);max-width:none"></div><div class="bar" style="--h:30%;--k:var(--c3);max-width:none;border-radius:6px"></div><div class="bar" style="--h:28%;--k:var(--c2);max-width:none;border-radius:6px"></div></div><label>Aug</label></div>
+            <div class="col"><div style="display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:56px;height:100%;gap:3px"><div class="bar" style="--h:20%;--k:var(--c1);max-width:none"></div><div class="bar" style="--h:18%;--k:var(--c3);max-width:none;border-radius:6px"></div><div class="bar" style="--h:31%;--k:var(--c2);max-width:none;border-radius:6px"></div></div><label>Sep</label></div>
+            <div class="col"><div style="display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:56px;height:100%;gap:3px"><div class="bar" style="--h:25%;--k:var(--c1);max-width:none"></div><div class="bar" style="--h:22%;--k:var(--c3);max-width:none;border-radius:6px"></div><div class="bar" style="--h:29%;--k:var(--c2);max-width:none;border-radius:6px"></div></div><label>Oct</label></div>
+            <div class="col"><div style="display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:56px;height:100%;gap:3px"><div class="bar" style="--h:21%;--k:var(--c1);max-width:none"></div><div class="bar" style="--h:26%;--k:var(--c3);max-width:none;border-radius:6px"></div><div class="bar" style="--h:33%;--k:var(--c2);max-width:none;border-radius:6px"></div></div><label>Nov</label></div>
+            <div class="col"><div style="display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:56px;height:100%;gap:3px"><div class="bar" style="--h:16%;--k:var(--hl);max-width:none"></div><div class="bar" style="--h:12%;--k:var(--hl);max-width:none;border-radius:6px"></div><div class="bar" style="--h:23%;--k:var(--hl2);max-width:none;border-radius:6px"></div></div><label>Dec</label></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════ Investments · Net worth ════════ -->
+    <section class="screen" data-screen="wealth">
+      <header class="top">
+        <div><h1>Net worth</h1><p>Household · converted to PLN at NBP rates</p></div>
+        <div class="grow"></div>
+        <div class="seg"><button>6M</button><button aria-pressed="true">1Y</button><button>All</button></div>
+        <button class="btn primary"><i data-lucide="clipboard-check"></i>Monthly check-in</button>
+      </header>
+      <div class="grid">
+        <div class="card s8">
+          <div class="card-head"><div><div class="card-sub">Total net worth</div><div class="num" style="font-size:38px;font-weight:600;letter-spacing:-.02em;line-height:1.1">412 860 <span style="font-size:18px;color:var(--muted)">zł</span></div></div><div class="grow"></div><span class="chip up"><i data-lucide="arrow-up-right"></i>+14.2% · 1Y</span></div>
+          <svg class="area" viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--c2)" stop-opacity=".55"/><stop offset="1" stop-color="var(--c2)" stop-opacity="0"/></linearGradient></defs>
+            <path d="M0 150 L50 142 L100 138 L150 126 L200 130 L250 112 L300 104 L350 98 L400 86 L450 90 L500 64 L550 52 L600 40 L600 180 L0 180Z" fill="url(#g)"/>
+            <path d="M0 150 L50 142 L100 138 L150 126 L200 130 L250 112 L300 104 L350 98 L400 86 L450 90 L500 64 L550 52 L600 40" fill="none" stroke="var(--c2)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+            <circle cx="600" cy="40" r="5" fill="var(--hl)" stroke="var(--ink)" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div class="card s4">
+          <div class="card-head"><h3 class="card-title">Allocation</h3></div>
+          <div style="display:flex;justify-content:center;margin-bottom:12px">
+            <div class="ring">
+              <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c2)" stroke-width="5" stroke-dasharray="46 97.4"/>
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c3)" stroke-width="5" stroke-dasharray="27 97.4" stroke-dashoffset="-46"/>
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c1)" stroke-width="5" stroke-dasharray="16 97.4" stroke-dashoffset="-73"/>
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c4)" stroke-width="5" stroke-dasharray="8.4 97.4" stroke-dashoffset="-89"/></svg>
+              <div class="c"><div><b>4</b><small>wallets</small></div></div>
+            </div>
+          </div>
+          <div class="legend" style="flex-direction:column;gap:8px">
+            <span><i style="--k:var(--c2)"></i>ETFs · 47%</span><span><i style="--k:var(--c3)"></i>Bonds · 28%</span><span><i style="--k:var(--c1)"></i>Cash · 16%</span><span><i style="--k:var(--c4)"></i>Crypto · 9%</span>
+          </div>
+        </div>
+        <div class="card s12">
+          <div class="card-head"><h3 class="card-title">Wallets</h3><span class="card-sub">Last check-in 1 Dec</span><div class="grow"></div><div class="chips"><button class="fchip" aria-pressed="true">Shared</button><button class="fchip">Private</button><button class="fchip">Archived</button></div></div>
+          <table>
+            <thead><tr><th>Wallet</th><th>Owner</th><th>Currency</th><th class="r">Balance</th><th class="r">In PLN</th><th class="r">Change</th></tr></thead>
+            <tbody>
+              <tr><td><b>IKE · XTB</b></td><td>You</td><td>PLN</td><td class="r">194 200.00</td><td class="r">194 200 zł</td><td class="r"><span class="chip up">+2.1%</span></td></tr>
+              <tr><td><b>Treasury bonds</b></td><td>Shared</td><td>PLN</td><td class="r">115 600.00</td><td class="r">115 600 zł</td><td class="r"><span class="chip soft">+0.6%</span></td></tr>
+              <tr><td><b>Revolut savings</b></td><td>Anna</td><td>EUR</td><td class="r">15 400.00</td><td class="r">66 060 zł</td><td class="r"><span class="chip up">+0.3%</span></td></tr>
+              <tr><td><b>Kraken</b></td><td>You</td><td>USD</td><td class="r">9 470.00</td><td class="r">37 000 zł</td><td class="r"><span class="chip down">−6.4%</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabs" aria-label="Sections">
+  <a class="active" href="#"><i data-lucide="home"></i>Today</a>
+  <a href="#"><i data-lucide="calendar-days"></i>Plan</a>
+  <a href="#"><i data-lucide="book-open"></i>Recipes</a>
+  <a href="#"><i data-lucide="menu"></i>More</a>
+</nav>
+
+<div class="switcher" role="group" aria-label="Mockup style">
+  <button class="sw" data-pal="lime" aria-pressed="true" style="--a:#E4F58A;--b:#9CCFBF" title="Lime Mint"></button>
+  <button class="sw" data-pal="lilac" style="--a:#DCD6FF;--b:#9DC4F0" title="Lilac Sky"></button>
+  <button class="sw" data-pal="peach" style="--a:#FFD9C2;--b:#E2CDA2" title="Peach Sand"></button>
+  <button class="sw" data-pal="ocean" style="--a:#BDEBF0;--b:#8FD3C7" title="Ocean Teal"></button>
+  <button class="icon-btn" id="theme" style="width:34px;height:34px" aria-label="Toggle dark mode"><i data-lucide="moon"></i></button>
+</div>
+
+<script>
+const root = document.documentElement;
+document.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => {
+  root.dataset.palette = b.dataset.pal;
+  document.querySelectorAll('[data-pal]').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+document.getElementById('theme').onclick = () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; };
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+  const s = b.dataset.go;
+  document.querySelectorAll('[data-go]').forEach(x => x.setAttribute('aria-current', x === b));
+  document.querySelectorAll('[data-screen]').forEach(x => x.classList.toggle('on', x.dataset.screen === s));
+  document.querySelectorAll('[data-panel]').forEach(x => x.hidden = x.dataset.panel !== s);
+});
+document.querySelectorAll('.seg,.chips').forEach(g => g.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === t));
+}));
+lucide.createIcons();
+</script>
+</body>
+</html>
