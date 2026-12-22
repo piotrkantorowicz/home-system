@@ -18,13 +18,13 @@ Every tool is a hand-written, typed adapter (see `docs/rules/backend-api-pattern
 | Module | Operations | In epic #605 | Later epic | Transport-only / excluded |
 |---|---:|---:|---:|---:|
 | DietPlanner | 49 | 14 | 34 | 1 |
-| Household | 20 | 0 | 19 | 1 |
+| Household | 19 | 0 | 18 | 1 |
 | Budget | 23 | 0 | 23 | 0 |
 | Investments | 12 | 0 | 12 | 0 |
 | Notifications | 11 | 0 | 11 (5 admin) | 0 |
 | Operations | 5 | 0 | 5 (admin) | 0 |
 | Host | 7 | 0 | 0 | 7 |
-| **Total** | **127** | **14** | **104** | **9** |
+| **Total** | **126** | **14** | **103** | **9** |
 
 "In epic #605" counts routes whose behaviour a first-epic tool covers. Several of them
 share one tool: `get_diet_context` reads profile, goals, meal schedule and reminder
@@ -139,7 +139,6 @@ existing admin policy, never the everyday write grant).
 |---|---|---|---|---|---|
 | POST | `/api/households` | CreateHousehold | write | tbd | Household epic |
 | GET | `/api/households/me` | GetMyHousehold | read | tbd | Household epic |
-| GET | `/api/households/pickable-persons` | ListPickablePersons | read | tbd | Household epic |
 | PUT | `/api/households/{id:guid}` | RenameHousehold | write | tbd | Household epic |
 | DELETE | `/api/households/{id:guid}` | DeleteHousehold | destructive | tbd | Household epic |
 | POST | `/api/households/{id:guid}/leave` | LeaveHousehold | destructive | tbd | Household epic |

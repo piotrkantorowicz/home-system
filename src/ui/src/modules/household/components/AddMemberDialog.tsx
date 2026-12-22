@@ -16,10 +16,10 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
-import { useHouseholdMutation, usePickablePersons } from '../api/queries';
+import { useHouseholdMutation } from '../api/queries';
 import { HOUSEHOLD_ROLES } from '../types';
 
-type AddMode = 'existing' | 'invite' | 'managed';
+type AddMode = 'invite' | 'managed';
 interface AddMemberDialogProps {
   id: string;
   onClose: () => void;
@@ -27,7 +27,7 @@ interface AddMemberDialogProps {
 
 export function AddMemberDialog({ id, onClose }: AddMemberDialogProps) {
   const { t } = useTranslation('household');
-  const [mode, setMode] = useState<AddMode>('existing');
+  const [mode, setMode] = useState<AddMode>('invite');
   return (
     <Dialog
       open
@@ -39,7 +39,7 @@ export function AddMemberDialog({ id, onClose }: AddMemberDialogProps) {
         <DialogTitle>{t('add_member')}</DialogTitle>
         <DialogDescription id="add-description">{t('add_description')}</DialogDescription>
         <div role="tablist" aria-label={t('add_method')} className="flex flex-wrap gap-2">
-          {(['existing', 'invite', 'managed'] as const).map((value, index, modes) => (
+          {(['invite', 'managed'] as const).map((value, index, modes) => (
             <Button
               key={value}
               type="button"
@@ -62,7 +62,7 @@ export function AddMemberDialog({ id, onClose }: AddMemberDialogProps) {
                       : event.key === 'Home'
                         ? modes[0]
                         : event.key === 'End'
-                          ? modes[2]
+                          ? modes[1]
                           : undefined;
                 if (next) {
                   event.preventDefault();
@@ -88,7 +88,6 @@ function AddMemberForm({ mode, id, onClose }: AddMemberDialogProps & { mode: Add
   'use no memo';
   const { t } = useTranslation('household');
   const toast = useToast();
-  const persons = usePickablePersons(mode === 'existing');
   const mutation = useHouseholdMutation();
   const schema = z.object({
     value:
@@ -115,11 +114,9 @@ function AddMemberForm({ mode, id, onClose }: AddMemberDialogProps & { mode: Add
       onSubmit={(event) => {
         void handleSubmit(({ value, role }) => {
           const action =
-            mode === 'existing'
-              ? { kind: mode, id, personId: value, role }
-              : mode === 'managed'
-                ? { kind: mode, id, displayName: value, role }
-                : { kind: mode, id, email: value, role };
+            mode === 'managed'
+              ? { kind: mode, id, displayName: value, role }
+              : { kind: mode, id, email: value, role };
           mutation.mutate(action, {
             onSuccess: () => {
               toast.success(t(mode === 'managed' ? 'member_added' : 'invitation_created'));
@@ -130,53 +127,17 @@ function AddMemberForm({ mode, id, onClose }: AddMemberDialogProps & { mode: Add
       }}
     >
       <p className="text-text-2 text-sm">{t(`${mode}_hint`)}</p>
-      {mode === 'existing' && persons.isError && (
-        <Banner
-          variant="error"
-          onRetry={() => {
-            void persons.refetch();
-          }}
-          retryLabel={t('retry')}
-        >
-          {t('people_error')}
-        </Banner>
-      )}
       <Field
         id="member-value"
-        label={t(mode === 'existing' ? 'person' : mode === 'invite' ? 'email' : 'display_name')}
+        label={t(mode === 'invite' ? 'email' : 'display_name')}
         error={errors.value?.message}
       >
-        {mode === 'existing' ? (
-          <Select
-            id="member-value"
-            {...register('value')}
-            aria-invalid={!!errors.value}
-            disabled={persons.isPending || persons.isError}
-          >
-            <option value="">
-              {t(
-                persons.isPending
-                  ? 'loading'
-                  : persons.data?.length
-                    ? 'select_person'
-                    : 'no_people',
-              )}
-            </option>
-            {persons.data?.map((person) => (
-              <option key={person.personId} value={person.personId}>
-                {person.displayName}
-                {person.email ? ` (${person.email})` : ''}
-              </option>
-            ))}
-          </Select>
-        ) : (
-          <Input
-            id="member-value"
-            {...register('value')}
-            type={mode === 'invite' ? 'email' : 'text'}
-            aria-invalid={!!errors.value}
-          />
-        )}
+        <Input
+          id="member-value"
+          {...register('value')}
+          type={mode === 'invite' ? 'email' : 'text'}
+          aria-invalid={!!errors.value}
+        />
       </Field>
       <Field id="member-role" label={t('role')}>
         <Select id="member-role" {...register('role')}>
@@ -193,10 +154,7 @@ function AddMemberForm({ mode, id, onClose }: AddMemberDialogProps & { mode: Add
         <Button type="button" variant="ghost" onClick={onClose}>
           {t('cancel')}
         </Button>
-        <Button
-          type="submit"
-          disabled={mutation.isPending || (mode === 'existing' && !persons.data?.length)}
-        >
+        <Button type="submit" disabled={mutation.isPending}>
           {t(mutation.isPending ? 'saving' : mode === 'invite' ? 'invite_action' : 'add_member')}
         </Button>
       </div>

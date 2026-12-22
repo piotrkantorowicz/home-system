@@ -83,11 +83,6 @@ beforeEach(() => {
     http.post(`${BASE}/api/persons/me/sync`, () => HttpResponse.json({ personId: 'owner' })),
     http.get(`${BASE}/api/households/home-1/invitations`, () => HttpResponse.json([])),
     http.get(`${BASE}/api/households/invitations/mine`, () => HttpResponse.json([])),
-    http.get(`${BASE}/api/households/pickable-persons`, () =>
-      HttpResponse.json([
-        { personId: 'new-person', displayName: 'Jo', email: 'jo@example.com', isManaged: false },
-      ]),
-    ),
   );
 });
 
@@ -258,54 +253,43 @@ describe('Household UI', () => {
     expect(screen.getByRole('button', { name: 'Leave household' })).toBeEnabled();
   });
 
-  it.each(['existing', 'managed', 'invite'] as const)(
-    'submits the %s add-member flow',
-    async (mode) => {
-      const post = vi.fn();
-      const endpoint =
-        mode === 'existing' ? 'members' : mode === 'managed' ? 'managed-members' : 'invitations';
-      server.use(
-        http.post(`${BASE}/api/households/home-1/${endpoint}`, async ({ request }) => {
-          post(await request.json());
-          return mode === 'managed'
-            ? new HttpResponse(null, { status: 204 })
-            : HttpResponse.json({ invitationId: 'invite-1' });
-        }),
-      );
-      renderPage();
-      await userEvent.click(await screen.findByRole('button', { name: 'Add person' }));
-      const dialog = within(screen.getByRole('dialog'));
-      if (mode === 'existing') {
-        await dialog.findByRole('option', { name: 'Jo (jo@example.com)' });
-        await userEvent.selectOptions(dialog.getByLabelText('Person'), 'new-person');
-      } else {
-        await userEvent.click(
-          dialog.getByRole('tab', { name: mode === 'managed' ? 'Managed member' : 'By email' }),
-        );
-        await userEvent.type(
-          dialog.getByLabelText(mode === 'managed' ? 'Display name' : 'Email address'),
-          mode === 'managed' ? 'Taylor' : 'jo@example.com',
-        );
-      }
-      await userEvent.click(
-        dialog.getByRole('button', { name: mode === 'invite' ? 'Invite by email' : 'Add member' }),
-      );
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
-      expect(post).toHaveBeenCalledWith(
-        mode === 'existing'
-          ? { personId: 'new-person', role: 'Adult', nickname: null }
-          : mode === 'managed'
-            ? { displayName: 'Taylor', role: 'Child', email: null, nickname: null }
-            : { email: 'jo@example.com', role: 'Adult' },
-      );
-      if (mode !== 'managed')
-        expect(
-          screen.getByText('Invitation created. They must accept it before they join.'),
-        ).toBeInTheDocument();
-    },
-  );
+  it.each(['managed', 'invite'] as const)('submits the %s add-member flow', async (mode) => {
+    const post = vi.fn();
+    const endpoint = mode === 'managed' ? 'managed-members' : 'invitations';
+    server.use(
+      http.post(`${BASE}/api/households/home-1/${endpoint}`, async ({ request }) => {
+        post(await request.json());
+        return mode === 'managed'
+          ? new HttpResponse(null, { status: 204 })
+          : HttpResponse.json({ invitationId: 'invite-1' });
+      }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add person' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(
+      dialog.getByRole('tab', { name: mode === 'managed' ? 'Managed member' : 'By email' }),
+    );
+    await userEvent.type(
+      dialog.getByLabelText(mode === 'managed' ? 'Display name' : 'Email address'),
+      mode === 'managed' ? 'Taylor' : 'jo@example.com',
+    );
+    await userEvent.click(
+      dialog.getByRole('button', { name: mode === 'invite' ? 'Invite by email' : 'Add member' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(post).toHaveBeenCalledWith(
+      mode === 'managed'
+        ? { displayName: 'Taylor', role: 'Child', email: null, nickname: null }
+        : { email: 'jo@example.com', role: 'Adult' },
+    );
+    if (mode !== 'managed')
+      expect(
+        screen.getByText('Invitation created. They must accept it before they join.'),
+      ).toBeInTheDocument();
+  });
 
   it('keeps failed invitation form open with entered values', async () => {
     server.use(

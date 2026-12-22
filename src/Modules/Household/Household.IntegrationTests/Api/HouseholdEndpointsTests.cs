@@ -129,28 +129,20 @@ public sealed class HouseholdEndpointsTests : IClassFixture<HouseholdDatabaseFix
         second.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
 
-    /// <summary><c>PickablePersons</c> lists people not yet in a household.</summary>
+    /// <summary>No route lists people outside the caller's household.</summary>
     [Fact]
-    public async Task PickablePersons_ListsPeopleNotYetInAHousehold()
+    public async Task PickablePersons_IsNotExposed()
     {
-        var owner = await SignedInClientAsync("Owner");
-        var ownerId = await PersonIdAsync(owner);
-        var free = await SignedInClientAsync("Free Agent");
-        var freeId = await PersonIdAsync(free);
+        var caller = await SignedInClientAsync("Caller");
 
-        await owner.PostAsJsonAsync("/api/households", new { name = "H" }, cancellationToken: TestContext.Current.CancellationToken);
+        var response = await caller.GetAsync("/api/households/pickable-persons", TestContext.Current.CancellationToken);
 
-        var pickable = await owner.GetFromJsonAsync<List<PickableBody>>("/api/households/pickable-persons", cancellationToken: TestContext.Current.CancellationToken);
-
-        pickable.ShouldNotBeNull();
-        pickable.ShouldContain(p => p.PersonId == freeId);
-        // Not by display name: other tests in this shared-database suite also sign in as "Owner".
-        pickable.ShouldNotContain(p => p.PersonId == ownerId);
+        // 405, not 404: the path still matches the PUT and DELETE template "/{id}".
+        response.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
     }
 
     private sealed record MeBody(Guid Id);
     private sealed record AddResultBody(Guid InvitationId);
     private sealed record MyHouseholdBody(Guid Id, string Name, string MyRole, List<MemberBody> Members);
     private sealed record MemberBody(Guid PersonId, string DisplayName, string Role, bool IsManaged);
-    private sealed record PickableBody(Guid PersonId, string DisplayName, string? Email, bool IsManaged);
 }
