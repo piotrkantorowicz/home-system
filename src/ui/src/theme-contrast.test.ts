@@ -109,7 +109,9 @@ const PAIRS: [string, string][] = [
 ];
 
 // Macro tokens are fills only: in light they are under 4.5:1 as text on a card.
-const MACRO_TEXT = /\btext-(protein|carbs|fat|fiber|water)\b/;
+// Inline `var(--color-…)` is banned too: a style prop can put the colour on text (as Banner did).
+const MACRO_TEXT =
+  /\btext-(protein|carbs|fat|fiber|water)\b|--color-(protein|carbs|fat|fiber|water)\b/;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
