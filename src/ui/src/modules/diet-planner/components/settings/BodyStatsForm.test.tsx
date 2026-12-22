@@ -1,0 +1,120 @@
+import { ToastProvider } from '@shared/context/ToastContext';
+import { initI18n } from '@shared/lib/i18n';
+import { QueryClient } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { dietPlannerModule } from '../../index';
+
+import { BodyStatsForm } from './BodyStatsForm';
+import { EnergyModel } from './EnergyModel';
+import { WeightLogForm } from './WeightLogForm';
+
+import { server } from '@/test/mocks/server';
+import { createWrapper } from '@/test/utils/queryWrapper';
+
+const API = 'http://localhost:5050/api/v1';
+
+let profile: { heightCm: number; currentWeightKg: number; targetWeightKg: number };
+
+beforeEach(() => {
+  initI18n([dietPlannerModule]);
+  profile = { heightCm: 180, currentWeightKg: 80, targetWeightKg: 75 };
+  server.use(
+    http.get(`${API}/profile`, () => HttpResponse.json(profile)),
+    http.put(`${API}/profile`, async ({ request }) => {
+      profile = (await request.json()) as typeof profile;
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(`${API}/weight-entries`, async ({ request }) => {
+      const { weightKg } = (await request.json()) as { weightKg: number };
+      profile = { ...profile, currentWeightKg: weightKg };
+      return HttpResponse.json({ id: 'entry-1', created: true }, { status: 201 });
+    }),
+    http.get(`${API}/profile/prediction`, () =>
+      HttpResponse.json({
+        bmr: 1000 + profile.currentWeightKg,
+        tdee: 2000,
+        dailyDeficit: 500,
+        weeklyWeightChange: -0.5,
+        currentBmi: 25,
+        targetBmi: 23,
+        points: [],
+      }),
+    ),
+  );
+});
+
+async function renderProfile() {
+  const Wrapper = createWrapper(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  render(
+    <Wrapper>
+      <ToastProvider>
+        <BodyStatsForm />
+        <EnergyModel />
+        <section aria-label="log">
+          <WeightLogForm />
+        </section>
+      </ToastProvider>
+    </Wrapper>,
+  );
+  await screen.findByDisplayValue('180');
+}
+
+async function logWeight(value: string) {
+  const log = within(screen.getByRole('region', { name: 'log' }));
+  await userEvent.type(log.getByLabelText(/weight \(kg\)/i), value);
+  await userEvent.click(log.getByRole('button', { name: /log weight/i }));
+}
+
+const currentWeight = () => screen.getByLabelText(/current weight/i);
+const height = () => screen.getByLabelText(/height/i);
+
+describe('BodyStatsForm', () => {
+  it('keeps a newly logged weight when another field is saved', async () => {
+    await renderProfile();
+
+    await logWeight('90');
+    await waitFor(() => {
+      expect(currentWeight()).toHaveDisplayValue('90');
+    });
+
+    fireEvent.change(height(), { target: { value: '181' } });
+    await userEvent.click(screen.getByRole('button', { name: /save profile/i }));
+
+    await waitFor(() => {
+      expect(profile.heightCm).toBe(181);
+    });
+    expect(profile.currentWeightKg).toBe(90);
+  });
+
+  it('keeps an unsaved edit when a weight is logged', async () => {
+    await renderProfile();
+
+    fireEvent.change(height(), { target: { value: '185' } });
+    await logWeight('90');
+
+    await waitFor(() => {
+      expect(currentWeight()).toHaveDisplayValue('90');
+    });
+    expect(height()).toHaveDisplayValue('185');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /save profile/i })).toBeEnabled();
+    });
+  });
+
+  it('refreshes the energy figures after a weight is logged or the profile is saved', async () => {
+    await renderProfile();
+    const bmr = async (value: RegExp) => screen.findByText(value);
+    await bmr(/^1[,\s]?080$/);
+
+    await logWeight('90');
+    await bmr(/^1[,\s]?090$/);
+
+    fireEvent.change(currentWeight(), { target: { value: '95' } });
+    await userEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    await bmr(/^1[,\s]?095$/);
+  });
+});

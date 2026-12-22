@@ -52,6 +52,7 @@ export function useLogWeightEntry() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.weightEntries.all() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.profile.detail() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.weightPrediction.all() });
     },
   });
 }
@@ -72,6 +73,7 @@ export function useDeleteWeightEntry() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.weightEntries.all() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.profile.detail() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.weightPrediction.all() });
     },
   });
 }
