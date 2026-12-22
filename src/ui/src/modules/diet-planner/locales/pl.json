@@ -74,6 +74,7 @@
     "range_month": "Miesiąc",
     "month_review_title": "Ostatnie 30 dni",
     "month_empty": "Brak zapisanych posiłków z ostatnich 30 dni.",
+    "plan_week": "{{week}}. tydzień planu",
     "week_review_title": "Ostatnie 7 dni",
     "week_avg_full_days": "Średnia (pełne dni)",
     "week_over_days": "Ponad cel (dni)",
@@ -128,6 +129,8 @@
     "nutrition_desc": "Ustaw dzienny cel kalorii i makroskładników",
     "direction_limit": "Limit: robi się czerwony po przekroczeniu.",
     "direction_min": "Minimum: robi się zielony po osiągnięciu.",
+    "plan_start_label": "Data rozpoczęcia planu",
+    "plan_start_hint": "Od tego dnia liczone są tygodnie planu na ekranie Dzisiaj.",
     "direction_explainer": "Limity robią się czerwone po przekroczeniu; minima zielone po osiągnięciu."
   },
   "products": {

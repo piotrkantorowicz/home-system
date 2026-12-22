@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useGoals, useCreateGoals, useUpdateGoals } from '@modules/diet-planner/api/hooks/useGoals';
+import { iso } from '@modules/diet-planner/utils/weekHistory';
 import {
   Card,
   CardHeader,
@@ -22,6 +23,7 @@ const goalSchema = z.object({
   carbsGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
   fatGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
   fiberGrams: z.coerce.number().min(0).max(200).nullable().optional(),
+  planStartDate: z.string().optional(),
 });
 
 type GoalFormInput = z.input<typeof goalSchema>;
@@ -76,6 +78,8 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
       carbsGrams: null,
       fatGrams: null,
       fiberGrams: null,
+      // A new plan starts on the user's local day, not the server's.
+      planStartDate: iso(new Date()),
     },
     // A background refetch must not wipe what the user is typing.
     resetOptions: { keepDirtyValues: true },
@@ -86,6 +90,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
         carbsGrams: goals.carbsGrams,
         fatGrams: goals.fatGrams,
         fiberGrams: goals.fiberGrams,
+        planStartDate: goals.planStartDate ?? '',
       },
     }),
   });
@@ -97,6 +102,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
       carbsGrams: data.carbsGrams ?? null,
       fatGrams: data.fatGrams ?? null,
       fiberGrams: data.fiberGrams ?? null,
+      planStartDate: (data.planStartDate === '' ? null : data.planStartDate) ?? null,
     };
     try {
       await saveMutation.mutateAsync(request);
@@ -173,6 +179,15 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
               </Field>
             ))}
           </div>
+
+          <Field
+            id="planStartDate"
+            label={t('goals.plan_start_label')}
+            hint={t('goals.plan_start_hint')}
+            className="max-w-xs"
+          >
+            <Input id="planStartDate" type="date" className="tnum" {...register('planStartDate')} />
+          </Field>
         </CardContent>
       </Card>
 

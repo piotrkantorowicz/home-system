@@ -39,6 +39,22 @@ test.describe('Dashboard', () => {
     await expect(dashboard.monthToggle).toBeChecked();
   });
 
+  test('the subtitle shows the week of the plan when goals have a start date', async ({ page }) => {
+    // Mocked so the assertion does not depend on the worker user's saved goals.
+    await page.route('**/api/v1/goals', (route) =>
+      route.fulfill({
+        json: {
+          dailyCalorieTarget: 2000,
+          planStartDate: new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10),
+        },
+      }),
+    );
+    const dashboard = new DashboardPage(page);
+    await dashboard.goto();
+
+    await expect(page.getByText(/week 2 of your plan/i)).toBeVisible();
+  });
+
   test('the "Open meal plan" link on the Meals card opens the calendar', async ({ page }) => {
     const dashboard = new DashboardPage(page);
     await dashboard.goto();

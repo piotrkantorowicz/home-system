@@ -405,6 +405,10 @@ namespace DietPlanner.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("person_id");
 
+                    b.Property<DateOnly?>("PlanStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("plan_start_date");
+
                     b.Property<decimal?>("ProteinGrams")
                         .HasColumnType("numeric")
                         .HasColumnName("protein_grams");

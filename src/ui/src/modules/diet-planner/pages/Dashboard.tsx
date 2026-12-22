@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { consumedNutrition } from '../utils/consumedNutrition';
+import { planWeek } from '../utils/planWeek';
 
 function toDateString(date: Date): string {
   return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
@@ -60,6 +61,8 @@ export default function Dashboard() {
     year: 'numeric',
   });
 
+  const weekOfPlan = goalsData?.planStartDate ? planWeek(goalsData.planStartDate, today) : null;
+
   const handleCreateMeal = async (data: {
     date: string;
     mealSlotId: string;
@@ -81,7 +84,10 @@ export default function Dashboard() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[30px] font-bold">{t('dashboard.today_title')}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">{dateLabel}</p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {dateLabel}
+            {weekOfPlan === null ? null : ` · ${t('dashboard.plan_week', { week: weekOfPlan })}`}
+          </p>
         </div>
         <div className="flex gap-2.5">
           <Button size="xl" variant="outline" asChild>

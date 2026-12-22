@@ -63,7 +63,7 @@ public static class GoalEndpoints
         var id = await dispatcher.SendAsync<CreateGoalCommand, Guid>(
             new CreateGoalCommand(
                 personId, request.DailyCalorieTarget, request.ProteinGrams,
-                request.CarbsGrams, request.FatGrams, request.FiberGrams), ct);
+                request.CarbsGrams, request.FatGrams, request.FiberGrams, request.PlanStartDate), ct);
         return TypedResults.Created($"/api/v1/goals/{id}");
     }
 
@@ -77,7 +77,7 @@ public static class GoalEndpoints
         await dispatcher.SendAsync(
             new UpdateGoalCommand(
                 personId, request.DailyCalorieTarget, request.ProteinGrams,
-                request.CarbsGrams, request.FatGrams, request.FiberGrams), ct);
+                request.CarbsGrams, request.FatGrams, request.FiberGrams, request.PlanStartDate), ct);
         return TypedResults.NoContent();
     }
 
@@ -93,9 +93,11 @@ public static class GoalEndpoints
 /// <param name="CarbsGrams">Daily carbohydrate target in grams, or <see langword="null"/>.</param>
 /// <param name="FatGrams">Daily fat target in grams, or <see langword="null"/>.</param>
 /// <param name="FiberGrams">Daily fibre target in grams, or <see langword="null"/>.</param>
+/// <param name="PlanStartDate">First day of the plan; omitted means today on create and unchanged on update.</param>
 public sealed record GoalRequest(
     int? DailyCalorieTarget,
     decimal? ProteinGrams,
     decimal? CarbsGrams,
     decimal? FatGrams,
-    decimal? FiberGrams);
+    decimal? FiberGrams,
+    DateOnly? PlanStartDate = null);

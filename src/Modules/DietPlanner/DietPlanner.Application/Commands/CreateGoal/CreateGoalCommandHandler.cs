@@ -16,7 +16,8 @@ internal sealed class CreateGoalCommandHandler(
         var now = clock.GetUtcNow().UtcDateTime;
         var id = UserGoalId.New();
         var goal = UserGoal.Create(id, command.PersonId, now, command.DailyCalorieTarget,
-            command.ProteinGrams, command.CarbsGrams, command.FatGrams, command.FiberGrams);
+            command.ProteinGrams, command.CarbsGrams, command.FatGrams, command.FiberGrams,
+            planStartDate: command.PlanStartDate);
 
         await repository.AddAsync(goal, ct);
         await unitOfWork.CommitAsync(ct);

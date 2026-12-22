@@ -91,4 +91,17 @@ describe('GoalsForm', () => {
     });
     expect(input).toHaveValue(1500);
   });
+
+  it('saves the edited plan start date', async () => {
+    const { save } = await renderLoadedForm();
+
+    const date = screen.getByLabelText(/plan start date/i);
+    await userEvent.clear(date);
+    await userEvent.type(date, '2026-01-05');
+    await userEvent.click(save);
+
+    await waitFor(() => {
+      expect(stored).toMatchObject({ planStartDate: '2026-01-05' });
+    });
+  });
 });

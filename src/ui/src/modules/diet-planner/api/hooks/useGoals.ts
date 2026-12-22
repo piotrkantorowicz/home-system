@@ -10,6 +10,8 @@ export interface Goal {
   carbsGrams: number | null;
   fatGrams: number | null;
   fiberGrams: number | null;
+  /** First day of the plan, `YYYY-MM-DD`. */
+  planStartDate?: string | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -20,6 +22,8 @@ export interface GoalData {
   carbsGrams: number | null;
   fatGrams: number | null;
   fiberGrams: number | null;
+  /** Omitted or `null`: today on create, unchanged on update. */
+  planStartDate?: string | null;
 }
 
 interface GoalApiResponse {

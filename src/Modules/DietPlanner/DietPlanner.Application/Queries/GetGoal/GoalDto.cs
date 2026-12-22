@@ -12,6 +12,7 @@ namespace DietPlanner.Application.Queries.GetGoal;
 /// <param name="FiberGrams">Daily fibre target in grams, if set.</param>
 /// <param name="CreatedAt">Creation time, UTC.</param>
 /// <param name="UpdatedAt">Time of the last change, UTC; <see langword="null"/> if never changed.</param>
+/// <param name="PlanStartDate">First day of the diet plan, if known.</param>
 public sealed record GoalDto(
     Guid Id,
     Guid PersonId,
@@ -21,4 +22,5 @@ public sealed record GoalDto(
     decimal? FatGrams,
     decimal? FiberGrams,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    DateOnly? PlanStartDate);

@@ -72,6 +72,7 @@
     "range_month": "Month",
     "month_review_title": "Last 30 days",
     "month_empty": "No meals logged in the last 30 days.",
+    "plan_week": "Week {{week}} of your plan",
     "week_review_title": "Last 7 days",
     "week_avg_full_days": "Average (full days)",
     "week_over_days": "Over target (days)",
@@ -127,6 +128,8 @@
     "nutrition_desc": "Set your daily calorie and macro targets",
     "direction_limit": "Limit: turns red when you go over.",
     "direction_min": "At least: turns green when you reach it.",
+    "plan_start_label": "Plan start date",
+    "plan_start_hint": "Today counts your plan weeks from this day.",
     "direction_explainer": "Limits turn red when you go over; minimums turn green when you reach them."
   },
   "products": {

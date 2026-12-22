@@ -1800,6 +1800,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+            /** Format: date */
+            planStartDate: null | string;
         };
         GoalRequest: {
             /** Format: int32 */
@@ -1812,6 +1814,8 @@ export interface components {
             fatGrams: null | number | string;
             /** Format: double */
             fiberGrams: null | number | string;
+            /** Format: date */
+            planStartDate?: null | string;
         };
         HealthResponse: {
             status: string;
