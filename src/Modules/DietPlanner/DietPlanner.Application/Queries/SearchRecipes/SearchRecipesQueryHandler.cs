@@ -1,7 +1,6 @@
 namespace DietPlanner.Application.Queries.SearchRecipes;
 
 using DietPlanner.Application.Households;
-using DietPlanner.Application.Images;
 using DietPlanner.Application.Persistence;
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Services;
@@ -78,7 +77,7 @@ internal sealed class SearchRecipesQueryHandler
             .Where(p => allProductIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, ct);
 
-        var items = recipes.Select(recipe => ToDto(recipe, products, access)).ToList();
+        var items = recipes.Select(recipe => RecipeDtoMapper.ToDto(recipe, products, access)).ToList();
 
         return new PagedList<RecipeDto>(items, totalCount, query.Page, query.PageSize);
     }
@@ -128,34 +127,5 @@ internal sealed class SearchRecipesQueryHandler
         }
 
         return matching;
-    }
-
-    private static RecipeDto ToDto(Recipe recipe, Dictionary<ProductId, Product> products, LibraryAccess access)
-    {
-        decimal calories = 0, protein = 0, carbs = 0, fat = 0, fiber = 0;
-        foreach (var ingredient in recipe.Ingredients)
-        {
-            if (!products.TryGetValue(ingredient.ProductId, out var product)) continue;
-            var factor = UnitConverter.ConvertToGrams(
-                ingredient.Amount, ingredient.Unit, product.DensityGramsPerMl, product.GramPerPiece) / 100m;
-            calories += (product.Nutrition.Calories ?? 0) * factor;
-            protein += (product.Nutrition.Protein ?? 0) * factor;
-            carbs += (product.Nutrition.Carbs ?? 0) * factor;
-            fat += (product.Nutrition.Fat ?? 0) * factor;
-            fiber += (product.Nutrition.Fiber ?? 0) * factor;
-        }
-
-        var servings = Math.Max(recipe.Servings, 1);
-        return new RecipeDto(
-            recipe.Id.Value, recipe.Name, recipe.Description, recipe.Instructions,
-            recipe.Servings, recipe.PrepTimeMinutes, recipe.CreatedByUserId, recipe.CreatedAt,
-            recipe.UpdatedAt, recipe.CreatedByUserId == access.CallerSubject,
-            recipe.Visibility.ToString(), access.CanEdit(recipe.CreatedByUserId, recipe.Visibility),
-            recipe.Ingredients.Select(i => new RecipeIngredientDto(
-                i.Id.Value, i.ProductId.Value,
-                products.GetValueOrDefault(i.ProductId)?.Name ?? "Unknown", i.Amount, i.Unit)).ToList(),
-            new NutritionDto(calories / servings, protein / servings, carbs / servings, fat / servings, fiber / servings),
-            new NutritionDto(calories, protein, carbs, fat, fiber),
-            RecipeImageDto.From(recipe.Image));
     }
 }
