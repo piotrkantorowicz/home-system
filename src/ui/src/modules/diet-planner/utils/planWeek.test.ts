@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { planWeek } from './planWeek';
 
@@ -14,7 +14,13 @@ describe('planWeek', () => {
     expect(planWeek('2026-01-01', '2026-12-31')).toBe(53);
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('is unaffected by DST changes', () => {
+    // A zone with DST: under UTC this would pass even for a local-midnight implementation.
+    vi.stubEnv('TZ', 'Europe/Warsaw');
     expect(planWeek('2026-03-28', '2026-04-04')).toBe(2);
     expect(planWeek('2026-10-24', '2026-10-31')).toBe(2);
   });

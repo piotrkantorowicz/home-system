@@ -51,7 +51,7 @@ internal sealed class DietSetupTools
     }
 
     [McpServerTool(Name = "set_goals", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Saves the caller's daily nutrition goal, creating it on first use. Replaces every field: values you leave out become unset, so read get_diet_context first and send back what should stay. get_weight_prediction shows what a calorie target would do to weight.")]
+    [Description("Saves the caller's daily nutrition goal, creating it on first use. Replaces every target: targets you leave out become unset, so read get_diet_context first and send back what should stay. The plan start date in the result is not a target: it is set when the goal is first saved, is kept on later calls, and can only be changed in the app. get_weight_prediction shows what a calorie target would do to weight.")]
     public static async Task<GoalDto> SetGoals(
         McpCaller caller,
         ICommandDispatcher commands,

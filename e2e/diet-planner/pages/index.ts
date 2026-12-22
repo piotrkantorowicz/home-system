@@ -2,6 +2,7 @@ export { AssistantPanel } from './assistant.panel';
 export { BasePage } from './BasePage';
 export { CalendarPage } from './calendar.page';
 export { DashboardPage } from './dashboard.page';
+export { GoalsSettingsPage } from './goals-settings.page';
 export { HydrationPage } from './hydration.page';
 export { HydrationSettingsPage } from './hydration-settings.page';
 export { ImportPage } from './import.page';

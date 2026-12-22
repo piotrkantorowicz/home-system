@@ -17,13 +17,27 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+// The server's range (PlanStartDateRule), in the user's local days.
+const EARLIEST_START = '2000-01-01';
+function latestStart(): string {
+  const date = new Date();
+  date.setFullYear(date.getFullYear() + 1);
+  return iso(date);
+}
+
 const goalSchema = z.object({
-  dailyCalorieTarget: z.coerce.number().min(0).max(20000).nullable().optional(),
+  dailyCalorieTarget: z.coerce.number().int().min(0).max(20000).nullable().optional(),
   proteinGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
   carbsGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
   fatGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
   fiberGrams: z.coerce.number().min(0).max(200).nullable().optional(),
-  planStartDate: z.string().optional(),
+  planStartDate: z
+    .string()
+    .min(1, 'goals.plan_start_required')
+    .refine(
+      (value) => value === '' || (value >= EARLIEST_START && value <= latestStart()),
+      'goals.plan_start_range',
+    ),
 });
 
 type GoalFormInput = z.input<typeof goalSchema>;
@@ -102,7 +116,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
       carbsGrams: data.carbsGrams ?? null,
       fatGrams: data.fatGrams ?? null,
       fiberGrams: data.fiberGrams ?? null,
-      planStartDate: (data.planStartDate === '' ? null : data.planStartDate) ?? null,
+      planStartDate: data.planStartDate,
     };
     try {
       await saveMutation.mutateAsync(request);
@@ -127,6 +141,8 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
 
   return (
     <form
+      // zod reports every rule at its field; native bubbles would pre-empt the date messages.
+      noValidate
       onSubmit={(e) => {
         void handleSubmit(onSubmit)(e);
       }}
@@ -184,9 +200,18 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
             id="planStartDate"
             label={t('goals.plan_start_label')}
             hint={t('goals.plan_start_hint')}
+            error={errors.planStartDate?.message && t(errors.planStartDate.message)}
             className="max-w-xs"
           >
-            <Input id="planStartDate" type="date" className="tnum" {...register('planStartDate')} />
+            <Input
+              id="planStartDate"
+              type="date"
+              className="tnum"
+              min={EARLIEST_START}
+              max={latestStart()}
+              aria-invalid={!!errors.planStartDate}
+              {...register('planStartDate')}
+            />
           </Field>
         </CardContent>
       </Card>

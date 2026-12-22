@@ -130,6 +130,8 @@
     "direction_limit": "Limit: turns red when you go over.",
     "direction_min": "At least: turns green when you reach it.",
     "plan_start_label": "Plan start date",
+    "plan_start_required": "Enter the date your plan started.",
+    "plan_start_range": "Enter a date from 2000 up to a year from today.",
     "plan_start_hint": "Today counts your plan weeks from this day.",
     "direction_explainer": "Limits turn red when you go over; minimums turn green when you reach them."
   },

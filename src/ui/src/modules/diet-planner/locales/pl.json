@@ -131,6 +131,8 @@
     "direction_limit": "Limit: robi się czerwony po przekroczeniu.",
     "direction_min": "Minimum: robi się zielony po osiągnięciu.",
     "plan_start_label": "Data rozpoczęcia planu",
+    "plan_start_required": "Podaj datę rozpoczęcia planu.",
+    "plan_start_range": "Podaj datę od 2000 roku do roku od dzisiaj.",
     "plan_start_hint": "Od tego dnia liczone są tygodnie planu na ekranie Dzisiaj.",
     "direction_explainer": "Limity robią się czerwone po przekroczeniu; minima zielone po osiągnięciu."
   },

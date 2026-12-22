@@ -85,6 +85,22 @@ public sealed class McpDietSetupToolsTests(DatabaseFixture db) : IDisposable
         negative.ShouldContain("FatGrams");
     }
 
+    /// <summary>The tool has no start date, so replacing the targets leaves an edited one alone.</summary>
+    [Fact]
+    public async Task SetGoals_KeepsThePlanStartDate()
+    {
+        var me = $"ds-plan-{_tag}";
+        await using var client = await _mcp.ConnectAsync(me, WriteScopes);
+        var edited = new DateOnly(2025, 12, 29);
+        await McpTestHost.CallAsync<GoalDto>(client, "set_goals", new() { ["dailyCalorieTarget"] = 2200 });
+        (await _mcp.Rest(me).PutAsJsonAsync("/api/v1/goals", new { dailyCalorieTarget = 2200, planStartDate = edited }, TestContext.Current.CancellationToken))
+            .EnsureSuccessStatusCode();
+
+        var replaced = await McpTestHost.CallAsync<GoalDto>(client, "set_goals", new() { ["dailyCalorieTarget"] = 2000 });
+
+        replaced.PlanStartDate.ShouldBe(edited);
+    }
+
     /// <summary>The prediction equals the REST calculation; without a complete profile it says what is missing.</summary>
     [Fact]
     public async Task GetWeightPrediction_MatchesRest_AndNeedsCompleteProfile()
