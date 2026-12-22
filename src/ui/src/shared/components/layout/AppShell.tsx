@@ -31,13 +31,13 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Desktop: one 240px sidebar. Below md it gives way to the bottom tab bar and the
-          mobile header (which holds the module switcher). */}
+      {/* Desktop: one 240px sidebar. Below md it gives way to the floating bottom tab bar and
+          the mobile header (which holds the module switcher). */}
       <Sidebar />
 
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header />
-        <main className="ambient-bg flex-1 overflow-auto pb-20 md:pb-0">
+        <main className="ambient-bg flex-1 overflow-auto pb-28 md:pb-0">
           <div className="relative z-10">
             <Outlet />
           </div>
