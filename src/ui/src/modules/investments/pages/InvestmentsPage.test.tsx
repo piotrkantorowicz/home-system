@@ -229,13 +229,67 @@ describe('InvestmentsPage net worth', () => {
     expect(await screen.findByRole('radio', { name: '6M' })).toBeChecked();
     const to = todayInWarsaw();
     expect(historyQueries.at(-1)?.get('from')).toBe(rangeFrom(to, '6m'));
-    expect(historyQueries.at(-1)?.get('to')).toBe(to);
+    expect(historyQueries.at(-1)?.has('to')).toBe(false);
 
     await userEvent.click(screen.getByRole('radio', { name: 'All' }));
 
     expect(await screen.findByText(/· All/, { selector: 'span' })).toBeInTheDocument();
     expect(historyQueries.at(-1)?.get('from')).toBe(rangeFrom(to, 'all'));
     expect(historyQueries.at(-1)?.get('scope')).toBe('mine');
+  });
+
+  it('falls back to 1Y for an unknown range in the URL', async () => {
+    renderPage('/?range=bogus');
+
+    expect(await screen.findByRole('radio', { name: '1Y' })).toBeChecked();
+    expect(historyQueries.at(-1)?.get('from')).toBe(rangeFrom(todayInWarsaw(), '1y'));
+  });
+
+  it('draws no chart when one point remains after trimming the empty months', async () => {
+    server.use(
+      http.get(`${BASE}/api/investments/net-worth/history`, () =>
+        HttpResponse.json({
+          scope: 'household',
+          points: [
+            { date: `${String(year - 1)}-10-31`, total: '0.00', incomplete: false },
+            { date: todayInWarsaw(), total: '112500.00', incomplete: false },
+          ],
+        }),
+      ),
+    );
+    renderPage('/?range=all');
+
+    expect(await screen.findByTestId('net-worth-total')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByTestId('net-worth-chart-loading')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('figure', { name: 'Net worth over time' })).not.toBeInTheDocument();
+  });
+
+  it('reports a failed history request with a retry, without the previous change', async () => {
+    let failing = true;
+    server.use(
+      http.get(`${BASE}/api/investments/net-worth/history`, ({ request }) => {
+        const from = new URL(request.url).searchParams.get('from');
+        return failing && from === rangeFrom(todayInWarsaw(), '6m')
+          ? HttpResponse.json({ title: 'Boom' }, { status: 500 })
+          : HttpResponse.json({ scope: 'household', points: history });
+      }),
+    );
+    renderPage();
+    expect(await screen.findByText(/· 1Y/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: '6M' }));
+
+    expect(await screen.findByText("Couldn't load net worth history.")).toBeInTheDocument();
+    expect(screen.queryByText(/· (1Y|6M)/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('figure', { name: 'Net worth over time' })).not.toBeInTheDocument();
+
+    failing = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText(/· 6M/)).toBeInTheDocument();
+    expect(screen.getByRole('figure', { name: 'Net worth over time' })).toBeInTheDocument();
   });
 
   it('hides the change when the range starts before the first balance', async () => {

@@ -7,6 +7,7 @@ import {
   PageContainer,
   PageHeader,
   SegmentedControl,
+  Skeleton,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Plus, Wallet as WalletIcon } from 'lucide-react';
@@ -168,6 +169,20 @@ export default function InvestmentsPage() {
                 setParam('range', value, '1y');
               }}
             />
+            {history.isPending && (
+              <Skeleton data-testid="net-worth-chart-loading" className="h-56" />
+            )}
+            {history.isError && (
+              <Banner
+                variant="error"
+                onRetry={() => {
+                  void history.refetch();
+                }}
+                retryLabel={t('retry')}
+              >
+                {t('history_load_error')}
+              </Banner>
+            )}
             {points.length > 1 && <NetWorthChart points={points} />}
           </Card>
         )}
