@@ -21,7 +21,7 @@ export class AppSettingsPage {
     return this.page.getByRole('group', { name: /colour palette/i }).getByRole('radio', { name });
   }
 
-  /** The radio is visually hidden and its swatch covers it, so click the visible label text. */
+  /** The radio is visually hidden and its swatch covers it, so click its label. */
   async choosePalette(name: RegExp) {
     await this.page.getByRole('group', { name: /colour palette/i }).getByText(name).click();
     await expect(this.palette(name)).toBeChecked();
