@@ -15,6 +15,8 @@ export class DashboardPage extends BasePage {
   readonly logMealButton: Locator;
   readonly fullPlanLink: Locator;
   readonly waterProgress: Locator;
+  readonly kpiRow: Locator;
+  readonly monthToggle: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -26,6 +28,8 @@ export class DashboardPage extends BasePage {
     this.logMealButton = page.getByRole('button', { name: /log a meal/i }).first();
     this.fullPlanLink = page.getByRole('link', { name: /open meal plan/i });
     this.waterProgress = page.getByRole('progressbar', { name: 'Water' });
+    this.kpiRow = page.getByRole('region', { name: 'Key figures' });
+    this.monthToggle = page.getByRole('radio', { name: 'Month' });
   }
 
   async goto() {

@@ -22,6 +22,10 @@ export const investmentsQueryKeys = {
   ) => ['investments', 'contributions', subject, householdId, id, page, pageSize] as const,
   netWorth: (subject: string | undefined, householdId: string | undefined, scope: string) =>
     ['investments', 'net-worth', subject, householdId, scope] as const,
-  netWorthHistory: (subject: string | undefined, householdId: string | undefined, scope: string) =>
-    ['investments', 'net-worth-history', subject, householdId, scope] as const,
+  netWorthHistory: (
+    subject: string | undefined,
+    householdId: string | undefined,
+    scope: string,
+    range: string,
+  ) => ['investments', 'net-worth-history', subject, householdId, scope, range] as const,
 } as const;

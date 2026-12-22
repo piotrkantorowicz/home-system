@@ -11,12 +11,32 @@ test.describe('Dashboard', () => {
     await expect(dashboard.logMealButton).toBeVisible();
   });
 
+  test('the KPI row shows its four tiles', async ({ page }) => {
+    const dashboard = new DashboardPage(page);
+    await dashboard.goto();
+
+    for (const name of [/calories (left|over)/i, 'Protein', 'Water', 'Weight']) {
+      await expect(dashboard.kpiRow.getByRole('group', { name })).toBeVisible();
+    }
+  });
+
   test('water summary and week review card are visible', async ({ page }) => {
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
 
     await expect(dashboard.waterProgress).toBeVisible();
     await expect(page.getByText('Last 7 days', { exact: true })).toBeVisible();
+  });
+
+  test('the calories card switches to the month and keeps it after a reload', async ({ page }) => {
+    const dashboard = new DashboardPage(page);
+    await dashboard.goto();
+
+    await dashboard.monthToggle.click();
+    await expect(page.getByText('Last 30 days', { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(dashboard.monthToggle).toBeChecked();
   });
 
   test('the "Open meal plan" link on the Meals card opens the calendar', async ({ page }) => {

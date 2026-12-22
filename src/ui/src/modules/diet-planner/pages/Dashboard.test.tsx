@@ -20,6 +20,9 @@ vi.mock('@modules/diet-planner/api/hooks/useMeals', () => ({
   useCreateMeal: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
+vi.mock('@modules/diet-planner/components/dashboard/TodayKpis', () => ({
+  TodayKpis: () => <div data-testid="today-kpis" />,
+}));
 vi.mock('@modules/diet-planner/components/dashboard/TodaySummary', () => ({
   TodaySummary: () => <div data-testid="today-summary" />,
 }));

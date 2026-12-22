@@ -1,30 +1,32 @@
-import { Banner } from '@shared/components/ui';
+import { Banner, StatusPill } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
-import { cn } from '@shared/lib/utils';
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { changeSinceJanuary } from '../lib/netWorth';
+import { toMinor } from '../lib/money';
+import { changeOverRange } from '../lib/netWorth';
 
 import { Gain } from './Gain';
 
-import type { HistoryPoint } from '../lib/netWorth';
+import type { HistoryPoint, HistoryRange } from '../lib/netWorth';
 import type { NetWorth } from '../types';
 
 export interface NetWorthSummaryProps {
   netWorth: NetWorth;
   history: readonly HistoryPoint[] | undefined;
+  range: HistoryRange;
 }
 
-/** The total, its change since 1 January, and a warning naming wallets left out for lack of a rate. */
-export function NetWorthSummary({ netWorth, history }: NetWorthSummaryProps) {
+/** The total, its change over the chosen range, and a warning naming wallets left out for lack of a rate. */
+export function NetWorthSummary({ netWorth, history, range }: NetWorthSummaryProps) {
   const { t, i18n } = useTranslation('investments');
   const { money } = useFormat();
-  const change = history ? changeSinceJanuary(history, netWorth.asOf, netWorth.total) : null;
+  const change = history ? changeOverRange(history, range, netWorth.asOf, netWorth.total) : null;
   const missing = netWorth.wallets.filter((w) => w.rateMissing).map((w) => w.name);
-  const negative = change?.amount.startsWith('-') ?? false;
+  const delta = change ? toMinor(change.amount) : 0;
   const percent = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 1,
-    signDisplay: 'always',
+    signDisplay: 'exceptZero',
   });
 
   return (
@@ -35,14 +37,20 @@ export function NetWorthSummary({ netWorth, history }: NetWorthSummaryProps) {
       <p data-testid="net-worth-total" className="text-display tnum font-bold">
         {money(netWorth.total, { currency: 'PLN' })}
       </p>
-      <p className={cn('text-meta tnum', negative ? 'text-destructive' : 'text-good')}>
-        {change
-          ? t('change_since_january', {
-              amount: `${negative ? '' : '+'}${money(change.amount, { currency: 'PLN' })}`,
-              percent: change.percent === null ? '' : ` (${percent.format(change.percent)}%)`,
-            })
-          : t('change_since_january_unknown')}
-      </p>
+      {/* Held open while there is no chip, so the range toggle below doesn't move. */}
+      <div className="h-6">
+        {change && (
+          <StatusPill
+            variant={delta > 0 ? 'good' : delta < 0 ? 'over' : 'neutral'}
+            {...(delta === 0 ? {} : { icon: delta > 0 ? ArrowUpRight : ArrowDownRight })}
+            className="tnum"
+          >
+            {`${delta > 0 ? '+' : ''}${money(change.amount, { currency: 'PLN' })}`}
+            {change.percent !== null && ` (${percent.format(change.percent)}%)`}
+            {` · ${t(`range_${range}`)}`}
+          </StatusPill>
+        )}
+      </div>
       {netWorth.invested !== null && (
         <dl className="text-meta flex flex-wrap gap-x-6 gap-y-1">
           <div className="flex gap-2">

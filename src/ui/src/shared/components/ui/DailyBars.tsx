@@ -27,8 +27,12 @@ export interface DailyBarsProps {
   ariaLabel: string;
   /** Long ranges (30/90 days): no figure above each bar and a tighter gap; blank labels stay blank. */
   compact?: boolean;
-  /** Bar colour family; `water` for hydration. Over-target days always use the destructive colour. */
-  tone?: 'primary' | 'water';
+  /**
+   * Bar colour family; `water` for hydration, `series` for chart-series bars with a highlighted
+   * today and filled empty days. The series fills are too pale to see on their own, so logged
+   * bars carry an outline (heavier for today). Over-target days always use the destructive colour.
+   */
+  tone?: 'primary' | 'water' | 'series';
   className?: string;
 }
 
@@ -49,6 +53,15 @@ export function DailyBars({
 }: DailyBarsProps) {
   const scaleMax = Math.max(target ?? 0, ...days.map((d) => d.value ?? 0), 1);
   const px = (v: number) => (v / scaleMax) * PLOT_H;
+  const series = tone === 'series';
+  const fill = (day: DailyBar) => {
+    if (day.value === null) return series ? 'var(--color-series-4)' : 'transparent';
+    if (day.over) return 'var(--color-destructive)';
+    if (series) return day.isToday ? 'var(--color-highlight)' : 'var(--color-series-1)';
+    return day.isToday
+      ? `var(--color-${tone})`
+      : `color-mix(in oklab, var(--color-${tone}) 32%, transparent)`;
+  };
 
   return (
     <figure className={cn('m-0 min-w-0', className)} aria-label={ariaLabel}>
@@ -82,18 +95,14 @@ export function DailyBars({
                 className={cn(
                   'w-full rounded-t-md',
                   !compact && 'max-w-[46px]',
-                  day.value === null && 'border-border-strong border border-dashed',
+                  day.value === null && !series && 'border-border-strong border border-dashed',
+                  series &&
+                    day.value !== null &&
+                    (day.isToday ? 'border-foreground border-2' : 'border-muted-foreground border'),
                 )}
                 style={{
                   height: day.value === null ? 2 : Math.max(2, px(day.value)),
-                  background:
-                    day.value === null
-                      ? 'transparent'
-                      : day.over
-                        ? 'var(--color-destructive)'
-                        : day.isToday
-                          ? `var(--color-${tone})`
-                          : `color-mix(in oklab, var(--color-${tone}) 32%, transparent)`,
+                  background: fill(day),
                 }}
               />
             </div>
@@ -114,7 +123,14 @@ export function DailyBars({
             >
               {day.label}
             </div>
-            <div className="text-text-2 text-11px">{day.sublabel}</div>
+            <div
+              className={cn(
+                'text-text-2 text-11px',
+                compact && 'flex justify-center whitespace-nowrap',
+              )}
+            >
+              {day.sublabel}
+            </div>
           </div>
         ))}
       </div>
