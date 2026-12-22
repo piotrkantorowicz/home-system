@@ -11,9 +11,9 @@ const KIND_COLOR: Record<string, string> = {
   Brokerage: 'bg-primary',
   IKE: 'bg-series-2',
   IKZE: 'bg-series-3',
-  PPK: 'bg-series-1',
+  PPK: 'bg-carbs',
   TreasuryBonds: 'bg-highlight',
-  Savings: 'bg-series-4 border-border-strong border',
+  Savings: 'bg-water',
   Cash: 'bg-muted-foreground',
 };
 
