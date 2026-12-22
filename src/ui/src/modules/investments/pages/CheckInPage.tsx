@@ -163,7 +163,7 @@ function CheckInRow({
   const id = `check-in-${wallet.id}`;
 
   return (
-    <li className="border-border grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_auto] sm:items-center">
+    <li className="bg-card grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_auto] sm:items-center">
       <div className="min-w-0">
         <label htmlFor={id} className="font-semibold break-words">
           {wallet.name}
