@@ -66,7 +66,7 @@
   --color-water: hsl(195 60% 46%);
   --color-good: #44701a;
   /* status + meter tokens — state only, always with an icon or a word */
-  --color-over: #b83a3a;
+  --color-over: #ad3434;
   --color-over-soft: #fce1e1;
   --color-good-soft: #ddf6c8;
   --color-warning-soft: #fff0cc;
@@ -206,7 +206,7 @@
   --color-fiber: hsl(162 50% 38%);
   --color-water: hsl(195 60% 46%);
   --color-good: #44701a;
-  --color-over: #b83a3a;
+  --color-over: #ad3434;
   --color-over-soft: #fce1e1;
   --color-good-soft: #ddf6c8;
   --color-warning-soft: #fff0cc;
