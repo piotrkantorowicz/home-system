@@ -39,7 +39,7 @@ public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>, I
 
     private sealed record SnapshotPage(List<Snapshot> Items, int TotalCount);
 
-    private sealed record Latest(Guid Id, string? LatestBalance, DateOnly? LatestAsOf);
+    private sealed record Latest(Guid Id, string? LatestBalance, DateOnly? LatestAsOf, string? PreviousBalance);
 
     private sealed record LatestPage(List<Latest> Items);
 
@@ -170,24 +170,33 @@ public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>, I
         second.Items.ShouldHaveSingleItem().PreviousAmount.ShouldBeNull();
     }
 
-    /// <summary>The wallet list and detail carry the latest balance and its date.</summary>
+    /// <summary>The wallet list and detail carry the latest balance, its date and the balance before it.</summary>
     [Fact]
     public async Task Wallet_ShowsLatestBalance()
     {
         var h = await _scenario.NewHouseholdAsync();
         var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
         var empty = await InvestmentsScenario.CreateWalletAsync(h.Owner, "New");
-        (await PutAsync(h.Owner, wallet.Id, "2026-08-31", "200")).EnsureSuccessStatusCode();
+        var single = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Once");
+        (await PutAsync(h.Owner, single.Id, "2026-08-31", "50")).EnsureSuccessStatusCode();
+        // Out of date order, with older ones, so "previous" is neither the first saved nor the oldest.
         (await PutAsync(h.Owner, wallet.Id, "2026-07-31", "100")).EnsureSuccessStatusCode();
+        (await PutAsync(h.Owner, wallet.Id, "2026-08-31", "200")).EnsureSuccessStatusCode();
+        (await PutAsync(h.Owner, wallet.Id, "2026-06-30", "60")).EnsureSuccessStatusCode();
+        (await PutAsync(h.Owner, wallet.Id, "2026-05-31", "50")).EnsureSuccessStatusCode();
 
         var page = await h.Owner.GetFromJsonAsync<LatestPage>("/api/investments/wallets", Ct);
         var detail = await h.Owner.GetFromJsonAsync<Latest>($"/api/investments/wallets/{wallet.Id}", Ct);
 
         detail!.LatestBalance.ShouldBe("200.00");
         detail.LatestAsOf.ShouldBe(new DateOnly(2026, 8, 31));
-        var none = page!.Items.Single(w => w.Id == empty.Id);
+        detail.PreviousBalance.ShouldBe("100.00");
+        page!.Items.Single(w => w.Id == wallet.Id).PreviousBalance.ShouldBe("100.00");
+        page.Items.Single(w => w.Id == single.Id).PreviousBalance.ShouldBeNull();
+        var none = page.Items.Single(w => w.Id == empty.Id);
         none.LatestBalance.ShouldBeNull();
         none.LatestAsOf.ShouldBeNull();
+        none.PreviousBalance.ShouldBeNull();
     }
 
     /// <summary>The composite foreign key stops a snapshot pointing at a wallet in another household.</summary>

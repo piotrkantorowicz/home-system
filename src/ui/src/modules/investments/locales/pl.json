@@ -64,6 +64,7 @@
   "latest_balance": "Ostatnie saldo",
   "as_of": "Na dzień {{date}}",
   "no_balance_yet": "Brak salda",
+  "change_previous": "Zmiana od poprzedniego salda:",
   "record_balance": "Zapisz saldo",
   "date": "Data",
   "balance_in": "Saldo ({{currency}})",

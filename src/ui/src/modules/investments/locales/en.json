@@ -64,6 +64,7 @@
   "latest_balance": "Latest balance",
   "as_of": "As of {{date}}",
   "no_balance_yet": "No balance yet",
+  "change_previous": "Change since the previous balance:",
   "record_balance": "Record balance",
   "date": "Date",
   "balance_in": "Balance ({{currency}})",
