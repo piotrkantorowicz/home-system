@@ -42,7 +42,7 @@ export function HouseholdMembers({ household }: { household: Household }) {
             >
               <div
                 aria-hidden="true"
-                className="bg-accent text-accent-foreground flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold"
+                className="bg-tint text-foreground flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold"
               >
                 {member.avatarUrl ? (
                   <img src={member.avatarUrl} alt="" className="size-full object-cover" />

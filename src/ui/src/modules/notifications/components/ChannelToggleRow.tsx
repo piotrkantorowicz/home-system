@@ -33,7 +33,7 @@ export function ChannelToggleRow({
       title={disabled && disabledReason ? disabledReason : undefined}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span className="bg-accent text-primary rounded-10px flex size-9 shrink-0 items-center justify-center">
+        <span className="bg-tint text-foreground rounded-10px flex size-9 shrink-0 items-center justify-center">
           <Icon aria-hidden className="size-18px" />
         </span>
         <div className="min-w-0">

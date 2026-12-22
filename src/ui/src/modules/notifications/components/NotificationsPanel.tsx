@@ -49,7 +49,7 @@ export function NotificationsPanel() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label={t('panel.open_aria')}
-        className="text-muted-foreground hover:text-foreground hover:bg-accent/60 focus-visible:ring-primary relative inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="text-muted-foreground hover:text-foreground hover:bg-tint focus-visible:ring-primary relative inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         <Bell className="h-5 w-5" />
         <span className="pointer-events-none absolute -top-1 -right-1">
@@ -66,7 +66,7 @@ export function NotificationsPanel() {
           {isLoading && (
             <ul aria-busy="true" className="space-y-2">
               {Array.from({ length: 5 }).map((_, i) => (
-                <li key={i} className="bg-muted h-20 animate-pulse rounded-md" />
+                <li key={i} className="bg-track h-20 animate-pulse rounded-md" />
               ))}
             </ul>
           )}
@@ -74,13 +74,13 @@ export function NotificationsPanel() {
           {isError && (
             <div
               role="alert"
-              className="border-destructive/40 bg-destructive/10 text-foreground flex items-center justify-between rounded-md border p-4 text-sm"
+              className="border-destructive/40 bg-destructive/7 text-foreground flex items-center justify-between rounded-md border p-4 text-sm"
             >
               <p>{t('inbox.error')}</p>
               <button
                 type="button"
                 onClick={() => void refetch()}
-                className="border-destructive/40 focus-visible:ring-primary hover:bg-destructive/20 rounded-md border px-3 py-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                className="border-destructive/40 focus-visible:ring-primary hover:bg-destructive/12 rounded-md border px-3 py-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
               >
                 {t('inbox.retry')}
               </button>

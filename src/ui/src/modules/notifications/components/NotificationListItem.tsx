@@ -49,10 +49,10 @@ export function NotificationListItem({
         onClick={handleActivate}
         className={cn(
           'border-border bg-card rounded-16px flex w-full items-start gap-3 border p-3.5 text-left transition-colors',
-          'hover:bg-accent focus-visible:ring-primary focus-visible:ring-2 focus-visible:outline-none',
+          'hover:bg-tint focus-visible:ring-primary focus-visible:ring-2 focus-visible:outline-none',
         )}
       >
-        <span className="bg-accent text-primary rounded-13px flex size-10 shrink-0 items-center justify-center">
+        <span className="bg-tint text-foreground rounded-13px flex size-10 shrink-0 items-center justify-center">
           <Icon aria-hidden className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
