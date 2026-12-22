@@ -4,77 +4,86 @@
 @variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens — HomeSystem UI refresh (issue #208).
- * Authoring reference is oklch (see design handoff); values below are the
- * approximate HSL-triple equivalents so existing `var(--color-*)`
- * consumers keep working. Do not mix the two formats.
+ * Design tokens — pastel redesign (#861, mockup docs/design/pastel/mockup.html).
+ * Lime Mint light is the default; `.dark` swaps to dark values and
+ * `[data-palette]` on <html> swaps the palette (lime | lilac | peach | ocean).
+ * Values are hex; consume as `bg-x` or `var(--color-x)`, never `hsl(var(...))`.
  *
- * Handoff name → app token name:
+ * Mockup name → app token name:
  *   --bg            → background
  *   --surface       → card / popover
  *   --surface-2     → secondary
- *   --bg-2          → muted
  *   --text          → foreground / *-foreground
- *   --text-2        → text-2 (new: secondary data values)
- *   --text-3        → muted-foreground
- *   --border        → border / input
- *   --border-strong → border-strong (new)
- *   --primary       → primary / ring
- *   --primary-soft  → accent
- *   --primary-ink   → accent-foreground
- *   --good          → success
- *   --carbs         → warning
- *   --fat           → destructive
- *   --protein/--carbs/--fat/--fiber/--water → macro tokens (new)
+ *   --muted         → muted-foreground (darkened to meet AA)
+ *   --border        → border, --border-strong → border-strong / input
+ *   --hl / --hl2    → highlight / highlight-strong (actionable fills only)
+ *   --ink           → highlight-ink (text on highlight)
+ *   --c1..--c4      → series-1..4 (chart data series)
+ *   --tint          → tint / accent / primary-soft
+ *   up/down/warn    → good(-soft) / over(-soft) / warning(-soft)
+ * `primary` stays a readable tone (deep palette colour in light, highlight in
+ * dark) because it is used as text, borders and focus rings.
  */
 
 @theme {
-  --color-background: hsl(260 20% 97%);
-  --color-foreground: hsl(264 12% 15%);
-  --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(264 12% 15%);
-  --color-popover: hsl(0 0% 100%);
-  --color-popover-foreground: hsl(264 12% 15%);
-  --color-primary: hsl(261 75% 54%);
-  --color-primary-foreground: hsl(0 0% 100%);
-  --color-secondary: hsl(270 20% 99%);
-  --color-secondary-foreground: hsl(264 12% 15%);
-  --color-muted: hsl(264 14% 93%);
-  --color-muted-foreground: #6e6977;
-  --color-accent: hsl(258 88% 96%);
-  --color-accent-foreground: hsl(262 70% 42%);
-  --color-destructive: hsl(357 65% 57%);
-  --color-destructive-foreground: hsl(0 0% 100%);
-  --color-border: hsl(258 14% 89%);
-  --color-input: hsl(258 14% 89%);
-  --color-ring: hsl(261 75% 54%);
-  --color-success: #22704a;
-  --color-warning: #8a5300;
+  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Funnel Display', ui-sans-serif, system-ui, sans-serif;
 
-  /* New tokens — refresh */
-  --color-text-2: hsl(264 6% 41%);
-  --color-border-strong: hsl(258 14% 83%);
-  --color-primary-soft: hsl(258 88% 96%);
-  --color-primary-ink: hsl(262 70% 42%);
+  --color-background: #f3f5f4;
+  --color-foreground: #1e2321;
+  --color-card: #ffffff;
+  --color-card-foreground: #1e2321;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1e2321;
+  --color-primary: #4a6b1a;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #f7f9f8;
+  --color-secondary-foreground: #1e2321;
+  --color-muted: #eceeed;
+  --color-muted-foreground: #646c68;
+  --color-accent: #d9f3ea;
+  --color-accent-foreground: #4a6b1a;
+  --color-destructive: #b83a3a;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #eef1ef;
+  --color-input: #dde3e0;
+  --color-ring: #4a6b1a;
+  --color-success: #44701a;
+  --color-warning: #8a5800;
+
+  --color-text-2: #4f5753;
+  --color-border-strong: #dde3e0;
+  --color-primary-soft: #d9f3ea;
+  --color-primary-ink: #4a6b1a;
   --color-protein: hsl(215 60% 52%);
   --color-carbs: hsl(35 70% 50%);
   --color-fat: #b8458c;
   --color-fiber: hsl(162 50% 38%);
   --color-water: hsl(195 60% 46%);
-  --color-good: #22704a;
-  /* v3 status + meter tokens — state only, always with an icon or a word */
-  --color-over: #b42b31;
-  --color-over-soft: #fbe9ea;
-  --color-good-soft: #e6f3ec;
-  --color-warning-soft: #fdf6ea;
-  --color-track: #ebe8f0;
+  --color-good: #44701a;
+  /* status + meter tokens — state only, always with an icon or a word */
+  --color-over: #b83a3a;
+  --color-over-soft: #fce1e1;
+  --color-good-soft: #ddf6c8;
+  --color-warning-soft: #fff0cc;
+  --color-track: #e8ecea;
 
-  /* v3 radii — three steps: chips 6, controls 10, surfaces 16. xl is a legacy alias for lg
+  /* pastel additions */
+  --color-highlight: #e4f58a;
+  --color-highlight-strong: #c9e264;
+  --color-highlight-ink: #1e2321;
+  --color-series-1: #cdefe3;
+  --color-series-2: #9ccfbf;
+  --color-series-3: #b7c99a;
+  --color-series-4: #eaf2ee;
+  --color-tint: #d9f3ea;
+
+  /* Pastel radii — three steps: chips 7, controls 12, cards 18. xl is a legacy alias for lg
      until the screen tickets drop it. */
-  --radius-xl: 16px;
-  --radius-lg: 16px;
-  --radius-md: 10px;
-  --radius-sm: 6px;
+  --radius-xl: 18px;
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --radius-sm: 7px;
 
   /* v3 semantic type scale — 12px is the floor. Legacy --text-Npx keys below go as screens migrate. */
   --text-label: 12px;
@@ -150,56 +159,66 @@
 
   --tracking-0-05em: 0.05em;
 
-  /* Surfaces are flat in v3: only popovers, dialogs and menus (shadow-lg) float. */
+  /* Surfaces are near-flat: only popovers, dialogs and menus (shadow-lg) float. */
   --shadow-sm: none;
   --shadow-md: none;
-  --shadow-lg: 0 2px 4px oklch(20% 0.02 286 / 0.06), 0 24px 48px -20px oklch(20% 0.02 286 / 0.28);
+  /* Per-theme value lives in `--shadow-float` (:root / .dark): Tailwind inlines this into `shadow-lg`. */
+  --shadow-lg: var(--shadow-float);
 }
 
-/* Light theme */
+/* Light theme — Lime Mint by default; palette-specific values come from the blocks below. */
 :root {
   color-scheme: light;
-  --color-background: hsl(260 20% 97%);
-  --color-foreground: hsl(264 12% 15%);
-  --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(264 12% 15%);
-  --color-popover: hsl(0 0% 100%);
-  --color-popover-foreground: hsl(264 12% 15%);
-  --color-primary: hsl(261 75% 54%);
-  --color-primary-foreground: hsl(0 0% 100%);
-  --color-secondary: hsl(270 20% 99%);
-  --color-secondary-foreground: hsl(264 12% 15%);
-  --color-muted: hsl(264 14% 93%);
-  --color-muted-foreground: #6e6977;
-  --color-accent: hsl(258 88% 96%);
-  --color-accent-foreground: hsl(262 70% 42%);
-  --color-destructive: hsl(357 65% 57%);
-  --color-destructive-foreground: hsl(0 0% 100%);
-  --color-border: hsl(258 14% 89%);
-  --color-input: hsl(258 14% 89%);
-  --color-ring: hsl(261 75% 54%);
-  --color-success: #22704a;
-  --color-warning: #8a5300;
+  --palette-deep: #4a6b1a;
+  --color-background: #f3f5f4;
+  --color-foreground: #1e2321;
+  --color-card: #ffffff;
+  --color-card-foreground: #1e2321;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1e2321;
+  --color-primary: var(--palette-deep);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #f7f9f8;
+  --color-secondary-foreground: #1e2321;
+  --color-muted: #eceeed;
+  --color-muted-foreground: #646c68;
+  --color-accent: var(--color-tint);
+  --color-accent-foreground: var(--color-primary);
+  --color-destructive: #b83a3a;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #eef1ef;
+  --color-input: var(--color-border-strong);
+  --color-ring: var(--color-primary);
+  --color-success: #44701a;
+  --color-warning: #8a5800;
 
-  --color-text-2: hsl(264 6% 41%);
-  --color-border-strong: hsl(258 14% 83%);
-  --color-primary-soft: hsl(258 88% 96%);
-  --color-primary-ink: hsl(262 70% 42%);
+  --color-text-2: #4f5753;
+  --color-border-strong: #dde3e0;
+  --color-primary-soft: var(--color-tint);
+  --color-primary-ink: var(--color-primary);
   --color-protein: hsl(215 60% 52%);
   --color-carbs: hsl(35 70% 50%);
   --color-fat: #b8458c;
   --color-fiber: hsl(162 50% 38%);
   --color-water: hsl(195 60% 46%);
-  --color-good: #22704a;
-  /* v3 status + meter tokens — state only, always with an icon or a word */
-  --color-over: #b42b31;
-  --color-over-soft: #fbe9ea;
-  --color-good-soft: #e6f3ec;
-  --color-warning-soft: #fdf6ea;
-  --color-track: #ebe8f0;
+  --color-good: #44701a;
+  --color-over: #b83a3a;
+  --color-over-soft: #fce1e1;
+  --color-good-soft: #ddf6c8;
+  --color-warning-soft: #fff0cc;
+  --color-track: #e8ecea;
 
-  --shadow: 0 1px 2px oklch(20% 0.02 286 / 0.05), 0 8px 24px -12px oklch(20% 0.02 286 / 0.18);
-  --shadow-lg: 0 2px 4px oklch(20% 0.02 286 / 0.06), 0 24px 48px -20px oklch(20% 0.02 286 / 0.28);
+  --color-highlight: #e4f58a;
+  --color-highlight-strong: #c9e264;
+  --color-highlight-ink: #1e2321;
+  --color-series-1: #cdefe3;
+  --color-series-2: #9ccfbf;
+  --color-series-3: #b7c99a;
+  --color-series-4: #eaf2ee;
+  --color-tint: #d9f3ea;
+
+  --shadow: 0 1px 2px rgb(16 24 20 / 4%), 0 0 0 1px rgb(16 24 20 / 2%);
+  --shadow-float: 0 2px 4px rgb(16 24 20 / 6%), 0 24px 48px -20px rgb(16 24 20 / 24%);
 
   --gradient-primary: linear-gradient(135deg, var(--color-primary), var(--color-water));
   --gradient-accent: linear-gradient(140deg, var(--color-primary), var(--color-water));
@@ -211,55 +230,153 @@
   --glass-shadow: var(--shadow);
 }
 
-/* Dark theme — desaturated violet-neutral (not blue-black) */
+/* Dark theme — Lime Mint by default */
 .dark {
   color-scheme: dark;
-  --color-background: hsl(249 10% 14%);
-  --color-foreground: hsl(260 21% 95%);
-  --color-card: hsl(247 10% 18%);
-  --color-card-foreground: hsl(260 21% 95%);
-  --color-popover: hsl(247 10% 18%);
-  --color-popover-foreground: hsl(260 21% 95%);
-  --color-primary: hsl(257 78% 74%);
-  --color-primary-foreground: hsl(256 44% 14%);
-  --color-secondary: hsl(255 8% 21%);
-  --color-secondary-foreground: hsl(260 21% 95%);
-  --color-muted: hsl(248 9% 17%);
-  --color-muted-foreground: #9a94a3;
-  --color-accent: hsl(256 44% 25%);
-  --color-accent-foreground: hsl(258 90% 85%);
-  --color-destructive: hsl(358 75% 70%);
-  --color-destructive-foreground: hsl(256 44% 14%);
-  --color-border: hsl(251 9% 25%);
-  --color-input: hsl(251 9% 25%);
-  --color-ring: hsl(257 78% 74%);
-  --color-success: #6fd3a3;
-  --color-warning: #e9b86a;
+  --color-background: #0f1211;
+  --color-foreground: #e8ecea;
+  --color-card: #171b1a;
+  --color-card-foreground: #e8ecea;
+  --color-popover: #171b1a;
+  --color-popover-foreground: #e8ecea;
+  --color-primary: var(--color-highlight);
+  --color-primary-foreground: var(--color-highlight-ink);
+  --color-secondary: #1d2221;
+  --color-secondary-foreground: #e8ecea;
+  --color-muted: #151918;
+  --color-muted-foreground: #8b9591;
+  --color-destructive: #ff8a8a;
+  --color-destructive-foreground: #1e0d0d;
+  --color-border: #232927;
+  --color-success: #9bdb6a;
+  --color-warning: #f2c14e;
 
-  --color-text-2: hsl(265 8% 71%);
-  --color-border-strong: hsl(250 7% 31%);
-  --color-primary-soft: hsl(256 44% 25%);
-  --color-primary-ink: hsl(258 90% 85%);
+  --color-text-2: #b3bbb7;
+  --color-border-strong: #2f3734;
   --color-protein: hsl(211 67% 65%);
   --color-carbs: hsl(36 73% 62%);
   --color-fat: #e08abf;
   --color-fiber: hsl(157 48% 58%);
   --color-water: hsl(197 61% 62%);
-  --color-good: #6fd3a3;
-  --color-over: #f09094;
-  --color-over-soft: #4a2328;
-  --color-good-soft: #1f3a2d;
-  --color-warning-soft: #3a2f1c;
-  --color-track: #3a3843;
+  --color-good: #9bdb6a;
+  --color-over: #ff8a8a;
+  --color-over-soft: #3a1d1d;
+  --color-good-soft: #1f3317;
+  --color-warning-soft: #3a2e12;
+  --color-track: #232927;
 
-  --shadow: 0 1px 2px #0006, 0 8px 24px -12px #0009;
+  --color-highlight: #d4f25a;
+  --color-highlight-strong: #a9c93e;
+  --color-highlight-ink: #10130f;
+  --color-series-1: #5cc4a6;
+  --color-series-2: #2f8f78;
+  --color-series-3: #8fa86a;
+  --color-series-4: #26302d;
+  --color-tint: #1c2e28;
+
+  --shadow: 0 0 0 1px rgb(255 255 255 / 4%);
   --shadow-sm: none;
   --shadow-md: none;
-  --shadow-lg: 0 2px 4px #0006, 0 24px 48px -20px #000c;
+  --shadow-float: 0 2px 4px #0006, 0 24px 48px -20px #000c;
 
   --glass-bg: color-mix(in oklab, var(--color-background) 88%, transparent);
   --glass-border: var(--color-border);
   --glass-shadow: var(--shadow);
+}
+
+/* ── Palettes ── `data-palette` on <html>, set by usePreferenceEffects (and the no-flash script). */
+[data-palette='lilac']:not(.dark) {
+  --palette-deep: #5b4bc4;
+  --color-background: #f4f5f8;
+  --color-secondary: #f8f8fc;
+  --color-highlight: #dcd6ff;
+  --color-highlight-strong: #bdb2ff;
+  --color-highlight-ink: #1f1b3a;
+  --color-series-1: #cfe6ff;
+  --color-series-2: #9dc4f0;
+  --color-series-3: #c7bfea;
+  --color-series-4: #eef1fa;
+  --color-tint: #e3eeff;
+}
+.dark[data-palette='lilac'] {
+  --color-background: #0f1015;
+  --color-card: #171821;
+  --color-popover: #171821;
+  --color-secondary: #1d1f2a;
+  --color-muted: #13141b;
+  --color-border: #262836;
+  --color-border-strong: #323547;
+  --color-track: #262836;
+  --color-highlight: #a99bff;
+  --color-highlight-strong: #7f6ef0;
+  --color-highlight-ink: #0f0c22;
+  --color-series-1: #5c9de8;
+  --color-series-2: #3a6fb8;
+  --color-series-3: #8f84d6;
+  --color-series-4: #232838;
+  --color-tint: #1e2540;
+}
+[data-palette='peach']:not(.dark) {
+  --palette-deep: #9a4a22;
+  --color-background: #f7f5f2;
+  --color-secondary: #fbf9f6;
+  --color-highlight: #ffd9c2;
+  --color-highlight-strong: #fbb894;
+  --color-highlight-ink: #3a1f12;
+  --color-series-1: #f4e9d0;
+  --color-series-2: #e2cda2;
+  --color-series-3: #e9c2b0;
+  --color-series-4: #f6f1e8;
+  --color-tint: #fbeedc;
+}
+.dark[data-palette='peach'] {
+  --color-background: #13110f;
+  --color-card: #1c1916;
+  --color-popover: #1c1916;
+  --color-secondary: #221e1a;
+  --color-muted: #181512;
+  --color-border: #2d2823;
+  --color-border-strong: #3a332c;
+  --color-track: #2d2823;
+  --color-highlight: #ffaf85;
+  --color-highlight-strong: #e98b5c;
+  --color-highlight-ink: #2a1408;
+  --color-series-1: #d9b97a;
+  --color-series-2: #a88a4e;
+  --color-series-3: #c98f78;
+  --color-series-4: #2e2822;
+  --color-tint: #2d241c;
+}
+[data-palette='ocean']:not(.dark) {
+  --palette-deep: #1d6e79;
+  --color-background: #f2f6f7;
+  --color-secondary: #f7fafb;
+  --color-highlight: #bdebf0;
+  --color-highlight-strong: #8ed8e2;
+  --color-highlight-ink: #0e2a2e;
+  --color-series-1: #cfede7;
+  --color-series-2: #8fd3c7;
+  --color-series-3: #a9c8da;
+  --color-series-4: #eaf4f5;
+  --color-tint: #ddf3f5;
+}
+.dark[data-palette='ocean'] {
+  --color-background: #0d1314;
+  --color-card: #151c1e;
+  --color-popover: #151c1e;
+  --color-secondary: #1a2325;
+  --color-muted: #111819;
+  --color-border: #222d30;
+  --color-border-strong: #2e3b3f;
+  --color-track: #222d30;
+  --color-highlight: #6fd3e0;
+  --color-highlight-strong: #3fb2c2;
+  --color-highlight-ink: #06191c;
+  --color-series-1: #4dbfae;
+  --color-series-2: #2d8c80;
+  --color-series-3: #6c98b3;
+  --color-series-4: #1f2c2f;
+  --color-tint: #172c30;
 }
 
 /* Layered so `border-<color>` utilities can override it. */
@@ -287,11 +404,7 @@
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
-  font-family:
-    'Outfit',
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.6;
   letter-spacing: -0.01em;
@@ -303,6 +416,7 @@ h1,
 h2,
 h3,
 h4 {
+  font-family: var(--font-display);
   letter-spacing: -0.03em;
 }
 
@@ -312,6 +426,7 @@ h4 {
 }
 
 .numeral {
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
 }
@@ -479,13 +594,13 @@ h4 {
   width: 60%;
   height: 60%;
   border-radius: 50%;
-  background: radial-gradient(circle, hsl(260 70% 60% / 0.06), transparent 70%);
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--color-highlight) 18%, transparent),
+    transparent 70%
+  );
   pointer-events: none;
   z-index: 0;
-}
-
-.dark .ambient-bg::before {
-  background: radial-gradient(circle, hsl(260 80% 50% / 0.08), transparent 70%);
 }
 
 /* ── Scrollbar styling (scrollbar-width is not inherited, so target every scroller) ── */

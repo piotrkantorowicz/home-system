@@ -3,6 +3,10 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'home-system-prefs';
 
+/** Colour palettes defined in `index.css` under `[data-palette]`. Keep in sync with the no-flash script in `index.html`. */
+export const PALETTES = ['lime', 'lilac', 'peach', 'ocean'] as const;
+export type Palette = (typeof PALETTES)[number];
+
 export interface Preferences {
   energyUnit: 'kcal' | 'kJ';
   weightUnit: 'kg' | 'lb';
@@ -10,6 +14,7 @@ export interface Preferences {
   weekStart: 'monday' | 'sunday';
   compactDensity: boolean;
   thinSpaceThousands: boolean;
+  palette: Palette;
 }
 
 const DEFAULTS: Preferences = {
@@ -19,6 +24,7 @@ const DEFAULTS: Preferences = {
   weekStart: 'monday',
   compactDensity: false,
   thinSpaceThousands: true,
+  palette: 'lime',
 };
 
 function read(): Preferences {
@@ -26,7 +32,8 @@ function read(): Preferences {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
-    return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Preferences>) };
+    const prefs = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Preferences>) };
+    return PALETTES.includes(prefs.palette) ? prefs : { ...prefs, palette: DEFAULTS.palette };
   } catch {
     return DEFAULTS;
   }
@@ -72,7 +79,7 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Client-only user preferences (units, formats, density) persisted to
+ * Client-only user preferences (units, formats, density, palette) persisted to
  * localStorage. Theme and language stay in their existing stores.
  */
 export function usePreferences() {
@@ -87,8 +94,8 @@ export function usePreferences() {
 
 /**
  * Applies the client preferences that live outside React state — the thousands
- * separator used by `formatNumber` and the `data-density` attribute on the
- * document root. Mount once, high in the tree (the app shell).
+ * separator used by `formatNumber` and the `data-density` / `data-palette`
+ * attributes on the document root. Mount once, high in the tree (the app shell).
  */
 export function usePreferenceEffects(): void {
   const { prefs } = usePreferences();
@@ -102,6 +109,10 @@ export function usePreferenceEffects(): void {
     if (prefs.compactDensity) root.dataset.density = 'compact';
     else delete root.dataset.density;
   }, [prefs.compactDensity]);
+
+  useEffect(() => {
+    document.documentElement.dataset.palette = prefs.palette;
+  }, [prefs.palette]);
 }
 
 /** Test helper — reset the shared snapshot to defaults. */
