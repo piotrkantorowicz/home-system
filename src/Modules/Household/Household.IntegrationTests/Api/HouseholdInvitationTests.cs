@@ -247,6 +247,40 @@ public sealed class HouseholdInvitationTests : IClassFixture<HouseholdDatabaseFi
         second.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
 
+    /// <summary>Inviting someone who has a household: the error does not reveal the name behind the email.</summary>
+    [Fact]
+    public async Task Invite_PersonInAnotherHousehold_DoesNotRevealTheirName()
+    {
+        var (owner, householdId) = await OwnerWithHouseholdAsync();
+        var email = $"other-{Guid.NewGuid():N}@example.com";
+        var other = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: "Secret Name");
+        (await other.PostAsync("/api/persons/me/sync", null, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        (await other.PostAsJsonAsync("/api/households", new { name = "Other home" }, cancellationToken: TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+
+        var invite = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email, role = "Adult" }, cancellationToken: TestContext.Current.CancellationToken);
+
+        invite.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var body = await invite.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        body.ShouldContain("already belongs to a household");
+        body.ShouldNotContain("Secret Name");
+    }
+
+    /// <summary>Inviting a registered person by email: the pending list shows the typed email, not their name.</summary>
+    [Fact]
+    public async Task PendingInvitations_ByEmail_DoNotRevealTheInviteesName()
+    {
+        var (owner, householdId) = await OwnerWithHouseholdAsync();
+        var email = $"free-{Guid.NewGuid():N}@example.com";
+        var other = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: "Secret Name");
+        (await other.PostAsync("/api/persons/me/sync", null, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        (await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email, role = "Adult" }, cancellationToken: TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+
+        var body = await owner.GetStringAsync($"/api/households/{householdId}/invitations", TestContext.Current.CancellationToken);
+
+        body.ShouldContain(email);
+        body.ShouldNotContain("Secret Name");
+    }
+
     private sealed record Mine(Guid Id, string Name, string MyRole);
     private sealed record InviteResult(Guid InvitationId);
     private sealed record AddResult(Guid InvitationId);

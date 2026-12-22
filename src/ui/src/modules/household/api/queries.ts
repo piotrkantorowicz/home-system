@@ -34,22 +34,6 @@ export function useHouseholdQuery() {
   });
 }
 
-export function pickablePersonsOptions(subject: string | undefined) {
-  return queryOptions({
-    queryKey: householdQueryKeys.pickable(subject),
-    queryFn: async ({ signal }) => {
-      const result = await api.GET('/api/households/pickable-persons', { signal });
-      checkResponse(result);
-      return result.data ?? [];
-    },
-  });
-}
-
-export function usePickablePersons(enabled: boolean) {
-  const auth = useAuth();
-  return useQuery({ ...pickablePersonsOptions(auth.user?.profile.sub), enabled });
-}
-
 export function invitationsOptions(id: string, subject: string | undefined) {
   return queryOptions({
     queryKey: householdQueryKeys.invitations(id, subject),
@@ -91,7 +75,6 @@ type HouseholdAction =
   | { kind: 'delete' | 'leave'; id: string }
   | { kind: 'remove'; id: string; personId: string }
   | { kind: 'role'; id: string; personId: string; role: HouseholdRole }
-  | { kind: 'existing'; id: string; personId: string; role: HouseholdRole }
   | { kind: 'managed'; id: string; displayName: string; role: HouseholdRole }
   | { kind: 'invite'; id: string; email: string; role: HouseholdRole }
   | { kind: 'revoke'; id: string; invitationId: string }
@@ -122,11 +105,6 @@ async function mutateHousehold(action: HouseholdAction) {
         return api.PUT('/api/households/{id}/members/{personId}/role', {
           params: { path: action },
           body: { role: action.role },
-        });
-      case 'existing':
-        return api.POST('/api/households/{id}/members', {
-          params,
-          body: { personId: action.personId, role: action.role, nickname: null },
         });
       case 'managed':
         return api.POST('/api/households/{id}/managed-members', {

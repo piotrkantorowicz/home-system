@@ -125,7 +125,6 @@ Household.Application/
     GetMyHousehold            -> MyHouseholdDto (household + my role + members)
     ListHouseholdMembers      -> MemberDto[]
     ListPendingInvitations    -> InvitationDto[]
-    ListPickablePersons       -> PickablePersonDto[]   # for the "add member" picker
   EventHandlers/
     *DomainEventHandler -> map to integration events, publish via IIntegrationEventBus
 
@@ -163,7 +162,9 @@ Household.Api/
      `Person` with that email already exists, the invitation also carries their
      `PersonId` (a bonus for accept-by-id, not a fast path to membership); or
    - `AddExistingPersonAsMember(householdId, personId, role)` — addressed by a
-     specific existing `Person` picked from `ListPickablePersons`. That person
+     known `Person` id. The UI does not use it: no endpoint lists people
+     outside the caller's household, because that would expose their names and
+     emails to unrelated users. Owners invite by exact email instead. The person
      may have no email on file (a managed account, or an OIDC provider that
      omits the claim), so the invitation is created with `email: null` in that
      case — `TargetPersonId` alone still addresses it.
@@ -258,8 +259,8 @@ take.
 > historical data to back-fill. #221 ships nothing. A fresh account gets a `Person`
 > on login (`SyncCurrentPerson`) but **not** a `Household` — the frontend onboarding
 > (§7) catches `GET /api/households/me → 404` and drives the user through
-> `POST /api/households` to name their home. `AddExistingPersonAsMember`,
-> `ListPickablePersons` and invitation resolution all rely on people existing
+> `POST /api/households` to name their home. `AddExistingPersonAsMember`
+> and invitation resolution both rely on people existing
 > without a household until they act, so auto-provisioning one on login is
 > deliberately avoided.
 
@@ -270,9 +271,8 @@ Follows the module-registry pattern (`shared/lib/module-registry.ts`).
 - **Pages**
   - `HouseholdPage` — member list with role, rename household, add member,
     pending invitations, remove member, leave household.
-  - `AddMemberDialog` — tabbed: pick existing person · invite by email · create
-    managed member. The first two tabs always create a pending invitation now
-    (#251) — never immediate membership.
+  - `AddMemberDialog` — tabbed: invite by email · create managed member. An invite
+    always creates a pending invitation (#251) — never immediate membership.
   - `MyInvitations` — shown on `HouseholdPage` when the caller has no household
     yet; lists invitations addressed to them with accept / decline actions. The
     "You've joined" toast fires from a successful accept, not globally.

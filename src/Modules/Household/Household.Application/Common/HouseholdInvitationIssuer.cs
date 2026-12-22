@@ -20,7 +20,7 @@ internal sealed class HouseholdInvitationIssuer(
 {
     /// <summary>Creates and stages a pending invitation.</summary>
     /// <param name="household">The household being joined.</param>
-    /// <param name="knownTarget">The person to address, when already known (the existing-person picker); otherwise <see langword="null"/> to resolve one from <paramref name="email"/>.</param>
+    /// <param name="knownTarget">The person to address, when already known (<c>AddExistingPersonAsMember</c>); otherwise <see langword="null"/> to resolve one from <paramref name="email"/>.</param>
     /// <param name="email">The invitee's address; falls back to <paramref name="knownTarget"/>'s email when <see langword="null"/>. At least one of the two must resolve to a non-null value.</param>
     /// <param name="role">The role granted on acceptance; cannot be owner.</param>
     /// <param name="invitedByPersonId">The owner who issued it.</param>
@@ -48,10 +48,10 @@ internal sealed class HouseholdInvitationIssuer(
                 throw new HouseholdDomainException($"{existingPerson.DisplayName} is already in this household.");
 
             if (await households.GetByMemberPersonIdAsync(existingPerson.Id, ct) is not null)
-                throw new HouseholdDomainException($"{existingPerson.DisplayName} already belongs to a household.");
+                throw new HouseholdDomainException("This person already belongs to a household.");
 
             if (await invitations.HasPendingForPersonInHouseholdAsync(household.Id, existingPerson.Id, now, ct))
-                throw new HouseholdDomainException($"{existingPerson.DisplayName} already has a pending invitation to this household.");
+                throw new HouseholdDomainException("This person already has a pending invitation to this household.");
         }
 
         email ??= existingPerson?.Email;

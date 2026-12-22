@@ -19,7 +19,6 @@ using Household.Application.Queries.GetMyHousehold;
 using Household.Application.Queries.ListHouseholdMembers;
 using Household.Application.Queries.ListMyInvitations;
 using Household.Application.Queries.ListPendingInvitations;
-using Household.Application.Queries.ListPickablePersons;
 using Household.Application.Queries.Projections;
 using Household.Domain.ValueObjects;
 using Microsoft.AspNetCore.Builder;
@@ -38,7 +37,6 @@ internal static class HouseholdEndpoints
 
         group.MapPost("/", Create).WithName("CreateHousehold");
         group.MapGet("/me", GetMine).WithName("GetMyHousehold");
-        group.MapGet("/pickable-persons", ListPickablePersons).WithName("ListPickablePersons");
         group.MapPut("/{id:guid}", Rename).WithName("RenameHousehold");
         group.MapDelete("/{id:guid}", Delete).WithName("DeleteHousehold");
         group.MapPost("/{id:guid}/leave", Leave).WithName("LeaveHousehold");
@@ -74,11 +72,6 @@ internal static class HouseholdEndpoints
             new GetMyHouseholdQuery(Sub(user)), ct);
         return result is null ? TypedResults.NotFound() : TypedResults.Ok(result);
     }
-
-    private static async Task<Ok<IReadOnlyList<PickablePersonDto>>> ListPickablePersons(
-        ClaimsPrincipal user, IQueryDispatcher dispatcher, CancellationToken ct)
-        => TypedResults.Ok(await dispatcher.SendAsync<ListPickablePersonsQuery, IReadOnlyList<PickablePersonDto>>(
-            new ListPickablePersonsQuery(Sub(user)), ct));
 
     private static async Task<NoContent> Rename(
         Guid id, RenameHouseholdRequest request, ClaimsPrincipal user,

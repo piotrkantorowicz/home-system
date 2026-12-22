@@ -38,7 +38,8 @@ internal sealed class ListPendingInvitationsQueryHandler(IHouseholdReadDbContext
             select new InvitationDto(
                 invitation.Id.Value,
                 invitation.Email == null ? null : invitation.Email.Value,
-                invitation.TargetPersonId == null
+                // With an email the inviter sees only what they typed, never the name of the account behind it.
+                invitation.TargetPersonId == null || invitation.Email != null
                     ? null
                     : _db.Persons.Where(p => p.Id == invitation.TargetPersonId).Select(p => p.DisplayName).FirstOrDefault(),
                 invitation.Role.ToString(),

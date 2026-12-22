@@ -15,7 +15,7 @@ public sealed record ListPendingInvitationsQuery(string AuthSubject, Guid Househ
 /// </summary>
 /// <param name="Id">Invitation identifier.</param>
 /// <param name="Email">The invited address, or <see langword="null"/> when addressed only by <paramref name="TargetDisplayName"/>.</param>
-/// <param name="TargetDisplayName">The invited person's display name, when addressed by an existing person picked from the household's list; otherwise <see langword="null"/>.</param>
+/// <param name="TargetDisplayName">The invited person's display name, only when the invitation has no email; otherwise <see langword="null"/>.</param>
 /// <param name="Role">Role name granted on acceptance.</param>
 /// <param name="Status">Status name; always <c>Pending</c> from this query.</param>
 /// <param name="CreatedAt">When it was issued, UTC.</param>
