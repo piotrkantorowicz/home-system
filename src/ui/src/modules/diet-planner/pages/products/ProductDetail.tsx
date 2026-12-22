@@ -163,7 +163,7 @@ export default function ProductDetail() {
                   carbs: macroShare(product.carbsPer100g),
                   fat: macroShare(product.fatPer100g),
                 })}
-                className="bg-muted flex h-3 overflow-hidden rounded-full"
+                className="bg-track flex h-3 overflow-hidden rounded-full"
               >
                 {totalMacroGrams > 0
                   ? macros.map((macro) => (

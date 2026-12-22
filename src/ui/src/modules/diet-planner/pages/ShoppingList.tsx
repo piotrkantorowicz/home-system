@@ -353,7 +353,7 @@ export default function ShoppingList() {
               aria-valuemax={items.length}
               aria-valuenow={bought.length}
               aria-label={t('shopping_list.progress', { done: bought.length, total: items.length })}
-              className="bg-muted h-1.5 overflow-hidden rounded-full"
+              className="bg-track h-1.5 overflow-hidden rounded-full"
             >
               <div
                 className="bg-primary h-full"

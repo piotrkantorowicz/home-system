@@ -5,7 +5,8 @@ interface MacroProgressBarProps {
   actual: number;
   goal: number | null;
   unit?: string;
-  gradient: string;
+  /** Fill token class, e.g. `bg-protein`. */
+  fill: string;
   className?: string;
 }
 
@@ -14,7 +15,7 @@ export function MacroProgressBar({
   actual,
   goal,
   unit = 'g',
-  gradient,
+  fill,
   className,
 }: MacroProgressBarProps) {
   const pct = goal && goal > 0 ? Math.min((actual / goal) * 100, 100) : 0;
@@ -35,11 +36,11 @@ export function MacroProgressBar({
           )}
         </span>
       </div>
-      <div className="bg-muted h-2 overflow-hidden rounded-full">
+      <div className="bg-track h-2 overflow-hidden rounded-full">
         <div
           className={cn(
             'h-full rounded-full transition-all duration-500',
-            exceeded ? 'bg-destructive' : `bg-gradient-to-r ${gradient}`,
+            exceeded ? 'bg-destructive' : fill,
           )}
           style={{ width: `${String(goal ? pct : 0)}%` }}
         />

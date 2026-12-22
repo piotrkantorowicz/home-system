@@ -97,7 +97,7 @@ export function WeightHistorySection() {
                   className={cn(
                     'rounded-md px-3 py-1 text-sm transition-colors',
                     range === r.id
-                      ? 'bg-primary text-primary-foreground'
+                      ? 'bg-highlight text-highlight-ink font-semibold'
                       : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                   )}
                 >
