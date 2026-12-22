@@ -44,3 +44,10 @@ export function formatMonth(month: string, lang: string): string {
 export function monthEnd(month: string): string {
   return shiftDays(`${shiftMonth(month, 1)}-01`, -1);
 }
+
+/** Whole days after today until the month ends; `null` for any month but the current one. */
+export function daysLeft(month: string, now: Date = new Date()): number | null {
+  const today = todayLocal(now);
+  if (!today.startsWith(month)) return null;
+  return Number(monthEnd(month).slice(8)) - Number(today.slice(8));
+}

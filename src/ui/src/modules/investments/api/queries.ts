@@ -2,9 +2,13 @@ import { useHousehold } from '@modules/household';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from 'react-oidc-context';
 
+import { todayInWarsaw } from '../lib/dates';
+import { rangeFrom } from '../lib/netWorth';
+
 import { api, checkResponse, errorStatus } from './client';
 import { investmentsQueryKeys } from './queryKeys';
 
+import type { HistoryRange } from '../lib/netWorth';
 import type { ContributionDirection, NetWorthScope, NewWallet, WalletVisibility } from '../types';
 
 export function walletsOptions(subject: string | undefined, householdId: string | undefined) {
@@ -256,17 +260,19 @@ export function useNetWorthQuery(scope: NetWorthScope) {
   });
 }
 
-/** The last 12 months by month end — always includes last 31 December for "since 1 January". */
+/** Month-end net worth over the chosen range, up to today. */
 export function netWorthHistoryOptions(
   subject: string | undefined,
   householdId: string | undefined,
   scope: NetWorthScope,
+  range: HistoryRange,
 ) {
   return queryOptions({
-    queryKey: investmentsQueryKeys.netWorthHistory(subject, householdId, scope),
+    queryKey: investmentsQueryKeys.netWorthHistory(subject, householdId, scope, range),
     queryFn: async ({ signal }) => {
+      // No `to`: the server's own today is the default, so a fast device clock can't be rejected.
       const result = await api.GET('/api/investments/net-worth/history', {
-        params: { query: { scope } },
+        params: { query: { scope, from: rangeFrom(todayInWarsaw(), range) } },
         signal,
       });
       checkResponse(result);
@@ -276,11 +282,11 @@ export function netWorthHistoryOptions(
   });
 }
 
-export function useNetWorthHistoryQuery(scope: NetWorthScope) {
+export function useNetWorthHistoryQuery(scope: NetWorthScope, range: HistoryRange) {
   const auth = useAuth();
   const { household } = useHousehold();
   return useQuery({
-    ...netWorthHistoryOptions(auth.user?.profile.sub, household?.id, scope),
+    ...netWorthHistoryOptions(auth.user?.profile.sub, household?.id, scope, range),
     enabled: auth.isAuthenticated && !!household,
   });
 }
