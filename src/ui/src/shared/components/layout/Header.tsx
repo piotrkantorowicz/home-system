@@ -29,9 +29,9 @@ export function Header() {
         <button
           type="button"
           aria-label={t('common.switch_module')}
-          className="hover:bg-muted rounded-10px -ml-1.5 flex items-baseline gap-2.5 px-1.5 py-1 transition-colors"
+          className="hover:bg-secondary -ml-1.5 flex items-baseline gap-2.5 rounded-md px-1.5 py-1 transition-colors"
         >
-          <span className="text-17px font-bold tracking-tight">HomeSystem</span>
+          <span className="text-17px font-display font-semibold tracking-tight">HomeSystem</span>
           <span className="text-muted-foreground hidden text-xs sm:inline">
             {activeModule
               ? (labels[activeModule.name] ?? t(activeModule.translationKey))
@@ -41,7 +41,7 @@ export function Header() {
       </ModuleSwitcher>
 
       <div className="ml-auto flex items-center gap-2.5">
-        <AssistantButton className="text-muted-foreground hover:text-foreground hover:bg-accent/60 focus-visible:ring-primary inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none [&>svg]:size-5" />
+        <AssistantButton className="text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:ring-primary inline-flex size-10 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none [&>svg]:size-5" />
         <NotificationsPanel />
       </div>
     </header>

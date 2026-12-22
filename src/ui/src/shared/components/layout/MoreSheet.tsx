@@ -25,13 +25,14 @@ import type { RefObject } from 'react';
 
 const itemClass = (isActive: boolean) =>
   cn(
-    'rounded-10px text-body focus-visible:ring-primary flex min-h-11 items-center gap-3 px-3 font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none',
+    'text-body focus-visible:ring-foreground flex min-h-11 items-center gap-3 rounded-md px-3 transition-colors focus-visible:ring-2 focus-visible:outline-none',
     isActive
-      ? 'bg-accent text-accent-foreground'
-      : 'text-text-2 hover:bg-muted hover:text-foreground',
+      ? 'bg-highlight text-highlight-ink font-semibold'
+      : 'text-muted-foreground hover:bg-secondary hover:text-foreground font-medium',
   );
 
-const headingClass = 'text-text-2 text-label px-3 pt-4 pb-1 font-bold tracking-wider uppercase';
+const headingClass =
+  'text-muted-foreground text-label px-3 pt-4 pb-1 font-semibold tracking-wider uppercase';
 
 export interface MoreSheetProps {
   open: boolean;
