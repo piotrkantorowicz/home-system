@@ -64,7 +64,7 @@ export function ModuleSwitcher({ children, activeName }: ModuleSwitcherProps) {
               }}
               className={isActive ? 'bg-accent text-accent-foreground' : undefined}
             >
-              <span className="bg-accent text-accent-foreground size-30px rounded-10px grid shrink-0 place-items-center">
+              <span className="bg-tint size-30px grid shrink-0 place-items-center rounded-sm">
                 <Icon className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
