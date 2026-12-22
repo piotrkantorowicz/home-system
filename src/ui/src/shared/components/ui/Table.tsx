@@ -19,7 +19,7 @@ export function TableFooter({ ref, className, ...props }: React.ComponentProps<'
   return (
     <tfoot
       ref={ref}
-      className={cn('bg-muted/50 border-t font-medium [&>tr]:last:border-b-0', className)}
+      className={cn('bg-secondary border-t font-medium [&>tr]:last:border-b-0', className)}
       {...props}
     />
   );
@@ -30,7 +30,7 @@ export function TableRow({ ref, className, ...props }: React.ComponentProps<'tr'
     <tr
       ref={ref}
       className={cn(
-        'hover:bg-accent/50 data-[state=selected]:bg-accent border-b transition-colors duration-150',
+        'hover:bg-secondary data-[state=selected]:bg-tint border-b transition-colors duration-150',
         className,
       )}
       {...props}
@@ -43,7 +43,7 @@ export function TableHead({ ref, className, ...props }: React.ComponentProps<'th
     <th
       ref={ref}
       className={cn(
-        'text-muted-foreground h-12 px-4 text-left align-middle text-xs font-semibold tracking-wider uppercase [&:has([role=checkbox])]:pr-0',
+        'text-muted-foreground text-11px h-10 px-4 text-left align-middle font-semibold tracking-wider uppercase [&:has([role=checkbox])]:pr-0',
         className,
       )}
       {...props}

@@ -26,6 +26,10 @@
  */
 
 @theme {
+  /* A theme token, not a plain class, so `motion-safe:animate-bar-fill` emits CSS.
+     `backwards` (not `both`) so the fill stops holding width and MacroBar's width transition still runs. */
+  --animate-bar-fill: bar-fill 0.8s ease-out backwards;
+
   --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Funnel Display', ui-sans-serif, system-ui, sans-serif;
 
@@ -527,10 +531,6 @@ h4 {
 
 .animate-scale-in {
   animation: scale-in 0.4s ease-out both;
-}
-
-.animate-bar-fill {
-  animation: bar-fill 0.8s ease-out both;
 }
 
 .animate-float {
