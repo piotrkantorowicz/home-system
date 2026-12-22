@@ -175,7 +175,7 @@ export default function InvestmentsPage() {
           </section>
         ))}
         {archived.length > 0 && (
-          <details className="border-border rounded-xl border p-4">
+          <details className="bg-card rounded-lg border p-4">
             <summary className="cursor-pointer font-semibold">
               {t('archived')} · {archived.length}
             </summary>

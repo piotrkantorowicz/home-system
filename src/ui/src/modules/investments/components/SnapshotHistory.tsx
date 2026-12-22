@@ -58,9 +58,9 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
         <p className="text-muted-foreground">{t('no_balances')}</p>
       )}
       {items.length > 0 && (
-        <div className="border-border overflow-x-auto rounded-xl border">
+        <div className="bg-card overflow-x-auto rounded-lg border">
           <table className="w-full min-w-[560px] border-collapse text-sm">
-            <thead className="bg-secondary text-muted-foreground">
+            <thead className="bg-tint text-foreground">
               <tr>
                 <th scope="col" className="h-11 px-4 text-left text-xs font-semibold uppercase">
                   {t('date')}

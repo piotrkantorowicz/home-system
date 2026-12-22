@@ -93,7 +93,7 @@ export function ContributionList({ wallet }: ContributionListProps) {
         <p className="text-muted-foreground">{t('no_contributions')}</p>
       )}
       {items.length > 0 && (
-        <ul className="border-border divide-border divide-y rounded-xl border">
+        <ul className="bg-card divide-border divide-y rounded-lg border">
           {items.map((c) => {
             const date = formatDate(c.date, i18n.language);
             const deposit = c.direction === 'Deposit';
