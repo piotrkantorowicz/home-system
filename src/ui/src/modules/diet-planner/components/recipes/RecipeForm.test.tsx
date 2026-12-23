@@ -70,4 +70,24 @@ describe('RecipeForm', () => {
 
     expect(unit).toHaveValue('piece');
   });
+
+  it('shows a stored tbsp unit of an existing recipe and keeps it on save', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <RecipeForm
+        onSubmit={onSubmit}
+        submitLabel="save"
+        defaultValues={{
+          name: 'Dressing',
+          servings: 1,
+          ingredients: [{ productId: 'p2', productName: 'Oil', amount: 2, unit: 'tbsp' }],
+        }}
+      />,
+    );
+
+    expect(screen.getByLabelText('recipe_form.unit_label')).toHaveValue('tbsp');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ ingredients: [{ unit: 'tbsp' }] });
+  });
 });

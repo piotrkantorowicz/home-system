@@ -3,6 +3,7 @@ namespace DietPlanner.UnitTests.Application.Commands;
 using DietPlanner.Application.Commands.CreateProduct;
 using DietPlanner.Application.Commands.OverrideMealEntry;
 using DietPlanner.Application.Commands.UpdateProduct;
+using DietPlanner.Domain.Services;
 
 /// <summary>Writes that carry a unit reject the ones <c>UnitConverter</c> would silently read as grams.</summary>
 public sealed class UnitValidationTests
@@ -45,4 +46,9 @@ public sealed class UnitValidationTests
         new CreateProductCommandValidator().Validate(create).ShouldHaveSingleItem().PropertyName.ShouldBe("GramPerPiece");
         new UpdateProductCommandValidator().Validate(update).ShouldHaveSingleItem().PropertyName.ShouldBe("GramPerPiece");
     }
+
+    /// <summary>The list the MCP tools describe is the list the server accepts.</summary>
+    [Fact]
+    public void SupportedUnitList_NamesEveryUnit()
+        => UnitConverter.SupportedUnitList.ShouldBe(string.Join(", ", UnitConverter.GetSupportedUnits()));
 }

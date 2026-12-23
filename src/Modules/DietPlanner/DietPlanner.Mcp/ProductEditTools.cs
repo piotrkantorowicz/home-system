@@ -5,6 +5,7 @@ using DietPlanner.Application.Commands.DeleteProduct;
 using DietPlanner.Application.Commands.UpdateProduct;
 using DietPlanner.Application.Queries.GetProductById;
 using DietPlanner.Application.Queries.SearchProducts;
+using DietPlanner.Domain.Services;
 using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -30,7 +31,7 @@ internal sealed class ProductEditTools
         IQueryDispatcher queries,
         [Description("Product id from search_products or get_product.")] Guid productId,
         [Description("Product name, unique in the caller's catalog.")] string name,
-        [Description("Default unit: g, ml or piece.")] string unit,
+        [Description("Default unit, one of: " + UnitConverter.SupportedUnitList + ".")] string unit,
         [Description("Energy in kcal per 100 g, if known.")] decimal? caloriesPer100g = null,
         [Description("Protein in grams per 100 g, if known.")] decimal? proteinPer100g = null,
         [Description("Carbohydrates in grams per 100 g, if known.")] decimal? carbsPer100g = null,
