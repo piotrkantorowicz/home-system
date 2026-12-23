@@ -130,6 +130,18 @@ The suite auto-starts the Vite dev server via `npm --prefix ../src/ui run dev` (
 
 ---
 
+## Always
+
+- Say a check passed only if it ran in this session and exited 0. Name what was skipped.
+- Never touch uncommitted work in the main checkout. Use a worktree.
+- Never merge without the owner's approval, and never add `owner-approved`. An epic child may merge on the reviewer's marker.
+- This repo is public. Facts from a private repo never go into it: hosts, addresses, account names, procedures, security findings.
+- A guard that refuses a step ends that step. Report it; do not look for another route.
+- Values for this repo are in `.agents/project.json`. A missing key means: skip that step and say so.
+- Load `$conventions` before branching, committing or opening a PR.
+
+---
+
 ## Git Commit Policy
 
 Do **not** add any AI / assistant attribution to commits or pull requests. This includes,
@@ -173,8 +185,8 @@ editing code in that area** — Codex does not load them automatically.
 | Playwright E2E testing | `docs/rules/frontend-playwright.md` |
 | Frontend performance | `docs/rules/frontend-performance.md` |
 | ESLint + Prettier + Husky | `docs/rules/frontend-tooling.md` |
-| Git workflow, branching, commits | `docs/rules/git-workflow.md` |
-| Issue → PR → review → merge loop, skills per stage, guard hooks | `docs/rules/agent-workflow.md` |
+| Releases, hotfixes, where git rules are enforced | `docs/rules/git-workflow.md` |
+| Project board, labels, worktrees, hooks | `docs/rules/agent-workflow.md` |
 | What must be true before a PR is opened | `docs/rules/definition-of-done.md` |
 | What a review checks | `docs/rules/review-checklist.md` |
 | CQRS dispatcher full source | `.claude/skills/backend-cqrs.md` |
@@ -188,24 +200,6 @@ Repo skills live in `.agents/skills/` (single source, shared with Claude Code). 
 auto-discovers them; invoke explicitly with `$<name>` or `/skills`, or let Codex pick one
 implicitly by task match.
 
-**Delivery loop** (see `docs/rules/agent-workflow.md`):
-
-Skills marked † live in the shared `dev-loop` plugin ([agent-skills](https://github.com/piotrkantorowicz/agent-skills)); edit them there, not here. Codex reads them through `~/.agents/skills/` symlinks.
-
-| Skill | What it does |
-|---|---|
-| `$plan-issue` | Turn an epic / design-doc section into one issue per vertical slice |
-| `$start-issue` | Branch `<type>/<n>-<slug>` off fresh `origin/main`, assign, read the rule docs for the labels |
-| `$verify` | Run `scripts/verify.sh --branch` — path-aware build, format, tests |
-| `$ship` | Clean commits, push, open the PR from the template with `Closes #n` |
-| `$review-pr` | Review a PR (arch + correctness + tests + security), post inline comments — run in the *other* tool |
-| `$address-review` † | Fix unresolved review threads, reply per thread, resolve what changed |
-| `$start-epic` | Open an epic lane: `epic/<n>-<slug>` on origin, children PR into it instead of `main` |
-| `$ship-epic` | All children merged → rebase the epic onto `main`, open the epic → main PR (rebase-merged) |
-| `$babysit-pr` † | Loop: watch CI + review threads on a PR until green and approved |
-
-**Scaffolding & local stack:**
-
 | Skill | What it does |
 |---|---|
 | `$scaffold-module` | Scaffold a new backend module (DDD or CRUD) |
@@ -213,32 +207,26 @@ Skills marked † live in the shared `dev-loop` plugin ([agent-skills](https://g
 | `$scaffold-endpoint` | Add a new API endpoint with command or query |
 | `$scaffold-feature` | Scaffold a new frontend feature module |
 | `$scaffold-component` | Create a new shared UI component with tests |
-| `$review-arch` | Review file(s) for architecture rule violations |
-| `$run-project` | Bring the full stack up locally (Docker infra + backend + frontend) |
-| `$stop-project` | Stop the local stack and free the ports |
-| `$run-e2e` | Run the Playwright E2E suite against the real stack |
-| `$branch-summary` † | Commit-body-style summary of unmerged commits on the branch |
-| `$pr-summary` | Concise PR body summary from the diff vs `main` |
-| `$handoff` † | Save a session summary that auto-loads into the next session after `/clear` |
-
-**Learned know-how** (written by the autoharness plugin):
-
-| Skill | What it does |
-|---|---|
 | `$assistant-held-actions` | Assistant write tools and the Confirm card (held actions) |
 | `$backend-telemetry-outcomes` | Span status, `cqrs.outcome` and telemetry rules for spans and counters |
 | `$budget-statement-import` | Budget bank statement import, encodings and dedupe |
-| `$dependabot-pr-triage` | Triage Dependabot PRs: secret scope, E2E flakes, major bumps |
-| `$github-code-scanning-alerts` † | Check CodeQL / code scanning alerts, browser fallback on 403 |
 | `$mcp-tool-schema-regen` | Regenerate the MCP tool schema snapshots |
 
-**Third-party** (vendored, do not edit — re-copy from upstream to update):
+**Shared skills** come from four plugins of [agent-skills](https://github.com/piotrkantorowicz/agent-skills). Edit them there, not
+here. Codex reads them through links in `~/.agents/skills/`, made by that repo's `scripts/link-codex.sh`; their names have no
+plugin prefix there.
 
-| Skill | What it does |
-|---|---|
-| `$modern-web-guidance` | Google Chrome's modern web best practices — search + retrieve a guide before any HTML/CSS/client-side JS change; `legacy-scan` for audits |
+| Plugin | For | Start with |
+|---|---|---|
+| `common` | Issues, branches, PRs, reviews, epic lanes, handoffs | `$conventions`, `$start-issue`, `$verify`, `$ship-pr`, `$review-pr` |
+| `backend` | C# rules, telemetry, NuGet versions | `$backend-conventions` |
+| `frontend` | TypeScript and React rules, forms, themes, Playwright, web platform guides | `$frontend-conventions`, `$playwright-e2e`, `$modern-web-guidance` |
+| `devops` | Workflows, images, the local stack, Dependabot | `$devops-conventions`, `$local-stack`, `$dependabot-pr-triage` |
 
-**Browser support** (for `modern-web-guidance`): Baseline *Widely available* features are used without fallbacks; *Newly available* ones only with the guide's fallback (`@supports` / feature detection).
+**Browser support:** Baseline *Widely available* features are used without fallbacks; *Newly available* ones only with a
+fallback (`@supports` / feature detection).
+
+**`npx …@latest` is not run without the owner's yes.** A skill that asks for it does not change that.
 
 ---
 

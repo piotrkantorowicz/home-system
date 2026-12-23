@@ -1,8 +1,9 @@
 # Backend — Testing Standards
 
-> **Stack:** xUnit v3, Shouldly,
-> NSubstitute, Testcontainers.PostgreSql, `FakeTimeProvider`.
-> FluentAssertions is deliberately absent — do not add it.
+> The general rules for unit and integration tests are in the plugin skill `backend:backend-conventions`. This page holds what is
+> specific to this repo.
+>
+> **Stack:** xUnit v3, Shouldly, NSubstitute, Testcontainers.PostgreSql, `FakeTimeProvider`.
 
 ## Test Project Layout
 
@@ -38,77 +39,12 @@ layer and no EF / Dapper / Npgsql; `Application` depends on no `Infrastructure` 
 concrete classes are `sealed` (EF migrations exempt); `Api` / `Mcp` / host types never depend on
 `ICommandHandler` / `IQueryHandler`. A failure lists `Type → forbidden dependency`.
 
-## Unit Tests — Domain
+## Unit Tests
 
-Test domain logic through aggregate methods. No infrastructure, no mocks of your own domain.
-Time is a parameter, so tests pass a fixed value.
-
-```csharp
-public sealed class HouseholdTests
-{
-    private static readonly DateTimeOffset Now = new(2026, 9, 12, 10, 0, 0, TimeSpan.Zero);
-
-    [Fact]
-    public void RemoveMember_WhenLastOwner_ThrowsDomainException()
-    {
-        var household = new HouseholdBuilder().WithOwner(PersonId.New()).Build();
-        var owner = household.Members.Single();
-
-        var act = () => household.RemoveMember(owner.PersonId, Now);
-
-        act.ShouldThrow<HouseholdDomainException>().Message.ShouldContain("owner");
-    }
-
-    [Fact]
-    public void Create_Always_RaisesHouseholdCreatedDomainEvent()
-    {
-        var household = Household.Create(HouseholdId.New(), "Home", PersonId.New(), Now);
-
-        household.DomainEvents.ShouldContain(e => e is HouseholdCreatedDomainEvent);
-    }
-}
-```
-
-## Unit Tests — Application (handlers)
-
-Mock only the boundaries: repositories, unit of work, `IIntegrationEventBus`, external services.
-Inject `FakeTimeProvider` where the handler reads the clock.
-
-```csharp
-public sealed class CreateHouseholdCommandHandlerTests
-{
-    private readonly IHouseholdRepository _households = Substitute.For<IHouseholdRepository>();
-    private readonly IHouseholdUnitOfWork _unitOfWork = Substitute.For<IHouseholdUnitOfWork>();
-    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 9, 12, 10, 0, 0, TimeSpan.Zero));
-    private readonly CreateHouseholdCommandHandler _sut;
-
-    public CreateHouseholdCommandHandlerTests()
-        => _sut = new CreateHouseholdCommandHandler(_households, _unitOfWork, _clock);
-
-    [Fact]
-    public async Task Handle_WithValidCommand_AddsHouseholdAndCommits()
-    {
-        var command = new CreateHouseholdCommand("sub-1", "Home");
-
-        await _sut.HandleAsync(command, TestContext.Current.CancellationToken);
-
-        await _households.Received(1).AddAsync(
-            Arg.Is<Household>(h => h.Name == "Home" && h.CreatedAt == _clock.GetUtcNow()),
-            Arg.Any<CancellationToken>());
-        await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
-    }
-}
-```
-
-### Unit test rules
-
-- No database, filesystem, network, or real clock.
-- `Substitute.For<T>()` for mocks; `FakeTimeProvider` for time; `_clock.Advance(...)` to move it.
-- Shouldly only: `.ShouldBe`, `.ShouldThrow<T>`, `.ShouldNotBeNull`, `.ShouldHaveSingleItem`,
-  `.ShouldBeOfType<T>`, `.ShouldContain(predicate)`. No `Assert.*`.
-- One behaviour per test. `[Theory]` + `[InlineData]` for value variations only.
-- Test names: `Method_State_Expected`. No `Async` suffix on test methods.
-- Test classes are `sealed`; test project namespaces mirror the module (`Household.UnitTests.Domain`).
+- Domain tests pass a fixed `DateTimeOffset` as `now`. Handler tests inject `FakeTimeProvider`.
+- Handler tests fake the repositories, the module's unit of work, `IIntegrationEventBus` and external services, nothing else.
+- Pass `TestContext.Current.CancellationToken` to the code under test.
+- Namespaces mirror the module: `Household.UnitTests.Domain`.
 
 ## Integration Tests — API
 
@@ -164,13 +100,9 @@ public sealed class HouseholdWebApplicationFactory : WebApplicationFactory<Progr
 
 ### Integration test rules
 
-- Real PostgreSQL via Testcontainers. Never mock your own database. Never mock the dispatcher.
-- Mock only external services (SMTP, Authentik admin API, HTTP clients).
-- Auth: a test authentication handler that reads the subject from a header; each test creates
-  the client for the identity it needs. Never share one "current user" across tests.
-- Isolation: unique subjects / IDs per test. Truncate tables in the fixture when a test needs an
-  empty world.
-- Assert observable behaviour (status, body, DB row via a query), never SQL text or log output.
+- Never fake the dispatcher.
+- Auth: a test authentication handler reads the subject from a header, and `factory.CreateClientAs(...)` gives a client for it.
+- Truncate the tables in the fixture when a test needs an empty world.
 - Cross-module tests (e.g. shopping list + household) spin up **one container per module DB**.
 - Locally, `WebApplicationFactory` opens file watchers; `scripts/verify.sh` sets
   `DOTNET_USE_POLLING_FILE_WATCHER=1` so the inotify limit is not hit.
@@ -197,9 +129,4 @@ internal sealed class HouseholdBuilder
 Builders live in `<Module>.UnitTests/Builders/` and are shared with the integration project
 via `InternalsVisibleTo` or a linked file — never duplicated.
 
-## What is not a test
-
-- A test that only checks a mock was called with anything (`Arg.Any` everywhere).
-- A `[Fact]` with `Skip` to get CI green.
-- `Task.Delay` / `Thread.Sleep` to wait for a worker — drive the worker directly
-  (`RunOnceAsync`) or advance `FakeTimeProvider`.
+A worker with a `RunOnceAsync` is tested by calling that method.

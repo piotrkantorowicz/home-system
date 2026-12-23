@@ -1,7 +1,9 @@
 # Playwright — E2E Rules
 
-E2E tests cover **user journeys** through the real stack: Vite dev server, backend API,
-PostgreSQL, Authentik. A few meaningful journeys per spec beat button-level smoke tests.
+> How to run and write end-to-end tests in general (locators, waiting, page objects, mocking) is in the plugin skill
+> `frontend:playwright-e2e`. This page holds what is specific to this repo.
+
+The suite runs against the real stack: Vite dev server, backend API, PostgreSQL, Authentik.
 
 ## Setup that exists (`e2e/`)
 
@@ -28,7 +30,7 @@ docs/e2e/README.md            prerequisites, env vars, per-area notes
   household invitation tests. Tests in different workers can still touch shared
   household data; tests in the same worker must use unique names/ids.
 - `webServer` reuses a running Vite on `:5173`. Backend + Authentik must already be up —
-  `/run-project` first, or see `docs/e2e/README.md`.
+  `scripts/stack.sh up infra api` first. `docs/e2e/README.md` has the details.
 - `timeout: 60s`, `actionTimeout: 15s`, `trace: on-first-retry`, `retries: 2` on CI.
 
 ## Writing a spec
@@ -75,38 +77,12 @@ export class ProductsPage extends BasePage {
 }
 ```
 
-- Selectors live in POMs only. Specs read as user stories.
-- Readiness = a locator on the screen, not `waitForLoadState('networkidle')`. Playwright
-  documents `networkidle` as discouraged; with SignalR + TanStack refetches the network never
-  idles. Every `goto()` waits for the screen's primary locator (a form's submit button, the
-  week grid, the page heading); `grep -r networkidle e2e` must stay empty.
-
-## Locators — priority
-
-| # | Locator | Use for |
-|---|---|---|
-| 1 | `getByRole(role, { name })` | everything interactive |
-| 2 | `getByLabel` | form fields |
-| 3 | `getByPlaceholder` | inputs without a visible label |
-| 4 | `getByText` | static content |
-| 5 | `getByTestId` | dynamic widgets with no accessible identity — coordinate the id with the component test |
-
-No CSS or XPath selectors. Prefer regex names (`/save profile/i`) over exact strings so copy
-edits do not break the suite — but keep them specific enough not to match two buttons.
-
-## Assertions & waiting
-
-- Web-first assertions only: `await expect(locator).toBeVisible()` / `toHaveText` /
-  `toHaveCount` / `toHaveURL`. They retry; `expect(await locator.textContent())` does not.
-- No `page.waitForTimeout()`. Wait for a response (`page.waitForResponse`), a URL, or a
-  locator state.
-- Radix/react-day-picker quirks (a selected day toggles off when clicked again, selects open
-  in a portal) belong in the POM as documented helpers, not in every spec.
-
-## Mocking
-
-Route interception (`page.route`) is for edge cases the real backend cannot produce on demand
-(503, empty pages, slow responses). Happy paths always hit the real API.
+- `grep -r networkidle e2e` stays empty: SignalR and the refetches of TanStack Query keep the network busy.
+- Names as a regex (`/save profile/i`), so that a small change of the text does not break the suite, but specific enough not to
+  match two buttons.
+- A `data-testid` is shared with the component test. Change it in both.
+- Quirks of Radix and react-day-picker (a selected day toggles off when clicked again, selects open in a portal) are helpers in
+  the page object, not in every spec.
 
 ## Environment
 
@@ -124,7 +100,7 @@ npm run test:ui                 # interactive
 npm run test:debug              # step-through
 ```
 
-`/run-e2e` wraps the prerequisites. E2E runs nightly against the real stack and also on PRs
+E2E runs nightly against the real stack and also on PRs
 targeting `main` (`.github/workflows/e2e-nightly.yml`, `workflow_dispatch` for on-demand runs;
 see `docs/e2e/README.md` § Nightly CI). The PR run is report-only for now — not a required
 status check, while flake rate is being watched (issue #379). Run it locally before shipping

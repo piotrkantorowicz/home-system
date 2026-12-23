@@ -55,17 +55,9 @@ internal static class HouseholdEndpoints
 }
 ```
 
-### Typed results, not `IResult`
+### Typed results
 
-Return types are the concrete `Microsoft.AspNetCore.Http.HttpResults` types
-(`Ok<T>`, `Created`, `NoContent`, `NotFound`, …) or `Results<A, B, …>` when more than one is
-possible. The OpenAPI document is **inferred from the signature**, so:
-
-- No `.Produces<T>()` / `.Produces(404)` / `.ProducesValidationProblem()` chains — they are
-  redundant with typed results and drift from the code.
-- The compiler rejects an endpoint that returns a result type it did not declare.
-- Legacy `Task<IResult>` + `.Produces` endpoints (DietPlanner, Notifications) are being migrated
-  under #269; new endpoints never use `IResult`.
+Endpoints return concrete types, never `IResult`, and have no `.Produces` chains: `backend:backend-conventions`, *Endpoints*.
 
 Status codes produced by middleware (400 validation, 403, 404 from `NotFoundException`, 422
 domain, 401) are documented once via the global `ProblemDetails` OpenAPI transformer in the host,
