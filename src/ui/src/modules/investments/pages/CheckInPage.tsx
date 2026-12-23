@@ -35,28 +35,45 @@ export default function CheckInPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   const active = (wallets.data ?? []).filter((w) => !w.isArchived);
-  const histories = useCheckInHistoryQueries(active, asOf);
+  const dateInvalid = asOf < EARLIEST_AS_OF || asOf > today;
+  // Certain only from a current wallet list: after a failed refetch it is old data.
+  const nothingToReplace = (wallet: Wallet) =>
+    wallets.isSuccess && (wallet.latestAsOf === null || wallet.latestAsOf < asOf);
+  const histories = useCheckInHistoryQueries(
+    active,
+    asOf,
+    (wallet) => !dateInvalid && !nothingToReplace(wallet),
+  );
   const rows = active.map((wallet, index) => {
-    const around = histories[index]?.data;
+    const history = histories[index];
+    const around = history?.data;
     const existing = around?.find((s) => s.asOf === asOf);
     // The balance to compare with: the last one before the chosen date.
-    const latestIsEarlier = wallet.latestAsOf !== null && wallet.latestAsOf < asOf;
-    const previous = latestIsEarlier
+    const certain = nothingToReplace(wallet);
+    const previous = certain
       ? { amount: wallet.latestBalance, asOf: wallet.latestAsOf }
       : around?.find((s) => s.asOf < asOf);
-    const known = latestIsEarlier || wallet.latestAsOf === null || around !== undefined;
+    const known = certain || around !== undefined;
+    // Saving must not replace a balance the user was never shown.
+    const checked = certain || history?.isSuccess === true;
     const text = amounts[wallet.id]?.trim() ?? '';
     const normalized = text === '' ? null : normalizeAmount(text);
     const invalid = text !== '' && normalized === null;
-    return { wallet, text, normalized, invalid, existing, previous, known };
+    const retry =
+      !certain && history?.isError
+        ? () => {
+            void history.refetch();
+          }
+        : undefined;
+    return { wallet, text, normalized, invalid, existing, previous, known, checked, retry };
   });
   const filled = rows.filter((r) => r.normalized !== null);
   const anyInvalid = rows.some((r) => r.invalid);
-  const dateInvalid = asOf < EARLIEST_AS_OF || asOf > today;
+  const unchecked = filled.some((r) => !r.checked);
 
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (filled.length === 0 || anyInvalid || dateInvalid) return;
+    if (filled.length === 0 || anyInvalid || dateInvalid || unchecked) return;
     mutation.mutate(
       {
         asOf,
@@ -114,7 +131,8 @@ export default function CheckInPage() {
           <p className="text-muted-foreground">{t('check_in_no_wallets')}</p>
         )}
         <ul className="space-y-2">
-          {rows.map(({ wallet, normalized, invalid, text, existing, previous, known }) => {
+          {rows.map((row) => {
+            const { wallet, normalized, invalid, text, existing, previous, known, retry } = row;
             const format = (amount: string) => money(amount, { currency: wallet.currency });
             return (
               <CheckInRow
@@ -146,6 +164,7 @@ export default function CheckInPage() {
                       })
                     : undefined
                 }
+                onRetry={retry}
                 note={notes[wallet.id] ?? existing?.note ?? ''}
                 formatDelta={(d) => `${d.startsWith('-') ? '' : '+'}${format(d)}`}
                 onChange={(value) => {
@@ -169,7 +188,9 @@ export default function CheckInPage() {
         <div className="flex justify-end">
           <Button
             type="submit"
-            disabled={filled.length === 0 || anyInvalid || dateInvalid || mutation.isPending}
+            disabled={
+              filled.length === 0 || anyInvalid || dateInvalid || unchecked || mutation.isPending
+            }
           >
             {mutation.isPending ? t('saving') : t('save_balances', { count: filled.length })}
           </Button>
@@ -190,6 +211,8 @@ interface CheckInRowProps {
   /** Set when the chosen date already has a balance that saving replaces. */
   replaces?: string | undefined;
   note: string;
+  /** Set when the balances for the chosen date could not be loaded. */
+  onRetry?: (() => void) | undefined;
   formatDelta: (delta: string) => string;
   onChange: (value: string) => void;
   onNoteChange: (value: string) => void;
@@ -204,6 +227,7 @@ function CheckInRow({
   lastLabel,
   replaces,
   note,
+  onRetry,
   formatDelta,
   onChange,
   onNoteChange,
@@ -250,6 +274,13 @@ function CheckInRow({
             : (serverError ?? (delta === null ? '' : formatDelta(delta)))}
         </p>
       </div>
+      {onRetry && (
+        <div className="sm:col-span-2">
+          <Banner variant="error" onRetry={onRetry} retryLabel={t('retry')}>
+            {t('check_in_history_error', { name: wallet.name })}
+          </Banner>
+        </div>
+      )}
       {value !== '' && (
         <Input
           className="sm:col-span-2"

@@ -118,6 +118,7 @@
   "check_in_rejected": "Nic nie zapisano. Popraw salda oznaczone poniżej.",
   "check_in_skip_hint": "Zostaw portfel pusty, aby go pominąć.",
   "last_balance": "Ostatnio: {{amount}} z {{date}}",
+  "check_in_history_error": "Nie udało się sprawdzić zapisanych sald portfela {{name}} dla tej daty.",
   "check_in_replaces": "Zastąpi {{amount}} zapisane na {{date}}.",
   "note_for": "Notatka do: {{name}}",
   "amount_invalid_short": "Nieprawidłowa kwota",

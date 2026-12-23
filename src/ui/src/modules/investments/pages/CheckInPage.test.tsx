@@ -1,9 +1,9 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -215,6 +215,76 @@ describe('CheckInPage', () => {
       asOf: '2026-09-15',
       entries: [{ walletId: 'w1', amount: '850', note: '' }],
     });
+  });
+
+  it('keeps Save disabled while the balances of the date are loading', async () => {
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => delay('infinite')),
+    );
+    renderPage();
+
+    await userEvent.type(await chooseDate('2026-09-15'), '850');
+
+    expect(screen.getByRole('button', { name: 'Save 1 balance' })).toBeDisabled();
+  });
+
+  it('offers a retry when those balances fail to load, keeping what was typed', async () => {
+    let fail = true;
+    serveHistory(vi.fn());
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, () =>
+        fail
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ items: snapshots, totalCount: 2, page: 1, pageSize: 2 }),
+      ),
+    );
+    renderPage();
+
+    const input = await chooseDate('2026-09-15');
+    await userEvent.type(input, '850');
+    expect(await screen.findByText(/Couldn't check the saved balances of XTB IKE/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save 1 balance' })).toBeDisabled();
+
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText(/This replaces 900.00 PLN/)).toBeInTheDocument();
+    expect(input).toHaveValue('850');
+    expect(screen.getByRole('button', { name: 'Save 1 balance' })).toBeEnabled();
+  });
+
+  it('does not wait for history when the latest balance is before the date', async () => {
+    const get = vi.fn();
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, () => {
+        get();
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    renderPage();
+
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+
+    expect(screen.getByRole('button', { name: 'Save 1 balance' })).toBeEnabled();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('checks the history when the wallet list is old after a failed refetch', async () => {
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => delay('infinite')),
+    );
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, () => new HttpResponse(null, { status: 500 })),
+    );
+    await act(() => client.refetchQueries());
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save 1 balance' })).toBeDisabled();
+    });
+    expect(screen.getByLabelText('XTB IKE')).toHaveValue('850');
   });
 
   it('shows why the server rejected the batch', async () => {
