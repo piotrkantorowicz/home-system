@@ -345,7 +345,7 @@ repository / your account read access under *Package settings*).
 - Authentik (or another OIDC provider) reachable at an **HTTPS** authority whose issuer matches
   the tokens; the API validates JWTs against it.
 - The schema. The image runs as `Production`, where the API does **not** auto-migrate (that is
-  Development-only); run the image's `migrate` command before the first start and after an upgrade.
+  Development-only); run the image's `migrate` command before the first start and before starting a new version.
 
 **Configuration** is environment variables (`__` = `:` in .NET config), listed with
 placeholders in `docker-compose.api.yml`: `Authentication__Authentik__Authority`,

@@ -43,7 +43,7 @@ for module in DietPlanner Notifications Household Budget Investments; do
 done
 
 set -m   # give the API its own process group
-dotnet run --no-launch-profile --project src/Apis/HomeSystem.REST > "$out/api.log" 2>&1 &
+dotnet run --no-launch-profile --project src/Apis/HomeSystem.REST > "$out/api.log" 2>&1 </dev/null &
 api_pid=$!
 set +m
 
