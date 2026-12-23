@@ -6,7 +6,7 @@ import { isSelectable } from '../lib/imports';
 import { EXPENSE_CATEGORIES } from '../types';
 
 import type { ReviewRow } from '../lib/imports';
-import type { ExpenseCategory } from '../types';
+import type { Account, ExpenseCategory } from '../types';
 
 const MAX_DESCRIPTION = 80;
 
@@ -19,11 +19,20 @@ const statusVariant = {
 export interface ImportReviewListProps {
   rows: ReviewRow[];
   errors: Map<string, string[]>;
+  /** Envelopes a row can go to, and the one it goes to unless changed. */
+  envelopes: Account[];
+  defaultId: string;
   onChange: (sourceKey: string, change: Partial<ReviewRow>) => void;
 }
 
 /** One line per candidate: stacked on a phone, a single row from `md` up. */
-export function ImportReviewList({ rows, errors, onChange }: ImportReviewListProps) {
+export function ImportReviewList({
+  rows,
+  errors,
+  envelopes,
+  defaultId,
+  onChange,
+}: ImportReviewListProps) {
   const { t } = useTranslation('budget');
   const { dayShort } = useFormat();
 
@@ -76,6 +85,24 @@ export function ImportReviewList({ rows, errors, onChange }: ImportReviewListPro
                   </option>
                 ))}
               </Select>
+              {envelopes.length > 1 && (
+                <Select
+                  aria-label={t('import_row_envelope', { description: candidate.description })}
+                  className="w-auto"
+                  disabled={!selectable}
+                  value={row.accountId ?? defaultId}
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    onChange(key, { accountId: id === defaultId ? undefined : id });
+                  }}
+                >
+                  {envelopes.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
               <MoneyText amount={candidate.amount} className="w-24 text-end font-semibold" />
               <StatusPill variant={statusVariant[status]}>
                 {t(`import_status.${status}`)}

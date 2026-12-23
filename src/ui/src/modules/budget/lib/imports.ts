@@ -1,6 +1,6 @@
 import { EXPENSE_CATEGORIES } from '../types';
 
-import type { ExpenseCategory, ImportRowInput, StatementCandidate } from '../types';
+import type { Account, ExpenseCategory, ImportRowInput, StatementCandidate } from '../types';
 
 /** One candidate as the user reviews it. */
 export interface ReviewRow {
@@ -13,9 +13,11 @@ export interface ReviewRow {
    */
   categoryChosen: boolean;
   description: string;
+  /** Envelope chosen for this row only; absent means the import's envelope. */
+  accountId?: string | undefined;
 }
 
-/** Who pays, applied to every row of a shared-envelope import. `null` for a personal envelope. */
+/** Who pays, applied to every row that goes to a shared envelope. */
 export interface ImportParties {
   fundingSource: 'Individual' | 'HouseholdFunds';
   paidByPersonId: string;
@@ -53,29 +55,44 @@ export function reviewRows(
       category: kept?.category ?? suggested ?? 'Other',
       categoryChosen: kept?.categoryChosen ?? suggested !== null,
       description: kept?.description ?? candidate.description,
+      accountId: kept?.accountId,
     };
   });
 }
 
-/** The selected rows as the import request sends them, in display order. */
-export function importRows(rows: ReviewRow[], parties: ImportParties | null): ImportRowInput[] {
+/**
+ * The selected rows as the import request sends them, in display order. A row in a personal envelope
+ * carries no payer or split. A suggestion was learned in the import envelope's privacy scope, so an
+ * untouched one does not teach another scope (`bank-import.md` §5.1).
+ */
+export function importRows(
+  rows: ReviewRow[],
+  parties: ImportParties | null,
+  accounts: Account[] = [],
+  defaultId?: string,
+): ImportRowInput[] {
+  const base = accounts.find((a) => a.id === defaultId);
   return rows
     .filter((r) => r.selected && isSelectable(r.candidate))
     .map((r) => {
+      const target = accounts.find((a) => a.id === (r.accountId ?? defaultId));
+      const rowParties = target?.visibility === 'Personal' ? null : parties;
+      const sameScope =
+        target?.visibility === base?.visibility && target?.ownerPersonId === base?.ownerPersonId;
       const description = r.description.trim();
-      const split = parties?.fundingSource === 'Individual';
+      const split = rowParties?.fundingSource === 'Individual';
+      const learn = r.categoryChosen && (sameScope || r.category !== r.candidate.suggestedCategory);
       return {
         sourceKey: r.candidate.sourceKey,
         amount: r.candidate.amount,
         occurredOn: r.candidate.occurredOn,
         category: r.category,
-        fundingSource: parties?.fundingSource ?? null,
-        paidByPersonId: split ? parties.paidByPersonId : null,
-        participantIds: split ? parties.participantIds : null,
+        fundingSource: rowParties?.fundingSource ?? null,
+        paidByPersonId: split ? rowParties.paidByPersonId : null,
+        participantIds: split ? rowParties.participantIds : null,
         description: description.length > 0 ? description : null,
-        ...(r.categoryChosen && r.candidate.merchantKey
-          ? { merchantKey: r.candidate.merchantKey }
-          : {}),
+        ...(learn && r.candidate.merchantKey ? { merchantKey: r.candidate.merchantKey } : {}),
+        ...(r.accountId ? { accountId: r.accountId } : {}),
       };
     });
 }

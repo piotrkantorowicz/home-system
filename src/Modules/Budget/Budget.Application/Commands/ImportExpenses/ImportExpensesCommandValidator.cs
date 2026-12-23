@@ -28,6 +28,9 @@ internal sealed class ImportExpensesCommandValidator : ICommandValidator<ImportE
             var row = command.Rows[i];
             var at = $"{nameof(command.Rows)}[{i}]";
 
+            if (row.AccountId == Guid.Empty)
+                yield return new ValidationError($"{at}.{nameof(row.AccountId)}", "An envelope is required.");
+
             if (!IsSourceKey(row.SourceKey))
                 yield return new ValidationError($"{at}.{nameof(row.SourceKey)}", "A source key is 64 lowercase hex characters.");
             else if (!keys.Add(row.SourceKey))

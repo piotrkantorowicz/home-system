@@ -339,6 +339,8 @@
   "import_statement": "Importuj wyciąg",
   "import_title": "Import wyciągu bankowego",
   "import_subtitle": "Wgraj eksport CSV, przejrzyj wiersze i zapisz je jako wydatki.",
+  "import_envelope_hint": "Dotyczy każdego wiersza, chyba że zmienisz ją w wierszu. Duplikaty sprawdzamy względem tej koperty.",
+  "import_row_envelope": "Koperta dla {{description}}",
   "import_file": "Plik wyciągu",
   "import_file_hint": "Eksport CSV z mBanku, PKO BP, ING, Alior Banku lub Revolut, do 2 MiB. Plik nie jest zapisywany.",
   "import_file_too_large": "Ten plik jest większy niż 2 MiB.",

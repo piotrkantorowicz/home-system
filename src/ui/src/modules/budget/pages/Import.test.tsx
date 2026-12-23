@@ -217,7 +217,10 @@ describe('Import statement', () => {
     if (!pharmacy || !bakery) throw new Error('rows missing');
 
     await userEvent.click(within(bakery).getByRole('checkbox'));
-    await userEvent.selectOptions(within(bakery).getByRole('combobox'), 'Groceries');
+    await userEvent.selectOptions(
+      within(bakery).getByRole('combobox', { name: /Category/ }),
+      'Groceries',
+    );
     const description = within(pharmacy).getByRole('textbox');
     await userEvent.clear(description);
     await userEvent.type(description, 'Vitamins');
@@ -272,6 +275,34 @@ describe('Import statement', () => {
       'href',
       '/budget/expenses?scope=personal',
     );
+  });
+
+  it('sends a row to its own envelope, without a split when that one is personal', async () => {
+    const review = await previewStatement();
+    await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
+      'Mine',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+
+    await screen.findByText('2 expenses imported');
+    const [pharmacy, bakery] = importBodies[0]?.rows ?? [];
+    expect(pharmacy).toMatchObject({ accountId: 'a2', fundingSource: null, participantIds: null });
+    // The Health suggestion was learned from shared imports; keeping it teaches the private scope nothing.
+    expect(pharmacy).not.toHaveProperty('merchantKey');
+    expect(bakery).not.toHaveProperty('accountId');
+    expect(bakery).toMatchObject({ fundingSource: 'Individual', participantIds: ['me', 'bea'] });
+  });
+
+  it('asks who paid once a row of a personal import goes to a shared envelope', async () => {
+    const review = await previewStatement('Mine');
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
+      'Everyday',
+    );
+
+    expect(screen.getByLabelText('Paid from')).toBeInTheDocument();
   });
 
   it('shows a rejected row under that row and writes nothing', async () => {

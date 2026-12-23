@@ -220,6 +220,42 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
         (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(candidates[0]))).StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
+    /// <summary>A row may name its own envelope, which gets its own access, payer and duplicate rules.</summary>
+    [Fact]
+    public async Task Import_RowsWithTheirOwnEnvelope_GoThereUnderItsRules()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var bea = await _scenario.MemberAsync(h, "Adult");
+        var shared = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var mine = await PersonalAsync(h.Owner);
+        var hers = await PersonalAsync(bea.Client);
+        var candidates = await PreviewAsync(h.Owner, shared);
+        var requestId = Guid.NewGuid();
+        object[] rows = [Row(candidates[0]), RowInto(candidates[1], mine)];
+
+        var created = await ImportAsync(h.Owner, requestId, shared, rows);
+        var replay = await ImportAsync(h.Owner, requestId, shared, rows);
+        var alreadyThere = await ImportAsync(h.Owner, Guid.NewGuid(), shared, Row(candidates[2]), RowInto(candidates[1], mine));
+        var invisible = await ImportAsync(h.Owner, Guid.NewGuid(), shared, RowInto(candidates[2], hers));
+
+        created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        replay.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var ids = (await created.Content.ReadFromJsonAsync<ResultBody>(Ct))!.ExpenseIds;
+        (await h.Owner.GetFromJsonAsync<PlacedBody>($"/api/budget/expenses/{ids[1]}", Ct))!.AccountId.ShouldBe(mine);
+        alreadyThere.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await alreadyThere.Content.ReadAsStringAsync(Ct)).ShouldContain("Rows[1]: This row is already imported into that envelope.");
+        invisible.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await CountAsync(h.Owner)).ShouldBe(2);
+    }
+
+    private static object RowInto(CandidateBody c, Guid accountId)
+        => new { c.SourceKey, c.Amount, c.OccurredOn, category = "Other", c.Description, accountId };
+
+    private static async Task<Guid> PersonalAsync(HttpClient client)
+        => (await (await client.PostAsJsonAsync("/api/budget/accounts", new { name = "Mine", visibility = "Personal" }, Ct))
+            .Content.ReadFromJsonAsync<AccountBody>(Ct))!.Id;
+
+    private sealed record PlacedBody(Guid AccountId);
     private sealed record AccountBody(Guid Id);
     private sealed record RevisionedAccountBody(Guid Id, int Revision);
     private sealed record PageBody(int TotalCount);

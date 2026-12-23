@@ -21,7 +21,7 @@ import { useRequestId } from '../hooks/useRequestId';
 import { importRows, isSelectable, reviewRows, rowErrors } from '../lib/imports';
 
 import type { ImportParties, ReviewRow } from '../lib/imports';
-import type { ImportRowInput, StatementPreview } from '../types';
+import type { Account, ImportRowInput, StatementPreview } from '../types';
 
 type Step =
   | { kind: 'upload' }
@@ -56,13 +56,15 @@ export default function ImportPage() {
     envelopes.find((a) => a.visibility === 'Household') ??
     envelopes[0];
   const personal = chosenAccount?.visibility === 'Personal';
-  const parties: ImportParties | null = personal
-    ? null
-    : {
-        fundingSource: funding,
-        paidByPersonId: payer || (adults[0]?.personId ?? ''),
-        participantIds: adults.map((m) => m.personId),
-      };
+  const parties: ImportParties = {
+    fundingSource: funding,
+    paidByPersonId: payer || (adults[0]?.personId ?? ''),
+    participantIds: adults.map((m) => m.personId),
+  };
+  // Funding and payer matter as soon as any row goes to a shared envelope.
+  const sharedRows =
+    step.kind === 'review' &&
+    step.rows.some((r) => envelopes.find((a) => a.id === r.accountId)?.visibility === 'Household');
   // The list opens on the side the rows went to: a personal envelope is not in the shared view.
   const ownerParam =
     chosenAccount?.ownerPersonId && chosenAccount.ownerPersonId !== myPersonId
@@ -167,7 +169,7 @@ export default function ImportPage() {
               handlePreview(step.kind === 'review' ? step.rows : []);
             }}
           >
-            <Field id="import-envelope" label={t('envelope')}>
+            <Field id="import-envelope" label={t('envelope')} hint={t('import_envelope_hint')}>
               <Select
                 id="import-envelope"
                 value={chosenAccount?.id ?? ''}
@@ -199,7 +201,7 @@ export default function ImportPage() {
                 }}
               />
             </Field>
-            {!personal && (
+            {(!personal || sharedRows) && (
               <>
                 <Field id="import-funding" label={t('import_funding')}>
                   <Select
@@ -217,7 +219,7 @@ export default function ImportPage() {
                   <Field id="import-payer" label={t('import_payer')} hint={t('import_split_hint')}>
                     <Select
                       id="import-payer"
-                      value={parties?.paidByPersonId ?? ''}
+                      value={parties.paidByPersonId}
                       onChange={(event) => {
                         setPayer(event.target.value);
                       }}
@@ -252,6 +254,8 @@ export default function ImportPage() {
               failure={failure}
               errors={errors}
               parties={parties}
+              envelopes={envelopes}
+              defaultId={chosenAccount?.id ?? ''}
               pending={importMutation.isPending || preview.isPending}
               dayShort={dayShort}
               onChange={updateRow}
@@ -271,7 +275,9 @@ interface ReviewProps {
   step: Extract<Step, { kind: 'review' }>;
   failure: Failure;
   errors: Map<string, string[]>;
-  parties: ImportParties | null;
+  parties: ImportParties;
+  envelopes: Account[];
+  defaultId: string;
   pending: boolean;
   dayShort: (day: string) => string;
   onChange: (sourceKey: string, change: Partial<ReviewRow>) => void;
@@ -284,6 +290,8 @@ function Review({
   failure,
   errors,
   parties,
+  envelopes,
+  defaultId,
   pending,
   dayShort,
   onChange,
@@ -292,7 +300,7 @@ function Review({
 }: ReviewProps) {
   const { t } = useTranslation('budget');
   const { preview, rows } = step;
-  const payload = importRows(rows, parties);
+  const payload = importRows(rows, parties, envelopes, defaultId);
   const selectable = rows.filter((r) => isSelectable(r.candidate)).length;
 
   return (
@@ -326,7 +334,13 @@ function Review({
       {rows.length === 0 ? (
         <p>{t('import_no_candidates')}</p>
       ) : (
-        <ImportReviewList rows={rows} errors={errors} onChange={onChange} />
+        <ImportReviewList
+          rows={rows}
+          errors={errors}
+          envelopes={envelopes}
+          defaultId={defaultId}
+          onChange={onChange}
+        />
       )}
 
       {preview.skipped.length > 0 && (
