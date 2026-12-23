@@ -64,8 +64,18 @@ test.describe('Lost session', () => {
         const popupPromise = page.waitForEvent('popup');
         await dialog.getByRole('button', { name: /sign in/i }).click();
         const popup = await popupPromise;
-        const closed = popup.isClosed() ? Promise.resolve() : popup.waitForEvent('close');
+        const closed = popup.waitForEvent('close', { timeout: 30_000 });
         if (!authentikSession) await submitAuthentikCredentials(popup, username, password);
+        // Authentik may ask for consent first (it did with a live session); else the popup just ends.
+        const consent = popup.getByText(/about to sign into/i);
+        const asked = await Promise.race([
+          closed.then(() => false),
+          consent.waitFor({ timeout: 30_000 }).then(
+            () => true,
+            () => false,
+          ),
+        ]);
+        if (asked) await popup.getByRole('button', { name: /^continue$/i }).click();
         await closed;
 
         await expect(dialog).toBeHidden();
