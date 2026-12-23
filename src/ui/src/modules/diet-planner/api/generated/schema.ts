@@ -818,7 +818,7 @@ export interface paths {
         };
         get: operations["ListHouseholdMembers"];
         put?: never;
-        post: operations["AddHouseholdMember"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1458,16 +1458,6 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-        };
-        AddExistingPersonAsMemberResult: {
-            /** Format: uuid */
-            invitationId: string;
-        };
-        AddMemberRequest: {
-            /** Format: uuid */
-            personId: string;
-            role: string;
-            nickname: null | string;
         };
         BudgetDto: {
             /** Format: uuid */
@@ -7850,95 +7840,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HouseholdMemberDto"][];
-                };
-            };
-            /** @description Validation failed */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Business rule violation */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    AddHouseholdMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddMemberRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddExistingPersonAsMemberResult"];
                 };
             };
             /** @description Validation failed */

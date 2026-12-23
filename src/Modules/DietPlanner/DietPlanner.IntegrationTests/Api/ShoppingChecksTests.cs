@@ -44,8 +44,8 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
     {
         var client = FactoryFor($"chk-{role}-{Guid.NewGuid():N}").CreateClient();
         (await client.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
-        var personId = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!.Id;
-        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/members", new { personId, role, nickname = (string?)null }, Ct);
+        var email = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!.Email;
+        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email, role }, Ct);
         add.EnsureSuccessStatusCode();
         var invitation = (await add.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
         (await client.PostAsync($"/api/households/invitations/{invitation}/accept", null, Ct)).EnsureSuccessStatusCode();
@@ -179,6 +179,6 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
         (await TickAsync(owner, day.AddDays(1), day, Guid.NewGuid(), "g", true)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    private sealed record IdBody(Guid Id);
+    private sealed record IdBody(Guid Id, string? Email = null);
     private sealed record InvitationBody(Guid InvitationId);
 }

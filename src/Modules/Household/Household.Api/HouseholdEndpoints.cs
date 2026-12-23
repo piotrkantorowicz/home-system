@@ -3,7 +3,6 @@ namespace Household.Api;
 using System.Security.Claims;
 using Household.Api.Identity;
 using Household.Application.Commands.AcceptInvitation;
-using Household.Application.Commands.AddExistingPersonAsMember;
 using Household.Application.Commands.ChangeMemberRole;
 using Household.Application.Commands.ConvertManagedMemberToAccount;
 using Household.Application.Commands.CreateHousehold;
@@ -41,7 +40,6 @@ internal static class HouseholdEndpoints
         group.MapDelete("/{id:guid}", Delete).WithName("DeleteHousehold");
         group.MapPost("/{id:guid}/leave", Leave).WithName("LeaveHousehold");
         group.MapGet("/{id:guid}/members", ListMembers).WithName("ListHouseholdMembers");
-        group.MapPost("/{id:guid}/members", AddMember).WithName("AddHouseholdMember");
         group.MapPost("/{id:guid}/managed-members", AddManagedMember).WithName("CreateManagedMember");
         group.MapDelete("/{id:guid}/members/{personId:guid}", RemoveMember).WithName("RemoveHouseholdMember");
         group.MapPut("/{id:guid}/members/{personId:guid}/role", ChangeRole).WithName("ChangeHouseholdMemberRole");
@@ -99,16 +97,6 @@ internal static class HouseholdEndpoints
         Guid id, ClaimsPrincipal user, IQueryDispatcher dispatcher, CancellationToken ct)
         => TypedResults.Ok(await dispatcher.SendAsync<ListHouseholdMembersQuery, IReadOnlyList<HouseholdMemberDto>>(
             new ListHouseholdMembersQuery(Sub(user), id), ct));
-
-    private static async Task<Ok<AddExistingPersonAsMemberResult>> AddMember(
-        Guid id, AddMemberRequest request, ClaimsPrincipal user,
-        ICommandDispatcher dispatcher, CancellationToken ct)
-    {
-        var result = await dispatcher.SendAsync<AddExistingPersonAsMemberCommand, AddExistingPersonAsMemberResult>(
-            new AddExistingPersonAsMemberCommand(
-                Sub(user), id, request.PersonId, ParseRole(request.Role), request.Nickname), ct);
-        return TypedResults.Ok(result);
-    }
 
     private static async Task<Created> AddManagedMember(
         Guid id, CreateManagedMemberRequest request, ClaimsPrincipal user,
@@ -199,7 +187,6 @@ internal static class HouseholdEndpoints
 
 internal sealed record CreateHouseholdRequest(string Name);
 internal sealed record RenameHouseholdRequest(string Name);
-internal sealed record AddMemberRequest(Guid PersonId, string Role, string? Nickname);
 internal sealed record CreateManagedMemberRequest(string DisplayName, string? Email, string Role, string? Nickname);
 internal sealed record ChangeRoleRequest(string Role);
 internal sealed record InviteRequest(string Email, string Role);

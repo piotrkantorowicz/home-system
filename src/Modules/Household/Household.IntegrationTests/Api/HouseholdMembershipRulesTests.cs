@@ -31,6 +31,9 @@ public sealed class HouseholdMembershipRulesTests : IClassFixture<HouseholdDatab
     private static async Task<Guid> PersonIdAsync(HttpClient client)
         => (await client.GetFromJsonAsync<Body>("/api/persons/me"))!.Id;
 
+    private static async Task<string> EmailAsync(HttpClient client)
+        => (await client.GetFromJsonAsync<Body>("/api/persons/me"))!.Email;
+
     private static async Task<Household> CreateHouseholdAsync(HttpClient client, string name)
     {
         (await client.PostAsJsonAsync("/api/households", new { name })).EnsureSuccessStatusCode();
@@ -44,8 +47,8 @@ public sealed class HouseholdMembershipRulesTests : IClassFixture<HouseholdDatab
 
         var adult = await SignedInAsync("Adult");
         var adultId = await PersonIdAsync(adult);
-        var add = await owner.PostAsJsonAsync($"/api/households/{household.Id}/members",
-            new { personId = adultId, role = "Adult", nickname = (string?)null });
+        var add = await owner.PostAsJsonAsync($"/api/households/{household.Id}/invitations",
+            new { email = await EmailAsync(adult), role = "Adult" });
         add.EnsureSuccessStatusCode();
         var invitationId = (await add.Content.ReadFromJsonAsync<AddResult>())!.InvitationId;
 
@@ -91,18 +94,17 @@ public sealed class HouseholdMembershipRulesTests : IClassFixture<HouseholdDatab
         leave.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
 
-    /// <summary>Adding a person who already has a household returns 422.</summary>
+    /// <summary>Inviting a person who already has a household returns 422.</summary>
     [Fact]
-    public async Task AddingAPersonWhoAlreadyHasAHousehold_Returns422()
+    public async Task InvitingAPersonWhoAlreadyHasAHousehold_Returns422()
     {
         var owner = await SignedInAsync("Owner");
         var household = await CreateHouseholdAsync(owner, "First House");
 
         var other = await SignedInAsync("Other");
-        var otherId = await PersonIdAsync(other);
         await CreateHouseholdAsync(other, "Other House");
 
-        var add = await owner.PostAsJsonAsync($"/api/households/{household.Id}/members", new { personId = otherId, role = "Adult", nickname = (string?)null }, cancellationToken: TestContext.Current.CancellationToken);
+        var add = await owner.PostAsJsonAsync($"/api/households/{household.Id}/invitations", new { email = await EmailAsync(other), role = "Adult" }, cancellationToken: TestContext.Current.CancellationToken);
 
         add.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
@@ -122,7 +124,7 @@ public sealed class HouseholdMembershipRulesTests : IClassFixture<HouseholdDatab
         members!.ShouldHaveSingleItem().PersonId.ShouldNotBe(adultId);
     }
 
-    private sealed record Body(Guid Id);
+    private sealed record Body(Guid Id, string Email);
 
     private sealed record AddResult(Guid InvitationId);
 

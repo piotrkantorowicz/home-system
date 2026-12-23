@@ -7,10 +7,8 @@ using Household.Domain.ValueObjects;
 using HouseholdAggregate = Household.Domain.Aggregates.Household;
 
 /// <summary>
-/// Issues a pending <see cref="HouseholdInvitation"/> addressed by email, by a known
-/// <see cref="Person"/>, or both — shared by <c>InvitePersonByEmailCommandHandler</c> and
-/// <c>AddExistingPersonAsMemberCommandHandler</c> so both routes enforce the same consent rule and
-/// the same duplicate / already-a-member checks.
+/// Issues a pending <see cref="HouseholdInvitation"/> addressed by email, enforcing the consent
+/// rule and the duplicate / already-a-member checks.
 /// </summary>
 internal sealed class HouseholdInvitationIssuer(
     IPersonRepository persons,
@@ -20,27 +18,23 @@ internal sealed class HouseholdInvitationIssuer(
 {
     /// <summary>Creates and stages a pending invitation.</summary>
     /// <param name="household">The household being joined.</param>
-    /// <param name="knownTarget">The person to address, when already known (<c>AddExistingPersonAsMember</c>); otherwise <see langword="null"/> to resolve one from <paramref name="email"/>.</param>
-    /// <param name="email">The invitee's address; falls back to <paramref name="knownTarget"/>'s email when <see langword="null"/>. At least one of the two must resolve to a non-null value.</param>
+    /// <param name="email">The invitee's address; a person already registered with it is targeted by id.</param>
     /// <param name="role">The role granted on acceptance; cannot be owner.</param>
     /// <param name="invitedByPersonId">The owner who issued it.</param>
-    /// <param name="nickname">Optional household-local nickname, applied when the invitation is accepted.</param>
     /// <param name="ct">Propagates cancellation to the storage calls.</param>
     /// <exception cref="HouseholdDomainException">
-    /// The target already belongs to a member of this or another household, already has a pending
-    /// invitation to this household, or neither a target nor an email resolved.
+    /// The target already belongs to this or another household, or already has a pending invitation
+    /// to this household.
     /// </exception>
     public async Task<HouseholdInvitationId> IssueAsync(
         HouseholdAggregate household,
-        Person? knownTarget,
-        PersonEmail? email,
+        PersonEmail email,
         HouseholdRole role,
         PersonId invitedByPersonId,
-        string? nickname,
         CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var existingPerson = knownTarget ?? (email is not null ? await persons.GetByEmailAsync(email, ct) : null);
+        var existingPerson = await persons.GetByEmailAsync(email, ct);
 
         if (existingPerson is not null)
         {
@@ -54,9 +48,7 @@ internal sealed class HouseholdInvitationIssuer(
                 throw new HouseholdDomainException("This person already has a pending invitation to this household.");
         }
 
-        email ??= existingPerson?.Email;
-
-        if (email is not null && await invitations.HasPendingForEmailInHouseholdAsync(household.Id, email, now, ct))
+        if (await invitations.HasPendingForEmailInHouseholdAsync(household.Id, email, now, ct))
             throw new HouseholdDomainException("There is already a pending invitation for that email.");
 
         var invitation = HouseholdInvitation.Create(
@@ -66,8 +58,7 @@ internal sealed class HouseholdInvitationIssuer(
             existingPerson?.Id,
             role,
             invitedByPersonId,
-            now,
-            nickname);
+            now);
 
         await invitations.AddAsync(invitation, ct);
         return invitation.Id;

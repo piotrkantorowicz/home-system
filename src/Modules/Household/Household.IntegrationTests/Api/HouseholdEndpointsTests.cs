@@ -25,8 +25,8 @@ public sealed class HouseholdEndpointsTests : IClassFixture<HouseholdDatabaseFix
         return client;
     }
 
-    private static async Task<Guid> PersonIdAsync(HttpClient client)
-        => (await client.GetFromJsonAsync<MeBody>("/api/persons/me"))!.Id;
+    private static async Task<string> EmailAsync(HttpClient client)
+        => (await client.GetFromJsonAsync<MeBody>("/api/persons/me"))!.Email;
 
     /// <summary><c>Owner</c> can run the full member lifecycle.</summary>
     [Fact]
@@ -73,18 +73,18 @@ public sealed class HouseholdEndpointsTests : IClassFixture<HouseholdDatabaseFix
         (await owner.GetAsync("/api/households/me", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    /// <summary><c>AddExistingPerson</c> creates a pending invitation; once accepted, that person sees the household.</summary>
+    /// <summary>Inviting a registered person creates a pending invitation; once accepted, that person sees the household.</summary>
     [Fact]
-    public async Task AddExistingPerson_OnceAccepted_ThenThatPersonSeesTheHousehold()
+    public async Task InviteRegisteredPerson_OnceAccepted_ThenThatPersonSeesTheHousehold()
     {
         var owner = await SignedInClientAsync("Owner");
         var invitee = await SignedInClientAsync("Invitee");
-        var inviteeId = await PersonIdAsync(invitee);
+        var inviteeEmail = await EmailAsync(invitee);
 
         await owner.PostAsJsonAsync("/api/households", new { name = "Shared" }, cancellationToken: TestContext.Current.CancellationToken);
         var householdId = (await owner.GetFromJsonAsync<MyHouseholdBody>("/api/households/me", cancellationToken: TestContext.Current.CancellationToken))!.Id;
 
-        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/members", new { personId = inviteeId, role = "Adult", nickname = (string?)null }, cancellationToken: TestContext.Current.CancellationToken);
+        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email = inviteeEmail, role = "Adult" }, cancellationToken: TestContext.Current.CancellationToken);
         add.StatusCode.ShouldBe(HttpStatusCode.OK);
         var invitationId = (await add.Content.ReadFromJsonAsync<AddResultBody>(cancellationToken: TestContext.Current.CancellationToken))!.InvitationId;
 
@@ -104,11 +104,11 @@ public sealed class HouseholdEndpointsTests : IClassFixture<HouseholdDatabaseFix
     {
         var owner = await SignedInClientAsync("Owner");
         var adult = await SignedInClientAsync("Adult");
-        var adultId = await PersonIdAsync(adult);
+        var adultEmail = await EmailAsync(adult);
 
         await owner.PostAsJsonAsync("/api/households", new { name = "H" }, cancellationToken: TestContext.Current.CancellationToken);
         var householdId = (await owner.GetFromJsonAsync<MyHouseholdBody>("/api/households/me", cancellationToken: TestContext.Current.CancellationToken))!.Id;
-        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/members", new { personId = adultId, role = "Adult", nickname = (string?)null }, cancellationToken: TestContext.Current.CancellationToken);
+        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email = adultEmail, role = "Adult" }, cancellationToken: TestContext.Current.CancellationToken);
         var invitationId = (await add.Content.ReadFromJsonAsync<AddResultBody>(cancellationToken: TestContext.Current.CancellationToken))!.InvitationId;
         await adult.PostAsync($"/api/households/invitations/{invitationId}/accept", null, TestContext.Current.CancellationToken);
 
@@ -141,7 +141,21 @@ public sealed class HouseholdEndpointsTests : IClassFixture<HouseholdDatabaseFix
         response.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
     }
 
-    private sealed record MeBody(Guid Id);
+    /// <summary>People cannot be added by person id; the only way in is an invitation by email.</summary>
+    [Fact]
+    public async Task AddMemberByPersonId_IsNotExposed()
+    {
+        var owner = await SignedInClientAsync("Owner");
+        await owner.PostAsJsonAsync("/api/households", new { name = "H" }, cancellationToken: TestContext.Current.CancellationToken);
+        var householdId = (await owner.GetFromJsonAsync<MyHouseholdBody>("/api/households/me", cancellationToken: TestContext.Current.CancellationToken))!.Id;
+
+        var response = await owner.PostAsJsonAsync($"/api/households/{householdId}/members", new { personId = Guid.NewGuid(), role = "Adult" }, cancellationToken: TestContext.Current.CancellationToken);
+
+        // 405, not 404: the path still serves GET.
+        response.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+    }
+
+    private sealed record MeBody(string Email);
     private sealed record AddResultBody(Guid InvitationId);
     private sealed record MyHouseholdBody(Guid Id, string Name, string MyRole, List<MemberBody> Members);
     private sealed record MemberBody(Guid PersonId, string DisplayName, string Role, bool IsManaged);

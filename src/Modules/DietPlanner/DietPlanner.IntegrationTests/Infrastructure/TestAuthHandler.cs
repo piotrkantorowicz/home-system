@@ -14,7 +14,7 @@ public sealed record TestUserIdOverride(string UserId);
 /// <summary>
 /// Test authentication scheme: every request succeeds as a fixed user (<see cref="TestUserId"/>, or
 /// the <see cref="TestUserIdOverride"/> registered by the factory) with <c>sub</c> and
-/// <c>NameIdentifier</c> claims, so endpoints see a normal authenticated principal without Authentik.
+/// <c>NameIdentifier</c> claims and an email, so endpoints see a normal authenticated principal without Authentik.
 /// </summary>
 /// <param name="options">Scheme options monitor supplied by ASP.NET.</param>
 /// <param name="logger">Logger factory supplied by ASP.NET.</param>
@@ -45,6 +45,7 @@ public sealed class TestAuthHandler(
             new Claim(ClaimTypes.NameIdentifier, userId),
             new Claim("preferred_username", userId),
             new Claim("sub", userId),
+            new Claim(ClaimTypes.Email, $"{userId}@example.com"),
         };
         if (Context.RequestServices.GetService<TestHouseholdQueryService>() is not null)
             claims.Add(new Claim("person_id", PersonIdFor(userId).ToString()));

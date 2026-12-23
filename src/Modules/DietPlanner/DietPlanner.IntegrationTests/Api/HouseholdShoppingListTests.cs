@@ -45,8 +45,8 @@ public sealed class HouseholdShoppingListTests : IClassFixture<HouseholdShopping
         var householdId = (await owner.GetFromJsonAsync<HouseholdBody>("/api/households/me", cancellationToken: TestContext.Current.CancellationToken))!.Id;
 
         (await member.PostAsync("/api/persons/me/sync", null, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
-        var memberPersonId = (await member.GetFromJsonAsync<PersonBody>("/api/persons/me", cancellationToken: TestContext.Current.CancellationToken))!.Id;
-        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/members", new { personId = memberPersonId, role = "Adult", nickname = (string?)null }, cancellationToken: TestContext.Current.CancellationToken);
+        var memberEmail = (await member.GetFromJsonAsync<PersonBody>("/api/persons/me", cancellationToken: TestContext.Current.CancellationToken))!.Email;
+        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email = memberEmail, role = "Adult" }, cancellationToken: TestContext.Current.CancellationToken);
         add.EnsureSuccessStatusCode();
         var invitationId = (await add.Content.ReadFromJsonAsync<AddMemberResultBody>(cancellationToken: TestContext.Current.CancellationToken))!.InvitationId;
         (await member.PostAsync($"/api/households/invitations/{invitationId}/accept", null, TestContext.Current.CancellationToken))
@@ -99,5 +99,5 @@ public sealed class HouseholdShoppingListTests : IClassFixture<HouseholdShopping
 
     private sealed record AddMemberResultBody(Guid InvitationId);
 
-    private sealed record PersonBody(Guid Id);
+    private sealed record PersonBody(Guid Id, string? Email);
 }

@@ -197,9 +197,9 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         {
             var client = FactoryFor($"lib-{role.ToLowerInvariant()}-{tag}").CreateClient();
             (await client.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
-            var personId = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!.Id;
-            var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/members",
-                new { personId, role, nickname = (string?)null }, Ct);
+            var email = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!.Email;
+            var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations",
+                new { email, role }, Ct);
             add.EnsureSuccessStatusCode();
             var invitationId = (await add.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
             (await client.PostAsync($"/api/households/invitations/{invitationId}/accept", null, Ct)).EnsureSuccessStatusCode();
@@ -270,7 +270,7 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
 
     private sealed record Home(HttpClient Owner, HttpClient Adult, HttpClient Child, HttpClient Guest, HttpClient Outsider);
 
-    private sealed record IdBody(Guid Id);
+    private sealed record IdBody(Guid Id, string? Email = null);
 
     private sealed record InvitationBody(Guid InvitationId);
 }
