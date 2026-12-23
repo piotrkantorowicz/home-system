@@ -109,6 +109,8 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: HIGH,CRITICAL
+          # trivy-action uploads every severity to SARIF unless told otherwise.
+          limit-severities-for-sarif: true
 
       # Dependabot and fork PRs get a read-only token, so the upload is skipped there;
       # the gate below still runs for them. Everywhere else an upload failure fails the job.
