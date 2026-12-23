@@ -127,6 +127,7 @@
     "fiber_placeholder": "np. 30",
     "save_btn": "Zapisz Cele",
     "save_success": "Cele zapisane pomyślnie!",
+    "save_error": "Nie udało się zapisać celów. Spróbuj ponownie.",
     "nutrition_header": "Cele żywieniowe",
     "nutrition_desc": "Ustaw dzienny cel kalorii i makroskładników",
     "direction_limit": "Limit: robi się czerwony po przekroczeniu.",
@@ -227,8 +228,7 @@
     "no_schedule": "Skonfiguruj plan posiłków w Profilu, aby zobaczyć tu pory posiłków.",
     "view_label": "Widok",
     "view": {
-      "week": "Tydzień",
-      "day": "Dzień"
+      "week": "Tydzień"
     },
     "meal_status": {
       "planned": "Zaplanowane",
@@ -591,6 +591,12 @@
     "save_btn": "Zapisz Zmiany",
     "delete_title": "Usuń Posiłek",
     "delete_description": "Czy na pewno chcesz usunąć \"{{name}}\" z tego dnia? Tej operacji nie można cofnąć.",
+    "add_success": "Posiłek dodany pomyślnie",
+    "edit_success": "Posiłek zaktualizowany pomyślnie",
+    "add_error": "Nie udało się dodać posiłku",
+    "edit_error": "Nie udało się zaktualizować posiłku",
+    "delete_success": "Posiłek usunięty",
+    "delete_error": "Nie udało się usunąć posiłku",
     "person_label": "Zaplanuj dla"
   },
   "prediction": {
@@ -629,6 +635,7 @@
     "activity_header": "Poziom Aktywności",
     "activity_desc": "Wybierz poziom aktywności najlepiej opisujący Twoją codzienną rutynę",
     "date_of_birth": "Data Urodzenia",
+    "date_of_birth_placeholder": "Wybierz datę",
     "gender": "Płeć",
     "gender_male": "Mężczyzna",
     "gender_female": "Kobieta",
@@ -644,6 +651,7 @@
     "activity_extra": "Ekstremalnie Aktywny",
     "save_btn": "Zapisz Profil",
     "save_success": "Profil zapisany pomyślnie!",
+    "save_error": "Nie udało się zapisać profilu. Spróbuj ponownie.",
     "settings_title": "Ustawienia",
     "settings_subtitle": "Profil, cele, pory posiłków, woda i przypomnienia",
     "tabs": "Sekcje ustawień",
@@ -738,6 +746,11 @@
     "track_toggle_label": "Śledź spożycie wody",
     "save_settings_btn": "Zapisz Ustawienia",
     "settings_saved": "Ustawienia zapisane pomyślnie!",
+    "settings_save_error": "Nie udało się zapisać ustawień. Spróbuj ponownie.",
+    "log_success": "Zapisano +{{amount}} ml",
+    "log_error": "Nie udało się zapisać spożycia wody. Spróbuj ponownie.",
+    "delete_success": "Wpis usunięty",
+    "delete_error": "Nie udało się usunąć wpisu. Spróbuj ponownie.",
     "quick_title": "Nawodnienie dzisiaj",
     "glasses_count": "{{current}} / {{target}} szklanek",
     "to_go": "Jeszcze {{amount}} L",
@@ -840,6 +853,10 @@
     "create_btn": "Utwórz Produkt",
     "update_btn": "Aktualizuj Produkt",
     "saving": "Zapisywanie...",
+    "create_success": "Produkt utworzony pomyślnie",
+    "create_error": "Nie udało się utworzyć produktu. Sprawdź dane i spróbuj ponownie.",
+    "update_success": "Produkt zaktualizowany pomyślnie",
+    "update_error": "Nie udało się zaktualizować produktu. Sprawdź dane i spróbuj ponownie.",
     "macros_reconcile": "Makroskładniki zgadzają się z wartością energetyczną.",
     "macros_mismatch_title": "Makroskładniki nie zgadzają się z kaloriami",
     "macros_mismatch": "{{macroCal}} kcal z makro vs {{calories}} kcal wpisane."
@@ -853,7 +870,8 @@
     "add_slot": "Dodaj Slot",
     "remove_slot": "Usuń slot",
     "save_btn": "Zapisz Harmonogram",
-    "save_success": "Harmonogram posiłków zapisany pomyślnie!"
+    "save_success": "Harmonogram posiłków zapisany pomyślnie!",
+    "save_error": "Nie udało się zapisać harmonogramu posiłków. Spróbuj ponownie."
   },
   "recipe_form": {
     "edit_title": "Edytuj Przepis",
@@ -883,7 +901,11 @@
     "servings_summary": "Porcje:",
     "prep_time_summary": "Czas Przygotowania:",
     "create_btn": "Utwórz Przepis",
-    "update_btn": "Aktualizuj Przepis"
+    "update_btn": "Aktualizuj Przepis",
+    "create_success": "Przepis utworzony pomyślnie",
+    "create_error": "Nie udało się utworzyć przepisu. Sprawdź dane i spróbuj ponownie.",
+    "update_success": "Przepis zaktualizowany pomyślnie",
+    "update_error": "Nie udało się zaktualizować przepisu. Sprawdź dane i spróbuj ponownie."
   },
   "weightHistory": {
     "log_header": "Zarejestruj wagę",
