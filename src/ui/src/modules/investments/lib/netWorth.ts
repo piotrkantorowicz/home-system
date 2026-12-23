@@ -75,17 +75,8 @@ export function changeOverRange(
   };
 }
 
-/** Gain as a percent of `invested`, one decimal; `null` when nothing (or less) was put in. */
+/** A gain or change as a percent of `invested` (its base), one decimal; `null` for a base of zero or less. */
 export function gainPercent(gain: string, invested: string): number | null {
   const base = toMinor(invested);
   return base <= 0 ? null : Math.round((toMinor(gain) / base) * 1000) / 10;
-}
-
-/** Percent change between two balances, one decimal; `null` without a previous one above zero. */
-export function balanceChangePercent(
-  latest: string | null,
-  previous: string | null,
-): number | null {
-  if (latest === null || previous === null) return null;
-  return gainPercent(minorToDecimal(toMinor(latest) - toMinor(previous)), previous);
 }

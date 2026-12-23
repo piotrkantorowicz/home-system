@@ -47,6 +47,44 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
 
     private sealed record ContributionPage(List<Contribution> Items, int TotalCount);
 
+    private sealed record ChangedWallet(Guid Id, string? ChangeSincePrevious);
+
+    private sealed record ChangedWalletPage(List<ChangedWallet> Items);
+
+    private sealed record ChangedSnapshot(DateOnly AsOf, string? Change);
+
+    private sealed record ChangedSnapshotPage(List<ChangedSnapshot> Items);
+
+    private sealed record GainWallet(string? GainPln, bool BalanceOutdated);
+
+    private sealed record GainNetWorth(List<GainWallet> Wallets, string? Gain);
+
+    /// <summary>1100, deposit 200, then 1320: the change is 20, not 220; a newer deposit leaves no gain.</summary>
+    [Fact]
+    public async Task Change_TakesDepositsOut_AndNewerDepositOutdatesTheBalance()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        async Task BalanceAsync(string date, string amount)
+            => (await h.Owner.PutAsJsonAsync($"/api/investments/wallets/{wallet.Id}/snapshots/{date}", new { amount }, Ct))
+                .EnsureSuccessStatusCode();
+        await BalanceAsync("2026-08-01", "1100");
+        await CreateAsync(h.Owner, wallet.Id, "2026-08-15", "200");
+        await BalanceAsync("2026-09-01", "1320");
+
+        var list = (await h.Owner.GetFromJsonAsync<ChangedWalletPage>("/api/investments/wallets", Ct))!;
+        var one = (await h.Owner.GetFromJsonAsync<ChangedWallet>($"/api/investments/wallets/{wallet.Id}", Ct))!;
+        var history = (await h.Owner.GetFromJsonAsync<ChangedSnapshotPage>($"/api/investments/wallets/{wallet.Id}/snapshots?pageSize=1", Ct))!;
+        await CreateAsync(h.Owner, wallet.Id, "2026-09-02", "500");
+        var netWorth = (await h.Owner.GetFromJsonAsync<GainNetWorth>("/api/investments/net-worth", Ct))!;
+
+        list.Items.ShouldHaveSingleItem().ChangeSincePrevious.ShouldBe("20.00");
+        one.ChangeSincePrevious.ShouldBe("20.00");
+        history.Items.ShouldHaveSingleItem().Change.ShouldBe("20.00");
+        netWorth.Wallets.ShouldHaveSingleItem().ShouldBe(new GainWallet(null, BalanceOutdated: true));
+        netWorth.Gain.ShouldBeNull();
+    }
+
     /// <summary>A deposit is created with a location and normalised amount, and the list shows it.</summary>
     [Fact]
     public async Task Post_Valid_CreatesAndLists()

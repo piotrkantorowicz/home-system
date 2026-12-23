@@ -158,7 +158,9 @@ export default function CheckInPage() {
             );
           })}
         </ul>
-        <p className="text-muted-foreground text-meta">{t('check_in_skip_hint')}</p>
+        <p className="text-muted-foreground text-meta">
+          {t('check_in_skip_hint')} {t('check_in_includes_deposits')}
+        </p>
         {mutation.isError && (
           <Banner variant="error">
             {rejected ? t('check_in_rejected') : t('balance_save_error')}
