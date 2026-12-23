@@ -15,6 +15,7 @@ const SERIES = ['bg-series-1', 'bg-series-2', 'bg-series-3'];
 const OTHER = 'bg-muted-foreground/40';
 // The series fills are pale; this outline is what keeps bars and swatches at 3:1 against the card.
 const OUTLINE = 'border border-muted-foreground';
+const STACKED_CELL = 'py-1 text-right max-sm:flex max-sm:justify-between max-sm:gap-3 max-sm:px-0';
 
 export interface EnvelopeSpendingChartProps {
   /** Last and highlighted month of the range, `YYYY-MM`. */
@@ -102,43 +103,58 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
             </div>
             {/* The fills alone do not tell envelopes apart for everyone: the named amounts are here. */}
             <details>
-              <summary className="text-meta focus-visible:ring-ring cursor-pointer rounded-sm py-3 font-semibold focus-visible:ring-2 focus-visible:outline-none">
+              <summary className="text-meta focus-visible:ring-ring min-h-11 cursor-pointer rounded-sm py-3 font-semibold focus-visible:ring-2 focus-visible:outline-none">
                 {t('spending_show_amounts')}
               </summary>
+              {/* Phones stack each month. `display: block` can drop table semantics, hence the roles. */}
               <div className="overflow-x-auto">
-                <table className="text-meta w-full">
+                <table role="table" className="text-meta w-full max-sm:block">
                   <caption className="sr-only">{t('spending_by_envelope')}</caption>
-                  <thead>
-                    <tr className="border-border border-b">
-                      <th scope="col" className="py-1 pr-3 text-left">
+                  <thead className="max-sm:sr-only">
+                    <tr role="row" className="border-border border-b">
+                      <th role="columnheader" scope="col" className="py-1 pr-3 text-left">
                         {t('month')}
                       </th>
                       {series.map((s) => (
-                        <th key={s.key} scope="col" className="px-2 py-1 text-right">
+                        <th
+                          key={s.key}
+                          role="columnheader"
+                          scope="col"
+                          className="px-2 py-1 text-right"
+                        >
                           {s.name}
                         </th>
                       ))}
-                      <th scope="col" className="py-1 pl-2 text-right">
+                      <th role="columnheader" scope="col" className="py-1 pl-2 text-right">
                         {t('spending_total')}
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="max-sm:block">
                     {data.months.map((m) => (
-                      <tr key={m.month} className="border-border border-b last:border-0">
-                        <th scope="row" className="py-1 pr-3 text-left font-medium">
+                      <tr
+                        key={m.month}
+                        role="row"
+                        className="border-border border-b last:border-0 max-sm:block max-sm:py-2"
+                      >
+                        <th
+                          role="rowheader"
+                          scope="row"
+                          className="py-1 pr-3 text-left font-medium max-sm:block"
+                        >
                           {formatMonth(m.month, i18n.language)}
                         </th>
                         {amountsOf(m).map((amount, i) => (
-                          <td
-                            key={series[i]?.key}
-                            className="px-2 py-1 text-right whitespace-nowrap"
-                          >
-                            {minor(amount)}
+                          // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- REASON: restores the cell that display:flex drops
+                          <td key={series[i]?.key} role="cell" className={cn(STACKED_CELL, 'px-2')}>
+                            <StackedLabel>{series[i]?.name}</StackedLabel>
+                            <span className="whitespace-nowrap">{minor(amount)}</span>
                           </td>
                         ))}
-                        <td className="py-1 pl-2 text-right font-semibold whitespace-nowrap">
-                          {minor(m.total)}
+                        {/* eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- REASON: restores the cell that display:flex drops */}
+                        <td role="cell" className={cn(STACKED_CELL, 'pl-2 font-semibold')}>
+                          <StackedLabel>{t('spending_total')}</StackedLabel>
+                          <span className="whitespace-nowrap">{minor(m.total)}</span>
                         </td>
                       </tr>
                     ))}
@@ -150,5 +166,14 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
         </Card>
       )}
     </section>
+  );
+}
+
+/** The column name beside an amount on phones, where the header row is not on screen. */
+function StackedLabel({ children }: { children: string | undefined }) {
+  return (
+    <span aria-hidden="true" className="min-w-0 text-left break-words sm:hidden">
+      {children}
+    </span>
   );
 }
