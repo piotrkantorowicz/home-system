@@ -204,6 +204,8 @@
   "repayment_date": "Data spłaty",
   "repayment_note": "Notatka (opcjonalnie)",
   "repayment_note_hint": "Najwyżej 200 znaków.",
+  "repayment_needs_two": "Do zapisania spłaty potrzeba dwóch dorosłych, a w tym domu jest jeden.",
+  "repayment_to_missing": "Wybierz, komu zapłacono.",
   "repayment_same_person": "Wybierz dwie różne osoby.",
   "repayment_review": "{{from}} zapłacił(a) {{to}} {{amount}} {{currency}}",
   "repayment_no_money": "To nie przesuwa pieniędzy. Zmienia tylko salda.",

@@ -200,6 +200,8 @@
   "repayment_date": "Payment date",
   "repayment_note": "Note (optional)",
   "repayment_note_hint": "At most 200 characters.",
+  "repayment_needs_two": "Recording a payment needs two adults, and this household has one.",
+  "repayment_to_missing": "Choose who was paid.",
   "repayment_same_person": "Choose two different people.",
   "repayment_review": "{{from}} paid {{to}} {{amount}} {{currency}}",
   "repayment_no_money": "This doesn't move money. It only updates the balances.",
