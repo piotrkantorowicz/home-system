@@ -8,7 +8,7 @@ describe('Num', () => {
     render(<Num className="font-bold">2 100</Num>);
 
     const el = screen.getByText('2 100');
-    expect(el).toHaveClass('tabular-nums', 'font-bold');
+    expect(el).toHaveClass('tnum', 'font-bold');
     expect(el).toHaveAttribute('data-numeric');
   });
 });

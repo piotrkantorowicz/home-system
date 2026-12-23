@@ -59,7 +59,7 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
           </p>
           <p
             data-testid="day-summary-calories"
-            className="mt-1 text-4xl font-bold tracking-tight tabular-nums"
+            className="tnum mt-1 text-4xl font-bold tracking-tight"
           >
             {Math.round(totals.calories)}
           </p>
@@ -118,7 +118,7 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
             <p className="text-muted-foreground text-0-7rem font-semibold tracking-widest uppercase">
               {t('day_view.summary.meals')}
             </p>
-            <span className="text-sm font-semibold tabular-nums">
+            <span className="tnum text-sm font-semibold">
               {completed} / {total}
             </span>
           </div>
@@ -139,7 +139,7 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
               <Droplets className="mr-1 inline-block h-3 w-3" />
               {t('day_view.summary.hydration')}
             </p>
-            <span className="text-sm font-semibold tabular-nums">
+            <span className="tnum text-sm font-semibold">
               {Math.round(waterMl)}
               <span className="text-muted-foreground ml-0.5 text-xs font-normal">
                 /{Math.round(waterTarget)}ml

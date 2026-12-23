@@ -424,8 +424,11 @@ h4 {
   letter-spacing: -0.03em;
 }
 
-/* Data values: tabular figures + tighter tracking for big numerals */
+/* Data values: aligned digits + tighter tracking for big numerals. Uses the display font because
+   the sans font's tabular figures also widen ". , : %" to a full digit; use this class, not
+   Tailwind's `tabular-nums`. */
 .tnum {
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 

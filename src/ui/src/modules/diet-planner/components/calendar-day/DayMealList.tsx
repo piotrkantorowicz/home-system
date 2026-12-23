@@ -290,7 +290,7 @@ function Macro({ label, value }: MacroProps) {
   return (
     <span>
       <span className="text-muted-foreground/70">{label}</span>{' '}
-      <span className="text-foreground font-medium tabular-nums">{value.toFixed(1)}g</span>
+      <span className="text-foreground tnum font-medium">{value.toFixed(1)}g</span>
     </span>
   );
 }
