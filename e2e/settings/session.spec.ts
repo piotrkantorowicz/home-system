@@ -42,7 +42,8 @@ test.describe('Lost session', () => {
         await page.goto('/diet-planner/products/new');
 
         const name = `E2E Session Product ${String(Date.now())}`;
-        const nameInput = page.getByRole('textbox', { name: /product name/i });
+        // includeHidden: the open dialog hides the page behind it from role queries.
+        const nameInput = page.getByRole('textbox', { name: /product name/i, includeHidden: true });
         await nameInput.fill(name);
         for (const field of [/calories/i, /protein/i, /carbs/i, /^fat/i]) {
           await page.getByRole('spinbutton', { name: field }).fill('10');
