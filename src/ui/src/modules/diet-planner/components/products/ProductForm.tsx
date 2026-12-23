@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
 import { Banner, Button, Card } from '@shared/components/ui';
 import { cn } from '@shared/lib/utils';
 import { useForm, useWatch, type FieldError } from 'react-hook-form';
@@ -57,7 +58,12 @@ export function ProductForm({
     control,
     formState: { errors },
   } = useForm<ProductFormData>({
-    resolver: zodResolver(productSchema),
+    resolver: zodResolver(
+      productSchema.refine((p) => p.defaultUnit !== 'piece' || p.gramPerPiece !== undefined, {
+        error: t('product_form.piece_required'),
+        path: ['gramPerPiece'],
+      }),
+    ),
     defaultValues: { defaultUnit: 'g', visibility: DEFAULT_VISIBILITY, ...defaultValues },
   });
 
@@ -102,9 +108,7 @@ export function ProductForm({
                 {...register('defaultUnit')}
                 className={inputClass(!!errors.defaultUnit)}
               >
-                <option value="g">{t('product_form.units.g')}</option>
-                <option value="ml">{t('product_form.units.ml')}</option>
-                <option value="piece">{t('product_form.units.piece')}</option>
+                <UnitOptions current={defaultValues?.defaultUnit} />
               </select>
             </Field>
             {canChangeVisibility ? (

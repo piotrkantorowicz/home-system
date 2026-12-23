@@ -33,4 +33,16 @@ public sealed class UnitValidationTests
         new CreateProductCommandValidator().Validate(create).ShouldContain(e => e.PropertyName == "DefaultUnit");
         new UpdateProductCommandValidator().Validate(update).ShouldContain(e => e.PropertyName == "DefaultUnit");
     }
+
+    /// <summary>A product measured in pieces needs a weight per piece.</summary>
+    [Fact]
+    public void Product_PieceWithoutWeight_IsRejected()
+    {
+        var create = new CreateProductCommand("Egg", null, null, null, null, null, "pcs", null, null, null, "user-1");
+        var update = new UpdateProductCommand(
+            Guid.CreateVersion7(), "Egg", null, null, null, null, null, "piece", null, null, null, "user-1");
+
+        new CreateProductCommandValidator().Validate(create).ShouldHaveSingleItem().PropertyName.ShouldBe("GramPerPiece");
+        new UpdateProductCommandValidator().Validate(update).ShouldHaveSingleItem().PropertyName.ShouldBe("GramPerPiece");
+    }
 }

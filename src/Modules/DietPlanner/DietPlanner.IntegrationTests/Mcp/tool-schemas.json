@@ -207,7 +207,7 @@
           "default": null
         },
         "gramPerPiece": {
-          "description": "Grams per piece, needed for the piece unit, if known.",
+          "description": "Grams per piece; required when the unit is piece.",
           "type": [
             "number",
             "null"
@@ -2064,7 +2064,7 @@
           "default": null
         },
         "gramPerPiece": {
-          "description": "Grams per piece, needed for the piece unit, if known.",
+          "description": "Grams per piece; required when the unit is piece.",
           "type": [
             "number",
             "null"

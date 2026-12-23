@@ -828,6 +828,7 @@
     "density_help": "For converting between grams and milliliters",
     "piece_label": "Grams per Piece",
     "piece_placeholder": "e.g., 150 for a medium apple",
+    "piece_required": "Enter the weight of one piece in grams",
     "piece_help": "Average weight of one piece in grams",
     "create_btn": "Create Product",
     "update_btn": "Update Product",

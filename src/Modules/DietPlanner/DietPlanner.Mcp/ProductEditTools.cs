@@ -37,7 +37,7 @@ internal sealed class ProductEditTools
         [Description("Fat in grams per 100 g, if known.")] decimal? fatPer100g = null,
         [Description("Fibre in grams per 100 g, if known.")] decimal? fiberPer100g = null,
         [Description("Grams per millilitre, needed to measure it in volume units, if known.")] decimal? densityGramsPerMl = null,
-        [Description("Grams per piece, needed for the piece unit, if known.")] decimal? gramPerPiece = null,
+        [Description("Grams per piece; required when the unit is piece.")] decimal? gramPerPiece = null,
         [Description("Private or Household; omit to keep the current one. Only the creator may change it.")] string? visibility = null,
         CancellationToken ct = default)
     {
