@@ -215,7 +215,7 @@ export default function ShoppingList() {
             </span>
           ) : null}
         </span>
-        <span className="text-muted-foreground tabular-nums">
+        <span className="text-muted-foreground tnum">
           {quantity(Number(item.totalAmount), item.unit)}
         </span>
       </label>
