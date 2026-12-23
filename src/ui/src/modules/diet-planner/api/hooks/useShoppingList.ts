@@ -2,6 +2,7 @@ import {
   keepPreviousData,
   queryOptions,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -31,8 +32,41 @@ export function shoppingListOptions(params: ShoppingListParams) {
   });
 }
 
+/** How often the open list picks up what other members ticked. */
+const POLL_MS = 10_000;
+
+const checksKey = (params: ShoppingListParams) =>
+  ['shopping-checks', params.from, params.to] as const;
+
+interface CheckVariables {
+  productId: string;
+  unit: string;
+  isChecked: boolean;
+}
+
 export function useShoppingList(params: ShoppingListParams) {
-  return useQuery({ ...shoppingListOptions(params), placeholderData: keepPreviousData });
+  const query = useQuery({
+    ...shoppingListOptions(params),
+    placeholderData: keepPreviousData,
+    refetchInterval: POLL_MS,
+  });
+  // A refetch that started before the server saved a tick must not undo it on screen, so
+  // unsaved ticks are laid over whatever was fetched. No variables means "untick all".
+  const pending = useMutationState({
+    filters: { mutationKey: checksKey(params), status: 'pending' },
+    select: (mutation) => mutation.state.variables as CheckVariables | undefined,
+  });
+  const data = pending.reduce(
+    (items, v) =>
+      items?.map((i) => {
+        if (!v) return { ...i, isChecked: false };
+        return i.productId === v.productId && i.unit === v.unit
+          ? { ...i, isChecked: v.isChecked }
+          : i;
+      }),
+    query.data,
+  );
+  return { ...query, data };
 }
 
 /** Ticks or unticks one row for the whole household; the row flips at once and rolls back if the API refuses. */
@@ -40,7 +74,8 @@ export function useSetShoppingCheck(params: ShoppingListParams) {
   const queryClient = useQueryClient();
   const key = queryKeys.shoppingList.detail(params);
   return useMutation({
-    mutationFn: async (v: { productId: string; unit: string; isChecked: boolean }) => {
+    mutationKey: checksKey(params),
+    mutationFn: async (v: CheckVariables) => {
       const { response } = await api.PUT('/api/v1/meals/shopping-list/checks', {
         body: { from: params.from, to: params.to, ...v },
       });
@@ -67,6 +102,7 @@ export function useClearShoppingChecks(params: ShoppingListParams) {
   const queryClient = useQueryClient();
   const key = queryKeys.shoppingList.detail(params);
   return useMutation({
+    mutationKey: checksKey(params),
     mutationFn: async () => {
       const { response } = await api.DELETE('/api/v1/meals/shopping-list/checks', {
         params: { query: { From: params.from, To: params.to } },

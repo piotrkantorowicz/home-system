@@ -3,7 +3,8 @@ import { QueryClient } from '@tanstack/react-query';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60 * 5, // 5 minutes
+      // Data is shared by a household: no staleTime or focus opt-out, so TanStack's defaults
+      // refetch it when a page opens and when the app returns to the foreground.
       retry: (failureCount, error) => {
         // Don't retry on 4xx errors
         if (typeof error === 'object' && 'status' in error) {
@@ -12,7 +13,6 @@ export const queryClient = new QueryClient({
         }
         return failureCount < 3;
       },
-      refetchOnWindowFocus: false,
     },
     mutations: {
       // Per-mutation onError handlers render user-facing toasts via the

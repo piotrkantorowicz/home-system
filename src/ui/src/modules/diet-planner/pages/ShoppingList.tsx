@@ -88,7 +88,8 @@ export default function ShoppingList() {
   const [appliedRange, setAppliedRange] = useState(defaultRange);
   const [rangeOpen, setRangeOpen] = useState(false);
 
-  const { data, isLoading, isError, refetch } = useShoppingList(appliedRange);
+  // isLoadingError: a failed background poll keeps the list on screen.
+  const { data, isLoading, isLoadingError, refetch } = useShoppingList(appliedRange);
   const setCheck = useSetShoppingCheck(appliedRange);
   const clearChecks = useClearShoppingChecks(appliedRange);
 
@@ -319,7 +320,7 @@ export default function ShoppingList() {
         }
       />
 
-      {isError ? (
+      {isLoadingError ? (
         <Banner
           variant="error"
           onRetry={() => {
