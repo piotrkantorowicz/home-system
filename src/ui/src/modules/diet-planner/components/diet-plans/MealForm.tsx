@@ -32,6 +32,8 @@ interface MealFormData {
   recipeName: string;
   servings: number;
   notes: string;
+  /** "HH:mm"; empty = the meal slot's time applies. */
+  mealTime: string;
 }
 
 interface MealFormProps {
@@ -39,7 +41,10 @@ interface MealFormProps {
   onClose: () => void;
   /** `personId` null = the caller. */
   onSubmit: (
-    data: Omit<MealFormData, 'recipeName' | 'personId'> & { personId: string | null },
+    data: Omit<MealFormData, 'recipeName' | 'personId' | 'mealTime'> & {
+      personId: string | null;
+      mealTime: string | null;
+    },
   ) => void;
   /** People the caller may plan for; the picker shows when there is a choice (create only). */
   assignees?: MealAssignee[] | undefined;
@@ -55,6 +60,7 @@ interface MealFormProps {
         notes: string;
         mealSlotId: string;
         date: string;
+        mealTime?: string | undefined;
       }
     | undefined;
   isSubmitting?: boolean | undefined;
@@ -84,6 +90,7 @@ export function MealForm({
     recipeName: initialValues?.recipeName ?? '',
     servings: initialValues?.servings ?? 1,
     notes: initialValues?.notes ?? '',
+    mealTime: initialValues?.mealTime ?? '',
   });
   // The slot belongs to the target person's schedule, not the caller's.
   const scheduleQuery = useMealSchedule(form.personId || undefined);
@@ -110,6 +117,7 @@ export function MealForm({
       recipeId: form.recipeId,
       servings: form.servings,
       notes: form.notes,
+      mealTime: form.mealTime || null,
     });
   };
 
@@ -206,6 +214,35 @@ export function MealForm({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="meal-time">{t('meal_form.time_label')}</Label>
+            <div className="flex gap-2">
+              <Input
+                id="meal-time"
+                type="time"
+                aria-describedby="meal-time-hint"
+                value={form.mealTime}
+                onChange={(e) => {
+                  setForm((f) => ({ ...f, mealTime: e.target.value }));
+                }}
+              />
+              {form.mealTime && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setForm((f) => ({ ...f, mealTime: '' }));
+                  }}
+                >
+                  {t('meal_form.clear_time')}
+                </Button>
+              )}
+            </div>
+            <p id="meal-time-hint" className="text-muted-foreground text-xs">
+              {t('meal_form.time_hint')}
+            </p>
           </div>
 
           <div className="relative space-y-1.5">

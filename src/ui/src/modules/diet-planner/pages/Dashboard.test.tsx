@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 
@@ -15,10 +16,11 @@ vi.mock('@modules/diet-planner/api/hooks/useGoals', () => ({
   useGoals: () => goals,
 }));
 
+const createMeal = vi.hoisted(() => vi.fn());
 vi.mock('@modules/diet-planner/api/hooks/useMeals', () => ({
   useMeals: () => ({ data: [], isLoading: false }),
   useNutritionSummary: () => ({ data: [] }),
-  useCreateMeal: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateMeal: () => ({ mutateAsync: createMeal, isPending: false }),
 }));
 
 vi.mock('@modules/diet-planner/components/dashboard/TodayKpis', () => ({
@@ -34,7 +36,16 @@ vi.mock('@modules/diet-planner/components/dashboard/WeekReviewCard', () => ({
   WeekReviewCard: () => <div data-testid="week-review" />,
 }));
 vi.mock('@modules/diet-planner/components/diet-plans/MealForm', () => ({
-  MealForm: () => null,
+  MealForm: ({ onSubmit }: { onSubmit: (data: { mealTime: string }) => void }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onSubmit({ mealTime: '10:45' });
+      }}
+    >
+      submit-meal
+    </button>
+  ),
 }));
 vi.mock('@modules/diet-planner/components/settings', () => ({
   GoalsForm: () => null,
@@ -53,6 +64,19 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('today-summary')).toBeInTheDocument();
     expect(screen.getByTestId('today-meals')).toBeInTheDocument();
     expect(screen.getByTestId('week-review')).toBeInTheDocument();
+  });
+
+  it('sends the meal time entered in the form', async () => {
+    const Dashboard = (await import('./Dashboard')).default;
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'submit-meal' }));
+
+    expect(createMeal).toHaveBeenCalledWith({ mealTime: '10:45', sequenceOrder: null });
   });
 
   it('adds the week of the plan to the subtitle only when a start date exists', async () => {

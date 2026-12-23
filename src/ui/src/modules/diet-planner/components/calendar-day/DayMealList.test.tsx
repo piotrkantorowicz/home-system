@@ -104,3 +104,15 @@ describe('DayMealList meal row', () => {
     expect(screen.queryByRole('button', { name: /menu_for/ })).toBeNull();
   });
 });
+
+describe('DayMealList meal time', () => {
+  it("shows a meal's own time when it differs from the slot time", () => {
+    setup({}, meal({ mealTime: '09:30:00' }));
+    expect(screen.getByText(/09:30/)).toBeInTheDocument();
+  });
+
+  it('does not repeat a time equal to the slot time', () => {
+    setup({}, meal({ mealTime: '08:00:00' }));
+    expect(screen.getAllByText(/08:00/)).toHaveLength(1);
+  });
+});

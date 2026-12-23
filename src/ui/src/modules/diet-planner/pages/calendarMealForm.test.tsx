@@ -16,6 +16,7 @@ import { server } from '@/test/mocks/server';
 
 const BASE = 'http://localhost:5050';
 const SLOT_ID = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+const LUNCH_ID = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
 
 function isoDay(date: Date) {
   return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
@@ -98,6 +99,100 @@ async function addedMealDate(url: string) {
   });
   return sent;
 }
+
+/** Opens the given stored meal for editing, applies `change`, saves, and returns the PUT body. */
+async function editedMeal(change: () => Promise<void> = () => Promise.resolve()) {
+  let sent: unknown;
+  server.use(
+    http.get(`${BASE}/api/v1/meal-schedule`, () =>
+      HttpResponse.json({
+        id: 's',
+        slots: [
+          { id: SLOT_ID, name: 'Breakfast', defaultTime: '07:00:00', sortOrder: 0 },
+          { id: LUNCH_ID, name: 'Lunch', defaultTime: '13:00:00', sortOrder: 1 },
+        ],
+      }),
+    ),
+    http.get(`${BASE}/api/v1/meals`, () =>
+      HttpResponse.json([
+        {
+          id: 'meal-1',
+          date: '2020-01-15',
+          mealSlotId: SLOT_ID,
+          mealSlotName: 'Breakfast',
+          mealSlotDefaultTime: '07:00:00',
+          mealSlotSortOrder: 0,
+          recipeId: 'recipe-1',
+          recipeName: 'Oatmeal',
+          servings: 1,
+          notes: null,
+          mealTime: '08:15:00',
+          sequenceOrder: 2,
+          status: 'Planned',
+        },
+      ]),
+    ),
+    http.put(`${BASE}/api/v1/meals/:id`, async ({ request }) => {
+      sent = await request.json();
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderCalendar('/calendar?view=day&date=2020-01-15');
+
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'calendar.meal_actions.menu_for' }),
+  );
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'common.edit' }));
+  await screen.findByRole('option', { name: 'Lunch' });
+  await change();
+  await userEvent.click(screen.getByRole('button', { name: 'meal_form.save_btn' }));
+
+  await waitFor(() => {
+    expect(sent).toBeDefined();
+  });
+  return sent;
+}
+
+describe('Calendar — meal time and order', () => {
+  it('keeps both when a meal is saved unchanged', async () => {
+    expect(await editedMeal()).toMatchObject({ mealTime: '08:15', sequenceOrder: 2 });
+  });
+
+  it('drops the order but keeps the time when the meal moves to another slot', async () => {
+    const sent = await editedMeal(() =>
+      userEvent.selectOptions(screen.getByLabelText('meal_form.meal_type_label'), LUNCH_ID),
+    );
+    expect(sent).toMatchObject({ mealTime: '08:15', sequenceOrder: null });
+  });
+
+  it('sends no time once it is cleared', async () => {
+    const sent = await editedMeal(() =>
+      userEvent.click(screen.getByRole('button', { name: 'meal_form.clear_time' })),
+    );
+    expect(sent).toMatchObject({ mealTime: null, sequenceOrder: 2 });
+  });
+
+  it('sends the time typed for a new meal', async () => {
+    let sent: unknown;
+    server.use(
+      http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json('meal-1', { status: 201 });
+      }),
+    );
+    renderCalendar('/calendar?view=day&date=2020-01-15');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'calendar.add_meal' }));
+    await userEvent.type(screen.getByLabelText('meal_form.recipe_label'), 'Oat');
+    await userEvent.click(await screen.findByRole('button', { name: 'Oatmeal' }));
+    await userEvent.type(screen.getByLabelText('meal_form.time_label'), '10:45');
+    await userEvent.click(screen.getByRole('button', { name: 'meal_form.add_btn' }));
+
+    await waitFor(() => {
+      expect(sent).toMatchObject({ mealTime: '10:45', sequenceOrder: null });
+    });
+  });
+});
 
 describe('Calendar — date of a meal added from the header', () => {
   it('uses the viewed day in day view', async () => {

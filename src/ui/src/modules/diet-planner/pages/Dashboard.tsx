@@ -69,9 +69,10 @@ export default function Dashboard() {
     recipeId: string;
     servings: number;
     notes: string;
+    mealTime: string | null;
   }) => {
     try {
-      await createMeal.mutateAsync({ ...data, mealTime: null, sequenceOrder: null });
+      await createMeal.mutateAsync({ ...data, sequenceOrder: null });
       toast.success(t('meal_form.add_success'));
       setMealFormOpen(false);
     } catch {

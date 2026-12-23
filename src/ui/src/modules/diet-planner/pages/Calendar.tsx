@@ -103,6 +103,8 @@ interface Meal {
   recipeName: string;
   servings: number | string;
   notes?: string;
+  mealTime: string | null;
+  sequenceOrder: number | string | null;
   status?: string;
   actualRecipe?: { id: string; name: string } | null;
   actualProducts?: { id: string; productName: string }[];
@@ -232,9 +234,12 @@ export default function Calendar() {
     recipeId: string;
     servings: number;
     notes: string;
+    mealTime: string | null;
   }) => {
     const { personId: assignee, ...fields } = data;
-    const payload = { ...fields, mealTime: null, sequenceOrder: null };
+    // The old position means nothing on another day or in another slot.
+    const unmoved = editingMeal?.date === data.date && editingMeal.mealSlotId === data.mealSlotId;
+    const payload = { ...fields, sequenceOrder: unmoved ? editingMeal.sequenceOrder : null };
     try {
       if (editingMeal) {
         await updateMeal.mutateAsync({ id: editingMeal.id, data: payload });
@@ -570,6 +575,7 @@ export default function Calendar() {
                   recipeName: editingMeal.recipeName,
                   servings: Number(editingMeal.servings),
                   notes: editingMeal.notes ?? '',
+                  mealTime: editingMeal.mealTime?.slice(0, 5) ?? '',
                 }
               : undefined
           }

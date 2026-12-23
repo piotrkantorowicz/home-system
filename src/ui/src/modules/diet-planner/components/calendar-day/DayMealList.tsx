@@ -108,6 +108,7 @@ export function DayMealList({
                 <MealRow
                   key={meal.id}
                   meal={meal}
+                  slotTime={slot.defaultTime}
                   access={{ canPlan, canLog, showPerson }}
                   onEdit={() => {
                     onEditMeal(meal);
@@ -136,6 +137,7 @@ export function DayMealList({
 
 interface MealRowProps {
   meal: MealEntryDto;
+  slotTime: string;
   access: { canPlan: boolean; canLog: boolean; showPerson: boolean };
   onEdit: () => void;
   onDelete: () => void;
@@ -146,6 +148,7 @@ interface MealRowProps {
 
 function MealRow({
   meal,
+  slotTime,
   access: { canPlan, canLog, showPerson },
   onEdit,
   onDelete,
@@ -158,6 +161,8 @@ function MealRow({
   const isModified = status === 'Modified' && meal.actualRecipe;
   const consumed = status === 'Done' || status === 'Modified';
   const name = meal.actualRecipe?.name ?? meal.recipeName;
+  // The slot heading already shows the slot's time; only a different one is worth repeating.
+  const ownTime = meal.mealTime?.slice(0, 5);
 
   return (
     <Card className="hover:border-primary/40 transition-colors">
@@ -196,6 +201,7 @@ function MealRow({
             </Badge>
           )}
           <p className="text-muted-foreground mt-0.5 text-xs">
+            {ownTime && ownTime !== slotTime.slice(0, 5) && `${ownTime} · `}
             {t('recipes.servings', { count: num(meal.servings) || 1 })}
             {meal.notes && ` · ${meal.notes}`}
           </p>

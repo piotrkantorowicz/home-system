@@ -113,11 +113,12 @@ describe('Recipe detail', () => {
       screen.getByLabelText('meal_form.meal_type_label'),
       'cccccccc-cccc-cccc-cccc-cccccccccccc',
     );
+    await userEvent.type(screen.getByLabelText('meal_form.time_label'), '18:30');
     await userEvent.click(screen.getByRole('button', { name: 'meal_form.add_btn' }));
     await screen.findByText('meal_form.add_error');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(submitted).toHaveBeenCalledWith(
-      expect.objectContaining({ recipeId: 'recipe-1', servings: 2 }),
+      expect.objectContaining({ recipeId: 'recipe-1', servings: 2, mealTime: '18:30' }),
     );
     fail = false;
     await userEvent.click(screen.getByRole('button', { name: 'meal_form.add_btn' }));
