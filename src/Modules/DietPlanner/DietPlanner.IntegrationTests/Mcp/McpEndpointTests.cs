@@ -16,8 +16,7 @@ using ModelContextProtocol.Client;
 /// Integration tests for the MCP transport: SDK client → <c>/mcp</c> → JWT bearer (locally signed) →
 /// household claims → scope policies → dispatcher → PostgreSQL (Testcontainers).
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpEndpointTests(DatabaseFixture db) : IDisposable
+public sealed class McpEndpointTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string[] AllMealSlotsMissing = ["profile", "goal", "meal_schedule"];
 

@@ -16,8 +16,7 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>plan_meal</c>, <c>update_planned_meal</c> and <c>delete_planned_meal</c>:
 /// REST-equivalent results, operation-key replay and access checks through real dispatchers and PostgreSQL.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpMealPlanToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpMealPlanToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 

@@ -5,8 +5,7 @@ using DietPlanner.Mcp;
 using ModelContextProtocol;
 
 /// <summary>Integration tests for <c>create_product</c>: REST-equivalent creation plus durable operation replay on PostgreSQL.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpCreateProductTests(DatabaseFixture db) : IDisposable
+public sealed class McpCreateProductTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 

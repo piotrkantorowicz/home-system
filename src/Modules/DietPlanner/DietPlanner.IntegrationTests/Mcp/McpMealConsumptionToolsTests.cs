@@ -16,8 +16,7 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>complete_meal</c>, <c>override_meal</c>, <c>reset_meal</c> and <c>complete_day</c>:
 /// the same status transitions and nutrition as REST, through real dispatchers and PostgreSQL.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private const string Day = "2026-11-05";
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";

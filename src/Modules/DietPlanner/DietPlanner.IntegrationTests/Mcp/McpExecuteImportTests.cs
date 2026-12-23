@@ -15,8 +15,7 @@ using ModelContextProtocol.Client;
 using Shared.Infrastructure.Web;
 
 /// <summary>Integration tests for <c>execute_plan_import</c>: atomic monthly import, durable replay, stale previews and grants on PostgreSQL.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpExecuteImportTests(DatabaseFixture db) : IDisposable
+public sealed class McpExecuteImportTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string[] SixSlots = ["Breakfast", "Second breakfast", "Lunch", "Snack", "Dinner", "Supper"];
     private static readonly string ImportScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope} {DietPlannerMcp.ImportScope}";

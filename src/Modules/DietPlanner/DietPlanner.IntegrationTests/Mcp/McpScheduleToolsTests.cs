@@ -16,8 +16,7 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>update_meal_schedule</c> and <c>update_diet_reminders</c>, and the reminder
 /// settings in <c>get_diet_context</c>: the same records and constraints as REST, scoped to the caller.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpScheduleToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpScheduleToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 

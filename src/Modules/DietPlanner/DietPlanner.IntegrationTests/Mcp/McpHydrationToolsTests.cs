@@ -15,8 +15,7 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>get_hydration</c>, <c>update_hydration_config</c>, <c>log_water_intake</c> and
 /// <c>delete_water_intake</c>: the same settings and drink log as REST, kept apart, scoped to the caller.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpHydrationToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpHydrationToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private const string Day = "2026-02-10";
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";

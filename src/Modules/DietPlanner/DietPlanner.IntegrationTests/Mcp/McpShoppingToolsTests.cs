@@ -16,8 +16,7 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>get_shopping_list</c>, <c>check_shopping_item</c>, <c>clear_shopping_checks</c>
 /// and <c>get_weekly_summary</c>: the same lists, ticks and totals as REST, scoped by household and date range.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpShoppingToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpShoppingToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private const string From = "2026-11-02";
     private const string To = "2026-11-08";

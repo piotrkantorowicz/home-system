@@ -5,8 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
 /// <summary>
-/// One PostgreSQL container for the whole DietPlanner integration suite, schema created from the
-/// EF model. Shared through <see cref="DatabaseCollectionDefinition"/> so tests run sequentially against it.
+/// A PostgreSQL container with the schema created from the EF model. Most classes take it as an
+/// <c>IClassFixture</c> — one container per class, so classes run in parallel without sharing data;
+/// <see cref="DatabaseCollectionDefinition"/> shares one for the classes that need it alongside another fixture.
 /// </summary>
 public sealed class DatabaseFixture : IAsyncLifetime
 {
@@ -27,7 +28,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await _container.StartAsync(ct);
     }
 
-    /// <summary>Starts the PostgreSQL container and prepares the schema; runs once per test collection.</summary>
+    /// <summary>Starts the PostgreSQL container and prepares the schema; runs once per class (or collection).</summary>
     public async ValueTask InitializeAsync()
     {
         await _container.StartAsync();

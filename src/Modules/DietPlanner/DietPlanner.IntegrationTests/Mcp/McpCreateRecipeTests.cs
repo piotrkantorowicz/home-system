@@ -7,8 +7,7 @@ using DietPlanner.Mcp;
 using ModelContextProtocol.Client;
 
 /// <summary>Integration tests for <c>create_recipe</c>: authorized product references, quantity rules, replay and reuse by import.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpCreateRecipeTests(DatabaseFixture db) : IDisposable
+public sealed class McpCreateRecipeTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 

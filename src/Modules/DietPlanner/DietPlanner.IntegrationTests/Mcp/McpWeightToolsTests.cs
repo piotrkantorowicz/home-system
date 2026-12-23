@@ -16,8 +16,7 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>log_weight</c>, <c>get_weight_entries</c> and <c>delete_weight_entry</c>:
 /// one weigh-in per day, the same log and current weight as REST, scoped to the caller.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpWeightToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpWeightToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 

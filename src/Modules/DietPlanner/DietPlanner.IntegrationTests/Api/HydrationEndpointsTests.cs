@@ -6,8 +6,7 @@ using DietPlanner.Api;
 using DietPlanner.IntegrationTests.Infrastructure;
 
 /// <summary>HTTP integration tests for the <c>Hydration</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class HydrationEndpointsTests
+public sealed class HydrationEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private readonly HttpClient _client;
 

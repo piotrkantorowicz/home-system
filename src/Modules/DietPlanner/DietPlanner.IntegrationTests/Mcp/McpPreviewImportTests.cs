@@ -10,8 +10,7 @@ using DietPlanner.Mcp;
 using ModelContextProtocol.Client;
 
 /// <summary>Integration tests for <c>preview_plan_import</c>: a whole month previews without writing, invalid plans get paths and no token.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpPreviewImportTests(DatabaseFixture db) : IDisposable
+public sealed class McpPreviewImportTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string[] SixSlots = ["Breakfast", "Second breakfast", "Lunch", "Snack", "Dinner", "Supper"];
 

@@ -11,8 +11,7 @@ using DietPlanner.IntegrationTests.Infrastructure;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>HTTP integration tests for the <c>Meal</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class MealEndpointsTests
+public sealed class MealEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private readonly DatabaseFixture _db;
     private readonly HttpClient _client;

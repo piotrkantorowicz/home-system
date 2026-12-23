@@ -8,8 +8,7 @@ using DietPlanner.IntegrationTests.Infrastructure;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>#485 — product list: incomplete-nutrition filter and whitelisted stable sorting, both applied before paging.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class ProductListFilterTests
+public sealed class ProductListFilterTests : IClassFixture<DatabaseFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

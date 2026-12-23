@@ -16,8 +16,7 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>set_profile</c>, <c>set_goals</c> and <c>get_weight_prediction</c>: the same
 /// records and calculations as REST, scoped to the caller, through real dispatchers and PostgreSQL.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpDietSetupToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpDietSetupToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 

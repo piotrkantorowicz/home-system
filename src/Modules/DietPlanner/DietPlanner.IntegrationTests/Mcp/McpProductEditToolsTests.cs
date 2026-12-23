@@ -17,8 +17,7 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>update_product</c> and <c>delete_product</c>: REST-equivalent results and
 /// ownership rules through real dispatchers and PostgreSQL.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpProductEditToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpProductEditToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 

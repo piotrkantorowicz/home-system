@@ -7,8 +7,7 @@ using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.IntegrationTests.Infrastructure;
 
 /// <summary>HTTP integration tests for the <c>MealSchedule</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class MealScheduleEndpointsTests
+public sealed class MealScheduleEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private readonly HttpClient _client;
     private readonly DatabaseFixture _db;

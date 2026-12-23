@@ -18,8 +18,7 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>update_recipe</c> and <c>delete_recipe</c>: REST-equivalent results and
 /// ownership rules through real dispatchers and PostgreSQL.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 

@@ -8,8 +8,7 @@ using DietPlanner.Application.Queries.GetWeightEntries;
 using DietPlanner.IntegrationTests.Infrastructure;
 
 /// <summary>HTTP integration tests for the <c>WeightEntry</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class WeightEntryEndpointsTests
+public sealed class WeightEntryEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private static readonly DateOnly Today = TestClock.Today;
 

@@ -15,8 +15,7 @@ using Shared.Infrastructure.Web;
 /// The same tools called in-process through <see cref="McpToolInvoker"/>, without the <c>/mcp</c>
 /// transport, against the real dispatchers and PostgreSQL.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpToolInvokerTests(DatabaseFixture db) : IDisposable
+public sealed class McpToolInvokerTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private readonly McpTestHost _mcp = new(db.ConnectionString);
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];

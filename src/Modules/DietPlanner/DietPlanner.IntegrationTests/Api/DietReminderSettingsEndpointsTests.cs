@@ -7,8 +7,7 @@ using DietPlanner.Application.Queries.GetDietReminderSettings;
 using DietPlanner.IntegrationTests.Infrastructure;
 
 /// <summary>HTTP integration tests for the <c>DietReminderSettings</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class DietReminderSettingsEndpointsTests
+public sealed class DietReminderSettingsEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private const string Path = "/api/v1/diet-reminder-settings";
 

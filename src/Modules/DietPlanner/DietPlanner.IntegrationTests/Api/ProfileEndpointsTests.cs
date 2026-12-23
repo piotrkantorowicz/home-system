@@ -7,8 +7,7 @@ using DietPlanner.Application.Queries.GetProfile;
 using DietPlanner.IntegrationTests.Infrastructure;
 
 /// <summary>HTTP integration tests for the <c>Profile</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class ProfileEndpointsTests
+public sealed class ProfileEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private readonly HttpClient _client;
 

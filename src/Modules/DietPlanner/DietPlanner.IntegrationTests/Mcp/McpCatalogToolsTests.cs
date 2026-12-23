@@ -6,8 +6,7 @@ using DietPlanner.IntegrationTests.Infrastructure;
 using DietPlanner.Mcp;
 
 /// <summary>Integration tests for the catalog MCP tools: visibility, details and paging match REST through real dispatchers and PostgreSQL.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpCatalogToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpCatalogToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private readonly McpTestHost _mcp = new(db.ConnectionString);
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
