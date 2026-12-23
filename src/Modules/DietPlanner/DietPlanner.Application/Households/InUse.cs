@@ -10,6 +10,7 @@ internal static class InUse
 {
     private const int Listed = 10;
 
+    /// <summary>Builds the 422 that lists where the item is still used.</summary>
     /// <param name="message">What blocks the delete, without the list.</param>
     /// <param name="key">Key of the visible uses in <c>errors</c>.</param>
     /// <param name="visible">Uses the caller may see.</param>
