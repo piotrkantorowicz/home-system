@@ -201,7 +201,7 @@ describe('nav items gated by household role', () => {
 
   it('hides an item from roles it does not list, in the panel and the mobile bar', () => {
     const labels = (role: string | null) =>
-      getSectionGroups(t, gated, role).groups.flatMap((g) => g.items.map((i) => i.label));
+      getSectionGroups(t, gated, role).flatMap((g) => g.items.map((i) => i.label));
     expect(labels('Adult')).toEqual(['open', 'adults']);
     expect(labels('Child')).toEqual(['open']);
     expect(labels(null)).toEqual(['open']);
@@ -227,7 +227,7 @@ describe('getActiveModule', () => {
 
 describe('getSectionGroups', () => {
   it('groups items by their group key, in first-seen order', () => {
-    const { groups } = getSectionGroups(t, dietPlanner);
+    const groups = getSectionGroups(t, dietPlanner);
     expect(groups.map((g) => g.label)).toEqual(['nav_groups.plan', 'nav_groups.library']);
     expect(groups[0]?.items.map((i) => i.href)).toEqual([
       '/diet-planner',
@@ -235,16 +235,15 @@ describe('getSectionGroups', () => {
     ]);
   });
 
-  it('pins NAV_GROUP_SETTINGS items separately, excluded from groups', () => {
-    const { groups, pinned } = getSectionGroups(t, dietPlanner);
-    expect(pinned.map((i) => i.href)).toEqual(['/diet-planner/preferences']);
+  it('leaves NAV_GROUP_SETTINGS items out of the groups', () => {
+    const groups = getSectionGroups(t, dietPlanner);
     expect(groups.some((g) => g.items.some((i) => i.href === '/diet-planner/preferences'))).toBe(
       false,
     );
   });
 
   it('falls ungrouped items into a single unlabeled first group', () => {
-    const { groups } = getSectionGroups(t, notifications);
+    const groups = getSectionGroups(t, notifications);
     expect(groups).toHaveLength(1);
     expect(groups[0]?.label).toBeNull();
   });

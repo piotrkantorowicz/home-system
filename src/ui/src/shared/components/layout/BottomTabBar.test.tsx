@@ -232,8 +232,8 @@ describe('BottomTabBar', () => {
     );
   });
 
-  it('marks More active on the pinned module settings page', () => {
-    renderBar('/diet-planner/preferences');
+  it('marks More active on the settings page', () => {
+    renderBar('/settings/app');
     expect(screen.getByRole('button', { name: 'common.shell.more' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -272,9 +272,18 @@ describe('More sheet', () => {
     );
     expect(within(sheet).getByRole('link', { name: 'common.shell.settings' })).toHaveAttribute(
       'href',
-      '/diet-planner/preferences',
+      '/settings/app',
     );
     expect(within(sheet).getByRole('button', { name: 'common.user_menu' })).toBeInTheDocument();
+  });
+
+  it('links Settings when the module declares no settings item', async () => {
+    renderBar('/budget', { household: 'Child' });
+    const sheet = await openMore();
+    expect(within(sheet).getByRole('link', { name: 'common.shell.settings' })).toHaveAttribute(
+      'href',
+      '/settings/app',
+    );
   });
 
   it('navigates and closes when a destination is chosen', async () => {

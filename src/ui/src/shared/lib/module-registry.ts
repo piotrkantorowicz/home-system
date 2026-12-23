@@ -2,8 +2,8 @@ import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router-dom';
 
-/** Reserved `group` value: rendered pinned at the bottom of the section panel,
- * below a divider, without a group heading (e.g. a module's Preferences link). */
+/** Reserved `group` value: listed in the command palette but left out of the module's nav,
+ * because the shell already links the page (e.g. Settings). */
 export const NAV_GROUP_SETTINGS = '__settings__';
 
 export interface NavItem {
@@ -16,7 +16,7 @@ export interface NavItem {
    * Section-panel group heading, as an i18n key (resolved with `t()`), e.g.
    * `"nav_groups.plan"`. Omit to fall into the first, unlabeled group — so a
    * module that hasn't adopted grouping yet keeps working. Use
-   * `NAV_GROUP_SETTINGS` to pin the item at the bottom instead.
+   * `NAV_GROUP_SETTINGS` to keep the item out of the module nav.
    */
   group?: string;
   /**
