@@ -41,7 +41,9 @@ export function ProtectedRoute({ children, fallback }: ProtectedRouteProps) {
     );
   }
 
-  if (auth.error) {
+  // After a session, a failed renewal must not take the page, and what is typed into it, away.
+  // A really lost session is SessionLostDialog's job.
+  if (auth.error && !hadSession) {
     return (
       <div className="flex min-h-screen items-center justify-center p-8">
         <div className="text-center">
@@ -52,7 +54,8 @@ export function ProtectedRoute({ children, fallback }: ProtectedRouteProps) {
     );
   }
 
-  if (hadSession && !auth.isAuthenticated && !auth.activeNavigator) {
+  // No user at all means signed out. An expired one is still a session to renew.
+  if (hadSession && !auth.user && !auth.activeNavigator) {
     return (
       <div className="flex min-h-screen items-center justify-center p-8">
         <div className="text-center">
@@ -70,7 +73,7 @@ export function ProtectedRoute({ children, fallback }: ProtectedRouteProps) {
     );
   }
 
-  if (!auth.isAuthenticated) {
+  if (!auth.isAuthenticated && !(hadSession && auth.user)) {
     return fallback ?? <div>Redirecting to login...</div>;
   }
 

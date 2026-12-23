@@ -16,12 +16,15 @@ describe('returnUrl', () => {
     expect(takeReturnUrl()).toBe('/');
   });
 
-  it.each(['//evil.example', '/\\evil.example', 'https://evil.example/x', '/a/..//evil.example'])(
-    'never leaves the app for %s',
-    (value) => {
-      sessionStorage.setItem('returnUrl', value);
+  it.each([
+    '//',
+    '//evil.example',
+    '/\\evil.example',
+    'https://evil.example/x',
+    '/a/..//evil.example',
+  ])('never leaves the app for %s', (value) => {
+    sessionStorage.setItem('returnUrl', value);
 
-      expect(takeReturnUrl()).toBe('/');
-    },
-  );
+    expect(takeReturnUrl()).toBe('/');
+  });
 });

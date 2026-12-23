@@ -90,7 +90,8 @@ export async function getValidToken(): Promise<string | null> {
     if (newToken) return newToken;
   }
 
-  return null;
+  // A renewal that failed for a passing reason must not throw away a token that still works.
+  return user && !user.expired ? user.access_token : null;
 }
 
 /**

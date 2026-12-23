@@ -1,6 +1,9 @@
-import { QueryClient } from '@tanstack/react-query';
+import { rearmSessionLost } from '@shared/auth/sessionLost';
+import { MutationCache, QueryClient } from '@tanstack/react-query';
 
 export const queryClient = new QueryClient({
+  // A mutation is the user doing something, so a closed session dialog may come back.
+  mutationCache: new MutationCache({ onMutate: rearmSessionLost }),
   defaultOptions: {
     queries: {
       staleTime: 1000 * 60 * 5, // 5 minutes

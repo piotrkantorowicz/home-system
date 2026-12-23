@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { setSessionLost, useSessionLost } from './sessionLost';
+import { dismissSessionLost, useSessionLost } from './sessionLost';
 import { userManager } from './userManager';
 
 /**
@@ -24,16 +24,22 @@ export function SessionLostDialog() {
   const queryClient = useQueryClient();
   const lost = useSessionLost();
   const [failed, setFailed] = useState(false);
+  const [pending, setPending] = useState(false);
 
   async function signIn() {
     setFailed(false);
+    setPending(true);
     try {
       // Not auth.signinPopup: its failure sets auth.error, which replaces the whole app.
-      await userManager.signinPopup();
-      await queryClient.refetchQueries({ predicate: (query) => query.state.status === 'error' });
+      // Without popupAbortOnClose a closed popup leaves the promise pending for good.
+      await userManager.signinPopup({ popupAbortOnClose: true });
+      // Everything, not only queries in error: a failed refetch keeps its query successful.
+      await queryClient.invalidateQueries();
     } catch (error) {
       console.warn('[auth] popup sign-in failed:', error);
       setFailed(true);
+    } finally {
+      setPending(false);
     }
   }
 
@@ -41,7 +47,7 @@ export function SessionLostDialog() {
     <Dialog
       open={lost}
       onOpenChange={(open) => {
-        if (!open) setSessionLost(false);
+        if (!open) dismissSessionLost();
       }}
     >
       <DialogContent>
@@ -55,7 +61,9 @@ export function SessionLostDialog() {
           </p>
         ) : null}
         <DialogFooter>
-          <Button onClick={() => void signIn()}>{t('common.session.sign_in')}</Button>
+          <Button disabled={pending} onClick={() => void signIn()}>
+            {t('common.session.sign_in')}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
