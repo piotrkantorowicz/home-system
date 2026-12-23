@@ -53,4 +53,22 @@ describe('module locales', () => {
       missingInEnglish: [...polish].filter((key) => !english.has(key) && !isExtraPlural(key)),
     }).toEqual({ missingInPolish: [], missingInEnglish: [] });
   });
+
+  // Without these forms i18next shows the Polish `_other` text, which is wrong grammar.
+  it.each(englishFiles)('has every Polish plural form: %s', (file) => {
+    const english = keysOf(file);
+    const polish = keysOf(file.replace(/en\.json$/, 'pl.json'));
+
+    // `_other` alone is not a plural: `gender_other` is a label.
+    const plurals = [...english]
+      .filter((key) => key.endsWith('_one'))
+      .map((key) => key.replace(/_one$/, ''))
+      .filter((stem) => english.has(`${stem}_other`));
+
+    const missing = plurals
+      .flatMap((stem) => [`${stem}_few`, `${stem}_many`])
+      .filter((key) => !polish.has(key));
+
+    expect(missing).toEqual([]);
+  });
 });
