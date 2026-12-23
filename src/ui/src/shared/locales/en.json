@@ -1,5 +1,12 @@
 {
   "common": {
+    "session": {
+      "signed_out": "You are signed out",
+      "sign_in": "Sign in",
+      "lost_title": "Your session has ended",
+      "lost_body": "Sign in again to continue. What you typed stays on this page; save it again afterwards.",
+      "popup_failed": "The sign-in window could not be opened. Sign in from another tab and this one will continue."
+    },
     "add": "Add",
     "edit": "Edit",
     "delete": "Delete",

@@ -33,4 +33,13 @@ describe('ProtectedRoute', () => {
     expect(auth.signinRedirect).not.toHaveBeenCalled();
     expect(sessionStorage.getItem('returnUrl')).toBeNull();
   });
+
+  it('saves the query and hash of the requested address', () => {
+    window.history.replaceState({}, '', '/budget?month=2026-03#row');
+
+    render(<ProtectedRoute>Private content</ProtectedRoute>);
+
+    expect(sessionStorage.getItem('returnUrl')).toBe('/budget?month=2026-03#row');
+    window.history.replaceState({}, '', '/');
+  });
 });

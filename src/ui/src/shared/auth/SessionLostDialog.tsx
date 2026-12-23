@@ -1,0 +1,63 @@
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@shared/components/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { setSessionLost, useSessionLost } from './sessionLost';
+import { userManager } from './userManager';
+
+/**
+ * Shown over the page when the session is lost. Signing in happens in a popup, so the page, and
+ * whatever is typed into it, stays. A Radix dialog stacks above an open form dialog without
+ * closing it.
+ */
+export function SessionLostDialog() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const lost = useSessionLost();
+  const [failed, setFailed] = useState(false);
+
+  async function signIn() {
+    setFailed(false);
+    try {
+      // Not auth.signinPopup: its failure sets auth.error, which replaces the whole app.
+      await userManager.signinPopup();
+      await queryClient.refetchQueries({ predicate: (query) => query.state.status === 'error' });
+    } catch (error) {
+      console.warn('[auth] popup sign-in failed:', error);
+      setFailed(true);
+    }
+  }
+
+  return (
+    <Dialog
+      open={lost}
+      onOpenChange={(open) => {
+        if (!open) setSessionLost(false);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('common.session.lost_title')}</DialogTitle>
+          <DialogDescription>{t('common.session.lost_body')}</DialogDescription>
+        </DialogHeader>
+        {failed ? (
+          <p role="alert" className="text-destructive text-body">
+            {t('common.session.popup_failed')}
+          </p>
+        ) : null}
+        <DialogFooter>
+          <Button onClick={() => void signIn()}>{t('common.session.sign_in')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

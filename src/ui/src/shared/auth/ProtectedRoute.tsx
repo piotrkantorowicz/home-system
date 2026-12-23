@@ -1,5 +1,10 @@
-import { useEffect } from 'react';
+import { Button } from '@shared/components/ui';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from 'react-oidc-context';
+
+import { SessionLostDialog } from './SessionLostDialog';
+import { saveReturnUrl } from './returnUrl';
 
 import type { ReactNode } from 'react';
 
@@ -10,19 +15,18 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ children, fallback }: ProtectedRouteProps) {
   const auth = useAuth();
+  const { t } = useTranslation();
+  const [hadSession, setHadSession] = useState(false);
+  if (auth.isAuthenticated && !hadSession) setHadSession(true);
 
   useEffect(() => {
-    if (!auth.isLoading && !auth.isAuthenticated && !auth.activeNavigator) {
-      // Only save if not already saved (the 401 handler may have saved a better URL)
-      if (!sessionStorage.getItem('returnUrl')) {
-        const pathname = window.location.pathname;
-        if (pathname !== '/' && pathname.startsWith('/') && !pathname.startsWith('//')) {
-          sessionStorage.setItem('returnUrl', pathname);
-        }
-      }
+    // A sign-out after this tab was signed in waits for a click: every tab redirecting at once
+    // would race, and would drag the user to the login page they just chose to leave.
+    if (!hadSession && !auth.isLoading && !auth.isAuthenticated && !auth.activeNavigator) {
+      saveReturnUrl();
       void auth.signinRedirect();
     }
-  }, [auth]);
+  }, [auth, hadSession]);
 
   if (auth.isLoading) {
     return (
@@ -48,9 +52,32 @@ export function ProtectedRoute({ children, fallback }: ProtectedRouteProps) {
     );
   }
 
+  if (hadSession && !auth.isAuthenticated && !auth.activeNavigator) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-8">
+        <div className="text-center">
+          <h1 className="mb-4 text-2xl font-bold">{t('common.session.signed_out')}</h1>
+          <Button
+            onClick={() => {
+              saveReturnUrl();
+              void auth.signinRedirect();
+            }}
+          >
+            {t('common.session.sign_in')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (!auth.isAuthenticated) {
     return fallback ?? <div>Redirecting to login...</div>;
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <SessionLostDialog />
+    </>
+  );
 }

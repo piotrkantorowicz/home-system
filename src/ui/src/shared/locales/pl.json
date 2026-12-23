@@ -1,5 +1,12 @@
 {
   "common": {
+    "session": {
+      "signed_out": "Wylogowano",
+      "sign_in": "Zaloguj się",
+      "lost_title": "Sesja wygasła",
+      "lost_body": "Zaloguj się ponownie, aby kontynuować. Wpisane dane zostają na tej stronie; potem zapisz je jeszcze raz.",
+      "popup_failed": "Nie udało się otworzyć okna logowania. Zaloguj się w innej karcie, a ta będzie działać dalej."
+    },
     "add": "Dodaj",
     "edit": "Edytuj",
     "delete": "Usuń",
