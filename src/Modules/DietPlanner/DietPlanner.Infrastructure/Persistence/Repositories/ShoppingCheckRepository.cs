@@ -10,9 +10,13 @@ internal sealed class ShoppingCheckRepository(DietPlannerDbContext dbContext) : 
     public async Task CheckAsync(ShoppingCheck check, CancellationToken ct = default)
         => await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"""
-            INSERT INTO shopping_checks (scope_id, range_from, range_to, product_id, unit, checked_by_person_id, checked_at)
-            VALUES ({check.ScopeId}, {check.RangeFrom}, {check.RangeTo}, {check.ProductId.Value}, {check.Unit}, {check.CheckedByPersonId}, {check.CheckedAt})
-            ON CONFLICT DO NOTHING
+            INSERT INTO shopping_checks (scope_id, range_from, range_to, product_id, unit, checked_by_person_id, checked_at, checked_amount)
+            VALUES ({check.ScopeId}, {check.RangeFrom}, {check.RangeTo}, {check.ProductId.Value}, {check.Unit}, {check.CheckedByPersonId}, {check.CheckedAt}, {check.CheckedAmount})
+            ON CONFLICT (scope_id, range_from, range_to, product_id, unit) DO UPDATE
+            SET checked_amount = EXCLUDED.checked_amount,
+                checked_by_person_id = EXCLUDED.checked_by_person_id,
+                checked_at = EXCLUDED.checked_at
+            WHERE EXCLUDED.checked_amount > shopping_checks.checked_amount
             """, ct);
 
     public async Task UncheckAsync(

@@ -63,15 +63,25 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
         var productId = Guid.Parse((await product.Content.ReadAsStringAsync(Ct)).Trim('"'));
 
         foreach (var (unit, amount) in lines)
-        {
-            var recipe = await client.PostAsJsonAsync("/api/v1/recipes", new CreateRecipeRequest(
-                $"chk-r-{Guid.NewGuid():N}", null, null, 1, 5, [new RecipeIngredientRequest(productId, amount, unit)]), Ct);
-            recipe.EnsureSuccessStatusCode();
-            var recipeId = Guid.Parse((await recipe.Content.ReadAsStringAsync(Ct)).Trim('"'));
-            (await client.PostAsJsonAsync("/api/v1/meals", new CreateMealEntryRequest(date, slotId, recipeId, 1m, null, null, 0), Ct)).EnsureSuccessStatusCode();
-        }
+            await MealAsync(client, date, await RecipeAsync(client, productId, unit, amount), slotId);
 
         return productId;
+    }
+
+    private static async Task<Guid> RecipeAsync(HttpClient client, Guid productId, string unit, decimal amount)
+    {
+        var recipe = await client.PostAsJsonAsync("/api/v1/recipes", new CreateRecipeRequest(
+            $"chk-r-{Guid.NewGuid():N}", null, null, 1, 5, [new RecipeIngredientRequest(productId, amount, unit)]), Ct);
+        recipe.EnsureSuccessStatusCode();
+        return Guid.Parse((await recipe.Content.ReadAsStringAsync(Ct)).Trim('"'));
+    }
+
+    private static async Task<Guid> MealAsync(HttpClient client, DateOnly date, Guid recipeId, Guid? slotId = null)
+    {
+        slotId ??= (await client.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", Ct))!.Slots[0].Id;
+        var meal = await client.PostAsJsonAsync("/api/v1/meals", new CreateMealEntryRequest(date, slotId.Value, recipeId, 1m, null, null, 0), Ct);
+        meal.EnsureSuccessStatusCode();
+        return Guid.Parse((await meal.Content.ReadAsStringAsync(Ct)).Trim('"'));
     }
 
     private static string Range(DateOnly from, DateOnly to) => $"From={from:yyyy-MM-dd}&To={to:yyyy-MM-dd}";
@@ -79,8 +89,8 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
     private static async Task<List<ShoppingListItemDto>> ListAsync(HttpClient client, DateOnly from, DateOnly to)
         => (await client.GetFromJsonAsync<List<ShoppingListItemDto>>($"/api/v1/meals/shopping-list?{Range(from, to)}", Ct))!;
 
-    private static Task<HttpResponseMessage> TickAsync(HttpClient client, DateOnly from, DateOnly to, Guid product, string unit, bool isChecked)
-        => client.PutAsJsonAsync("/api/v1/meals/shopping-list/checks", new SetShoppingCheckRequest(from, to, product, unit, isChecked), Ct);
+    private static Task<HttpResponseMessage> TickAsync(HttpClient client, DateOnly from, DateOnly to, Guid product, string unit, bool isChecked, decimal? amount = null)
+        => client.PutAsJsonAsync("/api/v1/meals/shopping-list/checks", new SetShoppingCheckRequest(from, to, product, unit, isChecked, amount), Ct);
 
     /// <summary>A member's tick is visible to the owner; repeating is a no-op; unticking clears it for both.</summary>
     [Fact]
@@ -166,6 +176,36 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
 
         responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.NoContent);
         (await ListAsync(owner, day, day)).Single().IsChecked.ShouldBeTrue();
+    }
+
+    /// <summary>A tick covers the amount bought: more planned later returns the row, less keeps it bought (#958).</summary>
+    [Fact]
+    public async Task Check_IsDroppedWhenMoreIsNeeded()
+    {
+        var (owner, member, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var product = await PlanAsync(owner, day, ("g", 100m));
+        await TickAsync(owner, day, day, product, "g", true, 100m);
+
+        var recipeId = await RecipeAsync(owner, product, "g", 50m);
+        var mealId = await MealAsync(owner, day, recipeId);
+
+        var item = (await ListAsync(member, day, day)).Single();
+        item.IsChecked.ShouldBeFalse();
+        item.TotalAmount.ShouldBe(150m);
+        item.CheckedAmount.ShouldBe(100m);
+
+        // Both tick at once, one from a stale screen: the larger amount stays.
+        await TickAsync(member, day, day, product, "g", true, 150m);
+        await TickAsync(owner, day, day, product, "g", true, 100m);
+        (await ListAsync(owner, day, day)).Single().IsChecked.ShouldBeTrue();
+
+        (await owner.DeleteAsync($"/api/v1/meals/{mealId}", Ct)).EnsureSuccessStatusCode();
+        (await ListAsync(owner, day, day)).Single().IsChecked.ShouldBeTrue();
+        await MealAsync(owner, day, recipeId);
+        (await ListAsync(owner, day, day)).Single().IsChecked.ShouldBeTrue();
+
+        (await TickAsync(owner, day, day, product, "g", true, 0m)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     /// <summary>A blank unit or an inverted range is a validation error.</summary>

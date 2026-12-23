@@ -2,7 +2,7 @@
   {
     "name": "check_shopping_item",
     "title": null,
-    "description": "Ticks (bought) or unticks one row of the household's shopping list. A row is the list's date range plus product and unit, so send the same from and to used with get_shopping_list. Everyone in the household sees the tick. Guests may not change the list.",
+    "description": "Ticks (bought) or unticks one row of the household's shopping list. A row is the list's date range plus product and unit, so send the same from and to used with get_shopping_list. A tick covers the amount sent; when more is planned later the row is unticked again. Everyone in the household sees the tick. Guests may not change the list.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -28,6 +28,14 @@
         "isChecked": {
           "description": "True to tick as bought, false to untick.",
           "type": "boolean"
+        },
+        "amount": {
+          "description": "Required when ticking: the row's totalAmount from get_shopping_list.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [

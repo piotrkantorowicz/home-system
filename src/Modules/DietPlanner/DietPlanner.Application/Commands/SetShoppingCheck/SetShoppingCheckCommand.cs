@@ -13,6 +13,7 @@ using Shared.Abstractions.Cqrs;
 /// <param name="ProductId">The product of the row.</param>
 /// <param name="Unit">The unit of the row; the same product in another unit is a separate row.</param>
 /// <param name="IsChecked"><see langword="true"/> to mark bought, <see langword="false"/> to clear it.</param>
+/// <param name="Amount">The amount shown when ticking, in <paramref name="Unit"/>. The row returns to the list once more is needed; without it the tick covers any amount.</param>
 public sealed record SetShoppingCheckCommand(
     Guid PersonId,
     string AuthSubject,
@@ -20,4 +21,5 @@ public sealed record SetShoppingCheckCommand(
     DateOnly? To,
     Guid ProductId,
     string Unit,
-    bool IsChecked) : ICommand;
+    bool IsChecked,
+    decimal? Amount = null) : ICommand;
