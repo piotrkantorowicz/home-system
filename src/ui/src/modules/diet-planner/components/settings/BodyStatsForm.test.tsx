@@ -105,6 +105,23 @@ describe('BodyStatsForm', () => {
     });
   });
 
+  it('saves cleared measurements as null', async () => {
+    await renderProfile();
+
+    for (const field of [height(), currentWeight(), screen.getByLabelText(/target weight/i)]) {
+      await userEvent.clear(field);
+    }
+    await userEvent.click(screen.getByRole('button', { name: /save profile/i }));
+
+    await waitFor(() => {
+      expect(profile).toMatchObject({
+        heightCm: null,
+        currentWeightKg: null,
+        targetWeightKg: null,
+      });
+    });
+  });
+
   it('refreshes the energy figures after a weight is logged or the profile is saved', async () => {
     await renderProfile();
     const bmr = async (value: RegExp) => screen.findByText(value);
