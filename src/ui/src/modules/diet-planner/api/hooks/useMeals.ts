@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import {
   keepPreviousData,
   queryOptions,
@@ -54,7 +55,7 @@ export function mealsOptions(params: MealsQueryParams = {}) {
         },
       });
 
-      if (!response.data) throw new Error('Failed to fetch meals');
+      if (!response.data) throw httpError('Failed to fetch meals', response.response);
       return response.data;
     },
   });

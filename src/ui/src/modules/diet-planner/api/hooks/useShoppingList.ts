@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import {
   keepPreviousData,
   queryOptions,
@@ -26,7 +27,7 @@ export function shoppingListOptions(params: ShoppingListParams) {
       const response = await api.GET('/api/v1/meals/shopping-list', {
         params: { query: { From: params.from, To: params.to } },
       });
-      if (!response.data) throw new Error('Failed to fetch shopping list');
+      if (!response.data) throw httpError('Failed to fetch shopping list', response.response);
       return response.data;
     },
   });

@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../client';
@@ -40,7 +41,10 @@ export function goalsOptions() {
       const response = (await (api as any).GET('/api/v1/goals')) as GoalApiResponse;
 
       if (response.error) {
-        throw new Error('Failed to fetch goals');
+        throw httpError(
+          'Failed to fetch goals',
+          (response as unknown as { response: Response }).response,
+        );
       }
 
       // Server returns null body when no goals have been set yet — that is a valid success state

@@ -61,14 +61,16 @@ export function MealScheduleForm({ onSuccess }: MealScheduleFormProps) {
   });
 
   useEffect(() => {
-    if (schedule && schedule.slots.length > 0) {
+    // An edit in progress wins over a background refetch. All or nothing: merging the server's
+    // slots field by field would mix up rows the user added or removed.
+    if (!isDirty && schedule && schedule.slots.length > 0) {
       reset({
         slots: schedule.slots
           .toSorted((a, b) => Number(a.sortOrder) - Number(b.sortOrder))
           .map((slot) => ({ id: slot.id, name: slot.name, defaultTime: slot.defaultTime })),
       });
     }
-  }, [schedule, reset]);
+  }, [schedule, isDirty, reset]);
 
   const onSubmit = async (data: MealScheduleFormData) => {
     try {
@@ -77,6 +79,7 @@ export function MealScheduleForm({ onSuccess }: MealScheduleFormProps) {
       toast.error(t('meal_schedule.save_error'));
       return;
     }
+    reset(data);
     toast.success(t('meal_schedule.save_success'));
     onSuccess?.();
   };

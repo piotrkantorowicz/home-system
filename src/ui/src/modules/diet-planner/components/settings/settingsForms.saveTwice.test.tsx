@@ -1,7 +1,7 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -30,6 +30,7 @@ const FORMS = [
     field: /daily calorie target/i,
     loaded: '2000',
     edits: ['1500', '1600'],
+    elsewhere: { dailyCalorieTarget: 1800 },
     saved: (value: string) => ({ dailyCalorieTarget: Number(value) }),
   },
   {
@@ -40,6 +41,7 @@ const FORMS = [
     field: /daily water target/i,
     loaded: '2100',
     edits: ['3000', '3100'],
+    elsewhere: { dailyWaterTargetMl: 1900 },
     saved: (value: string) => ({ dailyWaterTargetMl: Number(value) }),
   },
   {
@@ -62,6 +64,7 @@ const FORMS = [
     field: /active from/i,
     loaded: '07:00',
     edits: ['08:00', '09:00'],
+    elsewhere: { waterWindowStart: '06:00:00' },
     saved: (value: string) => ({ waterWindowStart: `${value}:00` }),
   },
   {
@@ -72,6 +75,7 @@ const FORMS = [
     field: /slot name/i,
     loaded: 'Breakfast',
     edits: ['Brunch', 'Lunch'],
+    elsewhere: { slots: [{ id: 'slot-1', name: 'Supper', defaultTime: '07:00', sortOrder: 0 }] },
     saved: (value: string) => ({ slots: [expect.objectContaining({ name: value })] }),
   },
   {
@@ -82,12 +86,14 @@ const FORMS = [
     field: /height/i,
     loaded: '180',
     edits: ['181', '182'],
+    elsewhere: { heightCm: 170 },
     saved: (value: string) => ({ heightCm: Number(value) }),
   },
 ];
 
 function renderForm(Form: (typeof FORMS)[number]['Form'] | typeof WeightLogForm) {
-  const Wrapper = createWrapper(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Wrapper = createWrapper(client);
   render(
     <Wrapper>
       <ToastProvider>
@@ -95,6 +101,7 @@ function renderForm(Form: (typeof FORMS)[number]['Form'] | typeof WeightLogForm)
       </ToastProvider>
     </Wrapper>,
   );
+  return client;
 }
 
 beforeEach(() => {
@@ -130,6 +137,23 @@ describe('settings forms', () => {
       });
       expect(screen.getByLabelText(form.field)).toHaveDisplayValue(value);
     }
+  });
+
+  it.each(FORMS)('keeps an unsaved $name edit when the server data changes', async (form) => {
+    let stored: object = form.server;
+    server.use(http.get(`${API}/${form.path}`, () => HttpResponse.json(stored)));
+    const client = renderForm(form.Form);
+    await screen.findByDisplayValue(form.loaded);
+    const [typed = ''] = form.edits;
+    fireEvent.change(screen.getByLabelText(form.field), { target: { value: typed } });
+
+    stored = { ...stored, ...form.elsewhere };
+    await act(() => client.refetchQueries());
+    // Observers are told on a timer: without this the assertion runs before the re-render.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    expect(screen.getByLabelText(form.field)).toHaveDisplayValue(typed);
+    expect(screen.getByRole('button', { name: /^save/i })).toBeEnabled();
   });
 
   it('logs two weights in a row', async () => {
