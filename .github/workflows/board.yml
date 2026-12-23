@@ -28,6 +28,7 @@ jobs:
   sync:
     name: Sync status
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Dependabot PRs reference no issue; skip the checkout for them.
     if: github.actor != 'dependabot[bot]'
     steps:

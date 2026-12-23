@@ -19,6 +19,7 @@ jobs:
   commitlint:
     name: Lint commits & PR title
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,6 +53,7 @@ jobs:
     # Dependabot creates dependency branches without a repository issue number.
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check naming convention
         env:
@@ -80,6 +82,7 @@ jobs:
     name: Linked issue
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Require "Closes #N" / "Refs #N" in PR body
         env:
@@ -93,6 +96,7 @@ jobs:
   agent-config-sync:
     name: CLAUDE.md ↔ AGENTS.md in sync
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:

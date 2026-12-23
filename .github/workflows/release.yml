@@ -20,6 +20,7 @@ jobs:
   release:
     name: semantic-release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write        # tags + releases
       issues: write          # "released in vX.Y.Z" comments
