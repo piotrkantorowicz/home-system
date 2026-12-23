@@ -116,7 +116,7 @@ Household.Domain/
 Household.Application/
   Commands/
     CreateHousehold, RenameHousehold, DeleteHousehold
-    AddExistingPersonAsMember, CreateManagedMember
+    CreateManagedMember
     InvitePersonByEmail, RevokeInvitation, AcceptInvitation, DeclineInvitation
     SyncCurrentPerson                      # login-time person upsert
     RemoveMember, ChangeMemberRole, LeaveHousehold
@@ -157,19 +157,11 @@ Household.Api/
 
 ### Invitation resolution — explicit consent (#251)
 
-1. An owner issues an invitation, either:
-   - `InvitePersonByEmail(householdId, email, role)` — addressed by email; if a
-     `Person` with that email already exists, the invitation also carries their
-     `PersonId` (a bonus for accept-by-id, not a fast path to membership); or
-   - `AddExistingPersonAsMember(householdId, personId, role)` — addressed by a
-     known `Person` id. The UI does not use it: no endpoint lists people
-     outside the caller's household, because that would expose their names and
-     emails to unrelated users. Owners invite by exact email instead. The person
-     may have no email on file (a managed account, or an OIDC provider that
-     omits the claim), so the invitation is created with `email: null` in that
-     case — `TargetPersonId` alone still addresses it.
-   - Either way this only ever creates `HouseholdInvitation { Pending, ExpiresAt = +30d }`
-     — never immediate membership.
+1. An owner issues an invitation with `InvitePersonByEmail(householdId, email, role)`.
+   If a `Person` with that email already exists, the invitation also carries their
+   `PersonId` (a bonus for accept-by-id, not a fast path to membership). People
+   cannot be looked up or added by id. This only ever creates
+   `HouseholdInvitation { Pending, ExpiresAt = +30d }` — never immediate membership.
 2. The login flow calls `POST /api/persons/me/sync`, dispatched to
    `SyncCurrentPersonCommand`, which
    upserts the `Person` by `AuthSubject` and links a matching managed person by
@@ -259,9 +251,8 @@ take.
 > historical data to back-fill. #221 ships nothing. A fresh account gets a `Person`
 > on login (`SyncCurrentPerson`) but **not** a `Household` — the frontend onboarding
 > (§7) catches `GET /api/households/me → 404` and drives the user through
-> `POST /api/households` to name their home. `AddExistingPersonAsMember`
-> and invitation resolution both rely on people existing
-> without a household until they act, so auto-provisioning one on login is
+> `POST /api/households` to name their home. Invitation resolution relies on
+> people existing without a household until they act, so auto-provisioning one on login is
 > deliberately avoided.
 
 ## 7. Frontend (`src/modules/household`)

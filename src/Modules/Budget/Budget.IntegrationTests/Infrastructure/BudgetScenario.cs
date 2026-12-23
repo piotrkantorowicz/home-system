@@ -32,13 +32,13 @@ internal sealed class BudgetScenario(BudgetApiFactory factory)
     public async Task<Member> MemberAsync(Household household, string role)
     {
         var member = await SignedInAsync(role);
-        var personId = (await member.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!.Id;
+        var person = (await member.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!;
         var add = await household.Owner.PostAsJsonAsync(
-            $"/api/households/{household.Id}/members", new { personId, role, nickname = (string?)null }, Ct);
+            $"/api/households/{household.Id}/invitations", new { email = person.Email, role }, Ct);
         add.EnsureSuccessStatusCode();
         var invitationId = (await add.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
         (await member.PostAsync($"/api/households/invitations/{invitationId}/accept", null, Ct)).EnsureSuccessStatusCode();
-        return new Member(member, personId);
+        return new Member(member, person.Id);
     }
 
     public static async Task<Guid> ManagedChildAsync(Household household)
@@ -53,7 +53,7 @@ internal sealed class BudgetScenario(BudgetApiFactory factory)
     public static async Task<Guid> DefaultEnvelopeAsync(HttpClient adult)
         => (await adult.GetFromJsonAsync<PageBody>("/api/budget/accounts", Ct))!.Items.Single(a => a.Visibility == "Household").Id;
 
-    private sealed record IdBody(Guid Id);
+    private sealed record IdBody(Guid Id, string? Email = null);
     private sealed record InvitationBody(Guid InvitationId);
     private sealed record AccountBody(Guid Id, string Visibility);
     private sealed record PageBody(List<AccountBody> Items);

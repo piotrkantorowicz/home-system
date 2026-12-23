@@ -41,12 +41,12 @@ public sealed class BudgetEnvelopeTests : IClassFixture<BudgetDatabaseFixture>, 
     private async Task<(HttpClient Client, Guid PersonId)> MemberAsync(Household h, string role)
     {
         var member = await SignedInAsync(role);
-        var personId = (await member.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!.Id;
-        var add = await h.Owner.PostAsJsonAsync($"/api/households/{h.Id}/members", new { personId, role, nickname = (string?)null }, Ct);
+        var person = (await member.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!;
+        var add = await h.Owner.PostAsJsonAsync($"/api/households/{h.Id}/invitations", new { email = person.Email, role }, Ct);
         add.EnsureSuccessStatusCode();
         var invitationId = (await add.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
         (await member.PostAsync($"/api/households/invitations/{invitationId}/accept", null, Ct)).EnsureSuccessStatusCode();
-        return (member, personId);
+        return (member, person.Id);
     }
 
     private static async Task<Guid> ManagedChildAsync(Household h)
@@ -285,7 +285,7 @@ public sealed class BudgetEnvelopeTests : IClassFixture<BudgetDatabaseFixture>, 
         huge.PageSize.ShouldBe(100);
     }
 
-    private sealed record IdBody(Guid Id);
+    private sealed record IdBody(Guid Id, string? Email = null);
     private sealed record InvitationBody(Guid InvitationId);
     private sealed record AccountBody(Guid Id, string Name, string Visibility, Guid? OwnerPersonId, bool IsArchived, int Revision);
     private sealed record PageBody(List<AccountBody> Items, int TotalCount, int Page, int PageSize);

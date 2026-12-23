@@ -149,13 +149,13 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         {
             var client = FactoryFor($"mp-{role.ToLowerInvariant()}-{tag}").CreateClient();
             (await client.PostAsync("/api/persons/me/sync", null, ct)).EnsureSuccessStatusCode();
-            var personId = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", ct))!.Id;
-            var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/members",
-                new { personId, role, nickname = (string?)null }, ct);
+            var person = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", ct))!;
+            var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations",
+                new { email = person.Email, role }, ct);
             add.EnsureSuccessStatusCode();
             var invitationId = (await add.Content.ReadFromJsonAsync<InvitationBody>(ct))!.InvitationId;
             (await client.PostAsync($"/api/households/invitations/{invitationId}/accept", null, ct)).EnsureSuccessStatusCode();
-            return (client, personId);
+            return (client, person.Id);
         }
 
         var adult = await JoinAsync("Adult");
@@ -211,7 +211,7 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
     private sealed record Home(
         HttpClient Owner, HttpClient Adult, Guid AdultId, HttpClient Child, HttpClient Guest, Guid KidId, Guid RecipeId);
 
-    private sealed record IdBody(Guid Id);
+    private sealed record IdBody(Guid Id, string? Email = null);
 
     private sealed record InvitationBody(Guid InvitationId);
 }

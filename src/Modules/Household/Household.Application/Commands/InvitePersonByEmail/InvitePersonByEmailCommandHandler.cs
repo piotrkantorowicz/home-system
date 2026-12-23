@@ -20,7 +20,7 @@ internal sealed class InvitePersonByEmailCommandHandler(
         var email = PersonEmail.Create(command.Email);
 
         var invitationId = await issuer.IssueAsync(
-            household, knownTarget: null, email, command.Role, caller.Id, nickname: null, ct);
+            household, email, command.Role, caller.Id, ct);
         await unitOfWork.CommitAsync(ct);
 
         return new InvitePersonByEmailResult(invitationId.Value);

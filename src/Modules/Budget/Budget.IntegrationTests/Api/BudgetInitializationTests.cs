@@ -38,9 +38,9 @@ public sealed class BudgetInitializationTests : IClassFixture<BudgetDatabaseFixt
     private async Task<HttpClient> MemberAsync(HttpClient owner, Guid householdId, string role)
     {
         var member = await SignedInAsync(role);
-        var personId = (await member.GetFromJsonAsync<IdBody>("/api/persons/me"))!.Id;
-        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/members",
-            new { personId, role, nickname = (string?)null });
+        var email = (await member.GetFromJsonAsync<IdBody>("/api/persons/me"))!.Email;
+        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations",
+            new { email, role });
         add.EnsureSuccessStatusCode();
         var invitationId = (await add.Content.ReadFromJsonAsync<InvitationBody>())!.InvitationId;
         (await member.PostAsync($"/api/households/invitations/{invitationId}/accept", null)).EnsureSuccessStatusCode();
@@ -178,7 +178,7 @@ public sealed class BudgetInitializationTests : IClassFixture<BudgetDatabaseFixt
         accounts.Count(a => a.BudgetId.Value == ids.Single()).ShouldBe(1);
     }
 
-    private sealed record IdBody(Guid Id);
+    private sealed record IdBody(Guid Id, string? Email = null);
     private sealed record InvitationBody(Guid InvitationId);
     private sealed record BudgetBody(Guid Id, string Currency);
 }
