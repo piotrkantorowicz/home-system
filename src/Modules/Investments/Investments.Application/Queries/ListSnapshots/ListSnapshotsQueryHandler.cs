@@ -26,6 +26,8 @@ internal sealed class ListSnapshotsQueryHandler(InvestmentsAccessService access,
         var page = Math.Max(query.Page, 1);
         var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
         var history = db.BalanceSnapshots.AsNoTracking().Where(s => s.WalletId == walletId);
+        if (query.To is { } to)
+            history = history.Where(s => s.AsOf <= to);
 
         var total = await history.CountAsync(ct);
         // One extra row so the last item on the page still knows its previous balance.

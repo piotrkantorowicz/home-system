@@ -1,7 +1,7 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -149,6 +149,70 @@ describe('CheckInPage', () => {
     expect(put).toHaveBeenCalledWith({
       asOf: todayInWarsaw(),
       entries: [{ walletId: 'w2', amount: '99.9', note: null }],
+    });
+  });
+
+  const snapshots = [
+    { asOf: '2026-09-15', amount: '900.00', note: 'bonus' },
+    { asOf: '2026-08-31', amount: '800.00', note: null },
+  ];
+
+  function serveHistory(put: (body: unknown) => void) {
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, ({ request }) => {
+        const to = new URL(request.url).searchParams.get('to') ?? '';
+        const items = snapshots.filter((s) => s.asOf <= to).slice(0, 2);
+        return HttpResponse.json({ items, totalCount: items.length, page: 1, pageSize: 2 });
+      }),
+      http.put(`${BASE}/api/investments/snapshots`, async ({ request }) => {
+        put(await request.json());
+        return HttpResponse.json({ asOf: '2026-09-15', saved: 1, created: 0 });
+      }),
+    );
+  }
+
+  async function chooseDate(date: string) {
+    const input = await screen.findByLabelText('XTB IKE');
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: date } });
+    return input;
+  }
+
+  it('shows the balance being replaced and compares with the one before the date', async () => {
+    const put = vi.fn();
+    serveHistory(put);
+    renderPage();
+
+    const input = await chooseDate('2026-09-15');
+
+    expect(await screen.findByText(/This replaces 900.00 PLN/)).toBeInTheDocument();
+    expect(screen.getByText(/Last: 800.00 PLN on/)).toBeInTheDocument();
+    await userEvent.type(input, '850');
+    expect(screen.getByText(/\+50.00 PLN/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('bonus');
+    await userEvent.click(screen.getByRole('button', { name: 'Save 1 balance' }));
+
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument();
+    expect(put).toHaveBeenCalledWith({
+      asOf: '2026-09-15',
+      entries: [{ walletId: 'w1', amount: '850', note: null }],
+    });
+  });
+
+  it('sends an emptied note as an empty string, so it is cleared', async () => {
+    const put = vi.fn();
+    serveHistory(put);
+    renderPage();
+
+    const input = await chooseDate('2026-09-15');
+    await screen.findByText(/This replaces/);
+    await userEvent.type(input, '850');
+    await userEvent.clear(screen.getByLabelText('Note for XTB IKE'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save 1 balance' }));
+
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument();
+    expect(put).toHaveBeenCalledWith({
+      asOf: '2026-09-15',
+      entries: [{ walletId: 'w1', amount: '850', note: '' }],
     });
   });
 

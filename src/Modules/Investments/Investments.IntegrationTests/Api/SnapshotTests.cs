@@ -43,7 +43,7 @@ public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>, I
 
     private sealed record LatestPage(List<Latest> Items);
 
-    /// <summary>A new date is created; the same request again changes nothing; a different amount replaces it.</summary>
+    /// <summary>A new date is created; the same request again changes nothing; a different amount replaces it, keeping the note.</summary>
     [Fact]
     public async Task Put_SameDate_IsIdempotentAndReplaces()
     {
@@ -60,7 +60,7 @@ public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>, I
         correction.StatusCode.ShouldBe(HttpStatusCode.OK);
         var only = history.Items.ShouldHaveSingleItem();
         only.Amount.ShouldBe("1200.00");
-        only.Note.ShouldBeNull();
+        only.Note.ShouldBe("opening");
         only.RecordedByName.ShouldBe("Owner");
     }
 

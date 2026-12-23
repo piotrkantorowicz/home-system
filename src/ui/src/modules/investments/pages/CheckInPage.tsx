@@ -7,11 +7,18 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { errorStatus } from '../api/client';
-import { checkInErrors, useCheckInMutation, useWalletsQuery } from '../api/queries';
+import {
+  checkInErrors,
+  useCheckInHistoryQueries,
+  useCheckInMutation,
+  useWalletsQuery,
+} from '../api/queries';
 import { EARLIEST_AS_OF, formatDate, todayInWarsaw } from '../lib/dates';
 import { change, normalizeAmount } from '../lib/money';
 
 import type { Wallet } from '../types';
+
+const NOTE_MAX = 200;
 
 /** One screen to record this month's balance for any subset of wallets, in one request. */
 export default function CheckInPage() {
@@ -24,12 +31,24 @@ export default function CheckInPage() {
   const today = todayInWarsaw();
   const [asOf, setAsOf] = useState(today);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  // Only notes the user touched; the others are sent as null, which keeps the saved one.
+  const [notes, setNotes] = useState<Record<string, string>>({});
 
   const active = (wallets.data ?? []).filter((w) => !w.isArchived);
-  const rows = active.map((wallet) => {
+  const histories = useCheckInHistoryQueries(active, asOf);
+  const rows = active.map((wallet, index) => {
+    const around = histories[index]?.data;
+    const existing = around?.find((s) => s.asOf === asOf);
+    // The balance to compare with: the last one before the chosen date.
+    const latestIsEarlier = wallet.latestAsOf !== null && wallet.latestAsOf < asOf;
+    const previous = latestIsEarlier
+      ? { amount: wallet.latestBalance, asOf: wallet.latestAsOf }
+      : around?.find((s) => s.asOf < asOf);
+    const known = latestIsEarlier || wallet.latestAsOf === null || around !== undefined;
     const text = amounts[wallet.id]?.trim() ?? '';
     const normalized = text === '' ? null : normalizeAmount(text);
-    return { wallet, text, normalized, invalid: text !== '' && normalized === null };
+    const invalid = text !== '' && normalized === null;
+    return { wallet, text, normalized, invalid, existing, previous, known };
   });
   const filled = rows.filter((r) => r.normalized !== null);
   const anyInvalid = rows.some((r) => r.invalid);
@@ -41,7 +60,11 @@ export default function CheckInPage() {
     mutation.mutate(
       {
         asOf,
-        entries: filled.map((r) => ({ walletId: r.wallet.id, amount: r.normalized ?? '' })),
+        entries: filled.map((r) => ({
+          walletId: r.wallet.id,
+          amount: r.normalized ?? '',
+          note: notes[r.wallet.id]?.trim() ?? null,
+        })),
       },
       {
         onSuccess: () => {
@@ -80,6 +103,8 @@ export default function CheckInPage() {
             className="w-auto"
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
               setAsOf(e.target.value);
+              // A note belongs to one date's balance.
+              setNotes({});
             }}
           />
         </Field>
@@ -89,34 +114,49 @@ export default function CheckInPage() {
           <p className="text-muted-foreground">{t('check_in_no_wallets')}</p>
         )}
         <ul className="space-y-2">
-          {rows.map(({ wallet, normalized, invalid, text }) => (
-            <CheckInRow
-              key={wallet.id}
-              wallet={wallet}
-              value={text}
-              invalid={invalid}
-              serverError={rejected?.[wallet.id]?.[0]}
-              delta={
-                normalized !== null && wallet.latestBalance !== null
-                  ? change(normalized, wallet.latestBalance)
-                  : null
-              }
-              lastLabel={
-                wallet.latestBalance !== null && wallet.latestAsOf
-                  ? t('last_balance', {
-                      amount: money(wallet.latestBalance, { currency: wallet.currency }),
-                      date: formatDate(wallet.latestAsOf, i18n.language),
-                    })
-                  : t('no_balance_yet')
-              }
-              formatDelta={(d) =>
-                `${d.startsWith('-') ? '' : '+'}${money(d, { currency: wallet.currency })}`
-              }
-              onChange={(value) => {
-                setAmounts((current) => ({ ...current, [wallet.id]: value }));
-              }}
-            />
-          ))}
+          {rows.map(({ wallet, normalized, invalid, text, existing, previous, known }) => {
+            const format = (amount: string) => money(amount, { currency: wallet.currency });
+            return (
+              <CheckInRow
+                key={wallet.id}
+                wallet={wallet}
+                value={text}
+                invalid={invalid}
+                serverError={rejected?.[wallet.id]?.[0]}
+                delta={
+                  normalized !== null && previous?.amount !== null && previous?.amount !== undefined
+                    ? change(normalized, previous.amount)
+                    : null
+                }
+                lastLabel={
+                  previous?.amount !== null && previous?.amount !== undefined && previous.asOf
+                    ? t('last_balance', {
+                        amount: format(previous.amount),
+                        date: formatDate(previous.asOf, i18n.language),
+                      })
+                    : known
+                      ? t('no_balance_yet')
+                      : ''
+                }
+                replaces={
+                  existing
+                    ? t('check_in_replaces', {
+                        amount: format(existing.amount),
+                        date: formatDate(existing.asOf, i18n.language),
+                      })
+                    : undefined
+                }
+                note={notes[wallet.id] ?? existing?.note ?? ''}
+                formatDelta={(d) => `${d.startsWith('-') ? '' : '+'}${format(d)}`}
+                onChange={(value) => {
+                  setAmounts((current) => ({ ...current, [wallet.id]: value }));
+                }}
+                onNoteChange={(value) => {
+                  setNotes((current) => ({ ...current, [wallet.id]: value }));
+                }}
+              />
+            );
+          })}
         </ul>
         <p className="text-muted-foreground text-meta">{t('check_in_skip_hint')}</p>
         {mutation.isError && (
@@ -145,8 +185,12 @@ interface CheckInRowProps {
   serverError?: string | undefined;
   delta: string | null;
   lastLabel: string;
+  /** Set when the chosen date already has a balance that saving replaces. */
+  replaces?: string | undefined;
+  note: string;
   formatDelta: (delta: string) => string;
   onChange: (value: string) => void;
+  onNoteChange: (value: string) => void;
 }
 
 function CheckInRow({
@@ -156,8 +200,11 @@ function CheckInRow({
   serverError,
   delta,
   lastLabel,
+  replaces,
+  note,
   formatDelta,
   onChange,
+  onNoteChange,
 }: CheckInRowProps) {
   const { t } = useTranslation('investments');
   const id = `check-in-${wallet.id}`;
@@ -169,6 +216,7 @@ function CheckInRow({
           {wallet.name}
         </label>
         <p className="text-muted-foreground text-meta">{lastLabel}</p>
+        {replaces && <p className="text-meta font-medium">{replaces}</p>}
       </div>
       <div className="space-y-1 sm:w-48">
         <Input
@@ -200,6 +248,18 @@ function CheckInRow({
             : (serverError ?? (delta === null ? '' : formatDelta(delta)))}
         </p>
       </div>
+      {value !== '' && (
+        <Input
+          className="sm:col-span-2"
+          aria-label={t('note_for', { name: wallet.name })}
+          placeholder={t('note_optional')}
+          maxLength={NOTE_MAX}
+          value={note}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+            onNoteChange(e.target.value);
+          }}
+        />
+      )}
     </li>
   );
 }
