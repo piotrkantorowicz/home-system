@@ -351,7 +351,10 @@ export default function Calendar() {
               <Button
                 size="xl"
                 onClick={() => {
-                  openCreateForm(formatLocalDate(new Date()), firstSlot.id);
+                  const today = formatLocalDate(new Date());
+                  const todayShown = today >= weekRange.from && today <= weekRange.to;
+                  const weekDate = todayShown ? today : weekRange.from;
+                  openCreateForm(view === 'day' ? dayDateStr : weekDate, firstSlot.id);
                 }}
               >
                 <Plus className="size-4" />
