@@ -41,6 +41,9 @@ Required `.env` variables:
 
 ## Usage
 
+`scripts/stack.sh up` starts everything here together with the API and the UI, and `scripts/stack.sh up infra` only the
+services. It checks `.env` first. By hand:
+
 ```bash
 # Start core services (Authentik + Redis)
 docker compose up -d
