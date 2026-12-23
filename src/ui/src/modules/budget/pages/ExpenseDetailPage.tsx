@@ -5,7 +5,7 @@ import { cn } from '@shared/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 
 import { errorStatus } from '../api/client';
 import { useAccountsQuery, useBudgetQuery, useExpenseQuery } from '../api/queries';
@@ -20,6 +20,8 @@ import { toMinor } from '../lib/money';
 const SHARE_FILLS = ['bg-series-2', 'bg-series-3', 'bg-highlight'] as const;
 
 export default function ExpenseDetailPage() {
+  const state = useLocation().state as { from?: unknown } | null;
+  const from = typeof state?.from === 'string' && state.from.startsWith('?') ? state.from : '';
   const { t } = useTranslation('budget');
   const { id = '' } = useParams();
   const client = useQueryClient();
@@ -74,7 +76,7 @@ export default function ExpenseDetailPage() {
     <PageContainer width="narrow">
       <PageHeader
         title={title}
-        breadcrumb={[{ label: t('expenses'), href: '/budget/expenses' }, { label: title }]}
+        breadcrumb={[{ label: t('expenses'), href: `/budget/expenses${from}` }, { label: title }]}
         subtitle={[category, account?.name, expense.occurredOn].filter(Boolean).join(' · ')}
         actions={
           canChange ? (

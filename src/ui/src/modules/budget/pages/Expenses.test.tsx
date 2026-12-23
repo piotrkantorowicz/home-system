@@ -1,15 +1,15 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
-import { currentMonth, shiftMonth, todayLocal } from '../lib/dates';
+import { currentMonth, monthEnd, shiftMonth, todayLocal } from '../lib/dates';
 
 import ExpenseDetailPage from './ExpenseDetailPage';
 import ExpensesPage from './ExpensesPage';
@@ -552,6 +552,86 @@ describe('Expense list', () => {
     renderAt('/budget/expenses');
     await screen.findByText(/Could not load Budget/);
     expect(screen.queryByText('No expenses yet')).not.toBeInTheDocument();
+  });
+});
+
+describe('Expense list state in the address', () => {
+  function renderRouter(path: string) {
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/budget',
+          Component: BudgetLayout,
+          children: [
+            { path: 'expenses', Component: ExpensesPage },
+            { path: 'expenses/:id', Component: ExpenseDetailPage },
+          ],
+        },
+      ],
+      { initialEntries: [path] },
+    );
+    const Wrapper = createWrapper(client);
+    render(
+      <Wrapper>
+        <HouseholdStateContext value={{ ...household }}>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </HouseholdStateContext>
+      </Wrapper>,
+    );
+    return router;
+  }
+
+  it('keeps month and filters when going back from an expense, by Back or breadcrumb', async () => {
+    listItems = [expense];
+    const router = renderRouter('/budget/expenses');
+    await userEvent.click(await screen.findByRole('button', { name: 'Previous month' }));
+    await userEvent.selectOptions(screen.getByLabelText('Category'), 'Health');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search expenses' }), 'milk');
+    const search = router.state.location.search;
+    expect(new URLSearchParams(search).get('month')).toBe(shiftMonth(currentMonth(), -1));
+
+    await userEvent.click(await screen.findByRole('link', { name: /Groceries/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Groceries' });
+    await act(() => router.navigate(-1));
+    expect(await screen.findByLabelText('Category')).toHaveValue('Health');
+    expect(screen.getByRole('searchbox', { name: 'Search expenses' })).toHaveValue('milk');
+
+    await userEvent.click(await screen.findByRole('link', { name: /Groceries/ }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Expenses' }));
+    expect(router.state.location.search).toBe(search);
+  });
+
+  it('restores month, filters and page from the address', async () => {
+    renderAt(
+      '/budget/expenses?month=2025-11&page=2&pageSize=50&category=Health&envelope=' +
+        '0199a1b2-0000-7000-8000-000000000001&voided=1&search=milk',
+    );
+    await screen.findByText('No matching expenses');
+    expect(Object.fromEntries(listParams.at(-1) ?? [])).toEqual({
+      from: '2025-11-01',
+      to: '2025-11-30',
+      page: '2',
+      pageSize: '50',
+      category: 'Health',
+      accountId: '0199a1b2-0000-7000-8000-000000000001',
+      includeVoided: 'true',
+      search: 'milk',
+    });
+  });
+
+  it('falls back to the defaults for values it cannot read', async () => {
+    renderAt(
+      '/budget/expenses?month=2025-13&page=-1&pageSize=7&category=Nope&envelope=x&voided=yes',
+    );
+    await screen.findByText('No expenses yet');
+    expect(Object.fromEntries(listParams.at(-1) ?? [])).toEqual({
+      from: `${currentMonth()}-01`,
+      to: monthEnd(currentMonth()),
+      page: '1',
+      pageSize: '25',
+    });
   });
 });
 
