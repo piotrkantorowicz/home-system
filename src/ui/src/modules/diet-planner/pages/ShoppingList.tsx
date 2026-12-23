@@ -221,8 +221,9 @@ export default function ShoppingList() {
           {partlyBought(item) !== null ? (
             <span className="text-muted-foreground block text-xs font-normal">
               {t('shopping_list.more_needed', {
-                more: quantity(Number(item.totalAmount) - Number(item.checkedAmount), item.unit),
-                bought: quantity(Number(item.checkedAmount), item.unit),
+                // Amounts have two decimals; fewer here could read "0 kg more".
+                more: quantity(Number(item.totalAmount) - Number(item.checkedAmount), item.unit, 2),
+                bought: quantity(Number(item.checkedAmount), item.unit, 2),
               })}
             </span>
           ) : null}

@@ -28,8 +28,8 @@ export function useFormat() {
     ) => format.formatWaterProgress(ml, goalMl, fp, ofWord),
     money: (amount: string | number | null | undefined, opts?: { currency?: string }) =>
       format.formatMoney(amount, fp, opts),
-    quantity: (amount: number | null | undefined, unit: format.ProductUnit) =>
-      format.formatQuantity(amount, unit, fp),
+    quantity: (amount: number | null | undefined, unit: format.ProductUnit, decimals?: number) =>
+      format.formatQuantity(amount, unit, fp, decimals),
     unit: (unit: format.ProductUnit, count?: number) => format.unitLabel(unit, count, lang),
     dayShort: (day: Date | string | null | undefined) => format.formatDayShort(day, lang),
     dayRange: (from: Date | string | null | undefined, to: Date | string | null | undefined) =>
