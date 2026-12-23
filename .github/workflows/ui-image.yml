@@ -100,6 +100,8 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: HIGH,CRITICAL
+          # trivy-action uploads every severity to SARIF unless told otherwise.
+          limit-severities-for-sarif: true
 
       - name: Upload scan results
         if: github.event_name != 'pull_request' || (steps.filter.outputs.relevant == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
