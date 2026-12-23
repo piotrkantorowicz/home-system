@@ -220,6 +220,10 @@
     "title": "Meal plan",
     "today": "Today",
     "no_schedule": "Configure your meal schedule in Profile to see meal slots here.",
+    "view_label": "View",
+    "view": {
+      "week": "Week"
+    },
     "meal_status": {
       "planned": "Planned",
       "done": "Done",
@@ -611,6 +615,7 @@
     "activity_header": "Activity Level",
     "activity_desc": "Choose the activity level that best describes your daily routine",
     "date_of_birth": "Date of Birth",
+    "date_of_birth_placeholder": "Pick a date",
     "gender": "Gender",
     "gender_male": "Male",
     "gender_female": "Female",
