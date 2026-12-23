@@ -122,9 +122,10 @@ export default function RecipeDetail() {
     recipeId: string;
     servings: number;
     notes: string;
+    mealTime: string | null;
   }) => {
     try {
-      await createMeal.mutateAsync({ ...data, mealTime: null, sequenceOrder: null });
+      await createMeal.mutateAsync({ ...data, sequenceOrder: null });
       toast.success(t('meal_form.add_success'));
       setPlanOpen(false);
       void navigate(`/diet-planner/calendar?view=day&date=${data.date}`);
