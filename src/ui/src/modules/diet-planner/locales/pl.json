@@ -138,6 +138,7 @@
     "direction_explainer": "Limity robią się czerwone po przekroczeniu; minima zielone po osiągnięciu."
   },
   "products": {
+    "delete_in_use": "Nie można usunąć. Używany w przepisach: {{items}}.",
     "title": "Produkty",
     "subtitle": "Zarządzaj swoimi produktami spożywczymi i ich informacjami żywieniowymi",
     "add_product": "Dodaj Produkt",
@@ -160,7 +161,7 @@
     },
     "delete_dialog": {
       "title": "Usuń Produkt",
-      "description": "Czy na pewno chcesz usunąć ten produkt? Tej operacji nie można cofnąć. Produkt zostanie usunięty tylko jeśli nie jest używany w żadnych przepisach.",
+      "description": "Tej operacji nie można cofnąć. Nie można usunąć produktu używanego w przepisie.",
       "confirm": "Usuń",
       "deleting": "Usuwanie..."
     },
@@ -184,6 +185,7 @@
     "sort_by": "Sortuj wg {{column}}"
   },
   "recipes": {
+    "delete_in_use": "Nie można usunąć. Zaplanowany na: {{items}}.",
     "title": "Przepisy",
     "subtitle": "Przeglądaj i zarządzaj swoimi przepisami oraz informacjami o wartościach odżywczych",
     "create_recipe": "Utwórz Przepis",
@@ -202,7 +204,7 @@
     "view": "Podgląd",
     "delete_dialog": {
       "title": "Usuń Przepis",
-      "description": "Czy na pewno chcesz usunąć \"{{name}}\"? Tej operacji nie można cofnąć. Przepis zostanie usunięty tylko jeśli nie jest używany w żadnych planach posiłków.",
+      "description": "Usunąć \"{{name}}\"? Tej operacji nie można cofnąć. Nie można usunąć przepisu zaplanowanego na dziś lub później.",
       "confirm": "Usuń",
       "deleting": "Usuwanie..."
     },
@@ -782,6 +784,8 @@
     "reminders_off": "Wyłączone"
   },
   "common": {
+    "in_use": "Nie można usunąć: element jest nadal używany.",
+    "in_use_more": "Inne użycia: {{count}}.",
     "cancel": "Anuluj",
     "delete": "Usuń",
     "deleting": "Usuwanie...",

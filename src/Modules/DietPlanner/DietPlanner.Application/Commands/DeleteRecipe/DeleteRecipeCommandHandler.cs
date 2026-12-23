@@ -1,14 +1,18 @@
 namespace DietPlanner.Application.Commands.DeleteRecipe;
 
+using System.Globalization;
 using DietPlanner.Application.Households;
+using DietPlanner.Application.Persistence;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
+using Microsoft.EntityFrameworkCore;
 using Shared.Abstractions.Core.Domain;
 using Shared.Abstractions.Cqrs;
 
 internal sealed class DeleteRecipeCommandHandler(
     IRecipeRepository repository,
     HouseholdRosterProvider households,
+    IDietPlannerReadDbContext db,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<DeleteRecipeCommand>
 {
@@ -20,6 +24,23 @@ internal sealed class DeleteRecipeCommandHandler(
 
         LibraryAccess access = await households.GetLibraryAccessAsync(command.UserId, ct);
         access.DemandEdit(recipe.CreatedByUserId, recipe.Visibility, "Recipe", command.Id);
+
+        // Past meals do not block: the diary, nutrition and shopping queries still resolve a
+        // soft-deleted recipe. "Today" is the UTC date, as the server does not know the caller's zone.
+        // ponytail: check-then-delete, a meal planned in between slips through; lock if it matters.
+        var today = DateOnly.FromDateTime(now);
+        var planned = await db.MealEntries.AsNoTracking()
+            .Where(e => (e.RecipeId == recipe.Id || e.ActualRecipeId == recipe.Id) && e.Date >= today)
+            .OrderBy(e => e.Date)
+            .Select(e => new { e.PersonId, e.Date })
+            .ToListAsync(ct);
+        if (planned.Count > 0)
+        {
+            HouseholdRoster roster = await households.GetAsync(command.PersonId, command.UserId, ct);
+            var own = planned.Where(e => roster.IsMember(e.PersonId)).ToList();
+            string[] dates = [.. own.Select(e => e.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Distinct()];
+            throw InUse.Refusal("This recipe is planned for today or later and cannot be deleted", "dates", dates, planned.Count - own.Count);
+        }
 
         recipe.SoftDelete(now);
         repository.Update(recipe);

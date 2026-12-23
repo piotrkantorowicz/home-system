@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Path-aware verification runner. Single source of truth for "is this change green?"
-# Used by: .husky/pre-commit (--staged), the `verify` skill (--branch), CI parity (--all).
+# Used by: .husky/pre-commit (--staged), the skill `common:verify` (--branch), CI parity (--all).
 #
 #   scripts/verify.sh [--staged | --branch | --all] [--no-integration] [--no-build]
 #
@@ -149,7 +149,7 @@ if matches "$FRONTEND_RE"; then
   popd >/dev/null
 fi
 
-# ── E2E (static only — the suite itself needs the full stack, see run-e2e skill) ──
+# ── E2E (static only — the suite itself needs the full stack, see frontend:playwright-e2e) ──
 if matches "$E2E_RE"; then
   pushd e2e >/dev/null
   step "e2e tsc" npx tsc --noEmit -p tsconfig.json

@@ -13,10 +13,14 @@ section() {  # section <file> <heading>  → body of that ## section, blank line
 }
 
 fail=0
+work=$(mktemp -d "${TMPDIR:-/tmp}/agent-sync.XXXXXX")
+trap 'rm -rf "$work"' EXIT
 for sec in "Repository Structure" "Commands" "Non-negotiable Rules (Always Apply)"; do
-  if ! diff -u <(section CLAUDE.md "$sec") <(section AGENTS.md "$sec") >/tmp/agent-sync.diff; then
+  section CLAUDE.md "$sec" >"$work/CLAUDE"
+  section AGENTS.md "$sec" >"$work/AGENTS"
+  if ! diff -u "$work/CLAUDE" "$work/AGENTS" >"$work/diff"; then
     echo "::error::Section '## $sec' differs between CLAUDE.md and AGENTS.md"
-    cat /tmp/agent-sync.diff
+    cat "$work/diff"
     fail=1
   fi
 done
@@ -34,6 +38,11 @@ for d in .agents/skills/*/; do
   grep -q "\`/$name\`" CLAUDE.md || { echo "::error::CLAUDE.md does not list skill /$name"; fail=1; }
   grep -q "\`\$$name\`" AGENTS.md || { echo "::error::AGENTS.md does not list skill \$$name"; fail=1; }
   [[ -L ".claude/skills/$name" ]] || { echo "::error::.claude/skills/$name is not a symlink to .agents/skills/$name"; fail=1; }
+done
+
+# A removed or renamed skill must not leave its link behind.
+for link in .claude/skills/*; do
+  if [[ -L $link && ! -e $link ]]; then echo "::error::$link is a dead link"; fail=1; fi
 done
 
 # Tripwire: a markdown table separator that lost its leading "|" is a botched edit.

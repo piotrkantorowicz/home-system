@@ -8,6 +8,7 @@ import {
   type RecipeCardData,
 } from '@modules/diet-planner/components/recipes/RecipeCard';
 import { useListLocation } from '@modules/diet-planner/hooks/useListLocation';
+import { deleteErrorMessage } from '@modules/diet-planner/utils/deleteError';
 import { canWriteLibrary } from '@modules/diet-planner/utils/householdAccess';
 import { useHousehold } from '@modules/household';
 import {
@@ -41,7 +42,7 @@ const n = (v: number | string | null | undefined): number =>
   typeof v === 'number' ? v : Number(v ?? 0);
 
 export default function RecipeList() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const canCreate = canWriteLibrary(useHousehold().myRole);
   const {
@@ -86,8 +87,8 @@ export default function RecipeList() {
     try {
       await deleteMutation.mutateAsync({ id: toDelete.id });
       setToDelete(null);
-    } catch {
-      toast.error(t('common.error'));
+    } catch (error) {
+      toast.error(deleteErrorMessage(error, t, i18n.language));
     }
   };
 
