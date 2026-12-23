@@ -19,7 +19,7 @@ import {
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences } from '@shared/hooks/usePreferences';
-import { ChevronLeft, ChevronRight, Plus, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Plus, Upload } from 'lucide-react';
 import { useState, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -35,11 +35,13 @@ import {
   useResetMeal,
   useBulkCompleteMeals,
 } from '../api/hooks/useMeals';
+import { MissingSchedule } from '../components/calendar/MissingSchedule';
 import { WeekGrid } from '../components/calendar/WeekGrid';
 import { WeekMeters, type WeekTotals } from '../components/calendar/WeekMeters';
 import { DayView } from '../components/calendar-day/DayView';
 import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
+import { MealScheduleForm } from '../components/settings/MealScheduleForm';
 import { mealAccess, plannableMembers } from '../utils/householdAccess';
 
 function getWeekStart(date: Date, weekStart: 'monday' | 'sunday') {
@@ -171,6 +173,18 @@ export default function Calendar() {
   const { data: schedule } = useMealSchedule(personId);
   const slots = (schedule?.slots ?? []).toSorted(
     (a, b) => Number(a.sortOrder) - Number(b.sortOrder),
+  );
+
+  // `null` while loading or failed: only a schedule that was read and has no slots counts.
+  const noSchedule = schedule !== undefined && slots.length === 0;
+  // Whose meal times the dialog edits; fixed when it opens.
+  const [timesFor, setTimesFor] = useState<string | null>(null);
+  const setUpTimes = (id: string) => {
+    setMealFormOpen(false);
+    setTimesFor(id);
+  };
+  const missingSchedule = (member: typeof viewed) => (
+    <MissingSchedule member={member} myRole={myRole} myPersonId={myPersonId} onSetUp={setUpTimes} />
   );
 
   const createMeal = useCreateMeal();
@@ -352,6 +366,18 @@ export default function Calendar() {
                 {t('calendar.import')}
               </Link>
             </Button>
+            {viewed?.isManaged && canLog && firstSlot ? (
+              <Button
+                variant="outline"
+                size="xl"
+                onClick={() => {
+                  setTimesFor(viewed.personId);
+                }}
+              >
+                <Clock className="size-4" />
+                {t('meal_schedule.edit_times')}
+              </Button>
+            ) : null}
             {canPlan && firstSlot ? (
               <Button
                 size="xl"
@@ -490,6 +516,8 @@ export default function Calendar() {
             </Banner>
           ) : dayQuery.isPending || dayQuery.isPlaceholderData ? (
             <Skeleton className="h-72 w-full" />
+          ) : noSchedule ? (
+            missingSchedule(viewed)
           ) : (
             <DayView
               date={dayDateStr}
@@ -520,7 +548,8 @@ export default function Calendar() {
             />
           ))}
 
-        {view === 'week' ? (
+        {view === 'week' && noSchedule ? missingSchedule(viewed) : null}
+        {view === 'week' && !noSchedule ? (
           <WeekGrid
             weekDays={weekDays}
             slots={slots.map((s) => ({
@@ -583,7 +612,39 @@ export default function Calendar() {
           initialPersonId={personId ?? ''}
           isSubmitting={isSubmitting}
           mode={editingMeal ? 'edit' : 'create'}
+          missingSchedule={(id) =>
+            missingSchedule(members.find((m) => m.personId === id && m.personId !== myPersonId))
+          }
         />
+
+        <Dialog
+          open={timesFor !== null}
+          onOpenChange={(v) => {
+            if (!v) setTimesFor(null);
+          }}
+        >
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>
+                {t('meal_schedule.times_for', {
+                  name: members.find((m) => m.personId === timesFor)?.displayName ?? '',
+                })}
+              </DialogTitle>
+              <DialogDescription className="sr-only">
+                {t('meal_schedule.subtitle')}
+              </DialogDescription>
+            </DialogHeader>
+            {timesFor !== null && (
+              <MealScheduleForm
+                key={timesFor}
+                personId={timesFor}
+                onSuccess={() => {
+                  setTimesFor(null);
+                }}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
 
         {overrideMealId !== null && (
           <MealOverrideDialog

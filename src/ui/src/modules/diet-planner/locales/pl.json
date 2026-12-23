@@ -846,6 +846,12 @@
     "macros_mismatch": "{{macroCal}} kcal z makro vs {{calories}} kcal wpisane."
   },
   "meal_schedule": {
+    "edit_times": "Pory posiłków",
+    "times_for": "Pory posiłków: {{name}}",
+    "missing_readonly": "Nie masz jeszcze pór posiłków.",
+    "missing_managed": "{{name}} nie ma jeszcze pór posiłków. Dodaj je, zanim zaplanujesz posiłki.",
+    "missing_managed_readonly": "{{name}} nie ma jeszcze pór posiłków. Może je ustawić właściciel lub dorosły domownik.",
+    "missing_other": "{{name}} nie ma jeszcze pór posiłków. Trzeba je ustawić na własnym koncie tej osoby.",
     "nav": "Harmonogram Posiłków",
     "title": "Harmonogram Posiłków",
     "subtitle": "Skonfiguruj swoje dzienne sloty posiłków",

@@ -834,6 +834,12 @@
     "macros_mismatch": "{{macroCal}} kcal from macros vs {{calories}} kcal entered."
   },
   "meal_schedule": {
+    "edit_times": "Meal times",
+    "times_for": "Meal times for {{name}}",
+    "missing_readonly": "You have no meal times yet.",
+    "missing_managed": "{{name}} has no meal times yet. Add them before planning meals.",
+    "missing_managed_readonly": "{{name}} has no meal times yet. An owner or adult of the household can set them up.",
+    "missing_other": "{{name}} has no meal times yet and needs to set them up in their own account.",
     "nav": "Meal Schedule",
     "title": "Meal Schedule",
     "subtitle": "Configure your daily meal slots",
