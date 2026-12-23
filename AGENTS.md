@@ -168,6 +168,7 @@ editing code in that area** — Codex does not load them automatically.
 | Git workflow, branching, commits | `docs/rules/git-workflow.md` |
 | Issue → PR → review → merge loop, skills per stage, guard hooks | `docs/rules/agent-workflow.md` |
 | What must be true before a PR is opened | `docs/rules/definition-of-done.md` |
+| What a review checks | `docs/rules/review-checklist.md` |
 | CQRS dispatcher full source | `.claude/skills/backend-cqrs.md` |
 | Messaging (bus, outbox/inbox, transports) full source | `.claude/skills/backend-messaging.md` |
 
@@ -217,9 +218,11 @@ Skills marked † live in the shared `dev-loop` plugin ([agent-skills](https://g
 | Skill | What it does |
 |---|---|
 | `$assistant-held-actions` | Assistant write tools and the Confirm card (held actions) |
+| `$backend-telemetry-outcomes` | Span status, `cqrs.outcome` and telemetry rules for spans and counters |
 | `$budget-statement-import` | Budget bank statement import, encodings and dedupe |
 | `$dependabot-pr-triage` | Triage Dependabot PRs: secret scope, E2E flakes, major bumps |
 | `$github-code-scanning-alerts` † | Check CodeQL / code scanning alerts, browser fallback on 403 |
+| `$mcp-tool-schema-regen` | Regenerate the MCP tool schema snapshots |
 
 **Third-party** (vendored, do not edit — re-copy from upstream to update):
 
@@ -282,6 +285,7 @@ docs/rules/frontend-tooling.md
 docs/rules/git-workflow.md
 docs/rules/agent-workflow.md
 docs/rules/definition-of-done.md
+docs/rules/review-checklist.md
 .claude/skills/backend-cqrs.md      # CQRS dispatcher full source
 .claude/skills/backend-messaging.md # messaging stack full source
 ```
