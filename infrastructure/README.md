@@ -250,7 +250,7 @@ removes the reference at `DELETE /image` (paths relative to that recipe). Every
 operation requires authentication and current library access. Outputs are JPEG,
 private/no-store; responses and recipe JSON expose metadata but never storage keys.
 
-The decoder uses MIT-licensed SkiaSharp 3.119.4, including matching Linux native
+The decoder uses MIT-licensed SkiaSharp, including matching Linux native
 assets without a Fontconfig dependency. JPEG, PNG and static WebP are accepted
 only when filename and media type match decoded content. Inputs are bounded to
 10 MiB and 25 megapixels before pixel allocation; orientation is applied and
@@ -345,18 +345,26 @@ repository / your account read access under *Package settings*).
 - Authentik (or another OIDC provider) reachable at an **HTTPS** authority whose issuer matches
   the tokens; the API validates JWTs against it.
 - The schema. The image runs as `Production`, where the API does **not** auto-migrate (that is
-  Development-only); apply each module's EF migrations before the first start.
+  Development-only); run the image's `migrate` command before the first start and after an upgrade.
 
 **Configuration** is environment variables (`__` = `:` in .NET config), listed with
 placeholders in `docker-compose.api.yml`: `Authentication__Authentik__Authority`,
 `Authentication__Authentik__Audience`, `Cors__AllowedOrigins__0` (frontend origin; none allowed by default), and `ConnectionStrings__{DietPlanner,Notifications,Household,Budget,Investments}`.
-The container runs as a non-root user and listens on `8080`; `GET /health` is the liveness probe.
+The container runs as a non-root user and listens on `8080`; `GET /health/live` is the liveness probe and
+`GET /health/ready` the readiness probe.
 
 ```bash
 export API_IMAGE_TAG=v1.2.3 API_AUTHENTIK_AUTHORITY=https://auth.example.com/application/o/home-system API_AUTHENTIK_AUDIENCE=<client-id> API_CORS_ORIGIN=https://home.example.com
 docker compose -f docker-compose.yml -f docker-compose.api.yml \
+  --profile diet-planner --profile notifications --profile household --profile budget --profile investments --profile api run --rm api migrate
+docker compose -f docker-compose.yml -f docker-compose.api.yml \
   --profile diet-planner --profile notifications --profile household --profile budget --profile investments --profile api up -d
 ```
+
+`migrate` applies the migrations of every module (the Notifications scripts, then the EF migrations of Diet
+Planner, Household, Budget and Investments) and exits without serving. The exit code is not 0 when a module
+fails. A Notifications failure stops the command before the other modules; a failed EF module does not stop
+the next one. It needs the same configuration as the API.
 
 ## Authentik Initial Setup
 

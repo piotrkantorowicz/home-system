@@ -158,6 +158,8 @@ const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues 
 ```
 
 - Schema per form, co-located with the form component. Messages via `t()`.
+- A component that calls `useForm` starts with `'use no memo';`.
+  `src/ui/src/test/reactHookFormCompiler.test.ts` fails without it.
 - Use the shared `Field` component for label + input + error wiring (`aria-invalid`,
   `aria-describedby`, `role="alert"` on the message).
 - Submit handlers `async`, errors surfaced through `ToastContext`, never `alert()`.

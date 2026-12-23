@@ -244,6 +244,14 @@ throw new ForbiddenException("Only an owner can rename the household.");        
 - Hot paths (workers, transports): `[LoggerMessage]` source-generated methods.
 - Never log tokens, emails, or full request bodies.
 
+## Major versions
+
+SkiaSharp:
+
+- `SkiaSharp` and its native assets package have the same version. Bump both together.
+- `DrawBitmap` without `SKSamplingOptions` is obsolete, so it breaks the build. Pass the options.
+  `SKFilterMode.Nearest` keeps the output identical when a draw sits at integer offsets.
+
 ## Things That Are Banned
 
 ```

@@ -7,7 +7,7 @@
 | Unit / component / hook | Vitest 4 (`globals: true`, jsdom) + `@testing-library/react` 16 |
 | User events | `@testing-library/user-event` |
 | DOM matchers | `@testing-library/jest-dom/vitest` (imported in `src/test/setup.ts`) |
-| API mocking | MSW 2 — `src/test/mocks/{handlers,server}.ts` |
+| API mocking | MSW 3 — `src/test/mocks/{handlers,server}.ts` |
 | E2E | Playwright — see `frontend-playwright.md` |
 
 Config: `src/ui/vitest.config.ts`. `testTimeout: 15000` (lazy page imports), `e2e/**` excluded,

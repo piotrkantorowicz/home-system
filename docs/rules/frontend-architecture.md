@@ -112,7 +112,11 @@ carries the auth middleware (bearer from `tokenInterceptor`, silent renew + retr
 
 ```ts
 // modules/diet-planner/api/client.ts
-const baseClient = createClient<paths>({ baseUrl });
+const baseClient = createClient<paths>({
+  baseUrl,
+  // Late-bound: the tracing SDK patches globalThis.fetch after first render.
+  fetch: async (request: Request) => fetch(request),
+});
 baseClient.use(authMiddleware);
 export const api = baseClient;
 
@@ -156,6 +160,15 @@ export function useCreateProduct() {
 - `queryOptions()` (TanStack v5) is the unit of reuse: the same object feeds `useQuery`,
   `useSuspenseQuery`, `prefetchQuery` and route loaders.
 - Never call `fetch` directly for API calls; the client is the only place that knows about tokens.
+  The exception is `shared/assistant/client.ts`, which streams.
+- Every client must call `fetch` at request time, as above. A client that keeps the `fetch` it got
+  at creation sends no span and no `traceparent`. `shared/telemetry/lateFetch.test.ts` checks
+  clients; add a new one to it.
+- `traceparent` goes to the API origin only: `propagationUrls` in
+  `shared/telemetry/telemetryConfig.ts`.
+- The page's own origin always gets the header, so `ignoredUrls` in the same file excludes
+  `/authentik` and `/otlp`. `ignoreUrls` matches the absolute URL: build a pattern from the page
+  origin, never a bare path.
 - After any backend contract change: `npm run generate:api:<module>` and commit `schema.ts`.
 
 ## Environment
