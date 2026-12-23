@@ -67,7 +67,7 @@ not per endpoint.
 
 ```csharp
 group.MapPost("/", Create)
-     .WithName("CreateHousehold")                       // operationId → generated TS client method name
+     .WithName("CreateHousehold")                       // operationId → key in the generated TS types
      .WithSummary("Create a household owned by the caller");
 ```
 

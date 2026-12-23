@@ -146,7 +146,7 @@ in commit metadata.
 
 | I'm working on… | Read this |
 |---|---|
-| C# naming, nullability, style | `docs/rules/backend-coding-standards.md` |
+| C# stack, build settings, analyzers, exceptions | `docs/rules/backend-coding-standards.md` |
 | Module / folder structure (DDD + EF) | `docs/rules/backend-module-structure.md` |
 | Module / folder structure (Dapper) | `docs/rules/backend-dapper-module-structure.md` |
 | Choosing a persistence style (EF vs Dapper) | `docs/rules/backend-persistence-styles.md` |
@@ -199,6 +199,9 @@ Claude Code through symlinks in `.claude/skills/`. Invoke with `/<name>`.
 | `backend` | C# rules, telemetry, NuGet versions | `/backend:backend-conventions` |
 | `frontend` | TypeScript and React rules, forms, themes, Playwright, web platform guides | `/frontend:frontend-conventions`, `/frontend:playwright-e2e`, `/frontend:modern-web-guidance` |
 | `devops` | Workflows, images, the local stack, Dependabot | `/devops:devops-conventions`, `/devops:local-stack`, `/devops:dependabot-pr-triage` |
+
+**No `common:conventions` in the skill list?** Then the shared skills did not load, and nothing else reports it. Say so, and stop before you
+branch, commit or open a PR. To install them: `claude plugin install <plugin>@pk --scope project` in the main checkout, for each of the four.
 
 **Browser support:** Baseline *Widely available* features are used without fallbacks; *Newly available* ones only with a
 fallback (`@supports` / feature detection).

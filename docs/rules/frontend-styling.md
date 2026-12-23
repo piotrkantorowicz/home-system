@@ -83,8 +83,9 @@ export interface ButtonProps
 - `!important` utilities (`!text-…`). Fix specificity or the variant.
 - String-built class names (`text-${color}-500`) — Tailwind cannot see them. Map to full
   class strings.
-- New arbitrary values (`rounded-[13px]`, `text-[13.5px]`). `@theme` in `index.css` holds the scale (`--text-*`,
-  `--radius-*`, `--spacing-*`): use a token from it.
+- New arbitrary values (`rounded-[13px]`, `text-[13.5px]`). Use a token from `@theme` in `index.css`. For
+  text these are `text-label`, `text-meta`, `text-body`, `text-section`, `text-title` and `text-display`; the `--text-<n>px`
+  keys are legacy.
 - CSS modules or styled-components. Global CSS is `index.css` only.
 
 ## Animation

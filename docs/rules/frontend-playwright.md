@@ -30,7 +30,8 @@ docs/e2e/README.md            prerequisites, env vars, per-area notes
   household invitation tests. Tests in different workers can still touch shared
   household data; tests in the same worker must use unique names/ids.
 - `webServer` reuses a running Vite on `:5173`. Backend + Authentik must already be up —
-  `scripts/stack.sh up infra api` first. `docs/e2e/README.md` has the details.
+  `scripts/stack.sh up infra api` first. `docs/e2e/README.md` has the details. The suite
+  needs only `infra` and `api`. `scripts/stack.sh status` exits 1 while `ui` or `telemetry` is down; for the suite that is fine.
 - `timeout: 60s`, `actionTimeout: 15s`, `trace: on-first-retry`, `retries: 2` on CI.
 
 ## Writing a spec

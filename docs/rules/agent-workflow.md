@@ -22,7 +22,7 @@ Every issue is on https://github.com/users/piotrkantorowicz/projects/3. `scripts
 | `Backlog` | Filed, not planned | `board.yml`, when an issue is opened |
 | `Todo` | Approved by the owner | the agent, for the approved issues and their epic; `board.yml`, when an issue is reopened or its PR is closed without a merge |
 | `In Progress` | Has a branch | the agent |
-| `In Review` | Has a PR | the agent; `board.yml`, for the issues that the PR's `Closes` / `Refs` lines name |
+| `In Review` | Has a PR | the agent; `board.yml`, for every issue the PR's body names with `Closes`, `Fixes`, `Resolves`, `Refs` or `Part of` |
 | `Done` | Merged or closed | `board.yml`, when the issue is closed |
 
 - **Token:** the board belongs to a user, which a fine-grained token cannot reach. The script reads a classic one (scopes
@@ -52,8 +52,10 @@ Every issue is on https://github.com/users/piotrkantorowicz/projects/3. `scripts
 | `format-on-edit.sh` (after an edit) | Runs Prettier on files under `src/ui` and `e2e` |
 
 - `guard-git.sh` checks the branch of the checkout that the command targets: `git -C <dir>` first, then a leading `cd <dir>`, then
-  the session's folder. It does not expand shell variables, so write the path of a worktree in full.
-- **Codex:** register the same scripts in `~/.codex/hooks.json` (`PreToolUse` and `PostToolUse`, same JSON shape).
+  the session's folder. A variable set inside the same command is not expanded, so write the
+  path of a worktree in full.
+- **Codex:** register `guard-git.sh` and `format-on-edit.sh` in `~/.codex/hooks.json` (`PreToolUse` and `PostToolUse`, same
+  JSON shape). `guard-rules.sh` reads a Claude Code transcript.
 
 ## Releases
 

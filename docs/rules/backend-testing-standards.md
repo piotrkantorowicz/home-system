@@ -54,7 +54,7 @@ Full vertical slice: HTTP request → endpoint → dispatcher → handler → re
 public sealed class HouseholdEndpointsTests(HouseholdWebApplicationFactory factory)
     : IClassFixture<HouseholdWebApplicationFactory>
 {
-    private readonly HttpClient _client = factory.CreateClientAs("sub-owner");
+    private readonly HttpClient _client = factory.CreateClientFor("sub-owner");
 
     [Fact]
     public async Task POST_Households_WithValidRequest_Returns201()
@@ -68,7 +68,7 @@ public sealed class HouseholdEndpointsTests(HouseholdWebApplicationFactory facto
     [Fact]
     public async Task GET_MyHousehold_WhenNone_Returns404()
     {
-        var response = await factory.CreateClientAs("sub-nobody").GetAsync("/api/households/me");
+        var response = await factory.CreateClientFor("sub-nobody").GetAsync("/api/households/me");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -100,8 +100,8 @@ public sealed class HouseholdWebApplicationFactory : WebApplicationFactory<Progr
 
 ### Integration test rules
 
-- Never fake the dispatcher.
-- Auth: a test authentication handler reads the subject from a header, and `factory.CreateClientAs(...)` gives a client for it.
+- Never fake the dispatcher, and never assert on log output.
+- Auth: a test authentication handler reads the subject from a header, and `factory.CreateClientFor(...)` gives a client for it.
 - Truncate the tables in the fixture when a test needs an empty world.
 - Cross-module tests (e.g. shopping list + household) spin up **one container per module DB**.
 - Locally, `WebApplicationFactory` opens file watchers; `scripts/verify.sh` sets

@@ -43,7 +43,7 @@ scoped to the files it misfires on — each with a one-line reason.
 ## Where this repo adds to the general rules
 
 - `using` directives go **inside** the file-scoped namespace, `System.*` first, then alphabetical. `dotnet format` enforces it.
-- A name that `.WithName()` gives an endpoint becomes the method name in the generated TypeScript client.
+- The name that `.WithName()` gives an endpoint is its key in the generated TypeScript types: `operations['ListProducts']`.
 - `var` only where the type is apparent. Collections, LINQ results and numeric literals get an explicit type.
 - `ConfigureAwait(false)` only in the `Shared.*` projects.
 - No `ref` or `out` in domain and application code. `TryGetValue` in a local helper is fine.

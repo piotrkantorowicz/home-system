@@ -15,6 +15,7 @@
 
 - Merge commits are switched off in the repository settings. Rebase and merge is on for epics only; `guard-git.sh` refuses it for
   every other branch.
+- GitHub deletes a branch when its PR is merged.
 - A squash commit gets the PR's title as its subject and the PR's description as its body. The reasoning belongs in the PR.
 - A feature that reaches `main` before it is complete stays hidden behind a setting.
 
