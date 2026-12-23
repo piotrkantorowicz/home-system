@@ -4,6 +4,7 @@ import {
 } from '@modules/diet-planner/api/hooks/useMeals';
 import { useProducts } from '@modules/diet-planner/api/hooks/useProducts';
 import { useRecipes } from '@modules/diet-planner/api/hooks/useRecipes';
+import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
 import { Button } from '@shared/components/ui/Button';
 import {
   Dialog,
@@ -15,6 +16,7 @@ import {
 } from '@shared/components/ui/Dialog';
 import { Input } from '@shared/components/ui/Input';
 import { Label } from '@shared/components/ui/Label';
+import { Select } from '@shared/components/ui/Select';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Plus, X } from 'lucide-react';
 import { useState } from 'react';
@@ -191,16 +193,18 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
                     );
                   }}
                 />
-                <Input
-                  className="w-16"
-                  placeholder={t('override_dialog.unit')}
+                <Select
+                  className="w-32"
+                  aria-label={t('override_dialog.unit')}
                   value={row.unit}
                   onChange={(e) => {
                     setProductRows((rows) =>
                       rows.map((r) => (r.id === row.id ? { ...r, unit: e.target.value } : r)),
                     );
                   }}
-                />
+                >
+                  <UnitOptions />
+                </Select>
                 <Button
                   type="button"
                   variant="ghost"
