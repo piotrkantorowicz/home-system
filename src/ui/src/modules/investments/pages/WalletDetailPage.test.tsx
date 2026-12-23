@@ -228,6 +228,13 @@ describe('WalletDetailPage', () => {
     expect(rows[2]).toHaveTextContent('—');
   });
 
+  it('has a PLN column only for a foreign wallet, where it does not repeat the balance', async () => {
+    renderPage();
+
+    const table = await screen.findByRole('table');
+    expect(within(table).queryByRole('columnheader', { name: 'PLN' })).not.toBeInTheDocument();
+  });
+
   it('records a balance typed with a decimal comma for today', async () => {
     const put = vi.fn();
     server.use(
