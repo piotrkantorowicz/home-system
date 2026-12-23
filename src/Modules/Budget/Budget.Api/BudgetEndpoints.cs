@@ -201,7 +201,7 @@ internal static class BudgetEndpoints
         => TypedResults.Ok(await dispatcher.SendAsync<UpdateExpenseCommand, ExpenseMutationResult>(
             new UpdateExpenseCommand(
                 Sub(user), id, request.ClientRequestId, request.ExpectedRevision, request.Reason, request.Amount, request.OccurredOn,
-                request.Category, request.FundingSource, request.PaidByPersonId, request.ParticipantIds, request.Description), ct));
+                request.Category, request.FundingSource, request.PaidByPersonId, request.ParticipantIds, request.Description, request.AccountId), ct));
 
     private static async Task<Ok<ExpenseMutationResult>> VoidExpense(
         Guid id, VoidExpenseRequest request, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
@@ -370,6 +370,7 @@ internal sealed record ImportExpenseRowRequest(
 /// <param name="PaidByPersonId">Payer of an individually funded shared expense.</param>
 /// <param name="ParticipantIds">Adults sharing the cost equally.</param>
 /// <param name="Description">Optional short note, at most 80 characters after whitespace is collapsed.</param>
+/// <param name="AccountId">Envelope to move the expense to, seen by the same people; omitted keeps the current one.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record UpdateExpenseRequest(
     Guid ClientRequestId,
@@ -381,7 +382,8 @@ internal sealed record UpdateExpenseRequest(
     string? FundingSource,
     Guid? PaidByPersonId,
     IReadOnlyList<Guid>? ParticipantIds,
-    string? Description = null);
+    string? Description = null,
+    Guid? AccountId = null);
 
 /// <summary>Body of <c>POST /api/budget/expenses/{id}/void</c>.</summary>
 /// <param name="ClientRequestId">Idempotency key; reuse it when retrying.</param>

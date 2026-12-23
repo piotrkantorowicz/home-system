@@ -200,6 +200,26 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
         (await ImportAsync(guest.Client, Guid.NewGuid(), personal, Row(candidates[1], funding: null))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    /// <summary>Voiding an imported expense frees its row: it previews as new, imports again, and is then already imported.</summary>
+    [Fact]
+    public async Task Import_VoidedRow_CanBeImportedAgain()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var candidates = await PreviewAsync(h.Owner, account);
+        var created = (await (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(candidates[0])))
+            .Content.ReadFromJsonAsync<ResultBody>(Ct))!;
+        (await h.Owner.PostAsJsonAsync($"/api/budget/expenses/{created.ExpenseIds[0]}/void",
+            new { clientRequestId = Guid.NewGuid(), expectedRevision = 1, reason = "wrong envelope" }, Ct)).EnsureSuccessStatusCode();
+
+        (await PreviewAsync(h.Owner, account))[0].Status.ShouldNotBe("AlreadyImported");
+        var again = await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(candidates[0]));
+
+        again.StatusCode.ShouldBe(HttpStatusCode.Created, await again.Content.ReadAsStringAsync(Ct));
+        (await PreviewAsync(h.Owner, account))[0].Status.ShouldBe("AlreadyImported");
+        (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(candidates[0]))).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
     private sealed record AccountBody(Guid Id);
     private sealed record RevisionedAccountBody(Guid Id, int Revision);
     private sealed record PageBody(int TotalCount);

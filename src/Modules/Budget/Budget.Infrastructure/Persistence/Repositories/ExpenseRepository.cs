@@ -45,7 +45,7 @@ internal sealed class ExpenseRepository(BudgetDbContext dbContext) : IExpenseRep
 
     public async Task<bool> AnyImportedAsync(BudgetId budgetId, string importScope, IReadOnlyCollection<string> sourceKeys, CancellationToken ct)
         => await dbContext.Expenses.AnyAsync(
-            e => e.BudgetId == budgetId && e.ImportScope == importScope && sourceKeys.Contains(e.ImportSourceKey!), ct);
+            e => !e.IsVoided && e.BudgetId == budgetId && e.ImportScope == importScope && sourceKeys.Contains(e.ImportSourceKey!), ct);
 
     public async Task<Expense?> GetAsync(ExpenseId id, BudgetId budgetId, CancellationToken ct)
         => await dbContext.Expenses.Include(e => e.Shares).FirstOrDefaultAsync(e => e.Id == id && e.BudgetId == budgetId, ct);

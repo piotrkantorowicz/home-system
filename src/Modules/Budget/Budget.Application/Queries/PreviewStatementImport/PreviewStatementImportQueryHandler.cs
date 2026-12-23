@@ -61,12 +61,12 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
             [.. statement.Issues.Select(i => new StatementIssueDto(i.LineNumber, i.Code.ToString()))]);
     }
 
-    /// <summary>Keys already imported in this privacy scope — voided expenses included, so they do not come back (§5.2).</summary>
+    /// <summary>Keys already imported in this privacy scope — voided expenses excluded, so they can be imported again (§5.2).</summary>
     private async Task<HashSet<string>> AlreadyImportedAsync(BudgetId budgetId, string scope, string[] keys, CancellationToken ct)
         => keys.Length == 0
             ? []
             : [.. await db.Expenses.AsNoTracking()
-                .Where(e => e.BudgetId == budgetId && e.ImportScope == scope && keys.Contains(e.ImportSourceKey!))
+                .Where(e => !e.IsVoided && e.BudgetId == budgetId && e.ImportScope == scope && keys.Contains(e.ImportSourceKey!))
                 .Select(e => e.ImportSourceKey!)
                 .ToListAsync(ct)];
 

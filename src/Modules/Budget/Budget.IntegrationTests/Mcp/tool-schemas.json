@@ -791,7 +791,7 @@
   {
     "name": "update_expense",
     "title": null,
-    "description": "Corrects an expense in place; envelope and recorder cannot change. Send every field (current values to keep them), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.",
+    "description": "Corrects an expense in place; the recorder cannot change. Send every field (current values to keep them; accountId may be omitted), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -861,6 +861,15 @@
             "string",
             "null"
           ],
+          "default": null
+        },
+        "accountId": {
+          "description": "Envelope id to move it to; omitted keeps the current one. Only between shared envelopes, or personal envelopes of the same person.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
           "default": null
         }
       },

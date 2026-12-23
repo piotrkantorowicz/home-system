@@ -713,6 +713,66 @@ describe('Expense detail', () => {
     expect(within(history).getByText(/Each share/)).toBeInTheDocument();
   });
 
+  it('moves a corrected expense between shared envelopes and offers no personal one', async () => {
+    const update = vi.fn();
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, () =>
+        HttpResponse.json({
+          items: [shared, mine, account('a3', 'Holidays', 'Household')],
+          totalCount: 3,
+          page: 1,
+          pageSize: 100,
+        }),
+      ),
+      http.put(`${BASE}/api/budget/expenses/e1`, async ({ request }) => {
+        update(await request.json());
+        return HttpResponse.json({ expenseId: 'e1', revision: 2, created: false });
+      }),
+    );
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = await screen.findByRole('dialog');
+    const envelope = within(dialog).getByRole('combobox', { name: /Envelope/ });
+    expect(
+      within(envelope)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Everyday · shared', 'Holidays · shared']);
+    await userEvent.selectOptions(envelope, 'a3');
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'wrong envelope');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: SAVE })).toBeEnabled();
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ accountId: 'a3' });
+  });
+
+  it('names both envelopes when a correction moved the expense', async () => {
+    const [first] = expense.history;
+    const moved = {
+      ...expense,
+      history: [
+        { ...first, snapshot: { ...first?.snapshot, accountId: 'a2' } },
+        {
+          ...first,
+          revisionNumber: 2,
+          operation: 'Update',
+          reason: 'moved',
+          snapshot: { ...first?.snapshot, accountId: 'a1' },
+        },
+      ],
+    };
+    server.use(http.get(`${BASE}/api/budget/expenses/e1`, () => HttpResponse.json(moved)));
+    renderAt('/budget/expenses/e1');
+    const history = await screen.findByRole('region', { name: 'History' });
+    await waitFor(() => {
+      expect(history).toHaveTextContent('Envelope Mine → Everyday');
+    });
+  });
+
   it('keeps Void in its own row, away from Correct', async () => {
     renderAt('/budget/expenses/e1');
     const row = await screen.findByRole('region', { name: 'Void this expense' });
@@ -738,7 +798,6 @@ describe('Expense detail', () => {
     renderAt('/budget/expenses/e1');
     await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByLabelText('Envelope')).toBeDisabled();
     const amount = within(dialog).getByLabelText('Amount (PLN)');
     await userEvent.clear(amount);
     await userEvent.type(amount, '60');

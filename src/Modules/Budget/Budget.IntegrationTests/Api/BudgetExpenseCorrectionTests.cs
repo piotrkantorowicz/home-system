@@ -41,7 +41,7 @@ public sealed class BudgetExpenseCorrectionTests : IClassFixture<BudgetDatabaseF
         };
 
     private static object EditBody(int expected, Guid? requestId = null, string amount = "60.00", Guid? paidBy = null, Guid[]? participants = null,
-        string reason = "typo", string category = "Groceries", string? funding = null)
+        string reason = "typo", string category = "Groceries", string? funding = null, Guid? accountId = null)
         => new
         {
             clientRequestId = requestId ?? Guid.NewGuid(),
@@ -53,7 +53,14 @@ public sealed class BudgetExpenseCorrectionTests : IClassFixture<BudgetDatabaseF
             fundingSource = funding,
             paidByPersonId = paidBy,
             participantIds = participants,
+            accountId,
         };
+
+    private static object MoveBody(int expected, Guid accountId, Guid payer)
+        => EditBody(expected, amount: "100.00", paidBy: payer, participants: [payer], accountId: accountId);
+
+    private static async Task<IdBody> EnvelopeAsync(HttpClient client, string name, string visibility)
+        => (await (await client.PostAsJsonAsync("/api/budget/accounts", new { name, visibility }, Ct)).Content.ReadFromJsonAsync<IdBody>(Ct))!;
 
     private static async Task<ResultBody> CreatedAsync(HttpClient client, object body)
     {
@@ -363,11 +370,74 @@ public sealed class BudgetExpenseCorrectionTests : IClassFixture<BudgetDatabaseF
         (await db.ExpenseRevisions.CountAsync(r => r.ExpenseId == id, Ct)).ShouldBe(1);
     }
 
+    /// <summary>A correction moves the expense to another shared envelope, history records it, and an edit that names none still replays.</summary>
+    [Fact]
+    public async Task Edit_MovesBetweenSharedEnvelopes_AndHistoryRecordsIt()
+    {
+        var (h, bea, account, expense) = await SharedExpenseAsync();
+        var holidays = await EnvelopeAsync(h.Owner, "Holidays", "Household");
+        var firstEdit = EditBody(1, Guid.NewGuid(), paidBy: bea.PersonId, participants: [bea.PersonId]);
+        await OkAsync(await PutAsync(h.Owner, expense.ExpenseId, firstEdit));
+
+        await OkAsync(await PutAsync(h.Owner, expense.ExpenseId, MoveBody(2, holidays.Id, bea.PersonId)));
+        var replay = await OkAsync(await PutAsync(h.Owner, expense.ExpenseId, firstEdit));
+        var stale = await PutAsync(h.Owner, expense.ExpenseId, MoveBody(2, account, bea.PersonId));
+
+        replay.Revision.ShouldBe(2);
+        stale.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var detail = await GetAsync(h.Owner, expense.ExpenseId);
+        detail.AccountId.ShouldBe(holidays.Id);
+        detail.History!.Select(r => r.Snapshot.AccountId).ShouldBe([account, account, holidays.Id]);
+    }
+
+    /// <summary>A move may not change who sees the expense, nor go to an archived or invisible envelope.</summary>
+    [Fact]
+    public async Task Edit_MoveThatIsNotAllowed_IsRefused_AndChangesNothing()
+    {
+        var (h, bea, account, expense) = await SharedExpenseAsync();
+        var mine = await EnvelopeAsync(h.Owner, "Mine", "Personal");
+        var hers = await EnvelopeAsync(bea.Client, "Hers", "Personal");
+        var old = await EnvelopeAsync(h.Owner, "Old", "Household");
+        (await h.Owner.PostAsJsonAsync($"/api/budget/accounts/{old.Id}/archive", new { expectedRevision = 1 }, Ct)).EnsureSuccessStatusCode();
+        var personal = await CreatedAsync(h.Owner, CreateBody(mine.Id));
+
+        var toPersonal = await PutAsync(h.Owner, expense.ExpenseId, EditBody(1, accountId: mine.Id));
+        var toShared = await PutAsync(h.Owner, personal.ExpenseId, MoveBody(1, account, h.OwnerPersonId));
+        var toArchived = await PutAsync(h.Owner, expense.ExpenseId, MoveBody(1, old.Id, bea.PersonId));
+        var toInvisible = await PutAsync(h.Owner, expense.ExpenseId, EditBody(1, accountId: hers.Id));
+
+        foreach (var refused in new[] { toPersonal, toShared })
+        {
+            refused.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+            (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("same people can see");
+        }
+
+        toArchived.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await toArchived.Content.ReadAsStringAsync(Ct)).ShouldContain("archived");
+        toInvisible.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetAsync(h.Owner, expense.ExpenseId)).Revision.ShouldBe(1);
+        (await GetAsync(h.Owner, personal.ExpenseId)).AccountId.ShouldBe(mine.Id);
+    }
+
+    /// <summary>One person's personal envelopes are seen by the same people, so an expense may move between them.</summary>
+    [Fact]
+    public async Task Edit_MovesBetweenOwnPersonalEnvelopes()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var mine = await EnvelopeAsync(h.Owner, "Mine", "Personal");
+        var hobby = await EnvelopeAsync(h.Owner, "Hobby", "Personal");
+        var expense = await CreatedAsync(h.Owner, CreateBody(mine.Id));
+
+        await OkAsync(await PutAsync(h.Owner, expense.ExpenseId, EditBody(1, accountId: hobby.Id)));
+
+        (await GetAsync(h.Owner, expense.ExpenseId)).AccountId.ShouldBe(hobby.Id);
+    }
+
     private sealed record IdBody(Guid Id);
     private sealed record ResultBody(Guid ExpenseId, int Revision);
     private sealed record ShareBody(Guid PersonId, string PersonDisplayName, string Amount);
-    private sealed record SnapshotBody(string Amount, bool IsVoided, List<ShareBody> Shares);
+    private sealed record SnapshotBody(Guid AccountId, string Amount, bool IsVoided, List<ShareBody> Shares);
     private sealed record HistoryBody(int RevisionNumber, string Operation, Guid ActorPersonId, string? Reason, SnapshotBody Snapshot);
-    private sealed record ExpenseBody(string Amount, int Revision, Guid AddedByPersonId, bool IsVoided, List<ShareBody> Shares, List<HistoryBody>? History);
+    private sealed record ExpenseBody(Guid AccountId, string Amount, int Revision, Guid AddedByPersonId, bool IsVoided, List<ShareBody> Shares, List<HistoryBody>? History);
     private sealed record PageBody(int TotalCount);
 }

@@ -250,7 +250,7 @@ namespace Budget.Infrastructure.Persistence.Migrations
                     b.HasIndex("BudgetId", "ImportScope", "ImportSourceKey")
                         .IsUnique()
                         .HasDatabaseName("ux_expenses_import_source")
-                        .HasFilter("import_source_key IS NOT NULL");
+                        .HasFilter("import_source_key IS NOT NULL AND NOT is_voided");
 
                     b.HasIndex("BudgetId", "OccurredOn", "Id")
                         .IsDescending(false, true, true)

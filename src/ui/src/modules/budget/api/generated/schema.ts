@@ -1992,6 +1992,8 @@ export interface components {
             amount: string;
         };
         ExpenseSnapshotDto: {
+            /** Format: uuid */
+            accountId: string;
             amount: string;
             category: string;
             /** Format: date */
@@ -2928,6 +2930,8 @@ export interface components {
             paidByPersonId: null | string;
             participantIds: null | string[];
             description?: null | string;
+            /** Format: uuid */
+            accountId?: null | string;
         };
         UpdateHydrationConfigRequest: {
             /** Format: int32 */
