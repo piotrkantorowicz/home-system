@@ -172,7 +172,7 @@ describe('Overview', () => {
     expect(summaryParams[0]?.get('scope')).toBe('personal');
     expect(await screen.findByRole('link', { name: 'All expenses' })).toHaveAttribute(
       'href',
-      '/budget/expenses?month=2025-11',
+      '/budget/expenses?month=2025-11&scope=personal',
     );
   });
 

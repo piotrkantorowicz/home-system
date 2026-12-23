@@ -17,6 +17,11 @@ using Shared.Abstractions.Cqrs;
 /// <param name="To">Latest purchase date, inclusive.</param>
 /// <param name="ExcludeId">Leave this expense out (the one being corrected).</param>
 /// <param name="Search">Case-insensitive text matched against the description, after visibility and before paging.</param>
+/// <param name="Scope">
+/// <c>Shared</c> or <c>Personal</c>, as in the monthly summary, so both give the same totals; omitted means
+/// every visible envelope.
+/// </param>
+/// <param name="OwnerPersonId">Personal scope only: whose envelopes; defaults to the caller.</param>
 /// <param name="IncludeVoided">Also return voided expenses; by default only active ones, so they never count as duplicates.</param>
 public sealed record ListExpensesQuery(
     string AuthSubject,
@@ -29,7 +34,9 @@ public sealed record ListExpensesQuery(
     DateOnly? To = null,
     Guid? ExcludeId = null,
     bool IncludeVoided = false,
-    string? Search = null) : IQuery<ExpenseListDto>
+    string? Search = null,
+    string? Scope = null,
+    Guid? OwnerPersonId = null) : IQuery<ExpenseListDto>
 {
     /// <summary>The largest page; bigger requests are clamped to it.</summary>
     public const int MaxPageSize = 100;

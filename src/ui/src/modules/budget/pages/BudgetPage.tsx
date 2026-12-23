@@ -10,8 +10,6 @@ import {
   MonthStepper,
   PageContainer,
   PageHeader,
-  SegmentedControl,
-  Select,
   Skeleton,
   StatusPill,
 } from '@shared/components/ui';
@@ -34,7 +32,9 @@ import { EnvelopeSpendingChart } from '../components/EnvelopeSpendingChart';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { LimitDialog } from '../components/LimitDialog';
+import { ScopeControl } from '../components/ScopeControl';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
+import { useSpendingScope } from '../hooks/useSpendingScope';
 import { useUrlState } from '../hooks/useUrlState';
 import { currentMonth, daysLeft, formatMonth, monthEnd, shiftMonth } from '../lib/dates';
 import {
@@ -46,7 +46,6 @@ import {
 } from '../lib/limits';
 import { minorToDecimal } from '../lib/money';
 
-import type { SummaryScope } from '../api/queries';
 import type { EnvelopeFilter } from '../lib/limits';
 
 export default function BudgetPage() {
@@ -54,17 +53,11 @@ export default function BudgetPage() {
   const client = useQueryClient();
   const { money } = useFormat();
   const { level } = useBudgetAccess();
-  const { household, members, myPersonId } = useHousehold();
+  const { household, myPersonId } = useHousehold();
   const budget = useBudgetQuery();
   const { params, set, month, monthParam } = useUrlState();
-  const managed = members.filter((m) => m.isManaged);
-  // Only adults have a choice: a child always sees their own, whatever the address says.
-  const scope: SummaryScope =
-    level === 'adult' && params.get('scope') !== 'personal' ? 'shared' : 'personal';
-  const owner =
-    level === 'adult' && scope === 'personal'
-      ? (managed.find((m) => m.personId === params.get('owner'))?.personId ?? null)
-      : null;
+  const spending = useSpendingScope(params);
+  const { scope, owner } = spending;
   const filter: EnvelopeFilter = ENVELOPE_FILTERS.find((f) => f === params.get('show')) ?? 'all';
   const [adding, setAdding] = useState(false);
   const [limitFor, setLimitFor] = useState<string | null>(null);
@@ -85,6 +78,12 @@ export default function BudgetPage() {
   const latestRows = latest.items;
   const currency = summary.data?.currency ?? budget.data?.currency ?? '';
   const monthLabel = formatMonth(month, i18n.language);
+  const listParams = new URLSearchParams();
+  const linkedMonth = monthParam(month);
+  if (linkedMonth) listParams.set('month', linkedMonth);
+  // A child has no scope choice, so it stays out of the address.
+  if (spending.adult && personal) listParams.set('scope', scope);
+  if (owner) listParams.set('owner', owner);
   const reload = () => {
     setLimitFor(null);
     void client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
@@ -158,38 +157,7 @@ export default function BudgetPage() {
             set({ month: monthParam(shiftMonth(month, 1)) });
           }}
         />
-        {level === 'adult' && (
-          <SegmentedControl
-            label={t('scope')}
-            value={scope}
-            onChange={(value) => {
-              set({ scope: value === 'shared' ? null : value, owner: null });
-            }}
-            options={[
-              { value: 'shared', label: t('scope_shared') },
-              { value: 'personal', label: t('scope_mine') },
-            ]}
-          />
-        )}
-        {personal && level === 'adult' && managed.length > 0 && (
-          <label className="text-sm">
-            <span className="text-text-2 mr-2 text-xs font-semibold">{t('whose_spending')}</span>
-            <Select
-              className="inline-block w-auto"
-              value={owner ?? ''}
-              onChange={(event) => {
-                set({ owner: event.target.value });
-              }}
-            >
-              <option value="">{t('you')}</option>
-              {managed.map((m) => (
-                <option key={m.personId} value={m.personId}>
-                  {m.displayName}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
+        <ScopeControl spending={spending} onChange={set} />
       </div>
 
       {summary.isPending && (
@@ -423,7 +391,8 @@ export default function BudgetPage() {
               <Link
                 to={{
                   pathname: '/budget/expenses',
-                  search: monthParam(month) === null ? '' : `?month=${month}`,
+                  // The list opens on the same month and scope, so its totals match these.
+                  search: listParams.toString(),
                 }}
                 className="text-primary text-sm underline"
               >

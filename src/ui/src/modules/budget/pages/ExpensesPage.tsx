@@ -22,7 +22,9 @@ import { Link } from 'react-router-dom';
 import { useAccountsQuery, useBudgetQuery, useExpensesQuery } from '../api/queries';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
+import { ScopeControl } from '../components/ScopeControl';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
+import { useSpendingScope } from '../hooks/useSpendingScope';
 import { useUrlState } from '../hooks/useUrlState';
 import { formatMonth, monthEnd, shiftDays, shiftMonth, todayLocal } from '../lib/dates';
 import { EXPENSE_CATEGORIES } from '../types';
@@ -40,6 +42,8 @@ export default function ExpensesPage() {
   const budget = useBudgetQuery();
   const accounts = useAccountsQuery();
   const { params, set, month, monthParam } = useUrlState();
+  const spending = useSpendingScope(params);
+  const { scope, owner } = spending;
   // `?add=1` opens the form: the phone tab bar's raised "Add expense" button links here.
   const adding = params.get('add') === '1';
   const setAdding = (open: boolean) => {
@@ -50,7 +54,14 @@ export default function ExpensesPage() {
   const pageSize = PAGE_SIZES.find((s) => String(s) === params.get('pageSize')) ?? 25;
   const category = EXPENSE_CATEGORIES.find((c) => c === params.get('category')) ?? '';
   const rawAccount = params.get('envelope') ?? '';
-  const accountId = GUID.test(rawAccount) ? rawAccount : '';
+  // Only envelopes of the chosen scope can be picked; anything else in the address is ignored.
+  const envelopes = accounts.data?.filter((a) =>
+    scope === 'shared'
+      ? a.visibility === 'Household'
+      : a.visibility === 'Personal' && a.ownerPersonId === (owner ?? myPersonId),
+  );
+  const known = envelopes ? envelopes.some((a) => a.id === rawAccount) : GUID.test(rawAccount);
+  const accountId = known ? rawAccount : '';
   const includeVoided = params.get('voided') === '1';
   const searchText = params.get('search') ?? '';
   const [search, setSearch] = useState(searchText.trim());
@@ -70,6 +81,8 @@ export default function ExpensesPage() {
     pageSize,
     from: `${month}-01`,
     to: monthEnd(month),
+    scope,
+    ...(owner ? { ownerPersonId: owner } : {}),
     ...(category ? { category } : {}),
     ...(accountId ? { accountId } : {}),
     ...(search ? { search } : {}),
@@ -146,6 +159,13 @@ export default function ExpensesPage() {
             filterBy({ month: monthParam(shiftMonth(month, 1)) });
           }}
         />
+        <ScopeControl
+          spending={spending}
+          onChange={(values) => {
+            // The envelope belongs to the scope being left.
+            filterBy({ ...values, envelope: null });
+          }}
+        />
         <Input
           type="search"
           aria-label={t('search_expenses')}
@@ -165,7 +185,7 @@ export default function ExpensesPage() {
           }}
         >
           <option value="">{t('all_envelopes')}</option>
-          {accounts.data?.map((a) => (
+          {envelopes?.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>

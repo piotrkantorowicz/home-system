@@ -603,10 +603,36 @@ describe('Expense list state in the address', () => {
     expect(router.state.location.search).toBe(search);
   });
 
+  it("has the same shared/mine choice as the overview, with only that side's envelopes", async () => {
+    renderAt('/budget/expenses');
+    await screen.findByRole('option', { name: shared.name });
+    expect(listParams.at(-1)?.get('scope')).toBe('shared');
+    expect(screen.queryByRole('option', { name: mine.name })).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Envelope'), shared.name);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Just mine' }));
+    await waitFor(() => {
+      expect(listParams.at(-1)?.get('scope')).toBe('personal');
+    });
+    // The shared envelope does not carry over to the other side.
+    expect(listParams.at(-1)?.has('accountId')).toBe(false);
+    expect(screen.getByRole('option', { name: mine.name })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: shared.name })).not.toBeInTheDocument();
+  });
+
+  it('shows a child their own expenses, whatever the address says', async () => {
+    household.myRole = 'Child';
+    renderAt('/budget/expenses?scope=shared&owner=kid');
+    await screen.findByText('No expenses yet');
+    expect(listParams.at(-1)?.get('scope')).toBe('personal');
+    expect(listParams.at(-1)?.has('ownerPersonId')).toBe(false);
+    expect(screen.queryByRole('radio', { name: 'Shared' })).not.toBeInTheDocument();
+  });
+
   it('restores month, filters and page from the address', async () => {
     renderAt(
       '/budget/expenses?month=2025-11&page=2&pageSize=50&category=Health&envelope=' +
-        '0199a1b2-0000-7000-8000-000000000001&voided=1&search=milk',
+        'a1&voided=1&search=milk',
     );
     await screen.findByText('No matching expenses');
     expect(Object.fromEntries(listParams.at(-1) ?? [])).toEqual({
@@ -614,8 +640,9 @@ describe('Expense list state in the address', () => {
       to: '2025-11-30',
       page: '2',
       pageSize: '50',
+      scope: 'shared',
       category: 'Health',
-      accountId: '0199a1b2-0000-7000-8000-000000000001',
+      accountId: 'a1',
       includeVoided: 'true',
       search: 'milk',
     });
@@ -631,6 +658,7 @@ describe('Expense list state in the address', () => {
       to: monthEnd(currentMonth()),
       page: '1',
       pageSize: '25',
+      scope: 'shared',
     });
   });
 });

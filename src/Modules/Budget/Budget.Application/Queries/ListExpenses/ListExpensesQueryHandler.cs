@@ -15,6 +15,9 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
     public async Task<ExpenseListDto> HandleAsync(ListExpensesQuery query, CancellationToken ct = default)
     {
         var errors = Validate(query, out var category, out var amount);
+        var scope = query.Scope?.Trim().ToLowerInvariant();
+        if (scope is not (null or "shared" or "personal"))
+            errors.Add(new ValidationError(nameof(query.Scope), "Scope must be shared or personal."));
         if (errors.Count > 0)
             throw new CommandValidationException(nameof(ListExpensesQuery), errors);
 
@@ -23,6 +26,12 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
         var pageSize = Math.Clamp(query.PageSize, 1, ListExpensesQuery.MaxPageSize);
 
         var expenses = db.VisibleTo(caller);
+        if (scope is not null)
+        {
+            var inScope = db.BudgetAccounts.InScope(caller, scope == "shared", query.OwnerPersonId).Select(a => a.Id);
+            expenses = expenses.Where(e => inScope.Contains(e.BudgetAccountId));
+        }
+
         if (!query.IncludeVoided) expenses = expenses.Where(e => !e.IsVoided);
         if (query.AccountId is { } accountId)
         {

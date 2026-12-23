@@ -128,9 +128,9 @@ internal static class BudgetEndpoints
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? accountId = null,
         [FromQuery] string? category = null, [FromQuery] string? amount = null,
         [FromQuery] DateOnly? from = null, [FromQuery] DateOnly? to = null, [FromQuery] Guid? excludeId = null, [FromQuery] bool includeVoided = false,
-        [FromQuery] string? search = null)
+        [FromQuery] string? search = null, [FromQuery] string? scope = null, [FromQuery] Guid? ownerPersonId = null)
         => TypedResults.Ok(await dispatcher.SendAsync<ListExpensesQuery, ExpenseListDto>(
-            new ListExpensesQuery(Sub(user), page, pageSize, accountId, category, amount, from, to, excludeId, includeVoided, search), ct));
+            new ListExpensesQuery(Sub(user), page, pageSize, accountId, category, amount, from, to, excludeId, includeVoided, search, scope, ownerPersonId), ct));
 
     private static async Task<Ok<StatementPreviewDto>> PreviewImport(
         IFormFile file, [FromForm] Guid budgetAccountId, ClaimsPrincipal user, IQueryDispatcher dispatcher, CancellationToken ct)
