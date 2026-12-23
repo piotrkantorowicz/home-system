@@ -35,6 +35,18 @@ Rules that bite most often and how to satisfy them:
 `eslint-disable` is allowed only with `// REASON:` on the same or previous line. Existing
 disables without a reason are cleaned up when a file is touched.
 
+## Modern JavaScript
+
+| Need | Use |
+|---|---|
+| A sorted copy, or a grouping | `toSorted` and `Object.groupBy` (`lib` is ES2024), not `[...x].sort()` or a `reduce` |
+| Enter that submits | `isSubmitEnter` from `@shared/lib/keyboard`: it skips IME confirmation, Safari's `keyCode === 229` included |
+
+## Major versions
+
+- MSW 3: the `server.listen` option `onUnhandledRequest` is now `onUnhandledFrame`
+  (`src/test/setup.ts`). The old name fails type-check.
+
 ## Prettier (`src/ui/.prettierrc`)
 
 ```json

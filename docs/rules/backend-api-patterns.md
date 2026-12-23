@@ -173,12 +173,32 @@ so the mapped 4xx/499 exceptions are never logged as errors and an unhandled one
 ## Authorization
 
 - `.RequireAuthorization()` on every group. `.AllowAnonymous()` only with a comment saying why
-  (`/health` is the only case today).
+  (the health endpoints are the only case today).
 - The caller's identity comes from `ClaimsPrincipal` in the endpoint, through a small extension
   (`user.Subject()` → Authentik `sub`), and is passed **into** the command/query. Handlers never
   touch `HttpContext`.
 - Household / role rules are enforced in the application layer (`HouseholdAccessService`),
   never by comparing IDs in the endpoint.
+
+## Health endpoints
+
+| Route | Runs | Answers |
+|---|---|---|
+| `/health` | nothing | JSON with status, time and version |
+| `/health/live` | no checks | the process serves requests |
+| `/health/ready` | every check tagged `ready` | plain text; the failing check is in the log |
+
+- Readiness fails (`Unhealthy`, 503) only on what the pod cannot serve without: the module databases.
+  Each module registers its own check in its Infrastructure `DependencyInjection`
+  (`AddDbContextCheck`, or a `SELECT 1` for a Dapper module).
+- A dependency that would take every replica out of service at once registers as `Degraded` (200),
+  with a timeout: Authentik (host) and image storage (Diet Planner).
+- Other outside services, such as the exchange-rate API or the assistant model, stay out of readiness.
+- The Authentik check reads the cached signing keys, so an outage after startup does not fail it.
+- The image storage check reads a key that is never written. Credentials that may not list the
+  bucket leave it `Degraded`.
+- `HealthCheckEndpointsTests` covers unreachable databases. `scripts/smoke-api-image.sh` covers an
+  unreachable Authentik.
 
 ## MCP tools (transport endpoints)
 

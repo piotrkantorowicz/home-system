@@ -23,6 +23,13 @@ commit SHA), `deployment.environment.name` = the ASP.NET Core environment name.
 
 Local viewer: `docker compose --profile observability up -d` (Aspire dashboard, UI at `http://localhost:18888`),
 then run the API with `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317`. See `infrastructure/README.md`.
+`scripts/otlp-smoke.sh` checks the export from end to end.
+
+The dashboard serves JSON at `/api/telemetry/traces`, `/api/telemetry/logs` and `/api/telemetry/resources`.
+There is no JSON endpoint for metrics: read them in the dashboard UI.
+
+Browser spans go to `/otlp`. The Vite dev server proxies it when `OTLP_PROXY_TARGET` is set, and strips the
+`/otlp` prefix. Without the rewrite the collector answers 404 and the spans are lost silently.
 
 ## What is instrumented
 
