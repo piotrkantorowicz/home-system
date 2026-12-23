@@ -8,6 +8,9 @@ import ProductDetail from './ProductDetail';
 import { server } from '@/test/mocks/server';
 import { createWrapper } from '@/test/utils/queryWrapper';
 
+vi.mock('@shared/context/ToastContext', () => ({
+  useToast: () => ({ success: vi.fn(), error: vi.fn() }),
+}));
 vi.mock('@shared/api/tokenInterceptor', () => ({
   getValidToken: vi.fn().mockResolvedValue(null),
   tryRenewToken: vi.fn().mockResolvedValue(null),
