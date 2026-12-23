@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.UpdateRecipe;
 
+using DietPlanner.Application.Commands;
 using DietPlanner.Application.Households;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
@@ -35,6 +36,10 @@ internal sealed class UpdateRecipeCommandHandler(
                 throw new ForbiddenException("Only the creator can change who sees this recipe.");
             recipe.ChangeVisibility(visibility);
         }
+
+        // Without this the unique index answers a rename to a taken name with a 500.
+        if (await repository.GetByNameAsync(command.Name, recipe.CreatedByUserId, ct) is { } other && other.Id != recipe.Id)
+            throw DuplicateName.Recipe(command.Name);
 
         recipe.Update(command.Name, command.Description, command.Instructions,
             command.Servings, command.PrepTimeMinutes, now);

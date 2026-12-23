@@ -28,6 +28,18 @@ public sealed class ImportPlanResolverTests
         _sut = new ImportPlanResolver(_products, _recipes, _meals, _schedules);
     }
 
+    /// <summary>Energy above what 100 g can hold is an import error.</summary>
+    [Fact]
+    public async Task ResolveAsync_CaloriesAboveTheMaximum_IsAnError()
+    {
+        GivenSchedule(SixSlots);
+        var import = new ImportDto([ProductDef("Oats") with { CaloriesPer100g = 901m }], [], []);
+
+        var result = await ResolveAsync(import, strict: false);
+
+        result.Issues.ShouldContain(i => i.Path == "products[0].caloriesPer100g" && i.Severity == ImportPlanResolver.Error);
+    }
+
     /// <summary>A whole month of six meals a day with new catalog definitions resolves in strict mode.</summary>
     [Fact]
     public async Task ResolveAsync_StrictMonthOf186MealsWithNewCatalog_ResolvesEverything()

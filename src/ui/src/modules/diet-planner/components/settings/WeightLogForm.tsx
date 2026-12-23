@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLogWeightEntry } from '@modules/diet-planner/api/hooks/useWeightEntries';
+import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { Button, DatePicker, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Plus } from 'lucide-react';
@@ -9,19 +10,20 @@ import { z } from 'zod';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-const schema = z.object({
-  date: z
-    .string()
-    .min(1, 'Date is required')
-    .refine((d) => d <= todayIso(), 'Date cannot be in the future'),
-  weightKg: z.coerce
-    .number({ error: 'Weight is required' })
-    .positive('Weight must be positive')
-    .max(999, 'Weight is too large'),
-});
+const weightSchema = (rangeMessage: string) =>
+  z.object({
+    date: z
+      .string()
+      .min(1, 'Date is required')
+      .refine((d) => d <= todayIso(), 'Date cannot be in the future'),
+    weightKg: z.coerce
+      .number({ error: 'Weight is required' })
+      .min(INPUT_LIMITS.minWeightKg, rangeMessage)
+      .max(INPUT_LIMITS.maxWeightKg, rangeMessage),
+  });
 
-type FormInput = z.input<typeof schema>;
-type FormData = z.output<typeof schema>;
+type FormInput = z.input<ReturnType<typeof weightSchema>>;
+type FormData = z.output<ReturnType<typeof weightSchema>>;
 
 export interface WeightLogFormProps {
   onSuccess?: () => void;
@@ -43,7 +45,14 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
     control,
     formState: { errors },
   } = useForm<FormInput, unknown, FormData>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(
+      weightSchema(
+        t('weightHistory.weight_range', {
+          min: INPUT_LIMITS.minWeightKg,
+          max: INPUT_LIMITS.maxWeightKg,
+        }),
+      ),
+    ),
     defaultValues: {
       date: defaultDate ?? todayIso(),
       weightKg: '' as unknown as number,
@@ -95,8 +104,6 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
             id="weight-kg"
             type="number"
             step="0.1"
-            min="0.1"
-            max="999"
             placeholder="e.g., 75.5"
             aria-invalid={!!errors.weightKg}
             className="mt-1"

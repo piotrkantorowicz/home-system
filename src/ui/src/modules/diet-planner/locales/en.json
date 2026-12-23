@@ -797,6 +797,8 @@
     "create_btn": "Create Plan"
   },
   "product_form": {
+    "calories_max": "Calories cannot exceed {{max}} kcal per 100 g.",
+    "name_taken": "You already have a product with this name.",
     "edit_title": "Edit Product",
     "create_title": "Create New Product",
     "update_subtitle": "Update {{name}}",
@@ -892,6 +894,7 @@
     "update_error": "Failed to update recipe. Check your inputs and try again."
   },
   "weightHistory": {
+    "weight_range": "Weight must be between {{min}} and {{max}} kg.",
     "log_header": "Log a weight entry",
     "log_desc": "Record your weight for any past date. Logging the same date again replaces the entry.",
     "log_success": "Weight logged",

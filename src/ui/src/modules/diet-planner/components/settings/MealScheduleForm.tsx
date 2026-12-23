@@ -3,6 +3,7 @@ import {
   useMealSchedule,
   useUpdateMealSchedule,
 } from '@modules/diet-planner/api/hooks/useMealSchedule';
+import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { Card, CardContent, Button, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Save, Plus, Trash2 } from 'lucide-react';
@@ -20,7 +21,7 @@ const DEFAULT_SLOTS: { id: string | null; name: string; defaultTime: string }[] 
 
 const mealSlotSchema = z.object({
   id: z.string().nullable(),
-  name: z.string().min(1, 'Name is required'),
+  name: z.string().min(1, 'Name is required').max(INPUT_LIMITS.slotNameLength),
   defaultTime: z.string().min(1, 'Time is required'),
 });
 
@@ -118,6 +119,7 @@ export function MealScheduleForm({ onSuccess }: MealScheduleFormProps) {
                   <Input
                     id={`slot-${idxStr}-name`}
                     type="text"
+                    maxLength={INPUT_LIMITS.slotNameLength}
                     placeholder={t('meal_schedule.slot_name')}
                     // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                     {...register(`slots.${index}.name`)}

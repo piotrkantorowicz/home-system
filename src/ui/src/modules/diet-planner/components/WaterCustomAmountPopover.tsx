@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from '@shared/components/ui';
 import { Minus, Plus, Waves } from 'lucide-react';
 import { useState } from 'react';
@@ -31,7 +32,7 @@ export function WaterCustomAmountPopover({
   const [note, setNote] = useState('');
 
   function step(delta: number) {
-    setAmount((prev) => Math.max(STEP_ML, prev + delta));
+    setAmount((prev) => Math.min(INPUT_LIMITS.maxWaterAmountMl, Math.max(STEP_ML, prev + delta)));
   }
 
   function handleAdd() {
@@ -107,6 +108,7 @@ export function WaterCustomAmountPopover({
           <div className="flex items-center gap-2">
             <Input
               value={note}
+              maxLength={INPUT_LIMITS.waterNoteLength}
               onChange={(e) => {
                 setNote(e.target.value);
               }}

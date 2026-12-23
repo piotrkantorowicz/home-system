@@ -7,22 +7,19 @@ using Shared.Abstractions.Core.Domain;
 
 /// <summary>
 /// One weigh-in: a user's weight on a calendar day (at most one per day, enforced by the command).
-/// Weight must be between 0.1 and 999 kg and the day cannot be in the future. Creating or changing
+/// Weight must be between 1 and 600 kg and the day cannot be in the future. Creating or changing
 /// an entry raises <see cref="WeightEntryAddedDomainEvent"/> so the profile's current weight and the
 /// goal milestone are re-evaluated.
 /// </summary>
 public sealed class WeightEntry : AggregateRoot<WeightEntryId>
 {
-    private const decimal MinWeightKg = 0.1m;
-    private const decimal MaxWeightKg = 999m;
-
     private WeightEntry() { }
 
     /// <summary>Records a weigh-in and raises <see cref="WeightEntryAddedDomainEvent"/>.</summary>
     /// <param name="id">Identifier for the new entry.</param>
     /// <param name="personId">Person identifier of the owner; required.</param>
     /// <param name="date">The day of the weigh-in; today or earlier (UTC).</param>
-    /// <param name="weightKg">Weight in kilograms, 0.1–999.</param>
+    /// <param name="weightKg">Weight in kilograms, 1–600.</param>
     /// <exception cref="ArgumentException"><paramref name="personId"/> is empty.</exception>
     /// <exception cref="DietPlannerDomainException">The weight is out of range or the date is in the future.</exception>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
@@ -58,7 +55,7 @@ public sealed class WeightEntry : AggregateRoot<WeightEntryId>
     public DateTime? UpdatedAt { get; private set; }
 
     /// <summary>Corrects the recorded weight and raises <see cref="WeightEntryAddedDomainEvent"/> again.</summary>
-    /// <param name="newWeightKg">Corrected weight in kilograms, 0.1–999.</param>
+    /// <param name="newWeightKg">Corrected weight in kilograms, 1–600.</param>
     /// <exception cref="DietPlannerDomainException">The weight is out of range.</exception>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
     public void ChangeWeight(decimal newWeightKg, DateTime now)
@@ -71,9 +68,9 @@ public sealed class WeightEntry : AggregateRoot<WeightEntryId>
 
     private static void EnsureValidWeight(decimal weightKg)
     {
-        if (weightKg < MinWeightKg || weightKg > MaxWeightKg)
+        if (weightKg is < InputLimits.MinWeightKg or > InputLimits.MaxWeightKg)
             throw new DietPlannerDomainException(
-                $"Weight must be between {MinWeightKg} and {MaxWeightKg} kg.");
+                $"Weight must be between {InputLimits.MinWeightKg} and {InputLimits.MaxWeightKg} kg.");
     }
 
     private static void EnsureNotFutureDate(DateOnly date, DateTime now)
