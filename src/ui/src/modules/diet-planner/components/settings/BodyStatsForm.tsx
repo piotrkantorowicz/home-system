@@ -22,12 +22,14 @@ import { useForm, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { optionalNumber } from './optionalNumber';
+
 const bodyStatsSchema = z.object({
   dateOfBirth: z.string().nullable().optional(),
   gender: z.enum(['Male', 'Female', 'Other']).nullable().optional(),
-  heightCm: z.coerce.number().min(1).max(300).nullable().optional(),
-  currentWeightKg: z.coerce.number().min(1).max(600).nullable().optional(),
-  targetWeightKg: z.coerce.number().min(1).max(600).nullable().optional(),
+  heightCm: optionalNumber(1, 300),
+  currentWeightKg: optionalNumber(1, 600),
+  targetWeightKg: optionalNumber(1, 600),
   activityLevel: z
     .enum(['Sedentary', 'LightlyActive', 'ModeratelyActive', 'VeryActive', 'ExtraActive'])
     .nullable()

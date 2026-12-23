@@ -17,6 +17,8 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { optionalNumber } from './optionalNumber';
+
 // The server's range (PlanStartDateRule), in the user's local days.
 const EARLIEST_START = '2000-01-01';
 function latestStart(): string {
@@ -25,12 +27,17 @@ function latestStart(): string {
   return iso(date);
 }
 
+const CALORIES_REQUIRED = 'goals.calories_required';
+
 const goalSchema = z.object({
-  dailyCalorieTarget: z.coerce.number().min(0).max(20000).nullable().optional(),
-  proteinGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
-  carbsGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
-  fatGrams: z.coerce.number().min(0).max(1000).nullable().optional(),
-  fiberGrams: z.coerce.number().min(0).max(200).nullable().optional(),
+  dailyCalorieTarget: optionalNumber(0, 20000).refine(
+    (v) => v !== null && v !== undefined,
+    CALORIES_REQUIRED,
+  ),
+  proteinGrams: optionalNumber(0, 1000),
+  carbsGrams: optionalNumber(0, 1000),
+  fatGrams: optionalNumber(0, 1000),
+  fiberGrams: optionalNumber(0, 200),
   planStartDate: z
     .string()
     .min(1, 'goals.plan_start_required')
@@ -160,7 +167,12 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
             id="dailyCalorieTarget"
             label={t('goals.calories_label')}
             hint={t('goals.direction_limit')}
-            error={errors.dailyCalorieTarget?.message}
+            // Only our own message is a key; zod's are shown as they are.
+            error={
+              errors.dailyCalorieTarget?.message === CALORIES_REQUIRED
+                ? t(CALORIES_REQUIRED)
+                : errors.dailyCalorieTarget?.message
+            }
             className="max-w-xs"
           >
             <Input

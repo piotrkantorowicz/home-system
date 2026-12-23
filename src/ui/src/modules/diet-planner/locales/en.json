@@ -112,6 +112,7 @@
     "calories_desc": "Set your daily calorie intake target",
     "calories_label": "Daily Calorie Target (kcal)",
     "calories_placeholder": "e.g., 2000",
+    "calories_required": "Enter your daily calorie target.",
     "macros_header": "Macronutrients",
     "macros_desc": "Set your daily macronutrient targets in grams",
     "protein_label": "Protein (g)",

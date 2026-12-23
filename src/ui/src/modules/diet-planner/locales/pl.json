@@ -114,6 +114,7 @@
     "calories_desc": "Ustaw swój dzienny cel kaloryczny",
     "calories_label": "Dzienny Cel Kaloryczny (kcal)",
     "calories_placeholder": "np. 2000",
+    "calories_required": "Podaj dzienny cel kaloryczny.",
     "macros_header": "Makroskładniki",
     "macros_desc": "Ustaw swoje dzienne cele makroskładników w gramach",
     "protein_label": "Białko (g)",

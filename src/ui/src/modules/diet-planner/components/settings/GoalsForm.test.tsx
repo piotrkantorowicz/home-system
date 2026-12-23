@@ -120,6 +120,45 @@ describe('GoalsForm', () => {
     expect(stored).not.toHaveProperty('planStartDate');
   });
 
+  it('asks for a calorie target instead of saving a cleared one as zero', async () => {
+    const { input, save } = await renderLoadedForm();
+
+    await userEvent.clear(input);
+    await userEvent.click(save);
+
+    expect(await screen.findByText('Enter your daily calorie target.')).toBeInTheDocument();
+    expect(stored).not.toHaveProperty('planStartDate');
+  });
+
+  it('saves a cleared macro as null and stays savable', async () => {
+    const { input, save } = await renderLoadedForm();
+    const protein = screen.getByLabelText(/protein/i);
+
+    await userEvent.clear(protein);
+    await userEvent.click(save);
+
+    await waitFor(() => {
+      expect(stored).toMatchObject({
+        dailyCalorieTarget: 2000,
+        proteinGrams: null,
+        carbsGrams: null,
+        planStartDate: '2026-01-01',
+      });
+    });
+    await waitFor(() => {
+      expect(save).toBeDisabled();
+    });
+    expect(protein).toHaveDisplayValue('');
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '0');
+    await userEvent.click(save);
+
+    await waitFor(() => {
+      expect(stored).toMatchObject({ dailyCalorieTarget: 0, proteinGrams: null });
+    });
+  });
+
   // "20e" is not covered here: jsdom has no bad-input state for number fields.
   it.each([
     [/daily calorie target/i, '2000.5'],
