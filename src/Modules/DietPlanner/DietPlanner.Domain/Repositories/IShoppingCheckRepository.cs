@@ -9,7 +9,7 @@ using DietPlanner.Domain.ValueObjects;
 /// </summary>
 public interface IShoppingCheckRepository
 {
-    /// <summary>Stores the check; on an already checked row the larger bought amount wins, so repeating is a no-op.</summary>
+    /// <summary>Stores the check; on an already checked row the larger bought amount wins (no amount covers any), so repeating is a no-op.</summary>
     /// <param name="check">The check to store.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
     Task CheckAsync(ShoppingCheck check, CancellationToken ct = default);

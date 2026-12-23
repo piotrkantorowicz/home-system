@@ -16,7 +16,8 @@ internal sealed class ShoppingCheckRepository(DietPlannerDbContext dbContext) : 
             SET checked_amount = EXCLUDED.checked_amount,
                 checked_by_person_id = EXCLUDED.checked_by_person_id,
                 checked_at = EXCLUDED.checked_at
-            WHERE EXCLUDED.checked_amount > shopping_checks.checked_amount
+            WHERE shopping_checks.checked_amount IS NOT NULL
+              AND (EXCLUDED.checked_amount IS NULL OR EXCLUDED.checked_amount > shopping_checks.checked_amount)
             """, ct);
 
     public async Task UncheckAsync(

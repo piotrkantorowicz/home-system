@@ -208,6 +208,23 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
         (await TickAsync(owner, day, day, product, "g", true, 0m)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    /// <summary>A tick without an amount covers any amount, also on a partly bought row.</summary>
+    [Fact]
+    public async Task Check_WithoutAmount_CoversAPartlyBoughtRow()
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var product = await PlanAsync(owner, day, ("g", 100m));
+        await TickAsync(owner, day, day, product, "g", true, 100m);
+        await MealAsync(owner, day, await RecipeAsync(owner, product, "g", 50m));
+
+        await TickAsync(owner, day, day, product, "g", true);
+
+        var item = (await ListAsync(owner, day, day)).Single();
+        item.IsChecked.ShouldBeTrue();
+        item.CheckedAmount.ShouldBeNull();
+    }
+
     /// <summary>A blank unit or an inverted range is a validation error.</summary>
     [Fact]
     public async Task Check_RejectsInvalidInput()

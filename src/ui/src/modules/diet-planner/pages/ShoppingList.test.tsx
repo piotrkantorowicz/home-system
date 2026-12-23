@@ -16,7 +16,11 @@ const LIST = `${BASE}/api/v1/meals/shopping-list`;
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, o?: Record<string, unknown>) =>
-      o && 'done' in o ? `${String(o.done)}/${String(o.total)}` : key,
+      o && 'done' in o
+        ? `${String(o.done)}/${String(o.total)}`
+        : o && 'more' in o
+          ? `${key}: ${String(o.more)} / ${String(o.bought)}`
+          : key,
     i18n: { language: 'en', changeLanguage: vi.fn() },
   }),
 }));
@@ -146,8 +150,17 @@ describe('ShoppingList', () => {
     const short = { productId: 'p-1', productName: 'Flour', unit: 'g', isChecked: false };
     items = [{ ...short, totalAmount: 2000, checkedAmount: 1200 } as (typeof seed)[number]];
     renderPage();
-    expect(await screen.findByText('shopping_list.more_needed')).toBeInTheDocument();
+    expect(await screen.findByText(/shopping_list.more_needed/)).toBeInTheDocument();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('never reads "0 more" for a small shortfall in a coarse unit', async () => {
+    const row = { productId: 'p-1', productName: 'Flour', unit: 'kg', isChecked: false };
+    items = [{ ...row, totalAmount: 2.23, checkedAmount: 2.19 } as (typeof seed)[number]];
+    renderPage();
+    expect(
+      await screen.findByText('shopping_list.more_needed: 0.04 kg / 2.19 kg'),
+    ).toBeInTheDocument();
   });
 
   it('does not show an unsaved tick as bought when more is needed now', async () => {
@@ -156,7 +169,7 @@ describe('ShoppingList', () => {
     server.use(http.put(`${LIST}/checks`, () => new HttpResponse(null, { status: 500 })));
     renderPage();
     expect(await screen.findByText('shopping_list.saved_locally')).toBeInTheDocument();
-    expect(screen.getByText('shopping_list.more_needed')).toBeInTheDocument();
+    expect(screen.getByText(/shopping_list.more_needed/)).toBeInTheDocument();
     expect(screen.getByTestId('shopping-list-progress')).toHaveTextContent('1/3');
   });
 
