@@ -134,7 +134,7 @@ How the host enforces its part:
 - request and response bodies are never recorded;
 - the hosting `Request starting …{QueryString}` log record is filtered out of the OpenTelemetry logger provider (`Microsoft.AspNetCore.Hosting.Diagnostics` is Warning+ there), so query strings never reach exported logs.
 
-Logs follow `backend-coding-standards.md` → Logging: structured placeholders for IDs, no tokens, e-mails or
+Logs follow `backend:backend-conventions`, *Logging*: structured placeholders for IDs, no tokens, e-mails or
 bodies. A placeholder value becomes an exported attribute, so the IDs-only rule applies to it too.
 
 A slice that adds telemetry on a path handling user content (assistant, imports, MCP tools) adds a test that

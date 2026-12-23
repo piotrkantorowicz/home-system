@@ -25,11 +25,11 @@ Read `docs/rules/frontend-react-typescript.md` and `docs/rules/frontend-styling.
 
 ### Generate:
 
-**`src/components/ui/{ComponentName}.tsx`**
+**`src/ui/src/shared/components/ui/{ComponentName}.tsx`**
 
 ```tsx
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/utils/cn";
+import { cn } from "@shared/lib/utils";
 
 const {camelName}Variants = cva(
   // base classes
@@ -77,7 +77,7 @@ export function {ComponentName}({
 
 If `--with-variants` is NOT specified, skip `cva` and generate a simpler component without variant props.
 
-**`src/components/ui/{ComponentName}.test.tsx`**
+**`src/ui/src/shared/components/ui/{ComponentName}.test.tsx`**
 
 ```tsx
 import { render, screen } from "@testing-library/react";
@@ -87,13 +87,6 @@ describe("{ComponentName}", () => {
   it("renders children", () => {
     render(<{ComponentName}>Hello</{ComponentName}>);
     expect(screen.getByText("Hello")).toBeInTheDocument();
-  });
-
-  it("applies custom className", () => {
-    const { container } = render(
-      <{ComponentName} className="custom-class">Content</{ComponentName}>
-    );
-    expect(container.firstChild).toHaveClass("custom-class");
   });
 
   // If variants exist:
@@ -111,4 +104,4 @@ describe("{ComponentName}", () => {
 - Accessibility: uses semantic HTML element appropriate for the component type
 - Props interface is exported
 - JSDoc summary is present on the component function
-- Remind user to re-export from `src/components/ui/index.ts` if a barrel file exists
+- Remind user to re-export from `src/ui/src/shared/components/ui/index.ts`

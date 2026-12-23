@@ -103,6 +103,9 @@
     }
   },
   "enabledPlugins": {
-    "dev-loop@pk": true
+    "common@pk": true,
+    "backend@pk": true,
+    "frontend@pk": true,
+    "devops@pk": true
   }
 }
