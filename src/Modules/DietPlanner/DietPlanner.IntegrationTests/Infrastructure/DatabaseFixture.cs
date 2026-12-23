@@ -17,6 +17,26 @@ public sealed class DatabaseFixture : IAsyncLifetime
         .WithPassword("test")
         .Build();
 
+    private readonly Lock _hostLock = new();
+    private DietPlannerWebApplicationFactory? _host;
+
+    /// <summary>
+    /// An HTTP client authenticated as <paramref name="subject"/> against a host shared by the fixture's
+    /// tests — booted on first use, so only classes that need it pay for it. Use a dedicated factory
+    /// when a test moves the clock or swaps services.
+    /// </summary>
+    /// <param name="subject">The auth subject every request of the client carries.</param>
+    /// <returns>The client.</returns>
+    public HttpClient ClientFor(string subject = TestAuthHandler.TestUserId)
+    {
+        lock (_hostLock)
+            _host ??= new DietPlannerWebApplicationFactory(ConnectionString, disposeAfterTest: false);
+
+        var client = _host.CreateClient();
+        client.DefaultRequestHeaders.Add(TestAuthHandler.UserHeader, subject);
+        return client;
+    }
+
     /// <summary>Connection string of the running container, handed to the application factory.</summary>
     public string ConnectionString => _container.GetConnectionString();
 
@@ -41,6 +61,11 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await db.Database.EnsureCreatedAsync();
     }
 
-    /// <summary>Stops and removes the container.</summary>
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    /// <summary>Disposes the shared host, then stops and removes the container.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_host is not null)
+            await _host.DisposeAsync();
+        await _container.DisposeAsync();
+    }
 }

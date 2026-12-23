@@ -19,7 +19,7 @@ public sealed class WeightEntryEndpointsTests : IClassFixture<DatabaseFixture>
     public WeightEntryEndpointsTests(DatabaseFixture db) => _db = db;
 
     private HttpClient CreateClient(string userId)
-        => new DietPlannerWebApplicationFactory(_db.ConnectionString, userId).CreateClient();
+        => _db.ClientFor(userId);
 
     private static async Task EnsureProfileExists(HttpClient client)
     {

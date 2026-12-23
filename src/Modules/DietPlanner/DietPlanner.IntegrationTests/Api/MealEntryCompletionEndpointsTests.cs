@@ -20,7 +20,7 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
     public MealEntryCompletionEndpointsTests(DatabaseFixture db) => _db = db;
 
     private HttpClient FreshClient(string userId)
-        => new DietPlannerWebApplicationFactory(_db.ConnectionString, userId).CreateClient();
+        => _db.ClientFor(userId);
 
     private static async Task<Guid> EnsureBreakfastSlotAsync(HttpClient client)
     {

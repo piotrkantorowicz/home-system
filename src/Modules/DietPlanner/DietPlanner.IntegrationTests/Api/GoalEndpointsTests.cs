@@ -17,7 +17,7 @@ public sealed class GoalEndpointsTests : IClassFixture<DatabaseFixture>
     public GoalEndpointsTests(DatabaseFixture db)
     {
         _connectionString = db.ConnectionString;
-        _client = new DietPlannerWebApplicationFactory(db.ConnectionString).CreateClient();
+        _client = db.ClientFor();
     }
 
     /// <summary><c>GET</c> goals returns ok.</summary>

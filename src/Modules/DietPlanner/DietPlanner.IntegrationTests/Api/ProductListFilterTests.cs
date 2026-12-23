@@ -18,7 +18,7 @@ public sealed class ProductListFilterTests : IClassFixture<DatabaseFixture>
     /// <param name="db">The shared database container fixture.</param>
     public ProductListFilterTests(DatabaseFixture db) => _db = db;
 
-    private HttpClient ClientFor(string user) => new DietPlannerWebApplicationFactory(_db.ConnectionString, user).CreateClient();
+    private HttpClient ClientFor(string user) => _db.ClientFor(user);
 
     private static async Task AddAsync(
         HttpClient client, string name, decimal? calories, decimal? protein, decimal? carbs, decimal? fat, decimal? fiber, string? visibility = null)

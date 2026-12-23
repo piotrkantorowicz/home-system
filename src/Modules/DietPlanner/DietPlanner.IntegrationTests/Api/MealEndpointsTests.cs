@@ -21,11 +21,11 @@ public sealed class MealEndpointsTests : IClassFixture<DatabaseFixture>
     public MealEndpointsTests(DatabaseFixture db)
     {
         _db = db;
-        _client = new DietPlannerWebApplicationFactory(db.ConnectionString).CreateClient();
+        _client = db.ClientFor();
     }
 
     private HttpClient FreshClient(string userId)
-        => new DietPlannerWebApplicationFactory(_db.ConnectionString, userId).CreateClient();
+        => _db.ClientFor(userId);
 
     private static async Task<Guid> EnsureBreakfastSlotAsync(HttpClient client)
     {

@@ -19,7 +19,7 @@ public sealed class DietReminderSettingsEndpointsTests : IClassFixture<DatabaseF
     public DietReminderSettingsEndpointsTests(DatabaseFixture db)
     {
         _db = db;
-        _client = new DietPlannerWebApplicationFactory(db.ConnectionString).CreateClient();
+        _client = db.ClientFor();
     }
 
     private static DietReminderSettingsRequest DefaultRequest() => new(
@@ -40,7 +40,7 @@ public sealed class DietReminderSettingsEndpointsTests : IClassFixture<DatabaseF
     public async Task GET_WhenNoSettingsExist_Returns404()
     {
         var freshUserId = Guid.NewGuid().ToString();
-        HttpClient freshClient = new DietPlannerWebApplicationFactory(_db.ConnectionString, freshUserId).CreateClient();
+        HttpClient freshClient = _db.ClientFor(freshUserId);
 
         var response = await freshClient.GetAsync(Path, TestContext.Current.CancellationToken);
 

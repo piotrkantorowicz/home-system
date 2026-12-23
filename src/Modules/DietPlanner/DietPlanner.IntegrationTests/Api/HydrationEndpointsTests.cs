@@ -13,7 +13,7 @@ public sealed class HydrationEndpointsTests : IClassFixture<DatabaseFixture>
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="db">The shared database container fixture.</param>
     public HydrationEndpointsTests(DatabaseFixture db)
-        => _client = new DietPlannerWebApplicationFactory(db.ConnectionString).CreateClient();
+        => _client = db.ClientFor();
 
     /// <summary><c>GET</c> hydration config returns ok.</summary>
     [Fact]

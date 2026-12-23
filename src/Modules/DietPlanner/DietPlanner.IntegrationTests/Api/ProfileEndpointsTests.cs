@@ -14,7 +14,7 @@ public sealed class ProfileEndpointsTests : IClassFixture<DatabaseFixture>
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="db">The shared database container fixture.</param>
     public ProfileEndpointsTests(DatabaseFixture db)
-        => _client = new DietPlannerWebApplicationFactory(db.ConnectionString).CreateClient();
+        => _client = db.ClientFor();
 
     /// <summary><c>GET</c> profile returns ok or not found.</summary>
     [Fact]

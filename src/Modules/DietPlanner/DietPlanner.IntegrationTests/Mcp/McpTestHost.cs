@@ -40,8 +40,11 @@ internal sealed class McpTestHost(
     public HttpClient CreateClient() => Host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(PublicBaseUrl) });
 
     public HttpClient Rest(string subject)
-        => Track(Host.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton(new TestUserIdOverride(subject))))).CreateClient();
+    {
+        var client = Host.CreateClient();
+        client.DefaultRequestHeaders.Add(TestAuthHandler.UserHeader, subject);
+        return client;
+    }
 
     public Task<McpClient> ConnectAsync(string subject, string scope)
         => McpTestClient.ConnectAsync(CreateClient, subject, scope, TestContext.Current.CancellationToken);
