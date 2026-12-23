@@ -281,9 +281,9 @@ up_api() {
     check_ports api
     echo "api: building and migrating"
     : > "$state/api.log"
-    with_api_env dotnet run --project $project -- migrate >> "$state/api.log" 2>&1 < /dev/null || {
+    with_api_env dotnet run --no-launch-profile --project $project -- migrate >> "$state/api.log" 2>&1 < /dev/null || {
       show_log api; die "api: the build or the migration failed, so the server was not started"; }
-    with_api_env start_process api dotnet run --no-build --project $project
+    with_api_env start_process api dotnet run --no-build --no-launch-profile --project $project
   fi
   wait_for api
 }
@@ -349,7 +349,8 @@ down_containers() {
   [[ -n "$mine" ]] || return 0
   docker_works || die "$1: Docker does not run"
   # Without -v: the data stays.
-  { compose stop $mine && compose rm -f $mine; } >/dev/null || die "$1: the containers could not be stopped"
+  { compose stop $mine && compose rm -f $mine; } >> "$state/$1.log" 2>&1 || {
+    tail -n 20 "$state/$1.log" >&2; die "$1: the containers could not be stopped"; }
   for service in $mine; do
     grep -vx "$service" "$state/services" > "$state/services.new"
     mv "$state/services.new" "$state/services"

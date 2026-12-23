@@ -238,6 +238,8 @@ class StackTests(unittest.TestCase):
     def test_api_gets_the_connection_strings_from_the_env_file(self):
         self.stack("up", "api")
         for call in self.calls("dotnet"):
+            # A launch profile would replace the script's own address and environment.
+            self.assertIn("--no-launch-profile", call["args"])
             self.assertEqual(
                 f"Host=localhost;Port={self.ports['dietplanner_port']};Database=dietplanner;"
                 "Username=dietplanner;Password=secret 6",
