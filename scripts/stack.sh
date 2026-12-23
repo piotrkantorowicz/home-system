@@ -282,7 +282,7 @@ up_api() {
     echo "api: building and migrating"
     : > "$state/api.log"
     with_api_env dotnet run --project $project -- migrate >> "$state/api.log" 2>&1 < /dev/null || {
-      show_log api; die "api: the migration failed, so the server was not started"; }
+      show_log api; die "api: the build or the migration failed, so the server was not started"; }
     with_api_env start_process api dotnet run --no-build --project $project
   fi
   wait_for api
