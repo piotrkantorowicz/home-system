@@ -17,7 +17,7 @@ import { useAuth } from 'react-oidc-context';
 import { useNavigate } from 'react-router-dom';
 
 import { GatedNavLink } from './GatedNavLink';
-import { getFooterDestinations, getModuleTiles, getSectionGroups } from './navModel';
+import { getFooterDestinations, getModuleTiles, SETTINGS_HREF } from './navModel';
 
 import type { MobileNav } from './navModel';
 import type { AppModule } from '@shared/lib/module-registry';
@@ -59,7 +59,6 @@ export function MoreSheet({ open, onOpenChange, mod, nav, returnFocusTo }: MoreS
 
   const tiles = getModuleTiles(t, labels, roles, householdRole);
   const footer = getFooterDestinations(t, labels, roles, householdRole);
-  const settings = getSectionGroups(t, mod, householdRole).pinned[0];
   const profile = auth.user?.profile;
   const displayName = profile?.name ?? profile?.preferred_username ?? profile?.email ?? 'User';
   const close = () => {
@@ -158,17 +157,10 @@ export function MoreSheet({ open, onOpenChange, mod, nav, returnFocusTo }: MoreS
               {item.Badge ? <item.Badge /> : null}
             </GatedNavLink>
           ))}
-          {settings ? (
-            <GatedNavLink
-              href={settings.href}
-              end={settings.end}
-              className={itemClass}
-              onNavigate={close}
-            >
-              <SlidersHorizontal className="size-[18px] shrink-0" strokeWidth={1.9} />
-              <span className="min-w-0 flex-1 truncate">{t('common.shell.settings')}</span>
-            </GatedNavLink>
-          ) : null}
+          <GatedNavLink href={SETTINGS_HREF} end={false} className={itemClass} onNavigate={close}>
+            <SlidersHorizontal className="size-[18px] shrink-0" strokeWidth={1.9} />
+            <span className="min-w-0 flex-1 truncate">{t('common.shell.settings')}</span>
+          </GatedNavLink>
         </nav>
 
         <div className="border-border mt-2 flex items-center gap-3 border-t px-3 pt-3">

@@ -4,6 +4,9 @@ import { getModules, NAV_GROUP_SETTINGS } from '@shared/lib/module-registry';
  * reads from to send `/` back to the module last actually visited. */
 export const LAST_MODULE_STORAGE_KEY = 'home-system-last-module';
 
+/** The app-wide Settings page, linked from the sidebar footer and the More sheet in every module. */
+export const SETTINGS_HREF = '/settings/app';
+
 /** The last product module visited, or `null` when none is stored or storage is unavailable. */
 export function readLastModule(): string | null {
   try {
@@ -168,26 +171,21 @@ export function getActiveModule(pathname: string): AppModule | undefined {
 }
 
 /**
- * The module's nav items as ordered groups for the sidebar, plus the items marked
- * `NAV_GROUP_SETTINGS` (the sidebar's footer "Settings" link points at the first).
+ * The module's nav items as ordered groups for the sidebar, without those marked
+ * `NAV_GROUP_SETTINGS` (the shell links Settings itself, see {@link SETTINGS_HREF}).
  */
 export function getSectionGroups(
   t: TFunction,
   mod: AppModule,
   householdRole: string | null = null,
-): { groups: NavGroup[]; pinned: RailNavItem[] } {
+): NavGroup[] {
   const groups: NavGroup[] = [];
   const groupIndex = new Map<string | null, number>();
-  const pinned: RailNavItem[] = [];
 
   for (const nav of mod.navItems.filter((n) => isNavItemVisible(n, householdRole))) {
+    if (nav.group === NAV_GROUP_SETTINGS) continue;
+
     const item = toRailNavItem(t, mod, nav.href, nav.icon, nav.translationKey, nav.Badge);
-
-    if (nav.group === NAV_GROUP_SETTINGS) {
-      pinned.push(item);
-      continue;
-    }
-
     const key = nav.group ?? null;
     let idx = groupIndex.get(key);
     if (idx === undefined) {
@@ -198,7 +196,7 @@ export function getSectionGroups(
     groups[idx]?.items.push(item);
   }
 
-  return { groups, pinned };
+  return groups;
 }
 
 export interface MobileNav {
@@ -221,7 +219,7 @@ export function getMobileNav(
   mod: AppModule,
   householdRole: string | null = null,
 ): MobileNav {
-  const { groups } = getSectionGroups(t, mod, householdRole);
+  const groups = getSectionGroups(t, mod, householdRole);
   const flagged = new Set(
     mod.navItems
       .filter((n) => n.mobileTab && isNavItemVisible(n, householdRole))

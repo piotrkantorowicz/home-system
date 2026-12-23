@@ -184,10 +184,25 @@ describe('Sidebar', () => {
     );
     expect(within(footer).getByRole('link', { name: 'common.shell.settings' })).toHaveAttribute(
       'href',
-      '/diet-planner/preferences',
+      '/settings/app',
     );
     expect(within(footer).queryByRole('link', { name: 'common.admin' })).not.toBeInTheDocument();
   });
+
+  it.each(['Owner', 'Child', 'Guest'])(
+    'links Settings from every module and footer page for the %s role',
+    (household) => {
+      window.localStorage.setItem('home-system-last-module', 'budget');
+      for (const path of ['/diet-planner', '/budget', '/household', '/settings/app']) {
+        const { unmount } = renderSidebar(path, { household });
+        expect(screen.getByRole('link', { name: 'common.shell.settings' })).toHaveAttribute(
+          'href',
+          '/settings/app',
+        );
+        unmount();
+      }
+    },
+  );
 
   it('shows Admin to the admin role', () => {
     roles = ['admin'];

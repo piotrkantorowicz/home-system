@@ -17,6 +17,7 @@ import {
   getSectionGroups,
   readLastModule,
   resolveShellModule,
+  SETTINGS_HREF,
 } from './navModel';
 
 import type { ReactNode } from 'react';
@@ -44,10 +45,7 @@ export function Sidebar() {
 
   const mod = resolveShellModule(location.pathname, roles, householdRole, readLastModule());
   const footer = getFooterDestinations(t, labels, roles, householdRole);
-  const { groups, pinned } = mod
-    ? getSectionGroups(t, mod, householdRole)
-    : { groups: [], pinned: [] };
-  const settings = pinned[0];
+  const groups = mod ? getSectionGroups(t, mod, householdRole) : [];
 
   const profile = auth.user?.profile;
   const displayName = profile?.name ?? profile?.preferred_username ?? profile?.email ?? 'User';
@@ -143,17 +141,15 @@ export function Sidebar() {
           ),
         )}
         <AssistantButton withLabel className={itemClass(false)} />
-        {settings
-          ? link(
-              settings.href,
-              itemClass,
-              settings.end,
-              <>
-                <SlidersHorizontal className="size-4 shrink-0" strokeWidth={1.9} />
-                <span className="min-w-0 flex-1 truncate">{t('common.shell.settings')}</span>
-              </>,
-            )
-          : null}
+        {link(
+          SETTINGS_HREF,
+          itemClass,
+          false,
+          <>
+            <SlidersHorizontal className="size-4 shrink-0" strokeWidth={1.9} />
+            <span className="min-w-0 flex-1 truncate">{t('common.shell.settings')}</span>
+          </>,
+        )}
       </nav>
 
       <div className="border-border mt-2 flex items-center gap-2.5 border-t px-1.5 pt-3">

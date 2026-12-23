@@ -119,7 +119,7 @@ export const dietPlannerModule: AppModule = {
       translationKey: 'common.goals',
       group: 'nav_groups.track',
     },
-    // Pinned at the bottom, below a divider
+    // Command palette only: the shell links Settings in every module
     {
       name: 'Preferences',
       href: '/settings/app',

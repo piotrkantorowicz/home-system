@@ -12,9 +12,9 @@ import { MoreSheet } from './MoreSheet';
 import {
   getFooterDestinations,
   getMobileNav,
-  getSectionGroups,
   readLastModule,
   resolveShellModule,
+  SETTINGS_HREF,
 } from './navModel';
 
 const isUnder = (pathname: string, href: string) => {
@@ -43,9 +43,7 @@ export function BottomTabBar() {
   const nav = getMobileNav(t, mod, householdRole);
   const moreActive =
     nav.moreGroups.some((g) => g.items.some((i) => isUnder(location.pathname, i.href))) ||
-    getSectionGroups(t, mod, householdRole).pinned.some((i) =>
-      isUnder(location.pathname, i.href),
-    ) ||
+    isUnder(location.pathname, SETTINGS_HREF) ||
     getFooterDestinations(t, labels, roles, householdRole).some((d) =>
       isUnder(location.pathname, d.href),
     );
