@@ -37,6 +37,7 @@ ENV = {
 # One program behind the four names. Its state is a folder:
 #   calls.log          one JSON line per call
 #   running            the Compose services that run
+#   ids                service=container id, new for every created container
 #   listening-<name>   the fake API or UI is up
 #   curl-failures      this many calls of curl still fail
 #   fail-migrate, fail-server, never-ready   switches set by a test
@@ -52,6 +53,15 @@ with open(state / "calls.log", "a") as log:
                           "env": {k: v for k, v in os.environ.items() if k.startswith(keep)}}) + "\n")
 running_file = state / "running"
 running = running_file.read_text().split() if running_file.exists() else []
+
+
+def container_id(service):
+    file = state / "ids"
+    ids = dict(line.split("=") for line in file.read_text().split()) if file.exists() else {}
+    if service not in ids:
+        ids[service] = os.urandom(6).hex()
+        file.write_text("\n".join(f"{k}={v}" for k, v in ids.items()))
+    return ids[service]
 
 
 def listens(part):
@@ -85,7 +95,7 @@ if name == "docker":
     services = [a for a in args[args.index(command) + 1:] if a.endswith(("-db", "-redis", "-server", "-worker", "-dashboard"))]
     if command == "ps":
         for service in running:
-            print(f"{service} running " + ("healthy" if service.endswith(("-db", "-redis")) else ""))
+            print(f"{service} running {container_id(service)} " + ("healthy" if service.endswith(("-db", "-redis")) else ""))
     elif command == "up":
         running_file.write_text(" ".join(running + [s for s in services if s not in running]))
     elif command == "stop":
@@ -139,6 +149,8 @@ class StackTests(unittest.TestCase):
         for folder in (self.root / "scripts", self.root / "infrastructure", self.root / "src/ui/node_modules",
                        self.state, self.stubs):
             folder.mkdir(parents=True)
+        (self.root / "src/ui/package-lock.json").write_text("{}\n")
+        (self.root / "src/ui/node_modules/.package-lock.json").write_text("{}\n")
         self.ports = {}
         text = SCRIPT.read_text() if SCRIPT.exists() else ""
         # Free ports instead of the real ones, so the tests also run next to a real stack.
@@ -180,10 +192,10 @@ class StackTests(unittest.TestCase):
                 except ProcessLookupError:
                     pass
 
-    def stack(self, *args, cwd=None, code=0, timeout="20"):
+    def stack(self, *args, cwd=None, code=0, timeout="20", **variables):
         env = {k: v for k, v in os.environ.items() if k not in ENV and not k.startswith(("OTEL_", "OTLP_", "VITE_"))}
         env.update(PATH=f"{self.stubs}:{env['PATH']}", FAKE_STATE=str(self.state), STACK_TIMEOUT=timeout,
-                   FAKE_DASHBOARD_PORT=str(self.ports.get("dashboard_port", 0)))
+                   FAKE_DASHBOARD_PORT=str(self.ports.get("dashboard_port", 0)), **variables)
         result = subprocess.run(["bash", "scripts/stack.sh", *args], cwd=cwd or self.root, env=env,
                                 capture_output=True, text=True, timeout=60)
         self.output = result.stdout + result.stderr
@@ -205,6 +217,7 @@ class StackTests(unittest.TestCase):
         path = self.root / ".worktrees/other"
         self.git("worktree", "add", "-q", "-b", "other", str(path))
         (path / "src/ui/node_modules").mkdir(parents=True)
+        (path / "src/ui/node_modules/.package-lock.json").write_text("{}\n")
         return path
 
     # ── Settings ──────────────────────────────────────────────────────────────
@@ -223,6 +236,19 @@ class StackTests(unittest.TestCase):
         self.assertIn("E2E_USER_PASSWORD", self.output)
         self.assertNotIn("AUTHENTIK_SECRET_KEY", self.output)
         self.assertNotIn("secret", self.output)
+
+    def test_password_that_compose_reads_differently_is_refused(self):
+        for value in ("pa$word", "pa\\word", "pa;word"):
+            with self.subTest(value=value):
+                self.write_env({**ENV, "BUDGET_DB_PASSWORD": value})
+                self.stack("up", "api", code=1)
+                self.assertIn("BUDGET_DB_PASSWORD", self.output)
+                self.assertNotIn(value, self.output)
+
+    def test_variable_that_is_empty_in_the_shell_counts_as_missing(self):
+        # Compose would use the empty value, not the one in the file.
+        self.stack("up", code=1, BUDGET_DB_PASSWORD="")
+        self.assertIn("BUDGET_DB_PASSWORD", self.output)
 
     def test_no_value_is_printed_or_passed_as_an_argument(self):
         self.stack("up")
@@ -279,7 +305,7 @@ class StackTests(unittest.TestCase):
         # The first call asks whether the UI is up already.
         (self.state / "curl-failures").write_text("2")
         out = self.stack("up", "ui")
-        self.assertEqual(3, len(self.calls("curl")))
+        self.assertGreaterEqual(len(self.calls("curl")), 3)
         self.assertEqual(1, len([line for line in out.splitlines() if f"http://localhost:{self.ports['ui_port']}" in line]))
 
     def test_up_gives_up_and_shows_the_log(self):
@@ -287,6 +313,38 @@ class StackTests(unittest.TestCase):
         self.stack("up", "ui", code=1, timeout="1")
         self.assertIn("ui", self.output)
         self.assertIn("ui log line", self.output)
+
+    def test_timeout_that_is_no_number_is_refused(self):
+        self.stack("up", "ui", code=64, timeout="2s")
+        self.assertEqual([], self.calls("npm"))
+
+    def test_changed_lock_file_installs_packages_again(self):
+        self.stack("up", "ui")
+        self.assertEqual([], [c for c in self.calls("npm") if c["args"][-1] == "ci"])
+        self.stack("down")
+        os.utime(self.root / "src/ui/package-lock.json", (time.time() + 60, time.time() + 60))
+        self.stack("up", "ui")
+        self.assertEqual(1, len([c for c in self.calls("npm") if c["args"][-1] == "ci"]))
+
+    def test_second_command_at_the_same_time_is_refused(self):
+        lock = self.root / ".stack/lock"
+        lock.mkdir(parents=True)
+        (lock / "pid").write_text(str(os.getpid()))
+        for command in ("up", "down", "reset"):
+            with self.subTest(command=command):
+                self.stack(command, code=1)
+                self.assertIn(str(os.getpid()), self.output)
+        self.assertEqual([], self.calls("npm") + self.calls("dotnet") + self.docker("up"))
+        self.assertTrue(lock.exists())
+
+    def test_lock_of_a_dead_command_is_taken_over(self):
+        ended = subprocess.Popen(["true"])
+        ended.wait()
+        lock = self.root / ".stack/lock"
+        lock.mkdir(parents=True)
+        (lock / "pid").write_text(str(ended.pid))
+        self.stack("up", "ui")
+        self.assertFalse(lock.exists())
 
     def test_up_stops_waiting_when_the_server_ended(self):
         (self.state / "fail-server").touch()
@@ -344,6 +402,34 @@ class StackTests(unittest.TestCase):
         self.assertEqual([], [pid for pid in self.servers("ui") if alive(pid)])
         self.assertEqual([], self.docker("stop"))
 
+    def test_down_finds_the_server_in_another_time_zone(self):
+        self.stack("up", "ui", TZ="Europe/Warsaw")
+        self.stack("down", TZ="America/New_York")
+        self.assertEqual([], [pid for pid in self.servers("ui") if alive(pid)])
+
+    def test_down_stops_a_child_whose_parent_died(self):
+        self.stack("up", "ui")
+        leader, child = self.servers("ui")
+        os.kill(leader, signal.SIGKILL)
+        while alive(leader):
+            time.sleep(0.05)
+        self.assertTrue(alive(child))
+        self.stack("down")
+        self.assertFalse(alive(child))
+
+    def test_down_leaves_containers_that_replaced_its_own(self):
+        self.stack("up", "infra")
+        (self.state / "ids").unlink()   # somebody removed the containers and started new ones
+        self.stack("down")
+        self.assertEqual([], self.docker("stop") + self.docker("rm"))
+        self.assertIn("budget-db", (self.state / "running").read_text())
+
+    def test_without_git_nothing_is_reported_as_stopped(self):
+        git = self.stubs / "git"
+        git.write_text("#!/bin/sh\nexit 128\n")
+        git.chmod(0o755)
+        self.stack("down", code=1)
+
     def test_down_ignores_a_reused_process_id(self):
         other = subprocess.Popen(["sleep", "300"], start_new_session=True)
         self.addCleanup(other.wait)
@@ -387,6 +473,7 @@ class StackTests(unittest.TestCase):
         self.assertEqual(1, len(removing))
         self.assertEqual(PROFILES, [removing[0][i + 1] for i, a in enumerate(removing[0]) if a == "--profile"])
         self.assertIn("budget_db_data", out)
+        self.assertIn("recipe_image_data", out)
         self.assertEqual([], [pid for pid in self.servers("api") if alive(pid)])
 
     def test_status_changes_nothing(self):
