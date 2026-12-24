@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.UpdateProfile;
 
+using DietPlanner.Domain;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Cqrs;
 
@@ -19,10 +20,12 @@ internal sealed class UpdateProfileCommandValidator : ICommandValidator<UpdatePr
         if (command.HeightCm is <= 0)
             yield return new ValidationError(nameof(command.HeightCm), "HeightCm must be positive.");
 
-        if (command.CurrentWeightKg is <= 0)
-            yield return new ValidationError(nameof(command.CurrentWeightKg), "CurrentWeightKg must be positive.");
+        if (command.CurrentWeightKg is < InputLimits.MinWeightKg or > InputLimits.MaxWeightKg)
+            yield return new ValidationError(
+                nameof(command.CurrentWeightKg), $"CurrentWeightKg must be between {InputLimits.MinWeightKg} and {InputLimits.MaxWeightKg}.");
 
-        if (command.TargetWeightKg is <= 0)
-            yield return new ValidationError(nameof(command.TargetWeightKg), "TargetWeightKg must be positive.");
+        if (command.TargetWeightKg is < InputLimits.MinWeightKg or > InputLimits.MaxWeightKg)
+            yield return new ValidationError(
+                nameof(command.TargetWeightKg), $"TargetWeightKg must be between {InputLimits.MinWeightKg} and {InputLimits.MaxWeightKg}.");
     }
 }

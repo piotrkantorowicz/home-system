@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
+import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { Banner, Button, Card } from '@shared/components/ui';
 import { cn } from '@shared/lib/utils';
 import { useForm, useWatch, type FieldError } from 'react-hook-form';
@@ -11,7 +12,7 @@ import { DEFAULT_VISIBILITY, VISIBILITIES } from '../../utils/visibility';
 import type { ReactNode } from 'react';
 
 const productSchema = z.object({
-  name: z.string().min(1, 'Product name is required'),
+  name: z.string().min(1, 'Product name is required').max(INPUT_LIMITS.nameLength),
   caloriesPer100g: z.number().min(0, 'Calories must be 0 or greater'),
   proteinPer100g: z.number().min(0, 'Protein must be 0 or greater'),
   carbsPer100g: z.number().min(0, 'Carbs must be 0 or greater'),
@@ -26,6 +27,8 @@ const productSchema = z.object({
 export type ProductFormData = z.infer<typeof productSchema>;
 
 interface ProductFormProps {
+  /** Server's answer about the name, shown under it. */
+  nameError?: string | undefined;
   defaultValues?: Partial<ProductFormData>;
   onSubmit: (data: ProductFormData) => void | Promise<void>;
   isSubmitting?: boolean;
@@ -48,6 +51,7 @@ export function ProductForm({
   isSubmitting,
   submitLabel,
   canChangeVisibility = true,
+  nameError,
 }: ProductFormProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
@@ -59,10 +63,17 @@ export function ProductForm({
     formState: { errors },
   } = useForm<ProductFormData>({
     resolver: zodResolver(
-      productSchema.refine((p) => p.defaultUnit !== 'piece' || p.gramPerPiece !== undefined, {
-        error: t('product_form.piece_required'),
-        path: ['gramPerPiece'],
-      }),
+      productSchema
+        .extend({
+          caloriesPer100g: productSchema.shape.caloriesPer100g.max(
+            INPUT_LIMITS.maxCaloriesPer100g,
+            t('product_form.calories_max', { max: INPUT_LIMITS.maxCaloriesPer100g }),
+          ),
+        })
+        .refine((p) => p.defaultUnit !== 'piece' || p.gramPerPiece !== undefined, {
+          error: t('product_form.piece_required'),
+          path: ['gramPerPiece'],
+        }),
     ),
     defaultValues: { defaultUnit: 'g', visibility: DEFAULT_VISIBILITY, ...defaultValues },
   });
@@ -94,12 +105,19 @@ export function ProductForm({
         <div>
           <div className="text-15px mb-3 font-bold">{t('product_form.basic_info')}</div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="name" label={t('product_form.name_label')} error={errors.name}>
+            <Field
+              id="name"
+              label={t('product_form.name_label')}
+              error={
+                errors.name ?? (nameError ? { type: 'server', message: nameError } : undefined)
+              }
+            >
               <input
                 id="name"
                 {...register('name')}
+                maxLength={INPUT_LIMITS.nameLength}
                 placeholder={t('product_form.name_placeholder')}
-                className={inputClass(!!errors.name)}
+                className={inputClass(!!errors.name || !!nameError)}
               />
             </Field>
             <Field id="defaultUnit" label={t('product_form.unit_label')} error={errors.defaultUnit}>

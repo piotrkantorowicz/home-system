@@ -2,6 +2,7 @@ namespace DietPlanner.Application.Commands.CreateProduct;
 
 using DietPlanner.Application.Households;
 using DietPlanner.Application.OperationReceipts;
+using DietPlanner.Domain;
 using DietPlanner.Domain.Services;
 using Shared.Abstractions.Cqrs;
 
@@ -11,8 +12,8 @@ internal sealed class CreateProductCommandValidator : ICommandValidator<CreatePr
     {
         if (string.IsNullOrWhiteSpace(command.Name))
             yield return new ValidationError(nameof(command.Name), "Name is required.");
-        else if (command.Name.Length > 200)
-            yield return new ValidationError(nameof(command.Name), "Name must not exceed 200 characters.");
+        else if (command.Name.Length > InputLimits.NameLength)
+            yield return new ValidationError(nameof(command.Name), $"Name must not exceed {InputLimits.NameLength} characters.");
 
         if (string.IsNullOrWhiteSpace(command.DefaultUnit))
             yield return new ValidationError(nameof(command.DefaultUnit), "DefaultUnit is required.");
@@ -35,6 +36,10 @@ internal sealed class CreateProductCommandValidator : ICommandValidator<CreatePr
 
         if (command.Calories is < 0)
             yield return new ValidationError(nameof(command.Calories), "Calories must be non-negative.");
+
+        if (command.Calories > InputLimits.MaxCaloriesPer100g)
+            yield return new ValidationError(
+                nameof(command.Calories), $"Calories must not exceed {InputLimits.MaxCaloriesPer100g} kcal per 100 g.");
 
         if (command.Protein is < 0)
             yield return new ValidationError(nameof(command.Protein), "Protein must be non-negative.");

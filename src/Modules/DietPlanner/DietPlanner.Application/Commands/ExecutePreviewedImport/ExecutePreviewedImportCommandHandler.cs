@@ -54,7 +54,7 @@ internal sealed class ExecutePreviewedImportCommandHandler(
             throw new ConflictException("The plan, its options or the data it depends on changed since the preview; preview the plan again.");
 
         await writer.StageAsync(resolved, command.UserId, command.PersonId, now, ct);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitImportAsync(ct);
 
         return result;
     }

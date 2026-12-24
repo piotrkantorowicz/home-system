@@ -7,7 +7,7 @@ using Shared.Abstractions.Cqrs;
 /// </summary>
 /// <param name="PersonId">Person identifier of the caller; the command only touches this user's data.</param>
 /// <param name="Date">The day of the weigh-in; today or earlier.</param>
-/// <param name="WeightKg">Weight in kilograms, 0.1–999.</param>
+/// <param name="WeightKg">Weight in kilograms, 1–600.</param>
 public sealed record LogWeightEntryCommand(
     Guid PersonId,
     DateOnly Date,

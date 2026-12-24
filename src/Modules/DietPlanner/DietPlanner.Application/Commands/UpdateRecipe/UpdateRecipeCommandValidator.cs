@@ -2,6 +2,7 @@ namespace DietPlanner.Application.Commands.UpdateRecipe;
 
 using DietPlanner.Application.Commands.CreateRecipe;
 using DietPlanner.Application.Households;
+using DietPlanner.Domain;
 using Shared.Abstractions.Cqrs;
 
 internal sealed class UpdateRecipeCommandValidator : ICommandValidator<UpdateRecipeCommand>
@@ -13,8 +14,8 @@ internal sealed class UpdateRecipeCommandValidator : ICommandValidator<UpdateRec
 
         if (string.IsNullOrWhiteSpace(command.Name))
             yield return new ValidationError(nameof(command.Name), "Name is required.");
-        else if (command.Name.Length > 200)
-            yield return new ValidationError(nameof(command.Name), "Name must not exceed 200 characters.");
+        else if (command.Name.Length > InputLimits.NameLength)
+            yield return new ValidationError(nameof(command.Name), $"Name must not exceed {InputLimits.NameLength} characters.");
 
         if (command.Servings <= 0)
             yield return new ValidationError(nameof(command.Servings), "Servings must be positive.");

@@ -21,7 +21,7 @@ internal sealed class ExecuteImportCommandHandler(
             throw ImportPlanResolver.Rejection(nameof(ExecuteImportCommand), resolved);
 
         await writer.StageAsync(resolved, command.UserId, command.PersonId, clock.GetUtcNow().UtcDateTime, ct);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitImportAsync(ct);
 
         return new ImportResultDto(Message: "Import completed successfully.", Stats: ImportPlanWriter.StatsOf(resolved));
     }
