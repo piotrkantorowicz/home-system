@@ -287,6 +287,7 @@
     }
   },
   "override_dialog": {
+    "no_products": "Nie znaleziono produktów",
     "title": "Co zjadłeś zamiast tego?",
     "replace_recipe": {
       "heading": "Zastąp innym przepisem",
@@ -579,6 +580,8 @@
     }
   },
   "meal_form": {
+    "no_recipes": "Nie znaleziono przepisów",
+    "servings_range": "Podaj liczbę od {{min}} do {{max}}.",
     "schedule_required": "Dodaj porę posiłku, zanim zaplanujesz posiłek.",
     "configure_schedule": "Ustaw harmonogram posiłków",
     "schedule_error": "Nie udało się wczytać harmonogramu posiłków.",

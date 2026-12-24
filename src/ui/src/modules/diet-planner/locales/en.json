@@ -281,6 +281,7 @@
     }
   },
   "override_dialog": {
+    "no_products": "No products found",
     "title": "What did you eat instead?",
     "replace_recipe": {
       "heading": "Replace with a different recipe",
@@ -559,6 +560,8 @@
     }
   },
   "meal_form": {
+    "no_recipes": "No recipes found",
+    "servings_range": "Enter a number from {{min}} to {{max}}.",
     "schedule_required": "Add a meal slot before planning a meal.",
     "configure_schedule": "Set up meal schedule",
     "schedule_error": "Could not load your meal schedule.",

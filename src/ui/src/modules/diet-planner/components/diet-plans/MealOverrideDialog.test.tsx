@@ -1,10 +1,13 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 
 import { createWrapper } from '../../../../test/utils/queryWrapper';
 
 import { MealOverrideDialog } from './MealOverrideDialog';
+
+import { server } from '@/test/mocks/server';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -38,5 +41,51 @@ describe('MealOverrideDialog', () => {
     expect(unit.tagName).toBe('SELECT');
     expect(unit).toHaveValue('piece');
     expect(screen.getAllByRole('option', { name: /product_form\.units\./ })).toHaveLength(11);
+  });
+
+  it('finds the recipe and products whatever the letter case, and sends their ids', async () => {
+    const BASE = 'http://localhost:5050';
+    let sent: unknown;
+    server.use(
+      http.get(`${BASE}/api/v1/recipes`, () =>
+        HttpResponse.json({ items: [{ id: 'r1', name: 'Oatmeal' }] }),
+      ),
+      http.get(`${BASE}/api/v1/products`, () =>
+        HttpResponse.json({ items: [{ id: 'p1', name: 'Banana' }] }),
+      ),
+      http.patch(`${BASE}/api/v1/meals/m1/override`, async ({ request }) => {
+        sent = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    const Wrapper = createWrapper();
+    render(
+      <Wrapper>
+        <ToastProvider>
+          <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
+        </ToastProvider>
+      </Wrapper>,
+    );
+    // The list must not cover the dialog before the person goes to the field.
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    await user.type(
+      screen.getByRole('combobox', { name: 'override_dialog.replace_recipe.heading' }),
+      'oat',
+    );
+    await user.click(await screen.findByRole('option', { name: 'Oatmeal' }));
+    await user.click(screen.getByRole('button', { name: /add_products.add_button/ }));
+    await user.type(screen.getByRole('combobox', { name: 'override_dialog.product' }), 'ban');
+    await user.click(await screen.findByRole('option', { name: 'Banana' }));
+    await user.type(screen.getByPlaceholderText('override_dialog.amount'), '2');
+    await user.click(screen.getByRole('button', { name: 'override_dialog.submit' }));
+
+    await vi.waitFor(() => {
+      expect(sent).toEqual({
+        actualRecipeId: 'r1',
+        actualProducts: [{ productId: 'p1', amount: 2, unit: 'g' }],
+      });
+    });
   });
 });

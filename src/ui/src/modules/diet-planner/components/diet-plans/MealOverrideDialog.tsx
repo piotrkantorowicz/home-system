@@ -2,8 +2,6 @@ import {
   type OverrideMealEntryRequest,
   useOverrideMeal,
 } from '@modules/diet-planner/api/hooks/useMeals';
-import { useProducts } from '@modules/diet-planner/api/hooks/useProducts';
-import { useRecipes } from '@modules/diet-planner/api/hooks/useRecipes';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
 import { Button } from '@shared/components/ui/Button';
 import {
@@ -21,6 +19,13 @@ import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { ProductPicker } from './ProductPicker';
+import { RecipePicker } from './RecipePicker';
+
+import type { PickedItem } from './pickers';
+
+const NO_RECIPE: PickedItem = { id: '', name: '' };
 
 export interface MealOverrideDialogProps {
   open: boolean;
@@ -49,31 +54,14 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
   const toast = useToast();
   const overrideMutation = useOverrideMeal();
 
-  const [recipeSearch, setRecipeSearch] = useState('');
-  const [recipeId, setRecipeId] = useState<string>('');
-  const [recipeName, setRecipeName] = useState<string>('');
+  const [recipe, setRecipe] = useState(NO_RECIPE);
   const [productRows, setProductRows] = useState<ProductRow[]>([]);
 
-  const { data: recipesData } = useRecipes({ search: recipeSearch, pageSize: 20 });
-  const recipes =
-    (recipesData as { items?: { id: string; name: string }[] } | undefined)?.items ?? [];
-
-  const productSearchTerm = productRows.find((r) => !r.productId)?.productName ?? '';
-  const { data: productsData } = useProducts({
-    search: productSearchTerm,
-    onlyMine: false,
-    page: 1,
-    pageSize: 50,
-  });
-  const products = productsData?.items ?? [];
-
   const isValid =
-    recipeId !== '' || productRows.some((r) => r.productId !== '' && Number(r.amount) > 0);
+    recipe.id !== '' || productRows.some((r) => r.productId !== '' && Number(r.amount) > 0);
 
   const reset = () => {
-    setRecipeSearch('');
-    setRecipeId('');
-    setRecipeName('');
+    setRecipe(NO_RECIPE);
     setProductRows([]);
   };
 
@@ -84,7 +72,7 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
 
   const handleSubmit = async () => {
     const body: OverrideMealEntryRequest = {
-      actualRecipeId: recipeId === '' ? null : recipeId,
+      actualRecipeId: recipe.id === '' ? null : recipe.id,
       actualProducts: productRows
         .filter((r) => r.productId !== '' && Number(r.amount) > 0)
         .map((r) => ({
@@ -110,7 +98,14 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
         if (!v) handleClose();
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent
+        className="max-w-lg"
+        // Focusing the recipe field would open its list over the rest of the dialog.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('override_dialog.title')}</DialogTitle>
           <DialogDescription className="sr-only">{t('override_dialog.title')}</DialogDescription>
@@ -118,23 +113,14 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
 
         <div className="space-y-5">
           <section className="space-y-2">
-            <Label>{t('override_dialog.replace_recipe.heading')}</Label>
-            <Input
+            <Label htmlFor="override-recipe">{t('override_dialog.replace_recipe.heading')}</Label>
+            <RecipePicker
+              id="override-recipe"
+              listLabel={t('override_dialog.replace_recipe.heading')}
               placeholder={t('override_dialog.replace_recipe.placeholder')}
-              list="override-recipe-list"
-              value={recipeName}
-              onChange={(e) => {
-                setRecipeName(e.target.value);
-                setRecipeSearch(e.target.value);
-                const match = recipes.find((r) => r.name === e.target.value);
-                setRecipeId(match?.id ?? '');
-              }}
+              value={recipe}
+              onChange={setRecipe}
             />
-            <datalist id="override-recipe-list">
-              {recipes.map((r) => (
-                <option key={r.id} value={r.name} />
-              ))}
-            </datalist>
           </section>
 
           <section className="space-y-2">
@@ -152,33 +138,22 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
                 {t('override_dialog.add_products.add_button')}
               </Button>
             </div>
-            {productRows.map((row, idx) => (
+            {productRows.map((row) => (
               <div key={row.id} className="flex items-start gap-2">
                 <div className="flex-1">
-                  <Input
-                    placeholder={t('override_dialog.product')}
-                    list={`override-product-list-${String(idx)}`}
-                    value={row.productName}
-                    onChange={(e) => {
-                      const value = e.target.value;
+                  <ProductPicker
+                    id={`override-product-${row.id}`}
+                    value={{ id: row.productId, name: row.productName }}
+                    onChange={(product) => {
                       setProductRows((rows) =>
                         rows.map((r) =>
                           r.id === row.id
-                            ? {
-                                ...r,
-                                productName: value,
-                                productId: products.find((p) => p.name === value)?.id ?? '',
-                              }
+                            ? { ...r, productId: product.id, productName: product.name }
                             : r,
                         ),
                       );
                     }}
                   />
-                  <datalist id={`override-product-list-${String(idx)}`}>
-                    {products.map((p) => (
-                      <option key={p.id} value={p.name} />
-                    ))}
-                  </datalist>
                 </div>
                 <Input
                   type="number"
