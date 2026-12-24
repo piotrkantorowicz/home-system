@@ -234,7 +234,10 @@ describe('Import statement', () => {
     if (!pharmacy || !bakery) throw new Error('rows missing');
 
     await userEvent.click(within(bakery).getByRole('checkbox'));
-    await userEvent.selectOptions(within(bakery).getByRole('combobox'), 'Groceries');
+    await userEvent.selectOptions(
+      within(bakery).getByRole('combobox', { name: /Category/ }),
+      'Groceries',
+    );
     const description = within(pharmacy).getByRole('textbox');
     await userEvent.clear(description);
     await userEvent.type(description, 'Vitamins');
@@ -260,7 +263,7 @@ describe('Import statement', () => {
     ]);
     expect(screen.getByRole('link', { name: 'View expenses' })).toHaveAttribute(
       'href',
-      '/budget/expenses',
+      '/budget/expenses?month=2026-10',
     );
   });
 
@@ -287,8 +290,77 @@ describe('Import statement', () => {
     });
     expect(screen.getByRole('link', { name: 'View expenses' })).toHaveAttribute(
       'href',
-      '/budget/expenses?scope=personal',
+      '/budget/expenses?scope=personal&month=2026-10',
     );
+  });
+
+  it('sends a row to its own envelope, without a split when that one is personal', async () => {
+    const review = await previewStatement();
+    await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
+      'Mine',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+
+    await screen.findByText('2 expenses imported');
+    const [pharmacy, bakery] = importBodies[0]?.rows ?? [];
+    expect(pharmacy).toMatchObject({ accountId: 'a2', fundingSource: null, participantIds: null });
+    // The Health suggestion was learned from shared imports; keeping it teaches the private scope nothing.
+    expect(pharmacy).not.toHaveProperty('merchantKey');
+    expect(bakery).not.toHaveProperty('accountId');
+    expect(bakery).toMatchObject({ fundingSource: 'Individual', participantIds: ['me', 'bea'] });
+  });
+
+  it('links to every list the imported rows went to', async () => {
+    const review = await previewStatement();
+    await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
+      'Mine',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+
+    expect(await screen.findByRole('link', { name: 'View shared expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?month=2026-10',
+    );
+    expect(screen.getByRole('link', { name: 'View your personal expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?scope=personal&month=2026-10',
+    );
+    expect(screen.queryByRole('link', { name: 'View expenses' })).not.toBeInTheDocument();
+  });
+
+  it('opens the latest imported month when the rows span several', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          candidates: [
+            candidate('a', 'Pharmacy', 'New', { occurredOn: '2026-09-30' }),
+            candidate('b', 'Bakery', 'New', { occurredOn: '2026-08-02' }),
+          ],
+        }),
+      ),
+    );
+    await previewStatement();
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+
+    expect(await screen.findByRole('link', { name: 'View expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?month=2026-09',
+    );
+  });
+
+  it('asks who paid once a row of a personal import goes to a shared envelope', async () => {
+    const review = await previewStatement('Mine');
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
+      'Everyday',
+    );
+
+    expect(screen.getByLabelText('Paid from')).toBeInTheDocument();
   });
 
   it('shows a rejected row under that row and writes nothing', async () => {

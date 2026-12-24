@@ -2,6 +2,7 @@ namespace Budget.IntegrationTests.Api;
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using Budget.IntegrationTests.Infrastructure;
 
 /// <summary>#672 — importing previewed rows: all or none, replay, overlap and the import as revision source.</summary>
@@ -22,10 +23,10 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static async Task<List<CandidateBody>> PreviewAsync(HttpClient client, Guid accountId)
+    private static async Task<List<CandidateBody>> PreviewAsync(HttpClient client, Guid accountId, byte[]? statement = null)
     {
         using var form = new MultipartFormDataContent();
-        form.Add(new ByteArrayContent(Mbank), "file", "statement.csv");
+        form.Add(new ByteArrayContent(statement ?? Mbank), "file", "statement.csv");
         form.Add(new StringContent(accountId.ToString()), "budgetAccountId");
         var response = await client.PostAsync("/api/budget/imports/preview", form, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
@@ -217,6 +218,90 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
         (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(candidates[0]))).StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
+    /// <summary>A row voided in another envelope's privacy scope stays marked, and its identical twin does not.</summary>
+    [Fact]
+    public async Task Preview_RowVoidedInAnotherScopeOfTheCaller_IsVoidedEarlier()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var shared = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var mine = await PersonalAsync(h.Owner);
+        // Latin-1 keeps the file's bytes as they are.
+        var lines = Encoding.Latin1.GetString(Mbank).Split("\r\n").ToList();
+        var first = lines.FindIndex(l => l.StartsWith("2026-10-19;", StringComparison.Ordinal));
+        lines.Insert(first, lines[first]);
+        var twice = Encoding.Latin1.GetBytes(string.Join("\r\n", lines));
+        var candidates = await PreviewAsync(h.Owner, shared, twice);
+        var created = (await (await ImportAsync(h.Owner, Guid.NewGuid(), shared, RowInto(candidates[0], mine)))
+            .Content.ReadFromJsonAsync<ResultBody>(Ct))!;
+        (await h.Owner.PostAsJsonAsync($"/api/budget/expenses/{created.ExpenseIds[0]}/void",
+            new { clientRequestId = Guid.NewGuid(), expectedRevision = 1, reason = "not mine" }, Ct)).EnsureSuccessStatusCode();
+
+        var again = await PreviewAsync(h.Owner, shared, twice);
+
+        (again[1].Amount, again[1].Description).ShouldBe((again[0].Amount, again[0].Description));
+        again[0].Status.ShouldBe("VoidedEarlier");
+        again.Skip(1).ShouldAllBe(c => c.Status == "New");
+    }
+
+    /// <summary>Another adult's private voided import must not show in the preview.</summary>
+    [Fact]
+    public async Task Preview_RowVoidedByAnotherAdultInPrivate_StaysNew()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var bea = await _scenario.MemberAsync(h, "Adult");
+        var shared = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var hers = await PersonalAsync(bea.Client);
+        var mine = await PersonalAsync(h.Owner);
+        var hersRows = await PreviewAsync(bea.Client, hers);
+        var created = (await (await ImportAsync(bea.Client, Guid.NewGuid(), hers, RowInto(hersRows[0], hers)))
+            .Content.ReadFromJsonAsync<ResultBody>(Ct))!;
+        (await bea.Client.PostAsJsonAsync($"/api/budget/expenses/{created.ExpenseIds[0]}/void",
+            new { clientRequestId = Guid.NewGuid(), expectedRevision = 1, reason = "private" }, Ct)).EnsureSuccessStatusCode();
+
+        foreach (var account in new[] { shared, mine })
+        {
+            var seen = await PreviewAsync(h.Owner, account);
+            seen[0].SourceKey.ShouldBe(hersRows[0].SourceKey);
+            seen.ShouldAllBe(c => c.Status == "New");
+        }
+    }
+
+    /// <summary>A row may name its own envelope, which gets its own access, payer and duplicate rules.</summary>
+    [Fact]
+    public async Task Import_RowsWithTheirOwnEnvelope_GoThereUnderItsRules()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var bea = await _scenario.MemberAsync(h, "Adult");
+        var shared = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var mine = await PersonalAsync(h.Owner);
+        var hers = await PersonalAsync(bea.Client);
+        var candidates = await PreviewAsync(h.Owner, shared);
+        var requestId = Guid.NewGuid();
+        object[] rows = [Row(candidates[0]), RowInto(candidates[1], mine)];
+
+        var created = await ImportAsync(h.Owner, requestId, shared, rows);
+        var replay = await ImportAsync(h.Owner, requestId, shared, rows);
+        var alreadyThere = await ImportAsync(h.Owner, Guid.NewGuid(), shared, Row(candidates[2]), RowInto(candidates[1], mine));
+        var invisible = await ImportAsync(h.Owner, Guid.NewGuid(), shared, RowInto(candidates[2], hers));
+
+        created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        replay.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var ids = (await created.Content.ReadFromJsonAsync<ResultBody>(Ct))!.ExpenseIds;
+        (await h.Owner.GetFromJsonAsync<PlacedBody>($"/api/budget/expenses/{ids[1]}", Ct))!.AccountId.ShouldBe(mine);
+        alreadyThere.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await alreadyThere.Content.ReadAsStringAsync(Ct)).ShouldContain("Rows[1]: This row is already imported into that envelope.");
+        invisible.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await CountAsync(h.Owner)).ShouldBe(2);
+    }
+
+    private static object RowInto(CandidateBody c, Guid accountId)
+        => new { c.SourceKey, c.Amount, c.OccurredOn, category = "Other", c.Description, accountId };
+
+    private static async Task<Guid> PersonalAsync(HttpClient client)
+        => (await (await client.PostAsJsonAsync("/api/budget/accounts", new { name = "Mine", visibility = "Personal" }, Ct))
+            .Content.ReadFromJsonAsync<AccountBody>(Ct))!.Id;
+
+    private sealed record PlacedBody(Guid AccountId);
     private sealed record AccountBody(Guid Id);
     private sealed record RevisionedAccountBody(Guid Id, int Revision);
     private sealed record PageBody(int TotalCount);

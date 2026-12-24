@@ -2112,6 +2112,8 @@ export interface components {
             participantIds: null | string[];
             description?: null | string;
             merchantKey?: null | string;
+            /** Format: uuid */
+            accountId?: null | string;
         };
         ImportExpensesRequest: {
             /** Format: uuid */
