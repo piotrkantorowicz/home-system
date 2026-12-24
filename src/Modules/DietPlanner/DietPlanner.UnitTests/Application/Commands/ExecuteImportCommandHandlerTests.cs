@@ -2,10 +2,12 @@ namespace DietPlanner.UnitTests.Application.Commands;
 
 using DietPlanner.Application.Commands.ExecuteImport;
 using DietPlanner.Application.Commands.ValidateImport;
+using DietPlanner.Application.Households;
 using DietPlanner.Application.ImportPlanning;
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
+using Household.Contracts.Interfaces;
 using Shared.Abstractions.Core.Domain;
 using Shared.Abstractions.Cqrs;
 
@@ -20,6 +22,7 @@ public sealed class ExecuteImportCommandHandlerTests
     private readonly IMealEntryRepository _meals = Substitute.For<IMealEntryRepository>();
     private readonly IMealScheduleConfigRepository _schedules = Substitute.For<IMealScheduleConfigRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IHouseholdQueryService _households = Substitute.For<IHouseholdQueryService>();
     private readonly ExecuteImportCommandHandler _sut;
 
     /// <summary>Builds the system under test over an empty catalog and diary.</summary>
@@ -30,7 +33,7 @@ public sealed class ExecuteImportCommandHandlerTests
         _meals.GetOccupiedSlotsAsync(PersonId, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
         _sut = new ExecuteImportCommandHandler(
             new ImportPlanResolver(_products, _recipes, _meals, _schedules),
-            new ImportPlanWriter(_products, _recipes, _meals, _schedules),
+            new ImportPlanWriter(_products, _recipes, _meals, _schedules, new HouseholdRosterProvider(_households)),
             _unitOfWork,
             TestClock.Create());
     }
@@ -62,6 +65,23 @@ public sealed class ExecuteImportCommandHandlerTests
 
         ex.Errors.ShouldContain(e => e.PropertyName == "schedule[0].meals[0].recipe");
         await _products.DidNotReceiveWithAnyArgs().AddAsync(default!, TestContext.Current.CancellationToken);
+        await _unitOfWork.DidNotReceiveWithAnyArgs().CommitAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>For a household guest: <c>HandleAsync</c> refuses the import and writes nothing.</summary>
+    [Fact]
+    public async Task HandleAsync_AsGuest_ThrowsForbiddenAndWritesNothing()
+    {
+        GivenSchedule("Lunch");
+        _households.GetHouseholdContextForUserAsync(UserId, Arg.Any<CancellationToken>())
+            .Returns(new HouseholdContext(Guid.CreateVersion7(), PersonId, "Guest", []));
+
+        await Should.ThrowAsync<ForbiddenException>(
+            () => _sut.HandleAsync(Command(Import("Lunch", "Rice bowl"), strict: true), TestContext.Current.CancellationToken));
+
+        await _products.DidNotReceiveWithAnyArgs().AddAsync(default!, TestContext.Current.CancellationToken);
+        await _recipes.DidNotReceiveWithAnyArgs().AddAsync(default!, TestContext.Current.CancellationToken);
+        await _meals.DidNotReceiveWithAnyArgs().AddAsync(default!, TestContext.Current.CancellationToken);
         await _unitOfWork.DidNotReceiveWithAnyArgs().CommitAsync(TestContext.Current.CancellationToken);
     }
 

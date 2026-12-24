@@ -87,6 +87,27 @@ public sealed class McpExecuteImportTests(DatabaseFixture db) : IClassFixture<Da
         }
     }
 
+    /// <summary>A household guest cannot import: the call is refused, nothing is planned and the key stays unused.</summary>
+    [Fact]
+    public async Task ExecutePlanImport_ByGuest_IsRefusedAndWritesNothing()
+    {
+        var (owner, guest, key, plan) = ($"ex-owner-{_tag}", $"ex-guest-{_tag}", Key(), MonthPlan());
+        await SetScheduleAsync(_mcp, guest);
+        _mcp.Households.Join(owner, guest);
+        SetRole(guest, "Guest");
+        await using var client = await _mcp.ConnectAsync(guest, ImportScopes);
+        var token = await PreviewTokenAsync(client, plan);
+
+        var error = await McpTestHost.CallExpectingErrorAsync(client, "execute_plan_import", Args(plan, token, key));
+        var planned = await RestMealsAsync(_mcp, guest);
+        SetRole(guest, "Child");
+        var asChild = await ExecuteAsync(client, plan, token, key);
+
+        error.ShouldContain("does not allow importing a plan");
+        planned.ShouldBeEmpty();
+        asChild.Replayed.ShouldBeFalse();
+    }
+
     /// <summary>The same key with a different plan is a conflict and writes nothing.</summary>
     [Fact]
     public async Task ExecutePlanImport_SameKeyDifferentPlan_Conflicts()
@@ -241,6 +262,9 @@ public sealed class McpExecuteImportTests(DatabaseFixture db) : IClassFixture<Da
     }
 
     /// <inheritdoc />
+
+    private void SetRole(string subject, string role)
+        => _mcp.Households.Contexts[subject] = _mcp.Households.Contexts[subject] with { Role = role };
 
     private static string Key() => Guid.CreateVersion7().ToString();
 
