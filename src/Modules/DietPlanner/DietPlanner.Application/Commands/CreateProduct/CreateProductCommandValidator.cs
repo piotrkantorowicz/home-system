@@ -2,6 +2,7 @@ namespace DietPlanner.Application.Commands.CreateProduct;
 
 using DietPlanner.Application.Households;
 using DietPlanner.Application.OperationReceipts;
+using DietPlanner.Domain.Services;
 using Shared.Abstractions.Cqrs;
 
 internal sealed class CreateProductCommandValidator : ICommandValidator<CreateProductCommand>
@@ -15,6 +16,9 @@ internal sealed class CreateProductCommandValidator : ICommandValidator<CreatePr
 
         if (string.IsNullOrWhiteSpace(command.DefaultUnit))
             yield return new ValidationError(nameof(command.DefaultUnit), "DefaultUnit is required.");
+        else if (!UnitConverter.IsValidUnit(command.DefaultUnit))
+            yield return new ValidationError(
+                nameof(command.DefaultUnit), $"DefaultUnit must be one of: {string.Join(", ", UnitConverter.GetSupportedUnits())}.");
 
         if (string.IsNullOrWhiteSpace(command.UserId))
             yield return new ValidationError(nameof(command.UserId), "UserId is required.");

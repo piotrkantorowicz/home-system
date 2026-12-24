@@ -286,7 +286,7 @@ internal sealed class ImportPlanResolver(
             }
 
             if (p.Unit is not null && !UnitConverter.IsValidUnit(p.Unit))
-                add(fallback, "validation", $"{path}.unit", p.Name, $"Unit '{p.Unit}' of '{p.Name}' is not supported.", SupportedUnits());
+                add(Error, "validation", $"{path}.unit", p.Name, $"Unit '{p.Unit}' of '{p.Name}' is not supported.", SupportedUnits());
             if (p.DensityGramsPerMl is <= 0)
                 add(Error, "validation", $"{path}.densityGramsPerMl", p.Name, $"Density of '{p.Name}' must be positive.", null);
             if (p.GramPerPiece is <= 0)
@@ -373,7 +373,7 @@ internal sealed class ImportPlanResolver(
             if (string.IsNullOrWhiteSpace(ing.Unit))
                 add(Error, "validation", $"{path}.unit", ing.Product, $"Unit of '{ing.Product}' in '{recipe.Name}' is missing.", "Specify the unit.");
             else if (!UnitConverter.IsValidUnit(ing.Unit))
-                add(fallback, "validation", $"{path}.unit", ing.Product, $"Unit '{ing.Unit}' of '{ing.Product}' in '{recipe.Name}' is not supported.", SupportedUnits());
+                add(Error, "validation", $"{path}.unit", ing.Product, $"Unit '{ing.Unit}' of '{ing.Product}' in '{recipe.Name}' is not supported.", SupportedUnits());
 
             var productId = ResolveReference(productIds, existingProducts, ing.Product, $"{path}.product", "Product", fallback, p => p.Id, add);
             if (productId is not null && ing.Amount is not <= 0 && !string.IsNullOrWhiteSpace(ing.Unit))
@@ -472,7 +472,7 @@ internal sealed class ImportPlanResolver(
         if (definition.CarbsPer100g != nutrition.Carbs) differences.Add("carbsPer100g");
         if (definition.FatPer100g != nutrition.Fat) differences.Add("fatPer100g");
         if (definition.FiberPer100g != nutrition.Fiber) differences.Add("fiberPer100g");
-        if (!string.Equals(definition.Unit ?? "g", existing.DefaultUnit, StringComparison.OrdinalIgnoreCase)) differences.Add("unit");
+        if (!string.Equals(UnitConverter.Canonical(definition.Unit ?? "g"), UnitConverter.Canonical(existing.DefaultUnit), StringComparison.OrdinalIgnoreCase)) differences.Add("unit");
         if (definition.DensityGramsPerMl != existing.DensityGramsPerMl) differences.Add("densityGramsPerMl");
         if (definition.GramPerPiece != existing.GramPerPiece) differences.Add("gramPerPiece");
 
@@ -487,7 +487,7 @@ internal sealed class ImportPlanResolver(
             differences.Add("servings");
 
         static string Key(ProductId productId, decimal amount, string unit)
-            => string.Create(CultureInfo.InvariantCulture, $"{productId.Value}|{amount:0.####}|{unit.ToLowerInvariant()}");
+            => string.Create(CultureInfo.InvariantCulture, $"{productId.Value}|{amount:0.####}|{UnitConverter.Canonical(unit).ToLowerInvariant()}");
 
         var imported = ingredients.Select(i => Key(i.ProductId, i.Amount, i.Unit)).Order(StringComparer.Ordinal);
         var stored = existing.Ingredients.Select(i => Key(i.ProductId, i.Amount, i.Unit)).Order(StringComparer.Ordinal);

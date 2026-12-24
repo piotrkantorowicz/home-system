@@ -1,6 +1,7 @@
 namespace DietPlanner.Domain.Entities;
 
 using DietPlanner.Domain.Exceptions;
+using DietPlanner.Domain.Services;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
 
@@ -31,7 +32,7 @@ public sealed class MealEntryActualProduct : Entity<MealEntryActualProductId>
             Id = id,
             ProductId = productId,
             Amount = amount,
-            Unit = unit
+            Unit = UnitConverter.Canonical(unit)
         };
     }
 
