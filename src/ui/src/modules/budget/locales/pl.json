@@ -389,6 +389,7 @@
   "import_status": {
     "New": "Nowy",
     "PossibleDuplicate": "Możliwy duplikat",
+    "VoidedEarlier": "Wcześniej unieważniony",
     "AlreadyImported": "Już zaimportowany"
   },
   "import_done_title_one": "Zaimportowano {{count}} wydatek",
@@ -396,6 +397,9 @@
   "import_done_title_many": "Zaimportowano {{count}} wydatków",
   "import_done_title_other": "Zaimportowano {{count}} wydatku",
   "import_done_body": "Są na liście wydatków, każdy oznaczony jako zaimportowany z wyciągu bankowego.",
+  "import_view_shared": "Zobacz wydatki wspólne",
+  "import_view_mine": "Zobacz swoje wydatki osobiste",
+  "import_view_of": "Zobacz wydatki: {{name}}",
   "import_view_expenses": "Pokaż wydatki",
   "import_another": "Importuj kolejny wyciąg",
   "import_duplicate_of": "Wygląda jak {{description}} z {{day}}. Zaznacz, aby zachować oba.",

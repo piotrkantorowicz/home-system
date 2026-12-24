@@ -33,7 +33,7 @@ export function isSelectable(candidate: StatementCandidate): boolean {
 }
 
 /**
- * Review rows for a preview. New rows start selected, possible duplicates unselected. When the
+ * Review rows for a preview. New rows start selected; possible duplicates and voided ones unselected. When the
  * statement is previewed again, edits to a row with the same source key are kept, and its tick
  * too unless the status changed.
  */

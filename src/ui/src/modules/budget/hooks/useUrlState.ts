@@ -19,7 +19,8 @@ export function useUrlState() {
         }
         return next;
       },
-      { replace: true },
+      // The search box is controlled by the address: applied later, the caret jumps to the end.
+      { replace: true, flushSync: 'search' in values },
     );
   };
   const raw = params.get('month') ?? '';

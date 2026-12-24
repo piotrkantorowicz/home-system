@@ -211,6 +211,23 @@ describe('Import statement', () => {
     expect(within(review).getByText('1 row skipped')).toBeInTheDocument();
   });
 
+  it('offers a row that was voided earlier without ticking it', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          candidates: [candidate('a', 'Pharmacy', 'VoidedEarlier')],
+        }),
+      ),
+    );
+    const review = await previewStatement();
+
+    const tick = within(review).getByRole('checkbox', { name: 'Import Pharmacy' });
+    expect(tick).toBeEnabled();
+    expect(tick).not.toBeChecked();
+    expect(within(review).getByText('Voided earlier')).toBeInTheDocument();
+  });
+
   it('sends only the selected rows with their edits and shows the result', async () => {
     const review = await previewStatement();
     const [pharmacy, bakery] = within(review).getAllByRole('listitem');
@@ -246,7 +263,7 @@ describe('Import statement', () => {
     ]);
     expect(screen.getByRole('link', { name: 'View expenses' })).toHaveAttribute(
       'href',
-      '/budget/expenses',
+      '/budget/expenses?month=2026-10',
     );
   });
 
@@ -273,7 +290,7 @@ describe('Import statement', () => {
     });
     expect(screen.getByRole('link', { name: 'View expenses' })).toHaveAttribute(
       'href',
-      '/budget/expenses?scope=personal',
+      '/budget/expenses?scope=personal&month=2026-10',
     );
   });
 
@@ -293,6 +310,26 @@ describe('Import statement', () => {
     expect(pharmacy).not.toHaveProperty('merchantKey');
     expect(bakery).not.toHaveProperty('accountId');
     expect(bakery).toMatchObject({ fundingSource: 'Individual', participantIds: ['me', 'bea'] });
+  });
+
+  it('links to every list the imported rows went to', async () => {
+    const review = await previewStatement();
+    await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
+      'Mine',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+
+    expect(await screen.findByRole('link', { name: 'View shared expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?month=2026-10',
+    );
+    expect(screen.getByRole('link', { name: 'View your personal expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?scope=personal&month=2026-10',
+    );
+    expect(screen.queryByRole('link', { name: 'View expenses' })).not.toBeInTheDocument();
   });
 
   it('asks who paid once a row of a personal import goes to a shared envelope', async () => {
