@@ -4,7 +4,7 @@ import {
   useUpdateMealSchedule,
 } from '@modules/diet-planner/api/hooks/useMealSchedule';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
-import { Card, CardContent, Button, Input, Label } from '@shared/components/ui';
+import { Banner, Card, CardContent, Button, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Save, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -32,19 +32,21 @@ const mealScheduleSchema = z.object({
 type MealScheduleFormData = z.infer<typeof mealScheduleSchema>;
 
 export interface MealScheduleFormProps {
+  /** Whose meal times; absent = the caller's. Key the form by it so no edit carries over. */
+  personId?: string;
   onSuccess?: () => void;
 }
 
-export function MealScheduleForm({ onSuccess }: MealScheduleFormProps) {
+export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
-  const { data: schedule, dataUpdatedAt, isLoading } = useMealSchedule();
+  const { data: schedule, dataUpdatedAt, isLoading, isError, refetch } = useMealSchedule(personId);
   // When the latest fetch arrived, and up to when fetches are already applied or outdated.
   const receivedAt = useRef(0);
   const settledAt = useRef(0);
-  const updateMutation = useUpdateMealSchedule();
+  const updateMutation = useUpdateMealSchedule(personId);
 
   const {
     register,
@@ -99,6 +101,21 @@ export function MealScheduleForm({ onSuccess }: MealScheduleFormProps) {
       <div className="flex items-center justify-center py-10">
         <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
       </div>
+    );
+  }
+
+  // A blank form over an unread schedule would replace the saved meal times.
+  if (isError && schedule === undefined) {
+    return (
+      <Banner
+        variant="error"
+        onRetry={() => {
+          void refetch();
+        }}
+        retryLabel={t('dashboard.retry')}
+      >
+        {t('meal_form.schedule_error')}
+      </Banner>
     );
   }
 

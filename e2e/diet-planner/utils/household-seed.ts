@@ -9,15 +9,11 @@ export interface ManagedMember {
 
 /**
  * Adds a managed (account-less) Child to the worker's household — the worker created the
- * household in setup, so it is the Owner — and gives the child a one-slot meal schedule.
+ * household in setup, so it is the Owner. The child starts without a meal schedule.
  * Pair with `removeManagedMember` in `afterAll`: the household is shared by every spec on
  * this worker.
  */
-export async function addManagedChild(
-  page: Page,
-  displayName: string,
-  slotName: string,
-): Promise<ManagedMember> {
+export async function addManagedChild(page: Page, displayName: string): Promise<ManagedMember> {
   const api = await createApiContext(page);
   try {
     const mine = await api.get('/api/households/me');
@@ -31,13 +27,6 @@ export async function addManagedChild(
       throw new Error(`addManagedChild: POST managed member returned ${created.status()}`);
     }
     const personId = (created.headers()['location'] ?? '').split('/').pop() ?? '';
-
-    const schedule = await api.put(`/api/v1/meal-schedule?personId=${personId}`, {
-      data: { slots: [{ id: null, name: slotName, defaultTime: '07:30' }] },
-    });
-    if (!schedule.ok()) {
-      throw new Error(`addManagedChild: PUT child schedule returned ${schedule.status()}`);
-    }
 
     return { householdId, personId };
   } finally {
