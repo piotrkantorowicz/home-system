@@ -340,8 +340,11 @@ describe('Household UI', () => {
   it('accepts a pending invitation and then shows the joined household', async () => {
     household = null;
     server.use(
-      http.get(`${BASE}/api/households/invitations/mine`, () =>
-        HttpResponse.json([
+      http.get(`${BASE}/api/households/invitations/mine`, async () => {
+        // The household reload wins the race, so the invitation list is gone from the page
+        // before the mutation finishes. The confirmation must still show.
+        if (household) await delay(100);
+        return HttpResponse.json([
           {
             id: 'invite-1',
             householdId: 'home-1',
@@ -350,8 +353,8 @@ describe('Household UI', () => {
             createdAt: '2026-09-08T10:00:00Z',
             expiresAt: '2026-10-08T10:00:00Z',
           },
-        ]),
-      ),
+        ]);
+      }),
       http.post(`${BASE}/api/households/invitations/invite-1/accept`, () => {
         household = { ...fixture, myRole: 'Adult' };
         return new HttpResponse(null, { status: 204 });

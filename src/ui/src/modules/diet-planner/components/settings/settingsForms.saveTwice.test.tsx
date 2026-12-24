@@ -3,7 +3,7 @@ import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { dietPlannerModule } from '../../index';
@@ -155,6 +155,51 @@ describe('settings forms', () => {
     expect(screen.getByLabelText(form.field)).toHaveDisplayValue(typed);
     expect(screen.getByRole('button', { name: /^save/i })).toBeEnabled();
   });
+
+  const RELOADS = FORMS.flatMap((form) =>
+    (['pending', 'failing'] as const).flatMap((reload) =>
+      [false, true].map((changed) => ({ ...form, reload, changed })),
+    ),
+  );
+
+  it.each(RELOADS)(
+    'keeps the saved $name while the reload is $reload (changed elsewhere: $changed)',
+    async (form) => {
+      let stored: object = form.server;
+      let saved = false;
+      server.use(
+        http.get(`${API}/${form.path}`, async () => {
+          if (!saved) return HttpResponse.json(stored);
+          if (form.reload === 'pending') await delay('infinite');
+          // With a body: openapi-fetch reports a bodyless error as no error.
+          return HttpResponse.json({ title: 'down' }, { status: 500 });
+        }),
+        http.put(`${API}/${form.path}`, async ({ request }) => {
+          stored = { ...stored, ...((await request.json()) as object) };
+          saved = true;
+          return HttpResponse.json(stored);
+        }),
+      );
+      const client = renderForm(form.Form);
+      await screen.findByDisplayValue(form.loaded);
+      const [typed = ''] = form.edits;
+      fireEvent.change(screen.getByLabelText(form.field), { target: { value: typed } });
+      if (form.changed) {
+        stored = { ...stored, ...form.elsewhere };
+        await act(() => client.refetchQueries());
+        await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      }
+
+      await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+      // Not the button: while the reload is pending a hook may still report "saving".
+      await waitFor(() => {
+        expect(saved).toBe(true);
+      });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+      expect(screen.getByLabelText(form.field)).toHaveDisplayValue(typed);
+    },
+  );
 
   it('logs two weights in a row', async () => {
     const logged: number[] = [];
