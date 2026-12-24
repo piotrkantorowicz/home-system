@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { CalendarPage } from './pages';
 import { addManagedChild, removeManagedMember, seedRecipe } from './utils/household-seed';
+import { seedMealSchedule } from './utils/seed';
 
 import type { ManagedMember } from './utils/household-seed';
 
@@ -19,12 +20,14 @@ test.describe('Household calendar', () => {
     child = undefined;
   });
 
-  test('an adult plans a meal for a managed child and sees it on the child calendar', async ({
+  test('an adult sets meal times for a managed child and plans a meal for them', async ({
     page,
   }) => {
     const calendar = new CalendarPage(page);
-    await calendar.goto();
-    child = await addManagedChild(page, childName, slotName);
+    await calendar.open();
+    // The caller needs their own grid for the last step; the child starts without meal times.
+    await seedMealSchedule(page);
+    child = await addManagedChild(page, childName);
     await seedRecipe(page, recipeName);
 
     // The filter opens on the caller; switch to the child.
@@ -32,6 +35,16 @@ test.describe('Household calendar', () => {
     await calendar.weekGrid.waitFor();
     await calendar.personFilter.selectOption({ label: childName });
     await expect(page).toHaveURL(new RegExp(`person=${child.personId}`));
+
+    // No meal times yet: set the child's through the dialog, which starts empty.
+    await expect(page.getByText(`${childName} has no meal times yet.`)).toBeVisible();
+    await page.getByRole('button', { name: 'Set up meal schedule', exact: true }).click();
+    const times = page.getByRole('dialog', { name: `Meal times for ${childName}` });
+    await expect(times.getByLabel('Slot Name')).toHaveValue('');
+    await times.getByLabel('Slot Name').fill(slotName);
+    await times.getByLabel('Default Time').fill('07:30');
+    await times.getByRole('button', { name: 'Save Schedule' }).click();
+    await expect(times).toBeHidden();
 
     // The grid now shows the child's own schedule; plan from the form.
     await calendar.clickAddMeal('Mon', slotName);

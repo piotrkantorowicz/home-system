@@ -201,6 +201,51 @@ describe('settings forms', () => {
     },
   );
 
+  // The form's refs and values belong to one person: callers key it by personId.
+  it('shows the other person their own times when switching right after a save', async () => {
+    const slot = (name: string) => ({
+      slots: [{ id: name, name, defaultTime: '07:00', sortOrder: 0 }],
+    });
+    let saved = false;
+    const writes: (string | null)[] = [];
+    server.use(
+      http.get(`${API}/meal-schedule`, async ({ request }) => {
+        const person = new URL(request.url).searchParams.get('personId');
+        if (person === 'kid-b') return HttpResponse.json(slot('Supper'));
+        if (saved) await delay('infinite');
+        return HttpResponse.json(slot('Breakfast'));
+      }),
+      http.put(`${API}/meal-schedule`, ({ request }) => {
+        writes.push(new URL(request.url).searchParams.get('personId'));
+        saved = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const Wrapper = createWrapper(
+      new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    );
+    const form = (personId: string) => (
+      <Wrapper>
+        <ToastProvider>
+          <MealScheduleForm key={personId} personId={personId} />
+        </ToastProvider>
+      </Wrapper>
+    );
+    const { rerender } = render(form('kid-a'));
+    await screen.findByDisplayValue('Breakfast');
+    fireEvent.change(screen.getByLabelText(/slot name/i), { target: { value: 'Brunch' } });
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+    await waitFor(() => {
+      expect(saved).toBe(true);
+    });
+
+    rerender(form('kid-b'));
+
+    expect(await screen.findByDisplayValue('Supper')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('Brunch')).not.toBeInTheDocument();
+    expect(writes).toEqual(['kid-a']);
+  });
+
   it('logs two weights in a row', async () => {
     const logged: number[] = [];
     server.use(

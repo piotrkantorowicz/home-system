@@ -13,7 +13,7 @@ import {
 } from '@shared/components/ui/Dialog';
 import { Input } from '@shared/components/ui/Input';
 import { Label } from '@shared/components/ui/Label';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -63,6 +63,8 @@ interface MealFormProps {
         mealTime?: string | undefined;
       }
     | undefined;
+  /** Replaces the "no meal times" hint; gets the assignee, `''` = the caller. */
+  missingSchedule?: ((personId: string) => ReactNode) | undefined;
   isSubmitting?: boolean | undefined;
   mode: 'create' | 'edit';
 }
@@ -78,6 +80,7 @@ export function MealForm({
   initialValues,
   isSubmitting,
   mode,
+  missingSchedule,
 }: MealFormProps) {
   const { t } = useTranslation();
   const [recipeSearch, setRecipeSearch] = useState(initialValues?.recipeName ?? '');
@@ -175,15 +178,17 @@ export function MealForm({
               {t('meal_form.schedule_error')}
             </Banner>
           ) : slots.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              {t('meal_form.schedule_required')}{' '}
-              <Link
-                className="text-primary underline"
-                to="/diet-planner/profile?section=meal-schedule"
-              >
-                {t('meal_form.configure_schedule')}
-              </Link>
-            </p>
+            (missingSchedule?.(form.personId) ?? (
+              <p className="text-muted-foreground text-sm">
+                {t('meal_form.schedule_required')}{' '}
+                <Link
+                  className="text-primary underline"
+                  to="/diet-planner/profile?section=meal-schedule"
+                >
+                  {t('meal_form.configure_schedule')}
+                </Link>
+              </p>
+            ))
           ) : null}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
