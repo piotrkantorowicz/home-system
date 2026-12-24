@@ -3,7 +3,7 @@ import { server } from './mocks/server';
 
 // Start MSW at the top level so it patches globalThis.fetch before any
 // module-level code (e.g. openapi-fetch client creation) captures a reference.
-server.listen({ onUnhandledFrame: 'warn' });
+server.listen({ onUnhandledFrame: 'error' });
 
 afterEach(() => {
   server.resetHandlers();
