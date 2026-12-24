@@ -3,7 +3,16 @@ import {
   useDietReminderSettings,
   useUpdateDietReminderSettings,
 } from '@modules/diet-planner/api/hooks/useDietReminderSettings';
-import { Card, CardContent, Button, Input, Label, Checkbox, Select } from '@shared/components/ui';
+import {
+  Banner,
+  Card,
+  CardContent,
+  Button,
+  Input,
+  Label,
+  Checkbox,
+  Select,
+} from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Save } from 'lucide-react';
 import { useEffect } from 'react';
@@ -86,6 +95,8 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
   const toast = useToast();
   const { data: settings, isLoading } = useDietReminderSettings();
   const updateMutation = useUpdateDietReminderSettings();
+  // `null` = never saved (`undefined` = not known). After a save the reload may still be on its way.
+  const isSuggestion = settings === null && !updateMutation.isSuccess;
 
   const {
     register,
@@ -183,6 +194,7 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
       noValidate
       className="gap-18px flex flex-col"
     >
+      {isSuggestion && <Banner variant="info">{t('dietReminderSettings.suggested')}</Banner>}
       <Card>
         <CardContent className="space-y-1 pt-6">
           {/* Meal reminder row */}
@@ -380,7 +392,11 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
       </Card>
 
       <div className="flex justify-end">
-        <Button type="submit" size="xl" disabled={updateMutation.isPending || !isDirty}>
+        <Button
+          type="submit"
+          size="xl"
+          disabled={updateMutation.isPending || !(isDirty || isSuggestion)}
+        >
           {updateMutation.isPending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />

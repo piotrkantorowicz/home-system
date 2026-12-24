@@ -94,6 +94,55 @@ step() {                       # step <name> <command...>
 }
 FAILED=0
 
+# Steps that do not depend on each other: start them with bg_step, collect them with bg_wait.
+# Each one writes to its own log, printed in one piece, in the order of the calls.
+BG_NAMES=(); BG_PIDS=(); BG_LOGS=()
+bg_step() {                    # bg_step <name> <command...>
+  local name=$1 log; shift
+  log=$(mktemp)
+  echo "▶ $name (in parallel)"
+  # Its own process group (set -m), so that bg_stop reaches the children of npm too.
+  set -m
+  "$@" >"$log" 2>&1 </dev/null &
+  set +m
+  BG_NAMES+=("$name"); BG_PIDS+=("$!"); BG_LOGS+=("$log")
+}
+bg_wait() {
+  local i result
+  for i in "${!BG_PIDS[@]}"; do
+    if wait "${BG_PIDS[$i]}"; then result="✅ pass"; else result="❌ FAIL"; FAILED=1; fi
+    echo
+    echo "▶ ${BG_NAMES[$i]}"
+    cat "${BG_LOGS[$i]}"
+    rm -f "${BG_LOGS[$i]}"
+    record "${BG_NAMES[$i]}" "$result"
+  done
+  BG_NAMES=(); BG_PIDS=(); BG_LOGS=()
+}
+# The steps are in other process groups: Ctrl-C does not reach them, so stop them here.
+bg_stop() {                    # bg_stop <exit code>
+  local pid
+  trap '' INT TERM HUP         # a second signal must not end the clean-up early
+  for pid in "${BG_PIDS[@]}"; do kill -- "-$pid" 2>/dev/null; done
+  rm -f "${BG_LOGS[@]}"
+  exit "$1"
+}
+trap 'bg_stop 130' INT
+trap 'bg_stop 143' TERM
+trap 'bg_stop 129' HUP
+
+# The cache is keyed by file content, so it keeps a type-aware error whose cause was fixed in another
+# file. A failure therefore counts only when a run with an empty cache repeats it.
+ESLINT_CACHE=node_modules/.cache/eslint/
+lint_cached() {
+  local lint=(npm run -s lint -- --cache --cache-strategy content --cache-location "$ESLINT_CACHE")
+  local output
+  if output=$("${lint[@]}" 2>&1); then printf '%s\n' "$output"; return; fi
+  echo "Lint failed with the cache; linting again with an empty one."
+  rm -rf "$ESLINT_CACHE"
+  "${lint[@]}"
+}
+
 # WebApplicationFactory-based integration tests each open inotify watchers; a dev box with an
 # IDE + Vite running hits the 128-instance user limit fast. Polling avoids it entirely.
 export DOTNET_USE_POLLING_FILE_WATCHER=1
@@ -174,10 +223,17 @@ fi
 # ── Frontend ─────────────────────────────────────────────────────────────────
 if matches "$FRONTEND_RE"; then
   pushd src/ui >/dev/null
-  step "ui format:check" npm run -s format:check
-  step "ui lint" npm run -s lint
-  step "ui type-check" npm run -s type-check
-  step "ui vitest" npx vitest run --reporter=dot
+  LINT=(npm run -s lint)
+  # The hook lints with a cache (minutes → seconds). It can miss a type-aware finding in a file that did
+  # not change itself, so --branch, --all and CI lint without it.
+  if [[ "$MODE" == staged ]]; then LINT=(lint_cached); fi
+  echo
+  bg_step "ui format:check" npm run -s format:check
+  bg_step "ui lint" "${LINT[@]}"
+  bg_step "ui type-check" npm run -s type-check
+  bg_step "ui vitest" npx vitest run --reporter=dot
+  bg_wait
+  # Not in parallel: it writes the same tsc build files as the type-check.
   step "ui build" npm run -s build
   popd >/dev/null
 fi

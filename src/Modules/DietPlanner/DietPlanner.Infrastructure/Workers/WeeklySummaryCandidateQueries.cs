@@ -129,12 +129,14 @@ internal sealed class WeeklySummaryCandidateQueries(
             .ToListAsync(ct);
 
         int mealsPlanned = entries.Count;
-        int mealsCompleted = entries.Count(e =>
-            e.Status == MealEntryStatus.Done || e.Status == MealEntryStatus.Modified);
+        List<EntryProjection> eaten = entries
+            .Where(e => e.Status == MealEntryStatus.Done || e.Status == MealEntryStatus.Modified)
+            .ToList();
+        int mealsCompleted = eaten.Count;
 
-        if (entries.Count == 0) return new KcalResult(0, mealsPlanned, mealsCompleted);
+        if (eaten.Count == 0) return new KcalResult(0, mealsPlanned, mealsCompleted);
 
-        List<RecipeId> recipeIds = entries
+        List<RecipeId> recipeIds = eaten
             .Select(EffectiveRecipeId)
             .Where(id => id is not null)
             .Select(id => id!)
@@ -162,7 +164,7 @@ internal sealed class WeeklySummaryCandidateQueries(
 
         List<ProductId> productIds = recipes.Values
             .SelectMany(r => r.Ingredients.Select(i => i.ProductId))
-            .Concat(entries.SelectMany(e => e.ActualProducts.Select(ap => ap.ProductId)))
+            .Concat(eaten.SelectMany(e => e.ActualProducts.Select(ap => ap.ProductId)))
             .Distinct()
             .ToList();
 
@@ -181,7 +183,7 @@ internal sealed class WeeklySummaryCandidateQueries(
 
         decimal totalCalories = 0;
 
-        foreach (EntryProjection entry in entries)
+        foreach (EntryProjection entry in eaten)
         {
             AccumulateRecipeCalories(entry, recipes, products, ref totalCalories);
 

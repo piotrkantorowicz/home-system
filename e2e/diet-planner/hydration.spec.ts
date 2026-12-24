@@ -1,19 +1,6 @@
 import { test, expect } from './fixtures';
 import { DashboardPage, HydrationPage, HydrationSettingsPage } from './pages';
-import { createApiContext } from './utils/seed';
-
-import type { Page } from '@playwright/test';
-
-/** The progress bar only renders once a daily goal is saved (the form merely pre-fills 2500). */
-async function ensureDailyGoal(page: Page) {
-  await page.goto('/diet-planner/hydration');
-  const api = await createApiContext(page);
-  const res = await api.put('/api/v1/hydration/config', {
-    data: { dailyWaterTargetMl: 2500, glassSizeMl: 250, trackWaterIntake: true },
-  });
-  expect(res.ok()).toBe(true);
-  await api.dispose();
-}
+import { createApiContext, ensureDailyGoal } from './utils/seed';
 
 test.describe('Hydration', () => {
   test('hydration page loads and shows the heading', async ({ page }) => {

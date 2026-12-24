@@ -35,6 +35,7 @@ function DialogContent({
   children,
   style,
   'aria-describedby': ariaDescribedBy,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
@@ -48,6 +49,15 @@ function DialogContent({
           className,
         )}
         style={style}
+        onEscapeKeyDown={(e) => {
+          onEscapeKeyDown?.(e);
+          // Escape closes an open suggestion list first, and the dialog only after that.
+          if (
+            e.target instanceof Element &&
+            e.target.matches('[role=combobox][aria-expanded=true]')
+          )
+            e.preventDefault();
+        }}
         {...props}
       >
         {children}
