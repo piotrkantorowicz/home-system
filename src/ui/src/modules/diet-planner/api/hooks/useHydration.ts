@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import {
   queryOptions,
   useMutation,
@@ -85,7 +86,10 @@ export function hydrationConfigOptions() {
       )) as HydrationConfigApiResponse;
 
       if (response.error) {
-        throw new Error('Failed to fetch hydration config');
+        throw httpError(
+          'Failed to fetch hydration config',
+          (response as unknown as { response: Response }).response,
+        );
       }
 
       return response.data ?? null;
@@ -131,7 +135,10 @@ export function waterIntakeOptions(date: string) {
       })) as WaterIntakeApiResponse;
 
       if (response.error) {
-        throw new Error('Failed to fetch water intake');
+        throw httpError(
+          'Failed to fetch water intake',
+          (response as unknown as { response: Response }).response,
+        );
       }
 
       return response.data ?? null;

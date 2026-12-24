@@ -79,6 +79,8 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
       glassSizeMl: DEFAULT_GLASS_SIZE_ML,
       trackWaterIntake: true,
     },
+    // A background refetch must not wipe what the user is typing.
+    resetOptions: { keepDirtyValues: true },
     ...(config && {
       values: {
         dailyWaterTargetMl: config.dailyWaterTargetMl,
@@ -104,7 +106,7 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
       toast.error(t('hydration.settings_save_error'));
       return;
     }
-    reset(data);
+    reset(data, { keepDirtyValues: false });
     toast.success(t('hydration.settings_saved'));
     onSuccess?.();
   };

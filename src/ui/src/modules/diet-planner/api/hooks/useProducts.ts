@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import {
   keepPreviousData,
   queryOptions,
@@ -108,7 +109,7 @@ export function productListOptions(params: ProductsQueryParams = {}) {
       });
 
       if (!response.data) {
-        throw new Error('Failed to fetch products');
+        throw httpError('Failed to fetch products', response.response);
       }
 
       const raw = response.data as {
@@ -143,7 +144,7 @@ export function productOptions(id: string) {
       }
 
       if (!response.data) {
-        throw new Error('Failed to fetch product');
+        throw httpError('Failed to fetch product', response.response);
       }
 
       return mapProduct(response.data);

@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import {
   keepPreviousData,
   queryOptions,
@@ -54,7 +55,7 @@ export function mealsOptions(params: MealsQueryParams = {}) {
         },
       });
 
-      if (!response.data) throw new Error('Failed to fetch meals');
+      if (!response.data) throw httpError('Failed to fetch meals', response.response);
       return response.data;
     },
   });
@@ -229,8 +230,8 @@ export function nutritionSummaryOptions(params: { from: string; to: string }) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
       const response = (await (api as any).GET('/api/v1/meals/nutrition-summary', {
         params: { query: params },
-      })) as { data?: DailyNutrition[]; error?: unknown };
-      if (response.error) throw new Error('Failed to fetch nutrition summary');
+      })) as { data?: DailyNutrition[]; error?: unknown; response: Response };
+      if (response.error) throw httpError('Failed to fetch nutrition summary', response.response);
       return response.data ?? [];
     },
   });
