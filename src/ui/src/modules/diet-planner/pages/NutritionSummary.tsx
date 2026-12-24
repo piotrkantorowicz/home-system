@@ -54,7 +54,7 @@ export default function NutritionSummary() {
 
   const target = goals?.dailyCalorieTarget ?? null;
   const proteinGoal = goals?.proteinGrams ?? null;
-  const summary = buildNutritionRange(data ?? [], dates, target);
+  const summary = buildNutritionRange(data ?? [], dates, today, target);
   const compact = dates.length > 14;
 
   const proteinShort =
@@ -101,13 +101,49 @@ export default function NutritionSummary() {
   /** Stops an amount from breaking apart where a narrow tile wraps its hint. */
   const whole = (amount: string) => amount.replaceAll(' ', '\u00a0');
   const statusText = (calories: number) => {
-    const status = goalStatus(calories, target, 'limit');
+    // Rounded like the bars and the over count, so that a row cannot disagree with them.
+    const status = goalStatus(Math.round(calories), target, 'limit');
     if (status.state === 'none') return null;
     if (status.state === 'onTarget') return t('nutrition_page.status_on_target');
     return t(`nutrition_page.status_${status.state}`, {
       amount: fmt.energy(Math.abs(status.diff)),
     });
   };
+
+  // A hint is `null` when there is a goal but no full day to hold against it.
+  const intakeHint = (() => {
+    if (target === null) return t('nutrition_page.no_goal');
+    if (intake === null) return null;
+    if (intake.state === 'onTarget')
+      return t('nutrition_page.on_target', { target: whole(fmt.energy(target)) });
+    return t(`nutrition_page.intake_${intake.state === 'over' ? 'over' : 'under'}`, {
+      amount: whole(fmt.energy(Math.abs(intake.diff))),
+      target: whole(fmt.energy(target)),
+    });
+  })();
+  const proteinHint = (() => {
+    if (proteinGoal === null) return t('nutrition_page.no_goal');
+    if (proteinShort === null) return null;
+    if (proteinShort.state !== 'short')
+      return t('nutrition_page.protein_met', { goal: whole(g(proteinGoal)) });
+    return t('nutrition_page.protein_short', {
+      amount: whole(g(Math.abs(proteinShort.diff))),
+      goal: whole(g(proteinGoal)),
+    });
+  })();
+  const overHint = (() => {
+    if (target === null) return t('nutrition_page.no_goal');
+    if (summary.fullDays === 0) return null;
+    if (summary.avgOver === null) {
+      // Today's bar and row can be marked over while the count, which leaves today out, is 0.
+      const todayKcal = summary.days.find((d) => d.date === today)?.row?.calories;
+      const todayOver =
+        todayKcal !== undefined &&
+        goalStatus(Math.round(todayKcal), target, 'limit').state === 'over';
+      return t(`nutrition_page.${todayOver ? 'none_over_without_today' : 'none_over'}`);
+    }
+    return t('nutrition_page.over_each', { amount: whole(fmt.energy(summary.avgOver)) });
+  })();
 
   return (
     <PageContainer>
@@ -154,31 +190,13 @@ export default function NutritionSummary() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <MetricTile
               label={t('nutrition_page.avg_intake')}
-              value={fmt.energy(summary.avgCalories)}
-              hint={
-                intake === null
-                  ? t('nutrition_page.no_goal')
-                  : intake.state === 'onTarget'
-                    ? t('nutrition_page.on_target', { target: whole(fmt.energy(target)) })
-                    : t(`nutrition_page.intake_${intake.state === 'over' ? 'over' : 'under'}`, {
-                        amount: whole(fmt.energy(Math.abs(intake.diff))),
-                        target: whole(fmt.energy(target)),
-                      })
-              }
+              value={summary.avgCalories === null ? '—' : fmt.energy(summary.avgCalories)}
+              {...(intakeHint === null ? {} : { hint: intakeHint })}
             />
             <MetricTile
               label={t('nutrition_page.avg_protein')}
-              value={g(summary.avgProtein)}
-              hint={
-                proteinShort === null
-                  ? t('nutrition_page.no_goal')
-                  : proteinShort.state === 'short'
-                    ? t('nutrition_page.protein_short', {
-                        amount: whole(g(Math.abs(proteinShort.diff))),
-                        goal: whole(g(proteinGoal)),
-                      })
-                    : t('nutrition_page.protein_met', { goal: whole(g(proteinGoal)) })
-              }
+              value={summary.avgProtein === null ? '—' : g(summary.avgProtein)}
+              {...(proteinHint === null ? {} : { hint: proteinHint })}
             />
             <MetricTile
               label={t('nutrition_page.days_logged')}
@@ -186,18 +204,12 @@ export default function NutritionSummary() {
                 logged: summary.loggedCount,
                 total: dates.length,
               })}
-              hint={t('nutrition_page.averages_note', { count: summary.loggedCount })}
+              hint={t('nutrition_page.averages_note', { count: summary.fullDays })}
             />
             <MetricTile
               label={t('nutrition_page.over_days')}
-              value={target === null ? '—' : String(summary.overDays)}
-              hint={
-                target === null
-                  ? t('nutrition_page.no_goal')
-                  : summary.avgOver === null
-                    ? t('nutrition_page.none_over')
-                    : t('nutrition_page.over_each', { amount: whole(fmt.energy(summary.avgOver)) })
-              }
+              value={target === null || summary.fullDays === 0 ? '—' : String(summary.overDays)}
+              {...(overHint === null ? {} : { hint: overHint })}
             />
           </div>
 
@@ -218,7 +230,7 @@ export default function NutritionSummary() {
             />
           </Card>
 
-          <MacroKcalCard actual={split} goal={goalSplit} />
+          <MacroKcalCard actual={split} goal={goalSplit} hideSentence={summary.fullDays === 0} />
 
           {/* Seven columns need about 48rem; below that each day is a two-line list item. */}
           <Card className="@container p-0">

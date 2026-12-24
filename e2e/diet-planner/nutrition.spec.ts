@@ -137,8 +137,17 @@ test.describe('Nutrition Summary — with meal data', () => {
 
     // Once a calorie goal exists, the "Avg intake" tile's hint switches from
     // "No goal set" to a status against the goal.
+    // The averages leave today out, and the setup only marks today as eaten: without a
+    // past day the tile has a dash and no hint. 11 days back stays clear of the exact
+    // totals that the last test seeds.
+    await seedKnownNutritionDays(page, [
+      // 3 servings, so that its bar cannot stand in for one of the known-totals test's.
+      { date: format(subDays(new Date(), 11), 'yyyy-MM-dd'), servings: 3 },
+    ]);
+
     const nutritionPage = new NutritionPage(page);
     await nutritionPage.goto();
+    await nutritionPage.selectRange('30');
 
     const tile = page.getByText('Avg intake', { exact: true }).locator('xpath=..');
     await expect(tile).toBeVisible({ timeout: 10000 });
@@ -214,11 +223,14 @@ test.describe('Nutrition Summary — known totals', () => {
     const from = format(subDays(new Date(), 29), 'yyyy-MM-dd');
     const to = format(new Date(), 'yyyy-MM-dd');
     const summaryRes = await api.get('/api/v1/meals/nutrition-summary', { params: { from, to } });
-    const summary = (await summaryRes.json()) as { calories: number }[];
+    const summary = (await summaryRes.json()) as { date: string; calories: number }[];
     await api.dispose();
 
-    const logged = summary.filter((d) => d.calories > 0);
-    const expectedAvg = Math.round(logged.reduce((sum, d) => sum + d.calories, 0) / logged.length);
+    // Today is still in progress and is left out; each day is rounded before the mean.
+    const fullDays = summary.filter((d) => d.date.slice(0, 10) !== to);
+    const expectedAvg = Math.round(
+      fullDays.reduce((sum, d) => sum + Math.round(d.calories), 0) / fullDays.length,
+    );
 
     await expect
       .poll(async () =>
