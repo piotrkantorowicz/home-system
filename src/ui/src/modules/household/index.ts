@@ -32,5 +32,7 @@ export const householdModule: AppModule = {
       group: NAV_GROUP_SETTINGS,
     },
   ],
-  routes: [{ index: true, Component: HouseholdPage }],
+  routes: [
+    { index: true, Component: HouseholdPage, handle: { titleKey: 'household:household_nav' } },
+  ],
 };

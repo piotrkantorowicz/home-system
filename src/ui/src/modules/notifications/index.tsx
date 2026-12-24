@@ -37,7 +37,7 @@ export const notificationsModule: AppModule = {
     },
   ],
   routes: [
-    { index: true, Component: Inbox },
+    { index: true, Component: Inbox, handle: { titleKey: 'common.notifications' } },
     { path: 'preferences', element: <Navigate to={APP_SETTINGS_PATH} replace /> },
   ],
 };

@@ -342,11 +342,38 @@ describe('Add expense before envelopes arrive', () => {
     client.clear();
     renderAt('/budget/expenses');
     await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
-    // The loading dialog is replaced by the form once envelopes arrive, so look the dialog up again.
+    // The form arrives after the dialog opened.
     const envelope = await waitFor(() =>
       within(screen.getByRole('dialog')).getByLabelText('Envelope'),
     );
     expect(envelope).toHaveValue('a1');
+  });
+
+  it('keeps one dialog while the form loads, so focus goes back to Add expense', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, async () => {
+        await held;
+        return HttpResponse.json({ items: [shared, mine], totalCount: 2, page: 1, pageSize: 100 });
+      }),
+    );
+    client.clear();
+    renderAt('/budget/expenses');
+    const opener = await screen.findByRole('button', { name: 'Add expense' });
+    await userEvent.click(opener);
+    expect(within(screen.getByRole('dialog')).getByRole('status')).toBeInTheDocument();
+
+    release();
+    const amount = await screen.findByLabelText('Amount (PLN)');
+    expect(amount).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(opener).toHaveFocus();
+    });
   });
 });
 

@@ -46,7 +46,7 @@ export class NavigationPage extends BasePage {
   }
 
   get paletteSearch() {
-    return this.palette.getByRole('textbox', { name: 'Search everything' });
+    return this.palette.getByRole('combobox', { name: 'Search everything' });
   }
 
   get productsPaletteOption() {

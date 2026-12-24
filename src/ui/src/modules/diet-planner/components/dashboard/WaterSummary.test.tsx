@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
   const config: { data: WaterConfig | null } = {
     data: { dailyWaterTargetMl: 2500, glassSizeMl: 250, trackWaterIntake: true },
   };
-  return { add: vi.fn(), config };
+  return { add: vi.fn(), pendingKeys: new Set<string>(), config };
 });
 
 vi.mock('react-i18next', () => ({
@@ -30,7 +30,7 @@ vi.mock('@modules/diet-planner/api/hooks/useHydration', () => ({
   }),
 }));
 vi.mock('@modules/diet-planner/api/hooks/useWaterActions', () => ({
-  useWaterActions: () => ({ add: mocks.add, remove: vi.fn(), pendingKeys: new Set<string>() }),
+  useWaterActions: () => ({ add: mocks.add, remove: vi.fn(), pendingKeys: mocks.pendingKeys }),
 }));
 vi.mock('@modules/diet-planner/components/WaterCustomAmountPopover', () => ({
   WaterCustomAmountPopover: () => <button type="button">custom</button>,
@@ -69,6 +69,18 @@ describe('WaterSummary', () => {
       '/diet-planner/profile?section=hydration',
     );
     expect(screen.getByRole('button', { name: '+250 ml' })).toBeInTheDocument();
+  });
+
+  it('keeps a quick add button focusable while its drink is being saved', () => {
+    mocks.config.data = { dailyWaterTargetMl: 2500, glassSizeMl: 250, trackWaterIntake: true };
+    mocks.pendingKeys.add('add-250');
+    renderWater();
+    const quickAdd = screen.getByRole('button', { name: '+250 ml' });
+
+    expect(quickAdd).toHaveAttribute('aria-disabled', 'true');
+    // A `disabled` button loses focus in a browser, which jsdom does not show.
+    expect(quickAdd).not.toBeDisabled();
+    mocks.pendingKeys.clear();
   });
 
   it('links to the water settings when tracking is off', () => {
