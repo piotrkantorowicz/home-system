@@ -1,6 +1,7 @@
 import { useRecipeImageScope } from '../../hooks/useRecipeImageScope';
 
-import { RecipePhotoContent } from './RecipePhotoContent';
+import { RecipeImage } from './RecipeImage';
+import { RECIPE_COVER, RecipePhotoContent } from './RecipePhotoContent';
 
 import type { RecipeDto } from '../../api/hooks/useRecipes';
 
@@ -10,7 +11,7 @@ interface RecipePhotoProps {
 
 export function RecipePhoto({ recipe }: RecipePhotoProps) {
   const scope = useRecipeImageScope();
-  if (!scope) return null;
+  if (!scope) return <RecipeImage className={RECIPE_COVER} />;
   return (
     <RecipePhotoContent
       key={`${scope}:${recipe.id}:${String(recipe.canEdit)}`}

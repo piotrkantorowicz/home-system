@@ -10,8 +10,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { RecipeImage } from './RecipeImage';
+
 import type { RecipeDto } from '../../api/hooks/useRecipes';
 import type { ChangeEvent } from 'react';
+
+/** 4:3 on phones, 16:9 above, never taller than 320 px. */
+export const RECIPE_COVER = 'aspect-4/3 max-h-80 w-full rounded-lg sm:aspect-video';
 
 interface RecipePhotoContentProps {
   recipe: RecipeDto;
@@ -37,6 +42,8 @@ export function RecipePhotoContent({ recipe, scope }: RecipePhotoContentProps) {
   const imageUrl = useObjectUrl(image.isError || denied ? null : image.data);
   const previewUrl = useObjectUrl(denied ? null : file);
   const visibleUrl = imageUrl && imageUrl !== brokenUrl ? imageUrl : undefined;
+  // The object URL follows the bytes one render later: still loading, not unavailable.
+  const loading = !denied && (image.isPending || (!image.isError && !!image.data && !imageUrl));
   const busy = change.isPending;
   useEffect(() => {
     if (!busy && focusAfterSave.current) {
@@ -98,23 +105,25 @@ export function RecipePhotoContent({ recipe, scope }: RecipePhotoContentProps) {
     });
   };
 
-  if (!recipe.canEdit && !recipe.image) return null;
+  if (!recipe.canEdit && !recipe.image) return <RecipeImage className={RECIPE_COVER} />;
 
   return (
     <section aria-label={t('recipe_photo.title')} aria-busy={busy} className="flex flex-col gap-3">
-      {visibleUrl ? (
-        <img
-          src={visibleUrl}
-          alt={t('recipe_photo.alt', { name: recipe.name })}
-          className="max-h-96 w-full rounded-lg object-contain"
-          onError={() => {
-            setBrokenUrl(imageUrl ?? null);
-          }}
-        />
-      ) : null}
+      <RecipeImage
+        src={visibleUrl}
+        alt={t('recipe_photo.alt', { name: recipe.name })}
+        className={RECIPE_COVER}
+        onError={() => {
+          setBrokenUrl(imageUrl ?? null);
+        }}
+      />
       {recipe.image && !visibleUrl ? (
-        <p className="text-muted-foreground text-sm" role="status">
-          {image.isPending && !denied ? t('recipe_photo.loading') : t('recipe_photo.unavailable')}
+        <p
+          // Loading is only announced: a line that comes and goes would move the page.
+          className={loading ? 'sr-only' : 'text-muted-foreground text-sm'}
+          role="status"
+        >
+          {t(loading ? 'recipe_photo.loading' : 'recipe_photo.unavailable')}
         </p>
       ) : null}
       {recipe.canEdit ? (
