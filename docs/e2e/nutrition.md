@@ -81,9 +81,10 @@ intake-vs-target chart, the macro split, and the paginated daily breakdown.
 
 ## Acceptance
 
-The summary aggregates the selected preset range without today, reflects a configured calorie
-goal, paginates the daily breakdown, and gives the intake chart accessible
-per-day labels.
+The summary shows the selected preset range; its averages, macro split and
+over-target figures leave today out. It reflects a configured calorie goal,
+paginates the daily breakdown, and gives the intake chart accessible per-day
+labels.
 
 ## Gaps
 

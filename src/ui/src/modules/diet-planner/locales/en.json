@@ -350,6 +350,7 @@
     "protein_short": "{{amount}} short of {{goal}} a day",
     "protein_met": "✓ {{goal}} a day met",
     "logged_of": "{{logged}} of {{total}}",
+    "averages_note_zero": "No full day logged yet",
     "averages_note_one": "Averages use {{count}} logged day, without today",
     "averages_note_other": "Averages use {{count}} logged days, without today",
     "none_over": "None over target",

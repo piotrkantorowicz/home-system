@@ -101,7 +101,8 @@ export default function NutritionSummary() {
   /** Stops an amount from breaking apart where a narrow tile wraps its hint. */
   const whole = (amount: string) => amount.replaceAll(' ', '\u00a0');
   const statusText = (calories: number) => {
-    const status = goalStatus(calories, target, 'limit');
+    // Rounded like the bars and the over count, so that a row cannot disagree with them.
+    const status = goalStatus(Math.round(calories), target, 'limit');
     if (status.state === 'none') return null;
     if (status.state === 'onTarget') return t('nutrition_page.status_on_target');
     return t(`nutrition_page.status_${status.state}`, {

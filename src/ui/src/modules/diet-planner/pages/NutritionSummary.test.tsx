@@ -35,6 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  useGoals.mockReturnValue({ data: goals });
 });
 
 describe('NutritionSummary', () => {
@@ -108,7 +109,16 @@ describe('NutritionSummary', () => {
     render(<NutritionSummary />);
 
     expect(screen.getAllByText('nutrition_page.no_goal')).toHaveLength(3);
-    useGoals.mockReturnValue({ data: goals });
+  });
+
+  it('judges a daily row on the rounded calories, as the over count does', () => {
+    // 2 060.4 is just past the 3% band; 2 060, which the bar and the tile use, is not.
+    useNutritionSummary.mockReturnValue(ok([day('2026-10-03', 2060.4)]));
+    render(<NutritionSummary />);
+
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('nutrition_page.status_on_target')).toBeInTheDocument();
+    expect(screen.getByText('nutrition_page.none_over')).toBeInTheDocument();
   });
 
   it('renders kcal-based macro shares for eaten and goal', () => {
@@ -168,7 +178,6 @@ describe('NutritionSummary', () => {
     const list = screen.getByRole('list', { name: 'nutrition_page.daily_breakdown' });
     expect(within(list).queryByText('—')).not.toBeInTheDocument();
     expect(within(screen.getByRole('table')).getByText('—')).toBeInTheDocument();
-    useGoals.mockReturnValue({ data: goals });
   });
 
   it('queries 30 and 90 days and pages beyond 31 rows', async () => {

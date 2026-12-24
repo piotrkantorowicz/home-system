@@ -141,7 +141,8 @@ test.describe('Nutrition Summary — with meal data', () => {
     // past day the tile has a dash and no hint. 11 days back stays clear of the exact
     // totals that the last test seeds.
     await seedKnownNutritionDays(page, [
-      { date: format(subDays(new Date(), 11), 'yyyy-MM-dd'), servings: 1 },
+      // 3 servings, so that its bar cannot stand in for one of the known-totals test's.
+      { date: format(subDays(new Date(), 11), 'yyyy-MM-dd'), servings: 3 },
     ]);
 
     const nutritionPage = new NutritionPage(page);

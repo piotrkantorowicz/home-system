@@ -39,8 +39,10 @@ afterEach(() => {
 });
 describe('NutritionSummary averages note', () => {
   it.each([
+    ['en', 0, 'No full day logged yet'],
     ['en', 1, 'Averages use 1 logged day, without today'],
     ['en', 2, 'Averages use 2 logged days, without today'],
+    ['pl', 0, 'Nie ma jeszcze pełnego dnia z wpisami'],
     ['pl', 1, 'Średnie z 1 zapisanego dnia, bez dzisiejszego'],
     ['pl', 2, 'Średnie z 2 zapisanych dni, bez dzisiejszego'],
     ['pl', 5, 'Średnie z 5 zapisanych dni, bez dzisiejszego'],

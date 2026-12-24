@@ -356,6 +356,7 @@
     "protein_short": "{{amount}} mniej niż {{goal}} dziennie",
     "protein_met": "✓ Cel {{goal}} dziennie osiągnięty",
     "logged_of": "{{logged}} z {{total}}",
+    "averages_note_zero": "Nie ma jeszcze pełnego dnia z wpisami",
     "averages_note_one": "Średnie z {{count}} zapisanego dnia, bez dzisiejszego",
     "averages_note_few": "Średnie z {{count}} zapisanych dni, bez dzisiejszego",
     "averages_note_many": "Średnie z {{count}} zapisanych dni, bez dzisiejszego",
