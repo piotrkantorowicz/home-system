@@ -1,3 +1,4 @@
+import { HouseholdRoleContext } from '@shared/context/HouseholdRoleContext';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -16,7 +17,14 @@ const modules = [
     icon,
     navItems: [],
   },
-  { name: 'budget', basePath: '/budget', translationKey: 'budget_nav', icon, navItems: [] },
+  {
+    name: 'budget',
+    basePath: '/budget',
+    translationKey: 'budget_nav',
+    icon,
+    householdRoles: ['Owner', 'Adult', 'Child'],
+    navItems: [],
+  },
 ];
 
 vi.mock('@shared/lib/module-registry', async (orig) => {
@@ -38,10 +46,12 @@ vi.mock('@modules/notifications/components/NotificationsPanel', () => ({
 
 vi.mock('@shared/assistant/AssistantButton', () => ({ AssistantButton: () => null }));
 
-function renderHeader(pathname: string) {
+function renderHeader(pathname: string, householdRole: string | null = null) {
   return render(
     <MemoryRouter initialEntries={[pathname]}>
-      <Header />
+      <HouseholdRoleContext value={householdRole}>
+        <Header />
+      </HouseholdRoleContext>
     </MemoryRouter>,
   );
 }
@@ -62,7 +72,15 @@ describe('Header', () => {
   it('shows the last visited module on a page outside every module', () => {
     window.localStorage.setItem('home-system-last-module', 'budget');
 
-    renderHeader('/settings/app');
+    renderHeader('/settings/app', 'Owner');
+
+    expect(screen.getByRole('button', { name: /common.switch_module/ })).toHaveTextContent(
+      'budget_nav',
+    );
+  });
+
+  it('names the module of its own route while the household role is unknown', () => {
+    renderHeader('/budget/expenses');
 
     expect(screen.getByRole('button', { name: /common.switch_module/ })).toHaveTextContent(
       'budget_nav',
@@ -70,7 +88,7 @@ describe('Header', () => {
   });
 
   it('opens the module menu', async () => {
-    renderHeader('/diet-planner');
+    renderHeader('/diet-planner', 'Owner');
 
     await userEvent.click(screen.getByRole('button', { name: /common.switch_module/ }));
 

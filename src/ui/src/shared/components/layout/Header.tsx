@@ -9,7 +9,7 @@ import { useAuth } from 'react-oidc-context';
 import { useLocation } from 'react-router-dom';
 
 import { ModuleSwitcher } from './ModuleSwitcher';
-import { readLastModule, resolveShellModule } from './navModel';
+import { getActiveModule, isSwitcherModule, readLastModule, resolveShellModule } from './navModel';
 
 export function Header() {
   const auth = useAuth();
@@ -23,7 +23,13 @@ export function Header() {
     return null;
   }
 
-  const mod = resolveShellModule(location.pathname, roles, householdRole, readLastModule());
+  // A module's own route names that module even while the household role is still unknown,
+  // which would hide it from resolveShellModule.
+  const routeModule = getActiveModule(location.pathname);
+  const mod =
+    routeModule && isSwitcherModule(routeModule)
+      ? routeModule
+      : resolveShellModule(location.pathname, roles, householdRole, readLastModule());
   const moduleLabel = mod ? (labels[mod.name] ?? t(mod.translationKey)) : t('common.modules');
 
   return (
