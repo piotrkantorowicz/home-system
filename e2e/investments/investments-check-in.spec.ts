@@ -11,6 +11,9 @@ import {
   trackWallet,
 } from './utils/seed';
 
+const todayInWarsaw = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date());
+
 // Each worker owns its own household; wallets made here are archived afterwards so the
 // household's total only moves by what this test records.
 test.describe('Investments check-in', () => {
@@ -31,16 +34,21 @@ test.describe('Investments check-in', () => {
     trackWallet(page, await investments.addWallet(ike, 'IKE'));
     await investments.walletLink(ike).click();
     const detail = new WalletDetailPage(page);
-    await detail.recordBalance('1000,50');
+    await detail.recordBalance('900', '2026-01-31');
+    // The form empties itself once the save has settled; typing before that would be wiped.
+    await expect(detail.amountInput).toHaveValue('');
+    await detail.recordBalance('1000,50', todayInWarsaw());
     await expect(detail.history).toContainText(plnPattern(100050));
 
-    // A second wallet, then one check-in for both — the same date replaces the first balance.
+    // A second wallet, then one check-in for both — the same date replaces today's balance.
     await createWallet(page, savings);
     const checkIn = new CheckInPage(page);
     await checkIn.goto();
     await checkIn.balanceFor(ike).fill('1200');
     await checkIn.balanceFor(savings).fill('300,25');
-    await expect(checkIn.changeHint(/\+199[.,]50 PLN/)).toBeVisible();
+    // The balance being replaced is named, and the change is against the one before the date.
+    await expect(page.getByText(/This replaces 1.?000[.,]50 PLN/)).toBeVisible();
+    await expect(checkIn.changeHint(/\+300[.,]00 PLN/)).toBeVisible();
     await checkIn.saveButton(2).click();
 
     // Back on the dashboard: the total moved by exactly what was recorded, and so did history.

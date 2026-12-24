@@ -54,10 +54,10 @@ internal static class InvestmentsEndpoints
 
         group.MapGet("/wallets/{id:guid}/snapshots", ListSnapshots)
             .WithName("ListInvestmentSnapshots")
-            .WithSummary("Page a visible wallet's balances, newest first, each with the previous balance");
+            .WithSummary("Page a visible wallet's balances, newest first, each with the previous balance; to (YYYY-MM-DD) leaves out later dates");
         group.MapPut("/wallets/{id:guid}/snapshots/{asOf}", RecordSnapshot)
             .WithName("RecordInvestmentSnapshot")
-            .WithSummary("Record a wallet's balance for a date (YYYY-MM-DD); the same date replaces amount and note");
+            .WithSummary("Record a wallet's balance for a date (YYYY-MM-DD); the same date replaces the amount, and the note when one is sent");
         group.MapDelete("/wallets/{id:guid}/snapshots/{asOf}", DeleteSnapshot)
             .WithName("DeleteInvestmentSnapshot")
             .WithSummary("Remove a wallet's balance for a date");
@@ -124,9 +124,9 @@ internal static class InvestmentsEndpoints
 
     private static async Task<Ok<PagedList<SnapshotDto>>> ListSnapshots(
         Guid id, ClaimsPrincipal user, IQueryDispatcher dispatcher, CancellationToken ct,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] DateOnly? to = null)
         => TypedResults.Ok(await dispatcher.SendAsync<ListSnapshotsQuery, PagedList<SnapshotDto>>(
-            new ListSnapshotsQuery(Sub(user), id, page, pageSize), ct));
+            new ListSnapshotsQuery(Sub(user), id, page, pageSize, to), ct));
 
     private static async Task<Results<Created<RecordSnapshotResult>, Ok<RecordSnapshotResult>>> RecordSnapshot(
         Guid id, DateOnly asOf, RecordSnapshotRequest request, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
@@ -212,7 +212,7 @@ internal sealed record UpdateWalletRequest(string Name, string Visibility, uint 
 
 /// <summary>Body of <c>PUT /api/investments/wallets/{id}/snapshots/{asOf}</c>.</summary>
 /// <param name="Amount">Decimal string, not negative, at most two decimals, e.g. <c>"12450.10"</c>.</param>
-/// <param name="Note">Optional note, at most 200 characters.</param>
+/// <param name="Note">Note, at most 200 characters; omit it to keep the saved one, send an empty string to clear it.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record RecordSnapshotRequest(string Amount, string? Note);
 
@@ -233,6 +233,6 @@ internal sealed record RecordCheckInRequest(DateOnly? AsOf, IReadOnlyList<CheckI
 /// <summary>One entry of a check-in.</summary>
 /// <param name="WalletId">The wallet.</param>
 /// <param name="Amount">Decimal string, not negative, at most two decimals.</param>
-/// <param name="Note">Optional note, at most 200 characters.</param>
+/// <param name="Note">Note, at most 200 characters; omit it to keep the saved one, send an empty string to clear it.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record CheckInEntryRequest(Guid WalletId, string Amount, string? Note);
