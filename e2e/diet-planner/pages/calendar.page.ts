@@ -35,8 +35,14 @@ export class CalendarPage extends BasePage {
   }
 
   async goto() {
-    await this.page.goto('/diet-planner/calendar');
+    await this.open();
     await this.weekGrid.waitFor();
+  }
+
+  /** Without meal times there is no grid: use this when the caller may not have any yet. */
+  async open() {
+    await this.page.goto('/diet-planner/calendar');
+    await this.page.getByRole('heading', { name: 'Meal plan', exact: true }).waitFor();
   }
 
   // ── Cells / chips ───────────────────────────────────────────────────────────

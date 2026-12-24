@@ -34,12 +34,16 @@ export function useMealSchedule(personId?: string) {
   return useQuery(mealScheduleOptions(personId));
 }
 
-export function useUpdateMealSchedule() {
+/** `personId` absent = the caller's schedule. */
+export function useUpdateMealSchedule(personId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (data: UpdateMealScheduleRequest) => {
-      const response = await api.PUT('/api/v1/meal-schedule', { body: data });
+      const response = await api.PUT('/api/v1/meal-schedule', {
+        params: { query: personId !== undefined ? { personId } : {} },
+        body: data,
+      });
 
       if (!response.response.ok) {
         throw new Error('Failed to update meal schedule');
