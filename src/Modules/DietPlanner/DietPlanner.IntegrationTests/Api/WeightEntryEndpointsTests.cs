@@ -98,6 +98,18 @@ public sealed class WeightEntryEndpointsTests : IClassFixture<DatabaseFixture>
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    /// <summary>The day after the UTC day is today east of UTC: <c>POST</c> weight entry returns 201.</summary>
+    [Fact]
+    public async Task POST_WeightEntry_WithDayAfterUtcDay_Returns201()
+    {
+        var client = CreateClient($"weight-user-{Guid.NewGuid():N}");
+        await EnsureProfileExists(client);
+
+        var response = await client.PostAsJsonAsync("/api/v1/weight-entries", new LogWeightEntryRequest(Today.AddDays(1), 80m), cancellationToken: TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
     /// <summary>With future date: <c>POST</c> weight entry returns 400.</summary>
     [Fact]
     public async Task POST_WeightEntry_WithFutureDate_Returns400()
@@ -105,7 +117,7 @@ public sealed class WeightEntryEndpointsTests : IClassFixture<DatabaseFixture>
         var client = CreateClient($"weight-user-{Guid.NewGuid():N}");
         await EnsureProfileExists(client);
 
-        var response = await client.PostAsJsonAsync("/api/v1/weight-entries", new LogWeightEntryRequest(Today.AddDays(1), 80m), cancellationToken: TestContext.Current.CancellationToken);
+        var response = await client.PostAsJsonAsync("/api/v1/weight-entries", new LogWeightEntryRequest(Today.AddDays(2), 80m), cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }

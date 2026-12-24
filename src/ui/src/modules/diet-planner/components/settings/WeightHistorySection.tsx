@@ -1,5 +1,6 @@
 import { useProfile } from '@modules/diet-planner/api/hooks/useProfile';
 import { useWeightEntries } from '@modules/diet-planner/api/hooks/useWeightEntries';
+import { lastDaysRange } from '@modules/diet-planner/utils/lastDaysRange';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@shared/components/ui';
 import { cn } from '@shared/lib/utils';
 import { Loader2 } from 'lucide-react';
@@ -20,21 +21,13 @@ const RANGES: { id: Range; days: number | null }[] = [
   { id: 'all', days: null },
 ];
 
-function rangeFromDays(days: number | null): { from?: string; to?: string } {
-  if (days === null) return {};
-  const to = new Date();
-  const from = new Date(to);
-  from.setDate(from.getDate() - days);
-  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
-}
-
 export function WeightHistorySection() {
   const { t } = useTranslation();
   const [range, setRange] = useState<Range>('90d');
   const [showTrend, setShowTrend] = useState(false);
   const days = RANGES.find((r) => r.id === range)?.days ?? null;
   const { data: profile } = useProfile();
-  const queryRange = rangeFromDays(days);
+  const queryRange = days === null ? {} : lastDaysRange(days);
   const { data: entries, isLoading } = useWeightEntries(queryRange);
 
   return (

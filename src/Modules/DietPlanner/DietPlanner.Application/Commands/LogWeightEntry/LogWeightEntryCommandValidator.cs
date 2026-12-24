@@ -1,6 +1,7 @@
 namespace DietPlanner.Application.Commands.LogWeightEntry;
 
 using DietPlanner.Domain;
+using DietPlanner.Domain.Aggregates;
 using Shared.Abstractions.Cqrs;
 
 internal sealed class LogWeightEntryCommandValidator(TimeProvider clock) : ICommandValidator<LogWeightEntryCommand>
@@ -14,7 +15,7 @@ internal sealed class LogWeightEntryCommandValidator(TimeProvider clock) : IComm
             yield return new ValidationError(
                 nameof(command.WeightKg), $"WeightKg must be between {InputLimits.MinWeightKg} and {InputLimits.MaxWeightKg}.");
 
-        if (command.Date > DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))
+        if (WeightEntry.IsFutureDate(command.Date, clock.GetUtcNow().UtcDateTime))
             yield return new ValidationError(nameof(command.Date), "Date cannot be in the future.");
     }
 }

@@ -7,7 +7,8 @@ using Shared.Abstractions.Core.Domain;
 
 /// <summary>
 /// One weigh-in: a user's weight on a calendar day (at most one per day, enforced by the command).
-/// Weight must be between 1 and 600 kg and the day cannot be in the future. Creating or changing
+/// Weight must be between 1 and 600 kg and the day cannot be in the future
+/// (see <see cref="IsFutureDate"/>). Creating or changing
 /// an entry raises <see cref="WeightEntryAddedDomainEvent"/> so the profile's current weight and the
 /// target weight are re-evaluated.
 /// </summary>
@@ -18,7 +19,7 @@ public sealed class WeightEntry : AggregateRoot<WeightEntryId>
     /// <summary>Records a weigh-in and raises <see cref="WeightEntryAddedDomainEvent"/>.</summary>
     /// <param name="id">Identifier for the new entry.</param>
     /// <param name="personId">Person identifier of the owner; required.</param>
-    /// <param name="date">The day of the weigh-in; today or earlier (UTC).</param>
+    /// <param name="date">The day of the weigh-in; not a future date by <see cref="IsFutureDate"/>.</param>
     /// <param name="weightKg">Weight in kilograms, 1–600.</param>
     /// <exception cref="ArgumentException"><paramref name="personId"/> is empty.</exception>
     /// <exception cref="DietPlannerDomainException">The weight is out of range or the date is in the future.</exception>
@@ -66,6 +67,13 @@ public sealed class WeightEntry : AggregateRoot<WeightEntryId>
         RaiseDomainEvent(new WeightEntryAddedDomainEvent(PersonId, newWeightKg, Date));
     }
 
+    /// <summary>Whether <paramref name="date"/> is too late for a weigh-in logged at <paramref name="now"/>.</summary>
+    /// <param name="date">The day of the weigh-in, in the caller's calendar.</param>
+    /// <param name="now">Current time, UTC.</param>
+    public static bool IsFutureDate(DateOnly date, DateTime now)
+        // In the zone furthest ahead, today is at most one day after the UTC day.
+        => date > DateOnly.FromDateTime(now).AddDays(1);
+
     private static void EnsureValidWeight(decimal weightKg)
     {
         if (weightKg is < InputLimits.MinWeightKg or > InputLimits.MaxWeightKg)
@@ -75,8 +83,7 @@ public sealed class WeightEntry : AggregateRoot<WeightEntryId>
 
     private static void EnsureNotFutureDate(DateOnly date, DateTime now)
     {
-        var today = DateOnly.FromDateTime(now);
-        if (date > today)
+        if (IsFutureDate(date, now))
             throw new DietPlannerDomainException("Weight entry date cannot be in the future.");
     }
 }
