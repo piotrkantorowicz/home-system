@@ -143,33 +143,24 @@ test.describe('Budget with two adults', () => {
       );
       expect(inviteeExpenses.body.items.map((e) => e.amount)).not.toContain(ownerPrivate);
 
-      // The same entries on screen: the shared one for both, each private one for its owner only.
-      await page.goto('/budget/expenses');
-      await expect(
-        page.getByRole('link', { name: new RegExp(`${shared.replace('.', '\\.')}`) }).first(),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('link', { name: new RegExp(`${ownerPrivate.replace('.', '\\.')}`) }).first(),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('link', { name: new RegExp(`${inviteePrivate.replace('.', '\\.')}`) }),
-      ).toHaveCount(0);
-      await invitee.page.goto('/budget/expenses');
-      await expect(
-        invitee.page
-          .getByRole('link', { name: new RegExp(`${shared.replace('.', '\\.')}`) })
-          .first(),
-      ).toBeVisible();
-      await expect(
-        invitee.page
-          .getByRole('link', { name: new RegExp(`${inviteePrivate.replace('.', '\\.')}`) })
-          .first(),
-      ).toBeVisible();
-      await expect(
-        invitee.page.getByRole('link', {
-          name: new RegExp(`${ownerPrivate.replace('.', '\\.')}`),
-        }),
-      ).toHaveCount(0);
+      // The same entries on screen. The list opens on Shared: the shared one for both, no private one.
+      const row = (target: Page, amount: string) =>
+        target.getByRole('link', { name: new RegExp(amount.replace('.', '\\.')) });
+      for (const target of [page, invitee.page]) {
+        await target.goto('/budget/expenses');
+        await expect(row(target, shared).first()).toBeVisible();
+        await expect(row(target, ownerPrivate)).toHaveCount(0);
+        await expect(row(target, inviteePrivate)).toHaveCount(0);
+      }
+      // "Just mine" shows each private one to its owner only.
+      for (const [target, own, others] of [
+        [page, ownerPrivate, inviteePrivate],
+        [invitee.page, inviteePrivate, ownerPrivate],
+      ] as const) {
+        await target.goto('/budget/expenses?scope=personal');
+        await expect(row(target, own).first()).toBeVisible();
+        await expect(row(target, others)).toHaveCount(0);
+      }
 
       // Duplicate hints use the same visibility rules: a similar shared entry is flagged, a
       // similar private one belonging to the other adult is not.
