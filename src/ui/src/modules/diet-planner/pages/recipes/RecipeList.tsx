@@ -150,9 +150,9 @@ export default function RecipeList() {
       {error ? <Banner variant="error">{error.message}</Banner> : null}
 
       {isLoading ? (
-        <div className="gap-18px grid [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]">
+        <div className="gap-18px grid sm:[grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="rounded-22px h-[170px]" />
+            <Skeleton key={i} className="rounded-22px h-44 sm:h-80" />
           ))}
         </div>
       ) : items.length === 0 ? (
@@ -176,7 +176,7 @@ export default function RecipeList() {
       ) : (
         <div
           role="list"
-          className="gap-18px grid [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]"
+          className="gap-18px grid sm:[grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]"
         >
           {items.map((recipe) => (
             <RecipeCard

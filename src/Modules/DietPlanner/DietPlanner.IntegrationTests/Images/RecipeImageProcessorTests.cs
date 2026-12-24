@@ -22,9 +22,9 @@ public sealed class RecipeImageProcessorTests
         result.Metadata.ContentType.ShouldBe("image/jpeg");
         result.Metadata.Width.ShouldBe(1600);
         result.Metadata.Height.ShouldBe(800);
-        result.Metadata.ThumbnailWidth.ShouldBe(320);
+        result.Metadata.ThumbnailWidth.ShouldBe(640);
         result.Detail.Length.ShouldBeLessThanOrEqualTo(1024 * 1024);
-        result.Thumbnail.Length.ShouldBeLessThanOrEqualTo(100 * 1024);
+        result.Thumbnail.Length.ShouldBeLessThanOrEqualTo(200 * 1024);
         using SKBitmap detail = SKBitmap.Decode(result.Detail);
         detail.Width.ShouldBe(result.Metadata.Width);
     }

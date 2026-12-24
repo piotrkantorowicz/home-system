@@ -10,7 +10,6 @@ import { Clock, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-import { useNearViewport } from '../../hooks/useNearViewport';
 import { macroEnergyShares } from '../../utils/macroEnergyShares';
 import { VisibilityBadge } from '../VisibilityBadge';
 
@@ -52,7 +51,6 @@ export interface RecipeCardProps {
 export function RecipeCard({ recipe, onPrefetch, onDelete }: RecipeCardProps) {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const [viewportRef, nearViewport] = useNearViewport();
   const per = recipe.nutritionPerServing;
   const shares = macroEnergyShares(per);
   const prep = num(recipe.prepTimeMinutes);
@@ -65,24 +63,26 @@ export function RecipeCard({ recipe, onPrefetch, onDelete }: RecipeCardProps) {
 
   return (
     <div
-      ref={viewportRef}
       role="listitem"
       aria-label={recipe.name}
-      className="border-border bg-card hover:border-primary focus-within:ring-primary rounded-22px relative flex flex-col gap-2.5 border p-4 shadow-sm focus-within:ring-2"
+      className="border-border bg-card hover:border-primary focus-within:ring-primary rounded-22px relative grid grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-hidden border p-3 shadow-sm focus-within:ring-2 sm:flex sm:flex-col sm:p-0"
     >
-      <div className="flex items-start justify-between gap-2">
-        {nearViewport && recipe.image ? (
-          <RecipeThumbnail id={recipe.id} image={recipe.image} />
-        ) : null}
+      <RecipeThumbnail
+        id={recipe.id}
+        image={recipe.image}
+        className="size-28 rounded-2xl sm:aspect-4/3 sm:h-auto sm:w-full sm:rounded-none"
+      />
+
+      <div className="flex min-w-0 flex-col gap-2.5 sm:px-4">
         <Link
           to={`/diet-planner/recipes/${recipe.id}`}
-          className="after:rounded-22px line-clamp-2 min-w-0 flex-1 text-[14.5px] font-bold after:absolute after:inset-0 focus:outline-none"
+          className="after:rounded-22px line-clamp-2 pr-8 text-[14.5px] font-bold after:absolute after:inset-0 focus:outline-none sm:pr-0"
           onMouseEnter={onPrefetch}
           onFocus={onPrefetch}
         >
           {recipe.name}
         </Link>
-        <div className="relative z-10 -mt-2 -mr-2 shrink-0">
+        <div className="absolute top-1 right-1 z-10">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -90,7 +90,9 @@ export function RecipeCard({ recipe, onPrefetch, onDelete }: RecipeCardProps) {
                 aria-label={t('common.actions')}
                 className="text-muted-foreground hover:text-foreground grid size-11 place-items-center rounded-full"
               >
-                <MoreVertical className="size-4" />
+                <span className="sm:bg-card grid size-8 place-items-center rounded-full sm:shadow-sm">
+                  <MoreVertical className="size-4" />
+                </span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -118,42 +120,44 @@ export function RecipeCard({ recipe, onPrefetch, onDelete }: RecipeCardProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
 
-      <div className="text-muted-foreground text-11-5px flex flex-wrap items-center gap-2">
-        {prep !== null && prep > 0 ? <Clock className="size-3" aria-hidden /> : null}
-        <span>{meta.join(' · ')}</span>
-        {recipe.visibility === 'Household' ? null : (
-          <VisibilityBadge visibility={recipe.visibility} />
-        )}
-      </div>
-
-      <div className="tnum text-[22px] leading-none font-bold">
-        {fmt.energy(num(per?.calories))}
-      </div>
-
-      {shares ? (
-        <div
-          role="img"
-          aria-label={t('recipes.macro_bar_aria', {
-            protein: Math.round(shares.protein),
-            carbs: Math.round(shares.carbs),
-            fat: Math.round(shares.fat),
-          })}
-          className="bg-track flex h-2 overflow-hidden rounded-full"
-        >
-          <span className="bg-protein" style={{ width: `${String(shares.protein)}%` }} />
-          <span className="bg-carbs" style={{ width: `${String(shares.carbs)}%` }} />
-          <span className="bg-fat" style={{ width: `${String(shares.fat)}%` }} />
+        <div className="text-muted-foreground text-11-5px flex flex-wrap items-center gap-2">
+          {prep !== null && prep > 0 ? <Clock className="size-3" aria-hidden /> : null}
+          <span>{meta.join(' · ')}</span>
+          {recipe.visibility === 'Household' ? null : (
+            <VisibilityBadge visibility={recipe.visibility} />
+          )}
         </div>
-      ) : null}
 
-      <div className="text-text-2 text-12px tnum">
-        {t('recipes.macro_line', {
-          protein: fmt.grams(num(per?.protein)),
-          carbs: fmt.grams(num(per?.carbs)),
-          fat: fmt.grams(num(per?.fat)),
-        })}
+        <div className="tnum text-[22px] leading-none font-bold">
+          {fmt.energy(num(per?.calories))}
+        </div>
+      </div>
+
+      <div className="col-span-2 flex flex-col gap-2.5 sm:mt-auto sm:px-4 sm:pb-4">
+        {shares ? (
+          <div
+            role="img"
+            aria-label={t('recipes.macro_bar_aria', {
+              protein: Math.round(shares.protein),
+              carbs: Math.round(shares.carbs),
+              fat: Math.round(shares.fat),
+            })}
+            className="bg-track flex h-2 overflow-hidden rounded-full"
+          >
+            <span className="bg-protein" style={{ width: `${String(shares.protein)}%` }} />
+            <span className="bg-carbs" style={{ width: `${String(shares.carbs)}%` }} />
+            <span className="bg-fat" style={{ width: `${String(shares.fat)}%` }} />
+          </div>
+        ) : null}
+
+        <div className="text-text-2 text-12px tnum">
+          {t('recipes.macro_line', {
+            protein: fmt.grams(num(per?.protein)),
+            carbs: fmt.grams(num(per?.carbs)),
+            fat: fmt.grams(num(per?.fat)),
+          })}
+        </div>
       </div>
     </div>
   );

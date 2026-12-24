@@ -112,17 +112,18 @@ test.describe('Recipe photos', () => {
     }
   });
 
-  test('a recipe without a photo keeps its compact card and Add to plan', async ({ page }) => {
+  test('a recipe without a photo shows the placeholder and keeps Add to plan', async ({ page }) => {
     const recipes = new RecipesPage(page);
     await recipes.goto();
     const recipe = await seedPhotoRecipe(page, `No photo ${stamp}`, 'Private');
     try {
       await recipes.goto();
       await recipes.searchFor(recipe.name);
-      await expect(recipes.recipeCardFor(recipe.name)).toBeVisible();
+      await expect(recipes.recipeCardFor(recipe.name).getByTestId('recipe-image')).toBeVisible();
       await expect(recipes.thumbnailFor(recipe.name)).toHaveCount(0);
 
       await recipes.viewRecipe(recipe.name);
+      await expect(page.getByTestId('recipe-image')).toBeVisible();
       await expect(recipes.detailPhoto(recipe.name)).toHaveCount(0);
       await expect(page.getByText(/photo unavailable/i)).toHaveCount(0);
       await page.getByRole('button', { name: 'Add to plan', exact: true }).click();

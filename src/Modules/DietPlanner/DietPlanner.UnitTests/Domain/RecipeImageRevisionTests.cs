@@ -59,9 +59,9 @@ public sealed class RecipeImageRevisionTests
     [InlineData(0, 10, 100, 10, 10, 100)]
     [InlineData(10, 1601, 100, 10, 10, 100)]
     [InlineData(10, 10, 1048577, 10, 10, 100)]
-    [InlineData(10, 10, 100, 321, 10, 100)]
+    [InlineData(10, 10, 100, 641, 10, 100)]
     [InlineData(10, 10, 100, 10, 0, 100)]
-    [InlineData(10, 10, 100, 10, 10, 102401)]
+    [InlineData(10, 10, 100, 10, 10, 204801)]
     public void Metadata_InvalidBounds_Rejects(int width, int height, int size, int thumbnailWidth, int thumbnailHeight, int thumbnailSize)
         => Should.Throw<DietPlannerDomainException>(() => new RecipeImage(Guid.CreateVersion7(), width, height, size,
             thumbnailWidth, thumbnailHeight, thumbnailSize));

@@ -260,8 +260,8 @@ only when filename and media type match decoded content. Inputs are bounded to
 source metadata discarded. The decoder uses supported subsampling, avoids extra
 encoded-input and default-orientation copies, and serializes native processing.
 PNG may still require a full-resolution decode, bounded to 25 megapixels.
-Detail/thumbnail outputs are bounded to 1600/320 px
-and 1 MiB/100 KiB. Native assets are verified by decoder tests on Linux; deployment
+Detail/thumbnail outputs are bounded to 1600/640 px
+and 1 MiB/200 KiB. Photos uploaded under the earlier 320 px limit keep that thumbnail until they are uploaded again. Native assets are verified by decoder tests on Linux; deployment
 on another OS/architecture must include its matching SkiaSharp native assets.
 
 `recipe_image_revisions` persists intent before S3 writes. Upload holds a revision

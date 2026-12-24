@@ -9,6 +9,7 @@ import RecipeList from './RecipeList';
 import { HouseholdWrapper } from '@/test/utils/householdWrapper';
 import { createWrapper } from '@/test/utils/queryWrapper';
 
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     i18n: { language: 'en' },
