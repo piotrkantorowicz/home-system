@@ -50,7 +50,7 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
 
         var scope = Expense.ImportScopeOf(account.Visibility, account.OwnerPersonId);
         var imported = await AlreadyImportedAsync(budget.Id, scope, [.. candidates.Select(c => c.Key)], ct);
-        var voided = await VoidedImportsAsync(budget.Id, scope, [.. candidates.Select(c => c.Key)], ct);
+        var voided = await VoidedImportsAsync(budget.Id, caller, [.. candidates.Select(c => c.Key)], ct);
         var nearby = await NearbyExpensesAsync(caller, [.. candidates.Select(c => c.Transaction)], ct);
         var rules = await CategoryRulesAsync(budget.Id, scope, [.. candidates.Select(c => StatementText.MerchantKey(c.Transaction)).OfType<string>().Distinct()], ct);
 
@@ -72,14 +72,26 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
                 .Select(e => e.ImportSourceKey!)
                 .ToListAsync(ct)];
 
-    /// <summary>Keys whose earlier import was voided: importable, but only if the user asks for the row again.</summary>
-    private async Task<HashSet<string>> VoidedImportsAsync(BudgetId budgetId, string scope, string[] keys, CancellationToken ct)
-        => keys.Length == 0
-            ? []
-            : [.. await db.Expenses.AsNoTracking()
-                .Where(e => e.IsVoided && e.BudgetId == budgetId && e.ImportScope == scope && keys.Contains(e.ImportSourceKey!))
-                .Select(e => e.ImportSourceKey!)
-                .ToListAsync(ct)];
+    /// <summary>
+    /// Keys whose earlier import was voided: importable, but only if the user asks for the row again. Looked up in
+    /// every privacy scope the caller sees, because a row may have gone to another envelope than the default one;
+    /// never in another adult's personal scope, which would reveal that the row exists there.
+    /// </summary>
+    private async Task<HashSet<string>> VoidedImportsAsync(BudgetId budgetId, BudgetCaller caller, string[] keys, CancellationToken ct)
+    {
+        if (keys.Length == 0)
+            return [];
+
+        string[] scopes =
+        [
+            .. caller.IsAdult ? new[] { Expense.HouseholdImportScope } : [],
+            .. caller.PersonalOwnerIds.OfType<Guid>().Select(id => id.ToString()),
+        ];
+        return [.. await db.Expenses.AsNoTracking()
+            .Where(e => e.IsVoided && e.BudgetId == budgetId && scopes.Contains(e.ImportScope!) && keys.Contains(e.ImportSourceKey!))
+            .Select(e => e.ImportSourceKey!)
+            .ToListAsync(ct)];
+    }
 
     /// <summary>Categories learned for these merchants in this privacy scope (§5.1); exact match only.</summary>
     private async Task<Dictionary<string, ExpenseCategory>> CategoryRulesAsync(BudgetId budgetId, string scope, string[] merchantKeys, CancellationToken ct)
