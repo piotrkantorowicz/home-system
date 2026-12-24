@@ -117,10 +117,12 @@ describe('MealOverrideDialog', () => {
     expect(submit).toBeDisabled();
     await user.type(screen.getByPlaceholderText('override_dialog.amount'), '2');
     expect(submit).toBeEnabled();
+    const hint = screen.getAllByRole('status').find((element) => element.textContent === '');
+    expect(hint).toBeDefined();
 
     await user.type(recipe, 'Oatmeal');
     expect(submit).toBeDisabled();
-    expect(screen.getByText('override_dialog.validation.incomplete')).toBeInTheDocument();
+    expect(hint).toHaveTextContent('override_dialog.validation.incomplete');
     await user.click(await screen.findByRole('option', { name: 'Oatmeal' }));
     expect(submit).toBeEnabled();
   });

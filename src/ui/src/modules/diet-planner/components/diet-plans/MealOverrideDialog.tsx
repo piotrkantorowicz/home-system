@@ -199,15 +199,16 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
             ))}
           </section>
 
-          {!isValid && (
-            <p role="status" className="text-muted-foreground text-xs">
-              {t(
-                isIncomplete
-                  ? 'override_dialog.validation.incomplete'
-                  : 'override_dialog.validation.empty',
-              )}
-            </p>
-          )}
+          {/* Always there: a live region that appears together with its text may not be read out. */}
+          <p role="status" className="text-muted-foreground text-xs">
+            {isValid
+              ? null
+              : t(
+                  isIncomplete
+                    ? 'override_dialog.validation.incomplete'
+                    : 'override_dialog.validation.empty',
+                )}
+          </p>
         </div>
 
         <DialogFooter>

@@ -187,6 +187,16 @@ describe('MealForm — recipe and servings', () => {
     expect(await screen.findByRole('option', { name: 'Omelette' })).toBeInTheDocument();
   });
 
+  it('replaces a picked name when the person types', async () => {
+    renderMeal();
+
+    await userEvent.click(recipe());
+    await userEvent.keyboard('ome');
+
+    expect(recipe()).toHaveValue('ome');
+    expect(await screen.findByRole('option', { name: 'Omelette' })).toBeInTheDocument();
+  });
+
   it('keeps the list open when the mouse is pressed beside the options', async () => {
     renderMeal();
     await userEvent.click(recipe());

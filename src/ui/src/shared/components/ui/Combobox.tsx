@@ -49,6 +49,12 @@ export function Combobox({
   const active = options[activeIndex];
   const optionId = (option: ComboboxOption) => `${listId}-${option.id}`;
 
+  const openList = (e: React.SyntheticEvent<HTMLInputElement>) => {
+    // Typing then replaces a picked name instead of adding to it.
+    if (selectedId) e.currentTarget.select();
+    setIsOpen(true);
+  };
+
   const close = () => {
     setIsOpen(false);
     setActiveId(null);
@@ -108,12 +114,8 @@ export function Combobox({
           setActiveId(null);
           setIsOpen(true);
         }}
-        onFocus={() => {
-          setIsOpen(true);
-        }}
-        onClick={() => {
-          setIsOpen(true);
-        }}
+        onFocus={openList}
+        onClick={openList}
         onBlur={close}
         onKeyDown={handleKeyDown}
       />
