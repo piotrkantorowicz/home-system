@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom';
 
 import { useMarkRead } from '../api/hooks/useMarkRead';
 import { useNotifications } from '../api/hooks/useNotifications';
+import { useUnreadCount } from '../api/hooks/useUnreadCount';
 
 import { NotificationListItem } from './NotificationListItem';
 import { UnreadBadge } from './UnreadBadge';
@@ -27,6 +28,13 @@ export function NotificationsPanel() {
     pageSize: PANEL_PAGE_SIZE,
   });
   const markRead = useMarkRead();
+  const unread = useUnreadCount();
+  const unreadTotal = unread.data ? Number(unread.data.total) : 0;
+  // The name replaces the button's content, so it has to carry the badge's count itself.
+  const bellLabel =
+    unreadTotal > 0
+      ? `${t('panel.open_aria')}, ${t('inbox.subtitle_unread', { count: unreadTotal })}`
+      : t('panel.open_aria');
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -48,7 +56,7 @@ export function NotificationsPanel() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        aria-label={t('panel.open_aria')}
+        aria-label={bellLabel}
         className="text-muted-foreground hover:text-foreground hover:bg-tint focus-visible:ring-primary relative inline-flex size-11 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         <Bell className="h-5 w-5" />

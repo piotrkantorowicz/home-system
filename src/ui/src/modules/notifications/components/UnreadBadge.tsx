@@ -1,6 +1,7 @@
 import { Badge } from '@shared/components/ui';
 import { cn } from '@shared/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { useTranslation } from 'react-i18next';
 
 import { useUnreadCount } from '../api/hooks/useUnreadCount';
 
@@ -20,6 +21,7 @@ interface UnreadBadgeProps extends VariantProps<typeof unreadBadgeVariants> {
 }
 
 export function UnreadBadge({ className, size }: UnreadBadgeProps) {
+  const { t } = useTranslation('notifications');
   const { data } = useUnreadCount();
   const total = data ? Number(data.total) : 0;
   if (total <= 0) return null;
@@ -29,7 +31,7 @@ export function UnreadBadge({ className, size }: UnreadBadgeProps) {
   return (
     <Badge
       variant="destructive"
-      aria-label={`${String(total)} unread`}
+      aria-label={t('inbox.subtitle_unread', { count: total })}
       className={cn(unreadBadgeVariants({ size }), className)}
     >
       {label}
