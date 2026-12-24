@@ -34,18 +34,18 @@ describe('AddMemberDialog tabs', () => {
   it.each([
     ['en', 'How to add a member', 'By email', 'Managed member'],
     ['pl', 'Sposób dodania domownika', 'Przez e-mail', 'Profil zarządzany'],
-  ])('highlights the selected tab in %s', async (language, list, invite, managed) => {
+  ])('marks the selected tab in %s', async (language, list, invite, managed) => {
     await i18n.changeLanguage(language);
     renderDialog();
 
     expect(screen.getByRole('tablist', { name: list })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: invite })).toHaveClass('bg-highlight');
-    expect(screen.getByRole('tab', { name: managed })).not.toHaveClass('bg-highlight');
+    expect(screen.getByRole('tab', { name: invite })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: managed })).toHaveAttribute('aria-selected', 'false');
 
     await userEvent.click(screen.getByRole('tab', { name: managed }));
 
-    expect(screen.getByRole('tab', { name: managed })).toHaveClass('bg-highlight');
-    expect(screen.getByRole('tab', { name: invite })).not.toHaveClass('bg-highlight');
+    expect(screen.getByRole('tab', { name: managed })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: invite })).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('tabpanel', { name: managed })).toBeInTheDocument();
   });
 
