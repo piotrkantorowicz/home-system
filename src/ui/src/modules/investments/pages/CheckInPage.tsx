@@ -20,6 +20,21 @@ import type { Wallet } from '../types';
 
 const NOTE_MAX = 200;
 
+/**
+ * Whether a query's data is what the server says now. `status` alone is not enough: the query client
+ * may put a failed or paused background refetch back to success to keep the old data on screen.
+ */
+function isCurrent(query: {
+  isSuccess: boolean;
+  fetchStatus: string;
+  dataUpdatedAt: number;
+  errorUpdatedAt: number;
+}): boolean {
+  return (
+    query.isSuccess && query.fetchStatus === 'idle' && query.errorUpdatedAt <= query.dataUpdatedAt
+  );
+}
+
 /** One screen to record this month's balance for any subset of wallets, in one request. */
 export default function CheckInPage() {
   const { t, i18n } = useTranslation('investments');
@@ -37,9 +52,9 @@ export default function CheckInPage() {
 
   const active = (wallets.data ?? []).filter((w) => !w.isArchived);
   const dateInvalid = asOf < EARLIEST_AS_OF || asOf > today;
-  // Certain only from a current wallet list: after a failed refetch it is old data.
+  // Certain only from a current wallet list.
   const nothingToReplace = (wallet: Wallet) =>
-    wallets.isSuccess && (wallet.latestAsOf === null || wallet.latestAsOf < asOf);
+    isCurrent(wallets) && (wallet.latestAsOf === null || wallet.latestAsOf < asOf);
   const histories = useCheckInHistoryQueries(
     active,
     asOf,
@@ -56,14 +71,17 @@ export default function CheckInPage() {
       : around?.find((s) => s.asOf < asOf);
     const known = certain || around !== undefined;
     // Saving must not replace a balance the user was never shown.
-    const checked = certain
-      ? !wallets.isFetching
-      : history?.isSuccess === true && !history.isFetching;
+    const checked = certain || (history !== undefined && isCurrent(history));
     const text = amounts[wallet.id]?.trim() ?? '';
     const normalized = text === '' ? null : normalizeAmount(text);
     const invalid = text !== '' && normalized === null;
+    // A failed or paused fetch does not finish on its own, so the row offers to try again.
     const retry =
-      !certain && history?.isError
+      !certain &&
+      history !== undefined &&
+      !isCurrent(history) &&
+      history.fetchStatus !== 'fetching' &&
+      (history.fetchStatus === 'paused' || history.errorUpdatedAt > 0)
         ? () => {
             void history.refetch();
           }
