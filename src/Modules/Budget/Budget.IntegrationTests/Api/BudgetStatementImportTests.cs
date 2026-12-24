@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using Budget.IntegrationTests.Infrastructure;
 
 /// <summary>#672 — importing previewed rows: all or none, replay, overlap and the import as revision source.</summary>
-public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFixture>
 {
     private static readonly byte[] Mbank = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "Fixtures", "mbank.csv"));
 
@@ -16,12 +16,9 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetStatementImportTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

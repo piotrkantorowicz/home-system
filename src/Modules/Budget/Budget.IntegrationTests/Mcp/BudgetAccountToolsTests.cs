@@ -18,7 +18,7 @@ public sealed class BudgetAccountToolsTests : IClassFixture<BudgetDatabaseFixtur
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetAccountToolsTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
         _mcp = new BudgetMcpHost(_factory);
     }
@@ -27,7 +27,6 @@ public sealed class BudgetAccountToolsTests : IClassFixture<BudgetDatabaseFixtur
     public void Dispose()
     {
         _mcp.Dispose();
-        _factory.Dispose();
     }
 
     private static T Parse<T>(string json) => JsonSerializer.Deserialize<T>(json, JsonSerializerOptions.Web)!;

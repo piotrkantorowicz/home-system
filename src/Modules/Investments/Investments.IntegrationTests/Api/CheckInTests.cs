@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using Investments.IntegrationTests.Infrastructure;
 
 /// <summary>#578 — monthly check-in: all or nothing, idempotent, errors by wallet id without leaking hidden wallets.</summary>
-public sealed class CheckInTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class CheckInTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private readonly InvestmentsApiFactory _factory;
     private readonly InvestmentsScenario _scenario;
@@ -14,12 +14,9 @@ public sealed class CheckInTests : IClassFixture<InvestmentsDatabaseFixture>, ID
     /// <param name="fixture">The shared databases for this class.</param>
     public CheckInTests(InvestmentsDatabaseFixture fixture)
     {
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

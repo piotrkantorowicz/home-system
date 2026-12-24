@@ -19,7 +19,7 @@ public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<Investments
     /// <param name="fixture">The shared databases for this class.</param>
     public InvestmentsWalletWriteToolsTests(InvestmentsDatabaseFixture fixture)
     {
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
         _mcp = new InvestmentsMcpHost(_factory);
     }
@@ -28,7 +28,6 @@ public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<Investments
     public void Dispose()
     {
         _mcp.Dispose();
-        _factory.Dispose();
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

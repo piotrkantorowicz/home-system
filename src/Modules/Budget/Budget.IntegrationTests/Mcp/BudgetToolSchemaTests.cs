@@ -25,7 +25,7 @@ public sealed class BudgetToolSchemaTests : IClassFixture<BudgetDatabaseFixture>
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetToolSchemaTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _mcp = new BudgetMcpHost(_factory);
     }
 
@@ -50,7 +50,6 @@ public sealed class BudgetToolSchemaTests : IClassFixture<BudgetDatabaseFixture>
     public void Dispose()
     {
         _mcp.Dispose();
-        _factory.Dispose();
     }
 
     // Derived from the assembly so a new Budget tool cannot be listed to agents without being pinned.

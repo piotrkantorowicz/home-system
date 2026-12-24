@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using Budget.IntegrationTests.Infrastructure;
 
 /// <summary>#453 — monthly summary and limits: exact aggregates, visibility and concurrency over HTTP to PostgreSQL.</summary>
-public sealed class BudgetSummaryTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetSummaryTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
@@ -14,12 +14,9 @@ public sealed class BudgetSummaryTests : IClassFixture<BudgetDatabaseFixture>, I
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetSummaryTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

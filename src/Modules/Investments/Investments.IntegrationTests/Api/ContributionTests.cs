@@ -8,7 +8,7 @@ using Investments.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 /// <summary>#794 — deposits and withdrawals: validation, archive rules, visibility, ordering.</summary>
-public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private readonly InvestmentsDatabaseFixture _fixture;
     private readonly InvestmentsApiFactory _factory;
@@ -19,12 +19,9 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
     public ContributionTests(InvestmentsDatabaseFixture fixture)
     {
         _fixture = fixture;
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

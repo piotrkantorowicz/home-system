@@ -25,7 +25,7 @@ public sealed class InvestmentsToolSchemaTests : IClassFixture<InvestmentsDataba
     /// <param name="fixture">The shared databases for this class.</param>
     public InvestmentsToolSchemaTests(InvestmentsDatabaseFixture fixture)
     {
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _mcp = new InvestmentsMcpHost(_factory);
     }
 
@@ -50,7 +50,6 @@ public sealed class InvestmentsToolSchemaTests : IClassFixture<InvestmentsDataba
     public void Dispose()
     {
         _mcp.Dispose();
-        _factory.Dispose();
     }
 
     // Derived from the assembly so a new Investments tool cannot be listed to agents without being pinned.

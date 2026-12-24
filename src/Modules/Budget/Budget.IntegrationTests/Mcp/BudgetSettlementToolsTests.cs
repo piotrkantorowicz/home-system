@@ -21,7 +21,7 @@ public sealed class BudgetSettlementToolsTests : IClassFixture<BudgetDatabaseFix
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetSettlementToolsTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
         _mcp = new BudgetMcpHost(_factory);
     }
@@ -30,7 +30,6 @@ public sealed class BudgetSettlementToolsTests : IClassFixture<BudgetDatabaseFix
     public void Dispose()
     {
         _mcp.Dispose();
-        _factory.Dispose();
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
