@@ -68,7 +68,7 @@ test.describe('Budget statement import', () => {
 
     await expect(page.getByText('2 expenses imported')).toBeVisible();
     await page.getByRole('link', { name: 'View expenses' }).click();
-    await expect(page).toHaveURL('/budget/expenses');
+    await expect(page).toHaveURL(`/budget/expenses?month=${today().slice(0, 7)}`);
     for (const { amount } of rows) {
       await expect(
         page.getByRole('link', { name: new RegExp(amount.replace('.', '\\.')) }).first(),
