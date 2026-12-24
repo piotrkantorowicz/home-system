@@ -192,7 +192,7 @@ public sealed class McpShoppingToolsTests(DatabaseFixture db) : IClassFixture<Da
     private static Dictionary<string, object?> Range(string from = From, string to = To) => new() { ["from"] = from, ["to"] = to };
 
     private static Dictionary<string, object?> Check(ShoppingListItemDto item, bool isChecked)
-        => new() { ["from"] = From, ["to"] = To, ["productId"] = item.ProductId, ["unit"] = item.Unit, ["isChecked"] = isChecked };
+        => new() { ["from"] = From, ["to"] = To, ["productId"] = item.ProductId, ["unit"] = item.Unit, ["isChecked"] = isChecked, ["amount"] = item.TotalAmount };
 
     private static Dictionary<string, JsonElement> Json(Dictionary<string, object?> args)
         => args.ToDictionary(a => a.Key, a => JsonSerializer.SerializeToElement(a.Value));

@@ -16,7 +16,11 @@ const LIST = `${BASE}/api/v1/meals/shopping-list`;
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, o?: Record<string, unknown>) =>
-      o && 'done' in o ? `${String(o.done)}/${String(o.total)}` : key,
+      o && 'done' in o
+        ? `${String(o.done)}/${String(o.total)}`
+        : o && 'more' in o
+          ? `${key}: ${String(o.more)} / ${String(o.bought)}`
+          : key,
     i18n: { language: 'en', changeLanguage: vi.fn() },
   }),
 }));
@@ -112,7 +116,7 @@ describe('ShoppingList', () => {
     await waitFor(() => {
       expect(screen.getByTestId('shopping-list-progress')).toHaveTextContent('2/3');
     });
-    expect(body).toMatchObject({ productId: 'p-1', unit: 'g', isChecked: true });
+    expect(body).toMatchObject({ productId: 'p-1', unit: 'g', isChecked: true, amount: 1200 });
   });
 
   it('keeps the check on this device, labelled, when the API refuses', async () => {
@@ -125,7 +129,7 @@ describe('ShoppingList', () => {
       expect(screen.getByTestId('shopping-list-progress')).toHaveTextContent('2/3');
     });
     const stored = window.localStorage.getItem('home-system-shopping-local:home-1:' + range());
-    expect(JSON.parse(stored ?? '{}')).toEqual({ 'p-1|g': true });
+    expect(JSON.parse(stored ?? '{}')).toEqual({ 'p-1|g': 1200 });
   });
 
   it('clears the local entry once the API accepts the check', async () => {
@@ -140,6 +144,33 @@ describe('ShoppingList', () => {
     await waitFor(() => {
       expect(screen.queryByText('shopping_list.saved_locally')).not.toBeInTheDocument();
     });
+  });
+
+  it('returns a row to the list with the extra amount when more is needed', async () => {
+    const short = { productId: 'p-1', productName: 'Flour', unit: 'g', isChecked: false };
+    items = [{ ...short, totalAmount: 2000, checkedAmount: 1200 } as (typeof seed)[number]];
+    renderPage();
+    expect(await screen.findByText(/shopping_list.more_needed/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('never reads "0 more" for a small shortfall in a coarse unit', async () => {
+    const row = { productId: 'p-1', productName: 'Flour', unit: 'kg', isChecked: false };
+    items = [{ ...row, totalAmount: 2.23, checkedAmount: 2.19 } as (typeof seed)[number]];
+    renderPage();
+    expect(
+      await screen.findByText('shopping_list.more_needed: 0.04 kg / 2.19 kg'),
+    ).toBeInTheDocument();
+  });
+
+  it('does not show an unsaved tick as bought when more is needed now', async () => {
+    const key = 'home-system-shopping-local:home-1:' + range();
+    window.localStorage.setItem(key, JSON.stringify({ 'p-1|g': 500 }));
+    server.use(http.put(`${LIST}/checks`, () => new HttpResponse(null, { status: 500 })));
+    renderPage();
+    expect(await screen.findByText('shopping_list.saved_locally')).toBeInTheDocument();
+    expect(screen.getByText(/shopping_list.more_needed/)).toBeInTheDocument();
+    expect(screen.getByTestId('shopping-list-progress')).toHaveTextContent('1/3');
   });
 
   it('keeps entries separate per household and range', async () => {

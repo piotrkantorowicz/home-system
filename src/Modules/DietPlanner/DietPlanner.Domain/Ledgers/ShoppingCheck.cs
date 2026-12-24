@@ -19,9 +19,10 @@ public sealed class ShoppingCheck
     /// <param name="unit">The unit the row is summed in.</param>
     /// <param name="checkedByPersonId">Who ticked it.</param>
     /// <param name="checkedAtUtc">When, UTC.</param>
+    /// <param name="checkedAmount">How much was bought, in <paramref name="unit"/>, or <see langword="null"/> when unknown.</param>
     /// <exception cref="ArgumentNullException"><paramref name="productId"/> is null.</exception>
     public static ShoppingCheck Create(
-        Guid scopeId, DateOnly? from, DateOnly? to, ProductId productId, string unit, Guid checkedByPersonId, DateTime checkedAtUtc)
+        Guid scopeId, DateOnly? from, DateOnly? to, ProductId productId, string unit, Guid checkedByPersonId, DateTime checkedAtUtc, decimal? checkedAmount = null)
     {
         ArgumentNullException.ThrowIfNull(productId);
         return new ShoppingCheck
@@ -32,7 +33,8 @@ public sealed class ShoppingCheck
             ProductId = productId,
             Unit = unit,
             CheckedByPersonId = checkedByPersonId,
-            CheckedAt = checkedAtUtc
+            CheckedAt = checkedAtUtc,
+            CheckedAmount = checkedAmount
         };
     }
 
@@ -55,4 +57,6 @@ public sealed class ShoppingCheck
     public Guid CheckedByPersonId { get; private init; }
     /// <summary>When it was ticked, UTC.</summary>
     public DateTime CheckedAt { get; private init; }
+    /// <summary>How much was bought; <see langword="null"/> (ticks older than the column) covers any amount.</summary>
+    public decimal? CheckedAmount { get; private init; }
 }
