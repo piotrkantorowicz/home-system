@@ -366,6 +366,7 @@
     "macro_sentence_none": "Nothing logged to compare yet."
   },
   "shopping_list": {
+    "more_needed": "{{more}} more to buy, {{bought}} already bought",
     "title": "Shopping List",
     "subtitle": "From meals planned {{range}}",
     "shared_with": "Shared with {{household}}",

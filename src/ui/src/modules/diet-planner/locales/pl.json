@@ -374,6 +374,7 @@
     "macro_sentence_none": "Brak zapisanych danych do porównania."
   },
   "shopping_list": {
+    "more_needed": "Dokup jeszcze {{more}}, kupione: {{bought}}",
     "title": "Lista Zakupów",
     "subtitle": "Z posiłków zaplanowanych {{range}}",
     "shared_with": "Udostępniona: {{household}}",

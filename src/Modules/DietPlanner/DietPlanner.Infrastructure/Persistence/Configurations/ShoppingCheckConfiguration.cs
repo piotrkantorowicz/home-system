@@ -27,5 +27,6 @@ internal sealed class ShoppingCheckConfiguration : IEntityTypeConfiguration<Shop
 
         builder.Property(x => x.CheckedByPersonId).HasColumnName("checked_by_person_id");
         builder.Property(x => x.CheckedAt).HasColumnName("checked_at");
+        builder.Property(x => x.CheckedAmount).HasColumnName("checked_amount");
     }
 }
