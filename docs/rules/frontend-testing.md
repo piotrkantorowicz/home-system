@@ -68,8 +68,8 @@ describe('ProductCard', () => {
   `initI18n([<module>Module])` from `@shared/lib/i18n`, in `beforeAll` or `beforeEach`, and asserts on that text.
   A test that needs an instance of its own builds one with `createInstance()` and renders inside `I18nextProvider`.
 - English is the default. `i18n.changeLanguage('pl')` also writes to `localStorage`, where the next `initI18n` in the
-  same file reads it. A test that switches the language therefore switches it back, or clears `localStorage` before
-  the next `initI18n`.
+  same file reads it. A test that switches the language therefore switches it back, or every test in the file sets
+  its own.
 - A test that does not check translated text may stub `useTranslation` with `vi.mock('react-i18next', …)`, where `t`
   usually returns the key. Such a test cannot notice a missing or wrong translation.
 - Components that use queries render inside `createWrapper()` from `src/test/utils/queryWrapper.tsx`
