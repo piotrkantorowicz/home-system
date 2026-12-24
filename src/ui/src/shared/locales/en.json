@@ -1,6 +1,7 @@
 {
   "common": {
     "session": {
+      "action_failed": "That did not work. Try again.",
       "signed_out": "You are signed out",
       "sign_in": "Sign in",
       "lost_title": "Your session has ended",

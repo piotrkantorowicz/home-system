@@ -1,15 +1,11 @@
-import { ErrorResponse } from 'oidc-client-ts';
 import { useEffect } from 'react';
 import { AuthProvider as OidcAuthProvider } from 'react-oidc-context';
 
 import { setSessionLost } from './sessionLost';
 import { useSessionSync } from './useSessionSync';
-import { userManager } from './userManager';
+import { isRefusal, userManager } from './userManager';
 
 import type { ReactNode } from 'react';
-
-/** OAuth error codes that no retry can get past. */
-const SESSION_OVER = ['invalid_grant', 'login_required'];
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -29,7 +25,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       console.warn('Silent token renewal failed:', error.message);
       // Only a refusal by Authentik means the session is over. Anything else (offline, timeout)
       // may pass; if it does not, the next API call that gets a 401 opens SessionLostDialog.
-      if (error instanceof ErrorResponse && SESSION_OVER.includes(error.error ?? '')) {
+      if (isRefusal(error)) {
         setSessionLost(true);
       }
     };

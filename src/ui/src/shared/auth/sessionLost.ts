@@ -25,6 +25,13 @@ export function dismissSessionLost(): void {
   publish(false);
 }
 
+/** The user moved on while signed out: show the closed dialog once more. */
+export function reopenSessionLost(): void {
+  if (!dismissed) return;
+  dismissed = false;
+  publish(true);
+}
+
 /** The user is trying to do something: the next refusal is worth showing again. */
 export function rearmSessionLost(): void {
   dismissed = false;

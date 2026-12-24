@@ -1,6 +1,7 @@
 {
   "common": {
     "session": {
+      "action_failed": "Nie udało się. Spróbuj ponownie.",
       "signed_out": "Wylogowano",
       "sign_in": "Zaloguj się",
       "lost_title": "Sesja wygasła",

@@ -1,22 +1,33 @@
 import { queryClient as appQueryClient } from '@shared/api/queryClient';
-import { redirectToLogin } from '@shared/api/tokenInterceptor';
-import { Dialog, DialogContent, DialogTitle } from '@shared/components/ui';
+import { redirectToLogin, tryRenewToken } from '@shared/api/tokenInterceptor';
+import { Banner, Dialog, DialogContent, DialogTitle } from '@shared/components/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useAuth } from 'react-oidc-context';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider } from './AuthProvider';
 import { ProtectedRoute } from './ProtectedRoute';
+import { SessionLostDialog } from './SessionLostDialog';
 import { rearmSessionLost, setSessionLost } from './sessionLost';
 import { userManager } from './userManager';
+
+import type { UserManager } from 'oidc-client-ts';
+import type { ReactNode } from 'react';
 
 import { server } from '@/test/mocks/server';
 
 const userKey = `oidc.user:${userManager.settings.authority}:${userManager.settings.client_id}`;
 
-function renderSignedIn(expiresIn = 3600, client = new QueryClient()) {
+function SignOut() {
+  const auth = useAuth();
+  return <button onClick={() => void auth.signoutRedirect()}>sign out</button>;
+}
+
+function renderSignedIn(expiresIn = 3600, client = new QueryClient(), extra?: ReactNode) {
   localStorage.setItem(
     userKey,
     JSON.stringify({
@@ -35,6 +46,7 @@ function renderSignedIn(expiresIn = 3600, client = new QueryClient()) {
             <DialogContent>
               <DialogTitle>Form</DialogTitle>
               <input aria-label="note" />
+              {extra}
             </DialogContent>
           </Dialog>
         </ProtectedRoute>
@@ -86,11 +98,13 @@ describe('session', () => {
     const authority = userManager.settings.authority;
     let calls = 0;
     server.use(
+      http.get(`${authority}userinfo/`, () => HttpResponse.json({ sub: 'me' })),
       http.get(`${authority}.well-known/openid-configuration`, () =>
         HttpResponse.json({
           issuer: authority,
           authorization_endpoint: `${authority}authorize/`,
           token_endpoint: `${authority}token/`,
+          userinfo_endpoint: `${authority}userinfo/`,
         }),
       ),
       http.post(`${authority}token/`, () => {
@@ -115,7 +129,8 @@ describe('session', () => {
       },
       { timeout: 8000 },
     );
-    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    // A refusal is only believed after waiting for another tab's token.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1500)));
 
     expect(screen.getByDisplayValue('typed')).toBeInTheDocument();
     expect(screen.queryByText('Authentication Error')).not.toBeInTheDocument();
@@ -175,5 +190,116 @@ describe('session', () => {
     expect(signinPopup).toHaveBeenCalledWith({ popupAbortOnClose: true });
     expect(invalidate).toHaveBeenCalledWith();
     signinPopup.mockRestore();
+  });
+
+  /** What the winning tab leaves in the shared store. */
+  function storeWinner() {
+    localStorage.setItem(
+      userKey,
+      JSON.stringify({
+        access_token: 'winner',
+        refresh_token: 'rotated',
+        token_type: 'Bearer',
+        profile: { sub: 'me' },
+        expires_at: Math.floor(Date.now() / 1000) + 300,
+      }),
+    );
+  }
+
+  const refusal = () => HttpResponse.json({ error: 'invalid_grant' }, { status: 400 });
+
+  it('does not flag a session whose token another tab renewed a moment later', async () => {
+    const calls = authentik(() => {
+      setTimeout(storeWinner, 300);
+      return refusal();
+    });
+    renderSignedIn(122);
+    await screen.findByLabelText('note');
+
+    await waitFor(
+      () => {
+        expect(calls()).toBeGreaterThan(0);
+      },
+      { timeout: 8000 },
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1500)));
+
+    expect(screen.queryByText(/lost_title|session has ended/i)).not.toBeInTheDocument();
+  });
+
+  it('hands a rejected request the token another tab stored', async () => {
+    authentik(() => {
+      storeWinner();
+      return refusal();
+    });
+    renderSignedIn();
+    await screen.findByLabelText('note');
+
+    await expect(tryRenewToken()).resolves.toBe('winner');
+  });
+
+  it('renews once when two tabs renew at the same moment', async () => {
+    let queue: Promise<unknown> = Promise.resolve();
+    // jsdom has no Web Locks; this one only takes turns, which is all the renewal needs.
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: { request: (_: string, run: () => Promise<unknown>) => (queue = queue.then(run)) },
+    });
+    const calls = authentik(() =>
+      HttpResponse.json({ access_token: 'a2', refresh_token: 'r2', expires_in: 300 }),
+    );
+    renderSignedIn();
+    await screen.findByLabelText('note');
+    const Manager = userManager.constructor as new (s: typeof userManager.settings) => UserManager;
+
+    const tabs = [userManager, new Manager(userManager.settings)];
+    await act(() => Promise.all(tabs.map((tab) => tab.signinSilent())));
+
+    expect(calls()).toBe(1);
+    Reflect.deleteProperty(navigator, 'locks');
+  });
+
+  it('brings a closed dialog back on the next page and on Retry, not otherwise', async () => {
+    const lost = /lost_title|session has ended/i;
+    localStorage.setItem(userKey, '');
+    render(
+      <MemoryRouter>
+        <Link to="/other">go</Link>
+        <Banner variant="error" onRetry={redirectToLogin}>
+          x
+        </Banner>
+        <QueryClientProvider client={new QueryClient()}>
+          <SessionLostDialog />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const close = () => userEvent.keyboard('{Escape}');
+
+    act(redirectToLogin);
+    await close();
+    act(redirectToLogin);
+    expect(screen.queryByText(lost)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'go' }));
+    expect(screen.getByText(lost)).toBeInTheDocument();
+
+    await close();
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(screen.getByText(lost)).toBeInTheDocument();
+  });
+
+  it('shows a failed sign-out and keeps the form', async () => {
+    server.use(
+      http.get(`${userManager.settings.authority}.well-known/openid-configuration`, () =>
+        HttpResponse.error(),
+      ),
+    );
+    renderSignedIn(3600, new QueryClient(), <SignOut />);
+    await userEvent.type(await screen.findByLabelText('note'), 'typed');
+
+    await userEvent.click(screen.getByRole('button', { name: 'sign out' }));
+
+    expect(await screen.findByText(/action_failed|did not work/i)).toBeInTheDocument();
+    expect(screen.getByDisplayValue('typed')).toBeInTheDocument();
   });
 });
