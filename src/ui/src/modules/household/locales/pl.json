@@ -6,6 +6,7 @@
   "name_limit": "Ta nazwa jest zbyt długa.",
   "email_invalid": "Wpisz prawidłowy adres e-mail.",
   "save_error": "Nie udało się zapisać zmiany. Sprawdź uprawnienia i spróbuj ponownie; ta osoba może już należeć do innego domu.",
+  "rename_error": "Nie udało się zmienić nazwy domu. Sprawdź uprawnienia i spróbuj ponownie.",
   "saved": "Zapisano nazwę domu.",
   "save_name": "Zapisz",
   "create": "Utwórz dom",
