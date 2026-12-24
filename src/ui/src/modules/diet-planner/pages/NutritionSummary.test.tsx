@@ -74,6 +74,43 @@ describe('NutritionSummary', () => {
     expect(within(older).getByText(/status_under.*"amount":"200 kcal"/)).toBeInTheDocument();
   });
 
+  it('leaves today out of the averages but keeps it in the rows', () => {
+    useNutritionSummary.mockReturnValue(
+      ok([day('2026-10-02', 1800), day('2026-10-03', 2400), day('2026-10-04', 3600, 10)]),
+    );
+    render(<NutritionSummary />);
+
+    expect(screen.getByText('2 100 kcal')).toBeInTheDocument();
+    expect(screen.getByText('120 g')).toBeInTheDocument();
+    expect(screen.getByText(/nutrition_page.logged_of.*"logged":3/)).toBeInTheDocument();
+    expect(screen.getByText(/nutrition_page.averages_note.*"count":2/)).toBeInTheDocument();
+    expect(screen.getByText(/nutrition_page.over_each.*"amount":"400 kcal"/)).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('3 600 kcal')).toBeInTheDocument();
+  });
+
+  it('shows dashes without claims about the goals when only today is logged', () => {
+    useNutritionSummary.mockReturnValue(ok([day('2026-10-04', 3600)]));
+    render(<NutritionSummary />);
+
+    const tile = (label: string) => screen.getByText(label).parentElement;
+    expect(tile('nutrition_page.avg_intake')).toHaveTextContent(/^nutrition_page.avg_intake—$/);
+    expect(tile('nutrition_page.avg_protein')).toHaveTextContent(/^nutrition_page.avg_protein—$/);
+    expect(tile('nutrition_page.over_days')).toHaveTextContent(/^nutrition_page.over_days—$/);
+    expect(screen.queryByText('nutrition_page.macro_sentence_none')).not.toBeInTheDocument();
+    expect(screen.getByText(/nutrition_page.logged_of.*"logged":1/)).toBeInTheDocument();
+    expect(screen.getByText(/nutrition_page.averages_note.*"count":0/)).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('3 600 kcal')).toBeInTheDocument();
+  });
+
+  it('still says there is no goal when only today is logged and none is set', () => {
+    useGoals.mockReturnValue({ data: null });
+    useNutritionSummary.mockReturnValue(ok([day('2026-10-04', 3600)]));
+    render(<NutritionSummary />);
+
+    expect(screen.getAllByText('nutrition_page.no_goal')).toHaveLength(3);
+    useGoals.mockReturnValue({ data: goals });
+  });
+
   it('renders kcal-based macro shares for eaten and goal', () => {
     useNutritionSummary.mockReturnValue(ok([day('2026-10-03', 2000)]));
     render(<NutritionSummary />);

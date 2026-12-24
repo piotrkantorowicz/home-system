@@ -31,10 +31,12 @@ function Bar({ label, split }: { label: string; split: KcalSplit | null }) {
 interface MacroKcalCardProps {
   actual: KcalSplit | null;
   goal: KcalSplit | null;
+  /** For a range with no full day: "nothing logged" would be untrue with only today logged. */
+  hideSentence?: boolean;
 }
 
 /** Where calories come from: protein/carbs/fat as a share of kcal, eaten vs goals. */
-export function MacroKcalCard({ actual, goal }: MacroKcalCardProps) {
+export function MacroKcalCard({ actual, goal, hideSentence = false }: MacroKcalCardProps) {
   const { t } = useTranslation();
 
   // Plain-language line: the macro whose share differs most from the goal.
@@ -65,7 +67,7 @@ export function MacroKcalCard({ actual, goal }: MacroKcalCardProps) {
           </li>
         ))}
       </ul>
-      <p className="text-text-2 text-sm">{sentence}</p>
+      {hideSentence ? null : <p className="text-text-2 text-sm">{sentence}</p>}
     </Card>
   );
 }
