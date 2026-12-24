@@ -37,6 +37,8 @@ export function SegmentedControl<T extends string>({
   };
 
   const handleTabKey = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    // Alt or Cmd with an arrow is the browser's back and forward.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const index = options.findIndex((o) => o.value === value);
     const target = {
       ArrowRight: (index + 1) % options.length,

@@ -92,6 +92,28 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('tab', { name })).toHaveFocus();
   });
 
+  it.each(['{Alt>}{ArrowLeft}{/Alt}', '{Meta>}{ArrowLeft}{/Meta}', '{Control>}{End}{/Control}'])(
+    'leaves %s to the browser',
+    async (keys) => {
+      const onChange = vi.fn();
+      render(
+        <SegmentedControl
+          options={[...options]}
+          value="week"
+          onChange={onChange}
+          label="Range"
+          tabsId="range"
+        />,
+      );
+      screen.getByRole('tab', { name: 'Week' }).focus();
+
+      await userEvent.keyboard(keys);
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('tab', { name: 'Week' })).toHaveFocus();
+    },
+  );
+
   it('puts the highlight on the selected option only', () => {
     render(
       <SegmentedControl options={[...options]} value="week" onChange={vi.fn()} label="Range" />,
