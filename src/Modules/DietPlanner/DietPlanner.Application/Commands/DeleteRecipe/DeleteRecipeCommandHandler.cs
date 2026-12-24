@@ -39,7 +39,9 @@ internal sealed class DeleteRecipeCommandHandler(
             HouseholdRoster roster = await households.GetAsync(command.PersonId, command.UserId, ct);
             var own = planned.Where(e => roster.IsMember(e.PersonId)).ToList();
             string[] dates = [.. own.Select(e => e.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Distinct()];
-            throw InUse.Refusal("This recipe is planned for today or later and cannot be deleted", "dates", dates, planned.Count - own.Count);
+            // Counted in days, like the listed dates, so the two can be added up.
+            int otherDays = planned.Select(e => e.Date).Distinct().Count() - dates.Length;
+            throw InUse.Refusal("This recipe is planned for today or later and cannot be deleted", "dates", dates, otherDays);
         }
 
         recipe.SoftDelete(now);
