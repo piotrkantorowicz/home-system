@@ -1,5 +1,5 @@
 name: Epic
-description: A goal that needs several one-PR issues. Children are added as sub-issues by plan-issue.
+description: A goal that needs several one-PR issues. Children are added as sub-issues by common:plan-issue.
 title: "[Epic] <goal>"
 labels: [epic]
 body:
@@ -30,7 +30,7 @@ body:
     id: lane
     attributes:
       label: Epic branch
-      description: Do the children need to ship together (main inconsistent halfway, feature unusable until the last slice)? Then `start-epic` opens an `epic/` branch and children merge into it.
+      description: Do the children need to ship together (main inconsistent halfway, feature unusable until the last slice)? Then `common:start-epic` opens an `epic/` branch and children merge into it.
       options:
         - "No — children merge straight to main"
         - "Yes — children merge into epic/<n>-<slug>, rebase-merged to main at the end"
@@ -39,4 +39,4 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Children** are sub-issues of this epic (created by `plan-issue` after you approve the slice list). The board's *Sub-issues progress* column tracks them.
+        **Children** are sub-issues of this epic (created by `common:plan-issue` after you approve the slice list). The board's *Sub-issues progress* column tracks them.

@@ -15,13 +15,12 @@ using ModelContextProtocol.Client;
 using Shared.Infrastructure.Web;
 
 /// <summary>Integration tests for <c>execute_plan_import</c>: atomic monthly import, durable replay, stale previews and grants on PostgreSQL.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpExecuteImportTests(DatabaseFixture db) : IDisposable
+public sealed class McpExecuteImportTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string[] SixSlots = ["Breakfast", "Second breakfast", "Lunch", "Snack", "Dinner", "Supper"];
     private static readonly string ImportScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope} {DietPlannerMcp.ImportScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>A previewed 31-day plan with new products and recipes commits as 186 planned meals the app shows.</summary>
@@ -242,7 +241,6 @@ public sealed class McpExecuteImportTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static string Key() => Guid.CreateVersion7().ToString();
 

@@ -17,23 +17,20 @@ import { useFormat } from '@shared/hooks/useFormat';
 import { FileUp, Plus, Receipt } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 import { useAccountsQuery, useBudgetQuery, useExpensesQuery } from '../api/queries';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
-import {
-  currentMonth,
-  formatMonth,
-  monthEnd,
-  shiftDays,
-  shiftMonth,
-  todayLocal,
-} from '../lib/dates';
+import { useUrlState } from '../hooks/useUrlState';
+import { formatMonth, monthEnd, shiftDays, shiftMonth, todayLocal } from '../lib/dates';
 import { EXPENSE_CATEGORIES } from '../types';
 
-import type { Expense, ExpenseCategory, ExpenseFilters } from '../types';
+import type { Expense, ExpenseFilters } from '../types';
+
+const PAGE_SIZES = [10, 25, 50, 100];
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function ExpensesPage() {
   const { t, i18n } = useTranslation('budget');
@@ -42,41 +39,38 @@ export default function ExpensesPage() {
   const { level } = useBudgetAccess();
   const budget = useBudgetQuery();
   const accounts = useAccountsQuery();
+  const { params, set, month, monthParam } = useUrlState();
   // `?add=1` opens the form: the phone tab bar's raised "Add expense" button links here.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const adding = searchParams.get('add') === '1';
+  const adding = params.get('add') === '1';
   const setAdding = (open: boolean) => {
-    setSearchParams(open ? { add: '1' } : {}, { replace: true });
+    set({ add: open ? '1' : null });
   };
-  const [month, setMonth] = useState(currentMonth());
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [category, setCategory] = useState('');
-  const [accountId, setAccountId] = useState('');
-  const [includeVoided, setIncludeVoided] = useState(false);
-  const [searchText, setSearchText] = useState('');
-  const [search, setSearch] = useState('');
+  const rawPage = params.get('page') ?? '';
+  const page = /^[1-9]\d{0,5}$/.test(rawPage) ? Number(rawPage) : 1;
+  const pageSize = PAGE_SIZES.find((s) => String(s) === params.get('pageSize')) ?? 25;
+  const category = EXPENSE_CATEGORIES.find((c) => c === params.get('category')) ?? '';
+  const rawAccount = params.get('envelope') ?? '';
+  const accountId = GUID.test(rawAccount) ? rawAccount : '';
+  const includeVoided = params.get('voided') === '1';
+  const searchText = params.get('search') ?? '';
+  const [search, setSearch] = useState(searchText.trim());
 
   // Typing is applied to the query after a short pause so each keystroke is not a request.
   useEffect(() => {
     const id = setTimeout(() => {
-      const next = searchText.trim();
-      if (next !== search) {
-        setSearch(next);
-        setPage(1);
-      }
+      setSearch(searchText.trim());
     }, 300);
     return () => {
       clearTimeout(id);
     };
-  }, [searchText, search]);
+  }, [searchText]);
 
   const filters: ExpenseFilters = {
     page,
     pageSize,
     from: `${month}-01`,
     to: monthEnd(month),
-    ...(category ? { category: category as ExpenseCategory } : {}),
+    ...(category ? { category } : {}),
     ...(accountId ? { accountId } : {}),
     ...(search ? { search } : {}),
     ...(includeVoided ? { includeVoided: true } : {}),
@@ -84,10 +78,19 @@ export default function ExpensesPage() {
   const query = useExpensesQuery(filters);
   const currency = budget.data?.currency ?? '';
   const accountName = (id: string) => accounts.data?.find((a) => a.id === id)?.name ?? '';
+  // Voiding the last row of the last page leaves a page past the end, with no pager to leave it.
+  const lastPage =
+    query.isSuccess && query.data.items.length === 0 && page > 1
+      ? Math.max(1, Math.ceil(Number(query.data.totalCount) / pageSize))
+      : null;
+  useEffect(() => {
+    if (lastPage !== null && lastPage < page)
+      set({ page: lastPage === 1 ? null : String(lastPage) });
+  }, [lastPage, page, set]);
   const filtered = category !== '' || accountId !== '' || search !== '' || includeVoided;
-  const reset = (apply: () => void) => {
-    apply();
-    setPage(1);
+  // Changing what is listed starts again from the first page.
+  const filterBy = (values: Record<string, string | null>) => {
+    set({ ...values, page: null });
   };
 
   const today = todayLocal();
@@ -146,14 +149,10 @@ export default function ExpensesPage() {
           previousLabel={t('previous_month')}
           nextLabel={t('next_month')}
           onPrevious={() => {
-            reset(() => {
-              setMonth(shiftMonth(month, -1));
-            });
+            filterBy({ month: monthParam(shiftMonth(month, -1)) });
           }}
           onNext={() => {
-            reset(() => {
-              setMonth(shiftMonth(month, 1));
-            });
+            filterBy({ month: monthParam(shiftMonth(month, 1)) });
           }}
         />
         <Input
@@ -163,7 +162,7 @@ export default function ExpensesPage() {
           className="w-full sm:w-56"
           value={searchText}
           onChange={(event) => {
-            setSearchText(event.target.value);
+            filterBy({ search: event.target.value });
           }}
         />
         <Select
@@ -171,9 +170,7 @@ export default function ExpensesPage() {
           className="w-auto"
           value={accountId}
           onChange={(event) => {
-            reset(() => {
-              setAccountId(event.target.value);
-            });
+            filterBy({ envelope: event.target.value });
           }}
         >
           <option value="">{t('all_envelopes')}</option>
@@ -188,9 +185,7 @@ export default function ExpensesPage() {
           className="w-auto"
           value={category}
           onChange={(event) => {
-            reset(() => {
-              setCategory(event.target.value);
-            });
+            filterBy({ category: event.target.value });
           }}
         >
           <option value="">{t('all_categories')}</option>
@@ -216,9 +211,7 @@ export default function ExpensesPage() {
           <Checkbox
             checked={includeVoided}
             onChange={(event) => {
-              reset(() => {
-                setIncludeVoided(event.target.checked);
-              });
+              filterBy({ voided: event.target.checked ? '1' : null });
             }}
           />
           {t('show_voided')}
@@ -277,10 +270,11 @@ export default function ExpensesPage() {
             page={Number(query.data.page)}
             pageSize={Number(query.data.pageSize)}
             totalCount={Number(query.data.totalCount)}
-            onPageChange={setPage}
+            onPageChange={(next) => {
+              set({ page: next === 1 ? null : String(next) });
+            }}
             onPageSizeChange={(size) => {
-              setPageSize(size);
-              setPage(1);
+              filterBy({ pageSize: size === 25 ? null : String(size) });
             }}
           />
         </>

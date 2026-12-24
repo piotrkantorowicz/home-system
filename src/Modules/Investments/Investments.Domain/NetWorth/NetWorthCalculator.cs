@@ -39,13 +39,31 @@ public sealed class NetWorthCalculator
 
     /// <summary>Net worth on <paramref name="date"/>, at that date's rates. A wallet archived on or before the date doesn't count.</summary>
     /// <param name="date">The reference date.</param>
-    public NetWorthPoint ValueAt(DateOnly date) => ValueAt(date, date);
+    public NetWorthPoint ValueAt(DateOnly date) => ValueAt(date, date, flagOutdated: false);
 
-    /// <summary>Net worth on <paramref name="date"/>, at the newest rates in the book (today's).</summary>
+    /// <summary>
+    /// Net worth on <paramref name="date"/>, at the newest rates in the book (today's). A wallet with a deposit or
+    /// withdrawal newer than its balance is marked outdated and has no gain.
+    /// </summary>
     /// <param name="date">The reference date for balances.</param>
-    public NetWorthPoint ValueAtLatestRates(DateOnly date) => ValueAt(date, DateOnly.MaxValue);
+    public NetWorthPoint ValueAtLatestRates(DateOnly date) => ValueAt(date, DateOnly.MaxValue, flagOutdated: true);
 
-    private NetWorthPoint ValueAt(DateOnly date, DateOnly rateDate)
+    /// <summary>
+    /// The change between two balances of one wallet with the money put in or taken out between them removed.
+    /// A balance is the end of its day: flows dated after <paramref name="previous"/> up to and including
+    /// <paramref name="latest"/> belong to the change.
+    /// </summary>
+    /// <param name="previous">The earlier balance.</param>
+    /// <param name="latest">The later balance.</param>
+    /// <param name="flows">The wallet's deposits and withdrawals, any order and any date.</param>
+    public static decimal ChangeExcludingFlows(NetWorthBalance previous, NetWorthBalance latest, IEnumerable<NetWorthContribution> flows)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        ArgumentNullException.ThrowIfNull(latest);
+        return latest.Amount - previous.Amount - flows.Where(f => f.Date > previous.AsOf && f.Date <= latest.AsOf).Sum(f => f.Amount);
+    }
+
+    private NetWorthPoint ValueAt(DateOnly date, DateOnly rateDate, bool flagOutdated)
     {
         List<WalletValue> values = [];
         foreach (var wallet in _wallets.Where(w => !(w.ArchivedOn <= date)))
@@ -58,7 +76,8 @@ public sealed class NetWorthCalculator
                 balance,
                 balance is null ? null : _rates.ToPln(balance.Amount, wallet.Currency, rateDate),
                 invested,
-                invested is null ? null : _rates.ToPln(invested.Value, wallet.Currency, rateDate)));
+                invested is null ? null : _rates.ToPln(invested.Value, wallet.Currency, rateDate),
+                flagOutdated && balance is not null && flows.Any(f => f.Date > balance.AsOf)));
         }
 
         return new NetWorthPoint(

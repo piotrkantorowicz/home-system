@@ -8,7 +8,7 @@ using global::Budget.Mcp;
 using ModelContextProtocol;
 
 /// <summary>#662 — envelope and monthly-limit tools over MCP: lifecycle, revisions, visibility and scope enforced.</summary>
-public sealed class BudgetAccountToolsTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetAccountToolsTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
@@ -18,16 +18,9 @@ public sealed class BudgetAccountToolsTests : IClassFixture<BudgetDatabaseFixtur
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetAccountToolsTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
-        _mcp = new BudgetMcpHost(_factory);
-    }
-
-    /// <summary>Disposes the hosts created for this test instance.</summary>
-    public void Dispose()
-    {
-        _mcp.Dispose();
-        _factory.Dispose();
+        _mcp = fixture.Mcp;
     }
 
     private static T Parse<T>(string json) => JsonSerializer.Deserialize<T>(json, JsonSerializerOptions.Web)!;

@@ -14,19 +14,17 @@ using ModelContextProtocol.Server;
 /// input/output schemas against the checked-in <c>tool-schemas.json</c>.
 /// Run with <c>MCP_SCHEMA_UPDATE=1</c> to rewrite the file after an intended change.
 /// </summary>
-public sealed class BudgetToolSchemaTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetToolSchemaTests : IClassFixture<BudgetDatabaseFixture>
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private readonly BudgetApiFactory _factory;
     private readonly BudgetMcpHost _mcp;
 
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetToolSchemaTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
-        _mcp = new BudgetMcpHost(_factory);
+        _mcp = fixture.Mcp;
     }
 
     /// <summary>The listed tools match the checked-in snapshot exactly.</summary>
@@ -47,11 +45,6 @@ public sealed class BudgetToolSchemaTests : IClassFixture<BudgetDatabaseFixture>
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        _mcp.Dispose();
-        _factory.Dispose();
-    }
 
     // Derived from the assembly so a new Budget tool cannot be listed to agents without being pinned.
     private static readonly HashSet<string> BudgetToolNames = [.. typeof(BudgetMcp).Assembly.GetTypes()

@@ -146,7 +146,7 @@ in commit metadata.
 
 | I'm working on… | Read this |
 |---|---|
-| C# naming, nullability, style | `docs/rules/backend-coding-standards.md` |
+| C# stack, build settings, analyzers, exceptions | `docs/rules/backend-coding-standards.md` |
 | Module / folder structure (DDD + EF) | `docs/rules/backend-module-structure.md` |
 | Module / folder structure (Dapper) | `docs/rules/backend-dapper-module-structure.md` |
 | Choosing a persistence style (EF vs Dapper) | `docs/rules/backend-persistence-styles.md` |
@@ -164,8 +164,8 @@ in commit metadata.
 | Playwright E2E testing | `docs/rules/frontend-playwright.md` |
 | Frontend performance | `docs/rules/frontend-performance.md` |
 | ESLint + Prettier + Husky | `docs/rules/frontend-tooling.md` |
-| Git workflow, branching, commits | `docs/rules/git-workflow.md` |
-| Issue → PR → review → merge loop, skills per stage, guard hooks | `docs/rules/agent-workflow.md` |
+| Releases, hotfixes, where git rules are enforced | `docs/rules/git-workflow.md` |
+| Project board, labels, worktrees, hooks | `docs/rules/agent-workflow.md` |
 | What must be true before a PR is opened | `docs/rules/definition-of-done.md` |
 | What a review checks | `docs/rules/review-checklist.md` |
 | CQRS dispatcher full source | `.claude/skills/backend-cqrs.md` |
@@ -178,24 +178,6 @@ in commit metadata.
 Repo skills live in `.agents/skills/` (single source, shared with Codex) and are exposed to
 Claude Code through symlinks in `.claude/skills/`. Invoke with `/<name>`.
 
-**Delivery loop** (see `docs/rules/agent-workflow.md`):
-
-Skills marked † live in the shared `dev-loop` plugin ([agent-skills](https://github.com/piotrkantorowicz/agent-skills)); edit them there, not here.
-
-| Skill | What it does |
-|---|---|
-| `/plan-issue` | Turn an epic / design-doc section into one issue per vertical slice |
-| `/start-issue` | Branch `<type>/<n>-<slug>` off fresh `origin/main`, assign, read the rule docs for the labels |
-| `/verify` | Run `scripts/verify.sh --branch` — path-aware build, format, tests |
-| `/ship` | Clean commits, push, open the PR from the template with `Closes #n` |
-| `/review-pr` | Review a PR (arch + correctness + tests + security), post inline comments — run in the *other* tool |
-| `/address-review` † | Fix unresolved review threads, reply per thread, resolve what changed |
-| `/start-epic` | Open an epic lane: `epic/<n>-<slug>` on origin, children PR into it instead of `main` |
-| `/ship-epic` | All children merged → rebase the epic onto `main`, open the epic → main PR (rebase-merged) |
-| `/babysit-pr` † | For `/loop`: watch CI + review threads on a PR until green and approved |
-
-**Scaffolding & local stack:**
-
 | Skill | What it does |
 |---|---|
 | `/scaffold-module` | Scaffold a new backend module (DDD or CRUD) |
@@ -203,32 +185,31 @@ Skills marked † live in the shared `dev-loop` plugin ([agent-skills](https://g
 | `/scaffold-endpoint` | Add a new API endpoint with command or query |
 | `/scaffold-feature` | Scaffold a new frontend feature module |
 | `/scaffold-component` | Create a new shared UI component with tests |
-| `/review-arch` | Review file(s) for architecture rule violations |
-| `/run-project` | Bring the full stack up locally (Docker infra + backend + frontend) |
-| `/stop-project` | Stop the local stack and free the ports |
-| `/run-e2e` | Run the Playwright E2E suite against the real stack |
-| `/branch-summary` † | Commit-body-style summary of unmerged commits on the branch |
-| `/pr-summary` | Concise PR body summary from the diff vs `main` |
-| `/handoff` † | Save a session summary that auto-loads into the next session after `/clear` |
-
-**Learned know-how** (written by the autoharness plugin):
-
-| Skill | What it does |
-|---|---|
 | `/assistant-held-actions` | Assistant write tools and the Confirm card (held actions) |
 | `/backend-telemetry-outcomes` | Span status, `cqrs.outcome` and telemetry rules for spans and counters |
 | `/budget-statement-import` | Budget bank statement import, encodings and dedupe |
-| `/dependabot-pr-triage` | Triage Dependabot PRs: secret scope, E2E flakes, major bumps |
-| `/github-code-scanning-alerts` † | Check CodeQL / code scanning alerts, browser fallback on 403 |
 | `/mcp-tool-schema-regen` | Regenerate the MCP tool schema snapshots |
 
-**Third-party** (vendored, do not edit — re-copy from upstream to update):
+**Shared skills** come from four plugins of [agent-skills](https://github.com/piotrkantorowicz/agent-skills), switched on in
+`.claude/settings.json`. Edit them there, not here. Invoke with `/<plugin>:<name>`.
 
-| Skill | What it does |
-|---|---|
-| `/modern-web-guidance` | Google Chrome's modern web best practices — search + retrieve a guide before any HTML/CSS/client-side JS change; `legacy-scan` for audits. **Safety requirement:** do not run `npx ...@latest`; pin to a specific CLI version (or use a vendored copy) and require explicit human approval/allowlisting before any networked command execution. |
+| Plugin | For | Start with |
+|---|---|---|
+| `common` | Issues, branches, PRs, reviews, epic lanes, handoffs | `/common:conventions`, `/common:start-issue`, `/common:verify`, `/common:ship-pr`, `/common:review-pr` |
+| `backend` | C# rules, telemetry, NuGet versions | `/backend:backend-conventions` |
+| `frontend` | TypeScript and React rules, forms, themes, Playwright, web platform guides | `/frontend:frontend-conventions`, `/frontend:playwright-e2e`, `/frontend:modern-web-guidance` |
+| `devops` | Workflows, images, the local stack, Dependabot | `/devops:devops-conventions`, `/devops:local-stack`, `/devops:dependabot-pr-triage` |
 
-**Browser support** (for `modern-web-guidance`): Baseline *Widely available* features are used without fallbacks; *Newly available* ones only with the guide's fallback (`@supports` / feature detection).
+**No `common:conventions` in the skill list?** Then the shared skills did not load, and nothing else reports it. Say so, and stop before you
+branch, commit or open a PR. To install them: `claude plugin install <plugin>@pk --scope project` in the main checkout, for each of the four.
+
+A fifth plugin, `home-wiki`, is private to the owner. A session without it works the same, except that
+`ship-pr` cannot change the wiki and says so. Nothing the plugin says goes into this repo, its issues or its PRs.
+
+**Browser support:** Baseline *Widely available* features are used without fallbacks; *Newly available* ones only with a
+fallback (`@supports` / feature detection).
+
+**`npx …@latest` is not run without the owner's yes.** A skill that asks for it does not change that.
 
 ---
 

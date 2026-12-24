@@ -1,5 +1,6 @@
 namespace DietPlanner.IntegrationTests.Api;
 
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using DietPlanner.Api;
@@ -7,8 +8,7 @@ using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.IntegrationTests.Infrastructure;
-using global::Household.Infrastructure;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.AspNetCore.Http;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>
@@ -93,12 +93,63 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         var childUpdate = await hh.Child.PutAsJsonAsync($"/api/v1/recipes/{recipeId}", body, Ct);
         var childDelete = await hh.Child.DeleteAsync($"/api/v1/recipes/{recipeId}", Ct);
         var adultUpdate = await hh.Adult.PutAsJsonAsync($"/api/v1/recipes/{recipeId}", body, Ct);
-        var adultDelete = await hh.Adult.DeleteAsync($"/api/v1/products/{productId}", Ct);
+        var adultDelete = await hh.Adult.DeleteAsync($"/api/v1/recipes/{recipeId}", Ct);
 
         childUpdate.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         childDelete.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         adultUpdate.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         adultDelete.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>A recipe a housemate has planned for today is refused with the date; past plans do not hold it.</summary>
+    [Fact]
+    public async Task DELETE_Recipe_RefusedOnlyWhilePlannedTodayOrLater()
+    {
+        var hh = await SetUpAsync();
+        var recipeId = await CreateRecipeAsync(hh.Owner, await CreateProductAsync(hh.Owner, null), null);
+        var slotId = await PutScheduleAsync(hh.Adult);
+        await PlanAsync(hh.Adult, slotId, recipeId, TestClock.Today.AddDays(-3));
+        var mealId = await PlanAsync(hh.Adult, slotId, recipeId, TestClock.Today);
+
+        var refused = await hh.Owner.DeleteAsync($"/api/v1/recipes/{recipeId}", Ct);
+        var problem = await refused.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(Ct);
+        (await hh.Adult.DeleteAsync($"/api/v1/meals/{mealId}", Ct)).EnsureSuccessStatusCode();
+        var allowed = await hh.Owner.DeleteAsync($"/api/v1/recipes/{recipeId}", Ct);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        problem.ShouldNotBeNull().Errors["dates"].ShouldBe([TestClock.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)]);
+        allowed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>Another household's use of a public item blocks the delete without naming its recipe or dates.</summary>
+    [Fact]
+    public async Task DELETE_PublicItemUsedElsewhere_RefusedWithoutDetails()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductAsync(hh.Owner, "Public");
+        var recipeId = await CreateRecipeAsync(hh.Owner, await CreateProductAsync(hh.Owner, null), "Public");
+        var theirs = await CreateRecipeAsync(hh.Outsider, productId, "Private");
+        var theirName = (await GetAsync<RecipeDto>(hh.Outsider, $"/api/v1/recipes/{theirs}")).Name;
+        var theirSlot = await PutScheduleAsync(hh.Outsider);
+        // Two meals on one day count as one other use, like the dates the caller does see.
+        await PlanAsync(hh.Outsider, theirSlot, recipeId, TestClock.Today.AddDays(2));
+        await PlanAsync(hh.Outsider, theirSlot, recipeId, TestClock.Today.AddDays(2));
+
+        var product = await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct);
+        var recipe = await hh.Owner.DeleteAsync($"/api/v1/recipes/{recipeId}", Ct);
+        var productBody = await product.Content.ReadAsStringAsync(Ct);
+        var recipeBody = await recipe.Content.ReadAsStringAsync(Ct);
+        // Once their recipe is deleted it no longer holds the product.
+        (await hh.Outsider.DeleteAsync($"/api/v1/recipes/{theirs}", Ct)).EnsureSuccessStatusCode();
+        var released = await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct);
+
+        product.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        productBody.ShouldNotContain(theirName);
+        productBody.ShouldContain("other uses: 1");
+        recipe.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        recipeBody.ShouldNotContain(TestClock.Today.AddDays(2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        recipeBody.ShouldContain("other uses: 1");
+        released.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     /// <summary>A Guest only reads the library: creating a product is 403.</summary>
@@ -178,24 +229,17 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private DietPlannerWebApplicationFactory FactoryFor(string subject)
-        => new(
-            _fx.DietPlannerConnectionString,
-            subject,
-            new Dictionary<string, string?> { ["ConnectionStrings:Household"] = _fx.HouseholdConnectionString });
 
     private async Task<Home> SetUpAsync()
     {
         var tag = Guid.NewGuid().ToString("N");
-        var ownerFactory = FactoryFor($"lib-owner-{tag}");
-        await ownerFactory.Services.MigrateHouseholdDatabaseAsync(NullLogger.Instance, TestContext.Current.CancellationToken);
 
-        var owner = await NewHouseholdAsync(ownerFactory.CreateClient());
+        var owner = await NewHouseholdAsync(_fx.ClientFor($"lib-owner-{tag}"));
         var householdId = (await owner.GetFromJsonAsync<IdBody>("/api/households/me", Ct))!.Id;
 
         async Task<HttpClient> JoinAsync(string role)
         {
-            var client = FactoryFor($"lib-{role.ToLowerInvariant()}-{tag}").CreateClient();
+            var client = _fx.ClientFor($"lib-{role.ToLowerInvariant()}-{tag}");
             (await client.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
             var email = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!.Email;
             var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations",
@@ -209,7 +253,7 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         var adult = await JoinAsync("Adult");
         var child = await JoinAsync("Child");
         var guest = await JoinAsync("Guest");
-        var outsider = await NewHouseholdAsync(FactoryFor($"lib-outsider-{tag}").CreateClient());
+        var outsider = await NewHouseholdAsync(_fx.ClientFor($"lib-outsider-{tag}"));
         return new Home(owner, adult, child, guest, outsider);
     }
 
@@ -243,6 +287,14 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
             new UpdateMealScheduleRequest([new MealSlotRequest(null, "Lunch", "12:00")]), Ct)).EnsureSuccessStatusCode();
         var schedule = await client.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", Ct);
         return schedule!.Slots[0].Id;
+    }
+
+    private static async Task<Guid> PlanAsync(HttpClient client, Guid slotId, Guid recipeId, DateOnly date)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/meals",
+            new CreateMealEntryRequest(date, slotId, recipeId, 1m, null, null, 0, null), Ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Guid>(Ct);
     }
 
     private static async Task<Guid> PlanOwnMealAsync(HttpClient client)
