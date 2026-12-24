@@ -48,6 +48,50 @@ describe('SegmentedControl', () => {
     expect(onChange).toHaveBeenCalledWith('month');
   });
 
+  it('renders tabs that point at their panel when asked to', () => {
+    render(
+      <SegmentedControl
+        options={[...options]}
+        value="week"
+        onChange={vi.fn()}
+        label="Range"
+        tabsId="range"
+      />,
+    );
+
+    const selected = screen.getByRole('tab', { name: 'Week' });
+    expect(screen.getByRole('tablist', { name: 'Range' })).toBeInTheDocument();
+    expect(selected).toHaveAttribute('aria-selected', 'true');
+    expect(selected).toHaveAttribute('id', 'range-tab-week');
+    expect(selected).toHaveAttribute('aria-controls', 'range-panel-week');
+    expect(screen.getByRole('tab', { name: 'Day' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tab', { name: 'Day' })).not.toHaveAttribute('aria-controls');
+  });
+
+  it.each([
+    ['{ArrowRight}', 'Month'],
+    ['{ArrowLeft}', 'Day'],
+    ['{Home}', 'Day'],
+    ['{End}', 'Month'],
+  ])('moves selection and focus between tabs on %s', async (key, name) => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        options={[...options]}
+        value="week"
+        onChange={onChange}
+        label="Range"
+        tabsId="range"
+      />,
+    );
+    screen.getByRole('tab', { name: 'Week' }).focus();
+
+    await userEvent.keyboard(key);
+
+    expect(onChange).toHaveBeenCalledWith(name.toLowerCase());
+    expect(screen.getByRole('tab', { name })).toHaveFocus();
+  });
+
   it('puts the highlight on the selected option only', () => {
     render(
       <SegmentedControl options={[...options]} value="week" onChange={vi.fn()} label="Range" />,
