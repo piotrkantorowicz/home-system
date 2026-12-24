@@ -16,11 +16,11 @@ public sealed record RecipeImage(Guid Version, int Width, int Height, int Size,
     /// <summary>Maximum detail width or height.</summary>
     public const int MaxDetailDimension = 1600;
     /// <summary>Maximum thumbnail width or height.</summary>
-    public const int MaxThumbnailDimension = 320;
+    public const int MaxThumbnailDimension = 640;
     /// <summary>Maximum detail byte length.</summary>
     public const int MaxDetailSize = 1024 * 1024;
     /// <summary>Maximum thumbnail byte length.</summary>
-    public const int MaxThumbnailSize = 100 * 1024;
+    public const int MaxThumbnailSize = 200 * 1024;
     /// <summary>Nonempty immutable revision.</summary>
     public Guid Version { get; } = Version != Guid.Empty ? Version : throw Invalid();
     /// <summary>Bounded detail width.</summary>

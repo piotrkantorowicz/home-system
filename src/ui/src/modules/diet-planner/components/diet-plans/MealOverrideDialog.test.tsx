@@ -8,7 +8,9 @@ import { createWrapper } from '../../../../test/utils/queryWrapper';
 import { MealOverrideDialog } from './MealOverrideDialog';
 
 import { server } from '@/test/mocks/server';
+import { HouseholdWrapper } from '@/test/utils/householdWrapper';
 
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -28,9 +30,11 @@ describe('MealOverrideDialog', () => {
     const Wrapper = createWrapper();
     render(
       <Wrapper>
-        <ToastProvider>
-          <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
-        </ToastProvider>
+        <HouseholdWrapper>
+          <ToastProvider>
+            <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
+          </ToastProvider>
+        </HouseholdWrapper>
       </Wrapper>,
     );
 
@@ -62,9 +66,11 @@ describe('MealOverrideDialog', () => {
     const Wrapper = createWrapper();
     render(
       <Wrapper>
-        <ToastProvider>
-          <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
-        </ToastProvider>
+        <HouseholdWrapper>
+          <ToastProvider>
+            <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
+          </ToastProvider>
+        </HouseholdWrapper>
       </Wrapper>,
     );
     // The list must not cover the dialog before the person goes to the field.
@@ -103,9 +109,11 @@ describe('MealOverrideDialog', () => {
     const Wrapper = createWrapper();
     render(
       <Wrapper>
-        <ToastProvider>
-          <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
-        </ToastProvider>
+        <HouseholdWrapper>
+          <ToastProvider>
+            <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
+          </ToastProvider>
+        </HouseholdWrapper>
       </Wrapper>,
     );
     const submit = screen.getByRole('button', { name: 'override_dialog.submit' });

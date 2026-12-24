@@ -181,6 +181,29 @@ it('reads through bearer-authenticated requests and releases its object URL on u
   });
 });
 
+it('announces loading over the placeholder and never calls a loading photo unavailable', async () => {
+  const texts: string[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const { target, oldValue, addedNodes } of records) {
+      texts.push(oldValue ?? '', target.textContent ?? '');
+      addedNodes.forEach((node) => texts.push(node.textContent ?? ''));
+    }
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    characterDataOldValue: true,
+  });
+  renderPhoto();
+  expect(await screen.findByRole('status')).toHaveTextContent('Loading photo…');
+  expect(screen.getByTestId('recipe-image').querySelector('svg')).toBeInTheDocument();
+  await screen.findByRole('img', { name: 'Photo of Oats' });
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  observer.disconnect();
+  expect(texts.join()).not.toContain('Photo unavailable');
+});
+
 it('previews without uploading, then cancel restores the saved photo and file-input focus', async () => {
   renderPhoto();
   const photo = await screen.findByRole('img', { name: 'Photo of Oats' });
@@ -237,7 +260,7 @@ it('preserves the old photo and selected file after failure, then retries withou
   });
 });
 
-it('removes the photo without leaving an empty image area', async () => {
+it('shows the placeholder after the photo is removed', async () => {
   renderPhoto();
   await screen.findByRole('img', { name: 'Photo of Oats' });
   await userEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
@@ -245,6 +268,7 @@ it('removes the photo without leaving an empty image area', async () => {
     expect(toast.success).toHaveBeenCalledWith('Photo removed.');
   });
   expect(remove).toHaveBeenCalledOnce();
+  expect(screen.getByTestId('recipe-image').querySelector('svg')).toBeInTheDocument();
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Choose a photo')).toBeInTheDocument();
 });
@@ -258,12 +282,13 @@ it('shows a reader the photo with no mutation controls', async () => {
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
-it('renders nothing for a reader of a recipe without a photo', () => {
+it('shows a reader only the placeholder when there is no photo', () => {
   recipe.canEdit = false;
   recipe.image = null;
   client.setQueryData(queryKeys.recipes.detail('r1'), recipe);
   renderPhoto('Guest');
   expect(screen.queryByRole('region', { name: 'Recipe photo' })).not.toBeInTheDocument();
+  expect(screen.getByTestId('recipe-image').querySelector('svg')).toBeInTheDocument();
   expect(read).not.toHaveBeenCalled();
 });
 
