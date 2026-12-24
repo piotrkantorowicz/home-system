@@ -226,6 +226,9 @@ plugin prefix there.
 **No `$conventions` in the skill list?** Then the shared skills did not load, and nothing else reports it. Say so, and stop before you
 branch, commit or open a PR. To install them: `scripts/link-codex.sh --replace common backend frontend devops` in a checkout of `agent-skills`.
 
+A fifth plugin, `home-wiki`, is private to the owner, and Codex has no link to it. A session without it works the same: no step
+depends on it. Nothing it says goes into this repo, its issues or its PRs.
+
 **Browser support:** Baseline *Widely available* features are used without fallbacks; *Newly available* ones only with a
 fallback (`@supports` / feature detection).
 
