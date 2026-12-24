@@ -45,9 +45,8 @@ export function ContributionList({ wallet }: ContributionListProps) {
   const invested = entry?.invested ?? null;
   const balance = entry?.balance ?? null;
   // In the wallet's currency, so currency moves don't count as gain (§14).
-  const gain = invested === null || balance === null ? null : change(balance, invested);
-  const newest = page === 1 ? items[0]?.date : undefined;
-  const balanceStale = newest !== undefined && !!entry?.balanceAsOf && newest > entry.balanceAsOf;
+  const outdated = entry?.balanceOutdated ?? false;
+  const gain = invested === null || balance === null || outdated ? null : change(balance, invested);
 
   return (
     <section aria-labelledby="contributions-title" className="space-y-3">
@@ -63,14 +62,16 @@ export function ContributionList({ wallet }: ContributionListProps) {
           <div>
             <p className="text-muted-foreground text-meta">{t('gain')}</p>
             <p className="text-body font-semibold">
-              {gain === null ? (
+              {outdated ? (
+                <span className="text-warning">{t('update_balance_for_gain')}</span>
+              ) : gain === null ? (
                 '—'
               ) : (
                 <Gain amount={gain} currency={wallet.currency} invested={invested} />
               )}
             </p>
           </div>
-          {balanceStale && (
+          {outdated && (
             <p className="text-warning text-meta sm:col-span-2" role="status">
               {t('balance_older_than_contribution')}
             </p>

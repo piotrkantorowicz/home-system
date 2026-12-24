@@ -61,6 +61,7 @@ const xtb: Wallet = {
   latestAsOf: '2026-09-30',
   latestBalancePln: '12450.10',
   previousBalance: null,
+  changeSincePrevious: null,
   rate: null,
   rateMissing: false,
 };
@@ -337,7 +338,9 @@ describe('InvestmentsPage net worth', () => {
     renderPage();
 
     expect(
-      await screen.findByText(/Not included for lack of an NBP exchange rate: Retirement/),
+      await screen.findByText(
+        /Not included in the total or the gain for lack of an NBP exchange rate: Retirement/,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -351,10 +354,17 @@ describe('InvestmentsPage net worth', () => {
 
   it('shows each wallet change since the previous balance, toned, blank without one', async () => {
     wallets = [
-      { ...xtb, previousBalance: '10000.00' },
-      { ...kidSavings, previousBalance: '15000.00' },
-      { ...beaShared, previousBalance: '12450.10' },
-      { ...ike, id: 'w6', name: 'From zero', latestBalance: '5.00', previousBalance: '0.00' },
+      { ...xtb, previousBalance: '10000.00', changeSincePrevious: '2450.10' },
+      { ...kidSavings, previousBalance: '15000.00', changeSincePrevious: '-2549.90' },
+      { ...beaShared, previousBalance: '12450.10', changeSincePrevious: '0.00' },
+      {
+        ...ike,
+        id: 'w6',
+        name: 'From zero',
+        latestBalance: '5.00',
+        previousBalance: '0.00',
+        changeSincePrevious: '5.00',
+      },
       ike,
     ];
     renderPage();
@@ -375,6 +385,42 @@ describe('InvestmentsPage net worth', () => {
     expect(await pill('Joint deposit')).toHaveClass('text-muted-foreground');
     for (const name of ['From zero', 'Retirement'])
       expect((await row(name)).queryByText(/%/)).not.toBeInTheDocument();
+  });
+
+  it('shows the change without the deposit: 1100, deposit 200, then 1320 is about +2%', async () => {
+    wallets = [
+      {
+        ...xtb,
+        latestBalance: '1320.00',
+        previousBalance: '1100.00',
+        changeSincePrevious: '20.00',
+      },
+    ];
+    renderPage();
+
+    expect(await screen.findByText('+1.8%')).toBeInTheDocument();
+  });
+
+  it('asks for a new balance instead of a loss, and names the wallets left out of the gain', async () => {
+    const wallet = { balance: '1100.00', balanceOutdated: false, gainPln: null };
+    netWorth = {
+      ...netWorth,
+      invested: null,
+      gain: null,
+      wallets: [
+        { ...wallet, id: 'w1', name: 'XTB main', invested: '200.00', balanceOutdated: true },
+        { ...wallet, id: 'w3', name: 'Sam savings', invested: null },
+      ],
+    };
+    renderPage();
+
+    expect(await screen.findByText('Update the balance to see the gain')).toBeInTheDocument();
+    expect(
+      screen.getByText('Not in the gain until the balance is updated: XTB main.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Not in the gain, no deposits or withdrawals recorded: Sam savings.'),
+    ).toBeInTheDocument();
   });
 
   it('flags a wallet whose latest balance is older than 45 days', async () => {

@@ -24,6 +24,14 @@ export function NetWorthSummary({ netWorth, history, range }: NetWorthSummaryPro
   const change = history ? changeOverRange(history, range, netWorth.asOf, netWorth.total) : null;
   const missing = netWorth.wallets.filter((w) => w.rateMissing).map((w) => w.name);
   const delta = change ? toMinor(change.amount) : 0;
+  // Which wallets the gain leaves out, and why. A missing rate is named by the banner below.
+  const anyInvested = netWorth.wallets.some((w) => w.invested !== null);
+  const noDeposits = netWorth.wallets
+    .filter((w) => anyInvested && w.invested === null && w.balance !== null)
+    .map((w) => w.name);
+  const needsBalance = netWorth.wallets
+    .filter((w) => w.invested !== null && (w.balanceOutdated || w.balance === null))
+    .map((w) => w.name);
   const percent = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 1,
     signDisplay: 'exceptZero',
@@ -47,7 +55,7 @@ export function NetWorthSummary({ netWorth, history, range }: NetWorthSummaryPro
           >
             {`${delta > 0 ? '+' : ''}${money(change.amount, { currency: 'PLN' })}`}
             {change.percent !== null && ` (${percent.format(change.percent)}%)`}
-            {` · ${t(`range_${range}`)}`}
+            {` · ${t(`range_${range}`)} · ${t('includes_deposits')}`}
           </StatusPill>
         )}
       </div>
@@ -68,6 +76,16 @@ export function NetWorthSummary({ netWorth, history, range }: NetWorthSummaryPro
             </div>
           )}
         </dl>
+      )}
+      {noDeposits.length > 0 && (
+        <p className="text-muted-foreground text-meta">
+          {t('gain_excludes_no_deposits', { wallets: noDeposits.join(', ') })}
+        </p>
+      )}
+      {needsBalance.length > 0 && (
+        <p className="text-warning text-meta">
+          {t('gain_excludes_outdated', { wallets: needsBalance.join(', ') })}
+        </p>
       )}
       {netWorth.incomplete && (
         <Banner variant="warning">
