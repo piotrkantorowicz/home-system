@@ -10,6 +10,7 @@ import {
   Input,
   SegmentedControl,
   Select,
+  tabPanelProps,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useId, useState } from 'react';
@@ -48,11 +49,7 @@ export function AddMemberDialog({ id, onClose }: AddMemberDialogProps) {
           value={mode}
           onChange={setMode}
         />
-        <div
-          role="tabpanel"
-          id={`${tabsId}-panel-${mode}`}
-          aria-labelledby={`${tabsId}-tab-${mode}`}
-        >
+        <div {...tabPanelProps(tabsId, mode)}>
           <AddMemberForm key={mode} mode={mode} id={id} onClose={onClose} />
         </div>
       </DialogContent>

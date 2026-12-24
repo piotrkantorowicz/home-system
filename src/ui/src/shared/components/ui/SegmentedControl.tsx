@@ -1,6 +1,8 @@
 import { cn } from '@shared/lib/utils';
 import { useId } from 'react';
 
+import { tabId, tabPanelId } from './tabIds';
+
 export interface SegmentedControlOption<T extends string> {
   value: T;
   label: string;
@@ -13,8 +15,8 @@ export interface SegmentedControlProps<T extends string> {
   label: string;
   className?: string;
   /**
-   * Renders tabs instead of radios, for switching between panels. The caller gives each panel
-   * the id `<tabsId>-panel-<value>` and labels it with `<tabsId>-tab-<value>`.
+   * Renders tabs instead of radios, for switching between panels. The caller spreads
+   * `tabPanelProps(tabsId, value)` on the panel.
    */
   tabsId?: string;
 }
@@ -70,9 +72,9 @@ export function SegmentedControl<T extends string>({
             {...(tabs
               ? {
                   role: 'tab',
-                  id: `${tabsId}-tab-${option.value}`,
+                  id: tabId(tabsId, option.value),
                   'aria-selected': active,
-                  'aria-controls': active ? `${tabsId}-panel-${option.value}` : undefined,
+                  'aria-controls': active ? tabPanelId(tabsId, option.value) : undefined,
                 }
               : { role: 'radio', name: groupName, 'aria-checked': active })}
             tabIndex={active ? 0 : -1}
