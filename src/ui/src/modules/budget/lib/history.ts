@@ -6,7 +6,7 @@ type Snapshot = ExpenseRevision['snapshot'];
 
 export type FieldChange =
   | {
-      field: 'amount' | 'description' | 'category' | 'occurredOn' | 'payer';
+      field: 'envelope' | 'amount' | 'description' | 'category' | 'occurredOn' | 'payer';
       from: string;
       to: string;
     }
@@ -52,6 +52,8 @@ function shareChanges(prev: Snapshot, next: Snapshot): FieldChange[] {
 /** The fields that differ between two consecutive snapshots; exact cents, a missing description equals an empty one. */
 export function diffSnapshots(prev: Snapshot, next: Snapshot): FieldChange[] {
   const changes: FieldChange[] = [];
+  if (prev.accountId !== next.accountId)
+    changes.push({ field: 'envelope', from: prev.accountId, to: next.accountId });
   if (toMinor(prev.amount) !== toMinor(next.amount))
     changes.push({ field: 'amount', from: prev.amount, to: next.amount });
   if (text(prev.description) !== text(next.description))

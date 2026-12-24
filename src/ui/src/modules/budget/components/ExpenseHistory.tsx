@@ -1,6 +1,7 @@
 import { MoneyText } from '@shared/components/ui';
 import { useTranslation } from 'react-i18next';
 
+import { useAccountsQuery } from '../api/queries';
 import { buildTimeline, type FieldChange } from '../lib/history';
 
 import type { Expense } from '../types';
@@ -17,6 +18,7 @@ function Money({ amount, currency }: { amount: string; currency: string }) {
 
 function ChangeLine({ change, currency }: { change: FieldChange; currency: string }) {
   const { t } = useTranslation('budget');
+  const accounts = useAccountsQuery();
   if (change.field === 'voided') return <>{t('field_voided')}</>;
   const label =
     change.field === 'share' ? t('field_share', { name: change.name }) : t(`field_${change.field}`);
@@ -24,6 +26,7 @@ function ChangeLine({ change, currency }: { change: FieldChange; currency: strin
     change.field === 'amount' || change.field === 'each_share' || change.field === 'share';
   const view = (value: string) => {
     if (money) return <Money amount={value} currency={currency} />;
+    if (change.field === 'envelope') return accounts.data?.find((a) => a.id === value)?.name ?? '';
     if (!value) return t('history_empty_value');
     return change.field === 'category' ? t(`categories.${value}`) : value;
   };

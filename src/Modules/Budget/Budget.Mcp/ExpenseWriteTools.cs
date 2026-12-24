@@ -38,7 +38,7 @@ internal sealed class ExpenseWriteTools
                 paidByPersonId, participantIds, description), ct));
 
     [McpServerTool(Name = "update_expense", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Corrects an expense in place; envelope and recorder cannot change. Send every field (current values to keep them), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.")]
+    [Description("Corrects an expense in place; the recorder cannot change. Send every field (current values to keep them; accountId may be omitted), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.")]
     public static Task<ExpenseMutationResult> UpdateExpense(
         McpToolUser user,
         ICommandDispatcher commands,
@@ -53,10 +53,11 @@ internal sealed class ExpenseWriteTools
         [Description("Payer person id; only for an individually funded shared expense.")] Guid? paidByPersonId = null,
         [Description("Adult person ids sharing the cost equally.")] Guid[]? participantIds = null,
         [Description("Short note, at most 80 characters; omitted or blank clears it.")] string? description = null,
+        [Description("Envelope id to move it to; omitted keeps the current one. Only between shared envelopes, or personal envelopes of the same person.")] Guid? accountId = null,
         CancellationToken ct = default)
         => McpErrors.AsToolErrorsAsync(() => commands.SendAsync<UpdateExpenseCommand, ExpenseMutationResult>(
             new UpdateExpenseCommand(user.AuthSubject(), expenseId, OperationKey.Require(operationKey), expectedRevision, reason, amount, occurredOn,
-                category, fundingSource, paidByPersonId, participantIds, description), ct));
+                category, fundingSource, paidByPersonId, participantIds, description, accountId), ct));
 
     [McpServerTool(Name = "void_expense", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Voids an expense: it stops counting towards totals and can no longer be edited; its history stays and this cannot be undone. Needs the revision from get_expense and a reason. Repeating a completed void adds no revision.")]
