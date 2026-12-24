@@ -105,7 +105,24 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     }
 
     /// <summary>
-    /// Corrects the expense in place and appends a full revision. Envelope, recorder and creation
+    /// An expense may move only between envelopes the same people can see, so no correction changes who
+    /// sees it, what counts in settlement or its import scope. The target must accept new entries.
+    /// </summary>
+    /// <param name="from">The envelope it is in.</param>
+    /// <param name="to">The envelope it should move to.</param>
+    /// <exception cref="BudgetDomainException">The target is archived or seen by different people.</exception>
+    public static void EnsureCanMove(BudgetAccount from, BudgetAccount to)
+    {
+        if (to.BudgetId != from.BudgetId || to.Visibility != from.Visibility || to.OwnerPersonId != from.OwnerPersonId)
+            throw new BudgetDomainException(
+                "An expense can only move between envelopes the same people can see. To change who sees it, void it and record it again.");
+
+        if (to.IsArchived)
+            throw new BudgetDomainException(ArchivedEnvelopeMessage);
+    }
+
+    /// <summary>
+    /// Corrects the expense in place and appends a full revision. Recorder and creation
     /// time never change. Shares are kept exactly when amount and participants are unchanged,
     /// otherwise recomputed for the supplied participants.
     /// </summary>
@@ -122,8 +139,9 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     /// <param name="request">The normalised request, stored with the revision.</param>
     /// <param name="now">Current time, UTC.</param>
     /// <param name="description">New description (replaces the old one; <see langword="null"/> clears it).</param>
+    /// <param name="move">The current and new envelope when the correction moves it; see <see cref="EnsureCanMove"/>.</param>
     /// <exception cref="ConflictException">The expense changed since <paramref name="expectedRevision"/>.</exception>
-    /// <exception cref="BudgetDomainException">The expense is void, the reason or description is invalid, or the funding combination is invalid.</exception>
+    /// <exception cref="BudgetDomainException">The expense is void, the reason or description is invalid, the funding combination is invalid, or the move is not allowed.</exception>
     public void Update(
         int expectedRevision,
         string reason,
@@ -137,9 +155,12 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         Guid clientRequestId,
         ExpenseRequest request,
         DateTime now,
-        string? description = null)
+        string? description = null,
+        (BudgetAccount From, BudgetAccount To)? move = null)
     {
         EnsureEditable(expectedRevision);
+        if (move is var (from, to))
+            EnsureCanMove(from, to);
         var trimmedReason = NormalizeReason(reason);
         ValidateFunding(funding, paidBy, participants);
         var normalizedDescription = NormalizeDescription(description);
@@ -147,6 +168,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         var sameShares = amount.Amount == Amount
             && participants.Select(p => p.PersonId).Order().SequenceEqual(_shares.Select(s => s.PersonId).Order());
 
+        BudgetAccountId = move?.To.Id ?? BudgetAccountId;
         Amount = amount.Amount;
         Category = category;
         OccurredOn = occurredOn;
@@ -254,7 +276,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     /// <summary>The budget this expense belongs to.</summary>
     public BudgetId BudgetId { get; private set; } = default!;
 
-    /// <summary>The envelope it was recorded in (immutable).</summary>
+    /// <summary>The envelope it counts in; a correction may move it (<see cref="EnsureCanMove"/>).</summary>
     public BudgetAccountId BudgetAccountId { get; private set; } = default!;
 
     /// <summary>Amount, two decimals.</summary>
@@ -304,7 +326,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
 
     /// <summary>
     /// Hashed bank reference or fingerprint of the statement row this expense came from, unique per
-    /// budget and <see cref="ImportScope"/>; kept when voided, so a re-import does not bring the row back.
+    /// budget and <see cref="ImportScope"/> among expenses that are not void, so a voided row can be imported again.
     /// </summary>
     public string? ImportSourceKey { get; private set; }
 

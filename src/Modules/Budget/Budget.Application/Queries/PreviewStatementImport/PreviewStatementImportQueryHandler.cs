@@ -13,6 +13,7 @@ using Shared.Abstractions.Cqrs;
 
 /// <summary>
 /// Classifies each statement row as a candidate (<c>New</c>, <c>AlreadyImported</c>,
+/// <c>VoidedEarlier</c>,
 /// <c>PossibleDuplicate</c>) or a skipped row (<c>bank-import.md</c> §3–§4). Read-only.
 /// </summary>
 internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService access, IBudgetReadDbContext db)
@@ -49,24 +50,34 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
 
         var scope = Expense.ImportScopeOf(account.Visibility, account.OwnerPersonId);
         var imported = await AlreadyImportedAsync(budget.Id, scope, [.. candidates.Select(c => c.Key)], ct);
+        var voided = await VoidedImportsAsync(budget.Id, scope, [.. candidates.Select(c => c.Key)], ct);
         var nearby = await NearbyExpensesAsync(caller, [.. candidates.Select(c => c.Transaction)], ct);
         var rules = await CategoryRulesAsync(budget.Id, scope, [.. candidates.Select(c => StatementText.MerchantKey(c.Transaction)).OfType<string>().Distinct()], ct);
 
         return new StatementPreviewDto(
             statement.Profile, statement.PeriodFrom, statement.PeriodTo, query.BudgetAccountId,
-            [.. candidates.Select(c => ToCandidate(c.Transaction, c.Key, imported, nearby, rules, caller))],
+            [.. candidates.Select(c => ToCandidate(c.Transaction, c.Key, imported, voided, nearby, rules, caller))],
             [.. rows.Where(r => r.Skip is not null).Select(r => new StatementSkippedRowDto(
                 r.Transaction.LineNumber, r.Transaction.TransactionDate, F(r.Transaction.Amount), r.Transaction.Currency,
                 StatementText.ExpenseDescription(r.Transaction), $"{r.Skip}"))],
             [.. statement.Issues.Select(i => new StatementIssueDto(i.LineNumber, i.Code.ToString()))]);
     }
 
-    /// <summary>Keys already imported in this privacy scope — voided expenses included, so they do not come back (§5.2).</summary>
+    /// <summary>Keys already imported in this privacy scope — voided expenses excluded, so they can be imported again (§5.2).</summary>
     private async Task<HashSet<string>> AlreadyImportedAsync(BudgetId budgetId, string scope, string[] keys, CancellationToken ct)
         => keys.Length == 0
             ? []
             : [.. await db.Expenses.AsNoTracking()
-                .Where(e => e.BudgetId == budgetId && e.ImportScope == scope && keys.Contains(e.ImportSourceKey!))
+                .Where(e => !e.IsVoided && e.BudgetId == budgetId && e.ImportScope == scope && keys.Contains(e.ImportSourceKey!))
+                .Select(e => e.ImportSourceKey!)
+                .ToListAsync(ct)];
+
+    /// <summary>Keys whose earlier import was voided: importable, but only if the user asks for the row again.</summary>
+    private async Task<HashSet<string>> VoidedImportsAsync(BudgetId budgetId, string scope, string[] keys, CancellationToken ct)
+        => keys.Length == 0
+            ? []
+            : [.. await db.Expenses.AsNoTracking()
+                .Where(e => e.IsVoided && e.BudgetId == budgetId && e.ImportScope == scope && keys.Contains(e.ImportSourceKey!))
                 .Select(e => e.ImportSourceKey!)
                 .ToListAsync(ct)];
 
@@ -99,7 +110,7 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
     }
 
     private static StatementCandidateDto ToCandidate(
-        StatementTransaction t, string key, HashSet<string> imported, List<ExpenseRow> nearby,
+        StatementTransaction t, string key, HashSet<string> imported, HashSet<string> voided, List<ExpenseRow> nearby,
         Dictionary<string, ExpenseCategory> rules, BudgetCaller caller)
     {
         var amount = -t.Amount;
@@ -110,6 +121,8 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
         var status = "New";
         if (imported.Contains(key))
             status = "AlreadyImported";
+        else if (voided.Contains(key))
+            status = "VoidedEarlier";
         else if (matches.Count > 0)
             status = "PossibleDuplicate";
 
