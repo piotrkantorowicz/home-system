@@ -1,7 +1,7 @@
 namespace DietPlanner.Application.Queries.GetNutritionSummary;
 
 /// <summary>
-/// Macro totals of everything planned or eaten on one day.
+/// Macro totals of the meals eaten on one day.
 /// </summary>
 /// <param name="Date">The calendar day.</param>
 /// <param name="Calories">Energy in kcal.</param>

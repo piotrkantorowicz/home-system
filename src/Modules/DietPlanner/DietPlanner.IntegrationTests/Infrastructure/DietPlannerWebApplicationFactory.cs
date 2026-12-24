@@ -19,11 +19,13 @@ using Microsoft.Extensions.Time.Testing;
 /// <param name="userId">Identity every request is authenticated as; <see cref="TestAuthHandler.TestUserId"/> when omitted.</param>
 /// <param name="settings">Extra configuration overrides applied before the host builds.</param>
 /// <param name="clock">Clock the host reads time from; a <see cref="FakeTimeProvider"/> pinned at <see cref="TestClock.Now"/> when omitted.</param>
+/// <param name="disposeAfterTest">Whether <see cref="TestHostTracker"/> disposes the host when the test that booted it ends; false for hosts a fixture owns.</param>
 public sealed class DietPlannerWebApplicationFactory(
     string connectionString,
     string? userId = null,
     IReadOnlyDictionary<string, string?>? settings = null,
-    FakeTimeProvider? clock = null)
+    FakeTimeProvider? clock = null,
+    bool disposeAfterTest = true)
     : WebApplicationFactory<Program>
 {
     /// <summary>The clock the host runs on; advance it to move "now" for every request.</summary>
@@ -32,7 +34,8 @@ public sealed class DietPlannerWebApplicationFactory(
     /// <inheritdoc />
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        TestHostTracker.Track(this);
+        if (disposeAfterTest)
+            TestHostTracker.Track(this);
         builder.UseEnvironment("Testing");
 
         if (settings is not null)

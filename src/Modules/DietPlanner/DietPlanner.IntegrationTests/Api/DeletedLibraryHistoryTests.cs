@@ -37,8 +37,10 @@ public sealed class DeletedLibraryHistoryTests : IDisposable
         (await client.PutAsJsonAsync("/api/v1/meal-schedule",
             new UpdateMealScheduleRequest([new MealSlotRequest(null, "Lunch", "12:00")]), Ct)).EnsureSuccessStatusCode();
         var slotId = (await client.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", Ct))!.Slots[0].Id;
-        await PostAsync(client, "/api/v1/meals",
+        var mealId = await PostAsync(client, "/api/v1/meals",
             new CreateMealEntryRequest(TestClock.Today, slotId, recipeId, 2m, null, null, 0, null));
+        // The nutrition summary counts eaten meals only.
+        (await client.PatchAsync($"/api/v1/meals/{mealId}/complete", null, Ct)).EnsureSuccessStatusCode();
         _factory.Clock.Advance(TimeSpan.FromDays(2));
         var range = $"from={TestClock.Today:yyyy-MM-dd}&to={TestClock.Today:yyyy-MM-dd}";
 

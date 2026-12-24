@@ -21,6 +21,19 @@ public sealed class InvestmentsDatabaseFixture : IAsyncLifetime
     /// <summary>Connection string of the Household database.</summary>
     public string HouseholdConnectionString => _household.GetConnectionString();
 
+    private InvestmentsApiFactory? _factory;
+
+    /// <summary>
+    /// The host shared by the class's tests, booted on first use; tests act as different users through
+    /// per-client headers. A class that mutates host state (e.g. the fake NBP client) builds its own.
+    /// </summary>
+    public InvestmentsApiFactory Factory => _factory ??= new InvestmentsApiFactory(this);
+
+    private InvestmentsMcpHost? _mcp;
+
+    /// <summary>The MCP-enabled host shared by the class's tests, built on <see cref="Factory"/> on first use.</summary>
+    internal InvestmentsMcpHost Mcp => _mcp ??= new InvestmentsMcpHost(Factory);
+
     /// <summary>Starts both containers and applies both modules' EF migrations; runs once per test class.</summary>
     public async ValueTask InitializeAsync()
     {
@@ -35,9 +48,12 @@ public sealed class InvestmentsDatabaseFixture : IAsyncLifetime
         await household.Database.MigrateAsync();
     }
 
-    /// <summary>Stops and removes both containers.</summary>
+    /// <summary>Disposes the shared host, then stops and removes both containers.</summary>
     public async ValueTask DisposeAsync()
     {
+        _mcp?.Dispose();
+        if (_factory is not null)
+            await _factory.DisposeAsync();
         await _investments.DisposeAsync();
         await _household.DisposeAsync();
     }

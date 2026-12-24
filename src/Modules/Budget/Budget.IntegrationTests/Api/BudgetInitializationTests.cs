@@ -9,16 +9,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>#446 — Budget initialisation end-to-end: HTTP → Household Contracts → PostgreSQL.</summary>
-public sealed class BudgetInitializationTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetInitializationTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
 
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="fixture">The shared databases for this class.</param>
-    public BudgetInitializationTests(BudgetDatabaseFixture fixture) => _factory = new BudgetApiFactory(fixture);
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
+    public BudgetInitializationTests(BudgetDatabaseFixture fixture) => _factory = fixture.Factory;
 
     private async Task<HttpClient> SignedInAsync(string name)
     {

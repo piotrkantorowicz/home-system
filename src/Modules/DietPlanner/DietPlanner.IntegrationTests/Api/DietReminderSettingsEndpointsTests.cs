@@ -7,8 +7,7 @@ using DietPlanner.Application.Queries.GetDietReminderSettings;
 using DietPlanner.IntegrationTests.Infrastructure;
 
 /// <summary>HTTP integration tests for the <c>DietReminderSettings</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class DietReminderSettingsEndpointsTests
+public sealed class DietReminderSettingsEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private const string Path = "/api/v1/diet-reminder-settings";
 
@@ -20,7 +19,7 @@ public sealed class DietReminderSettingsEndpointsTests
     public DietReminderSettingsEndpointsTests(DatabaseFixture db)
     {
         _db = db;
-        _client = new DietPlannerWebApplicationFactory(db.ConnectionString).CreateClient();
+        _client = db.ClientFor();
     }
 
     private static DietReminderSettingsRequest DefaultRequest() => new(
@@ -41,7 +40,7 @@ public sealed class DietReminderSettingsEndpointsTests
     public async Task GET_WhenNoSettingsExist_Returns404()
     {
         var freshUserId = Guid.NewGuid().ToString();
-        HttpClient freshClient = new DietPlannerWebApplicationFactory(_db.ConnectionString, freshUserId).CreateClient();
+        HttpClient freshClient = _db.ClientFor(freshUserId);
 
         var response = await freshClient.GetAsync(Path, TestContext.Current.CancellationToken);
 

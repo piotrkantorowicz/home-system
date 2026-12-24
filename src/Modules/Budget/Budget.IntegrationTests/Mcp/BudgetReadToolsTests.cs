@@ -16,7 +16,7 @@ using Shared.Infrastructure.Web;
 using Shared.Testing.Mcp;
 
 /// <summary>#660 — budget context, expense and summary read tools: same results as REST for the same caller, same visibility, scope enforced.</summary>
-public sealed class BudgetReadToolsTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetReadToolsTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
@@ -26,16 +26,9 @@ public sealed class BudgetReadToolsTests : IClassFixture<BudgetDatabaseFixture>,
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetReadToolsTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
-        _mcp = new BudgetMcpHost(_factory);
-    }
-
-    /// <summary>Disposes the hosts created for this test instance.</summary>
-    public void Dispose()
-    {
-        _mcp.Dispose();
-        _factory.Dispose();
+        _mcp = fixture.Mcp;
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

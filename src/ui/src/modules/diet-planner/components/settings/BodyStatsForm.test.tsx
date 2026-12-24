@@ -73,6 +73,18 @@ const currentWeight = () => screen.getByLabelText(/current weight/i);
 const height = () => screen.getByLabelText(/height/i);
 
 describe('BodyStatsForm', () => {
+  it('asks for the date of birth in Polish', async () => {
+    localStorage.setItem('home-system-lang', 'pl');
+    initI18n([dietPlannerModule]);
+    try {
+      await renderProfile();
+
+      expect(screen.getByTestId('date-of-birth-picker')).toHaveTextContent('Wybierz datę');
+    } finally {
+      localStorage.removeItem('home-system-lang');
+    }
+  });
+
   it('keeps a newly logged weight when another field is saved', async () => {
     await renderProfile();
 
