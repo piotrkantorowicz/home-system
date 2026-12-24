@@ -99,6 +99,10 @@ internal sealed class ImportPlanResolver(
 
             if (existing is null)
             {
+                if (definition.GramPerPiece is null && UnitConverter.Canonical(definition.Unit ?? "g") == "piece")
+                    Add(Error, "validation", $"products[{index}].gramPerPiece", name,
+                        $"'{name}' is measured in pieces but has no weight per piece.", "Set gramPerPiece.");
+
                 var id = ProductId.New();
                 resolvedProducts.Add(new ResolvedProduct(id, definition, IsNew: true));
                 productIds[name] = id;

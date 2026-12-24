@@ -166,6 +166,17 @@ public sealed class ImportPlanResolverTests
         ShouldHaveError(result, "recipes[0].ingredients[0].unit");
     }
 
+    /// <summary>A new product measured in pieces needs a weight per piece.</summary>
+    [Fact]
+    public async Task ResolveAsync_NewPieceProductWithoutWeight_ReportsError()
+    {
+        GivenSchedule("Lunch");
+
+        var result = await ResolveAsync(new ImportDto([ProductDef("Egg", unit: "piece")], [], []), strict: false);
+
+        ShouldHaveError(result, "products[0].gramPerPiece");
+    }
+
     /// <summary>Without a schedule, strict mode rejects the plan; legacy mode warns that a default one will be created.</summary>
     [Theory]
     [InlineData(true, "error")]
