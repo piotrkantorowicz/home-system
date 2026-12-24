@@ -12,6 +12,7 @@ import { isSubmitEnter } from '@shared/lib/keyboard';
 import { cn } from '@shared/lib/utils';
 import {
   Check,
+  CircleHelp,
   FileText,
   ImageIcon,
   Loader2,
@@ -144,6 +145,7 @@ export function AssistantPanel({ subject }: AssistantPanelProps) {
                 key={i}
                 entry={entry}
                 busy={chat.streaming}
+                live={chat.streaming && i === chat.entries.length - 1}
                 onDecide={(confirm) => {
                   void chat.decide(i, confirm);
                 }}
@@ -299,10 +301,12 @@ export function AssistantPanel({ subject }: AssistantPanelProps) {
 interface EntryProps {
   entry: AssistantEntry;
   busy: boolean;
+  /** This reply is still streaming. */
+  live: boolean;
   onDecide: (confirm: boolean) => void;
 }
 
-function Entry({ entry, busy, onDecide }: EntryProps) {
+function Entry({ entry, busy, live, onDecide }: EntryProps) {
   const { t } = useTranslation();
 
   if (entry.role === 'user') {
@@ -332,7 +336,7 @@ function Entry({ entry, busy, onDecide }: EntryProps) {
       {entry.tools.length > 0 && (
         <ul className="flex flex-col gap-1">
           {entry.tools.map((tool, i) => (
-            <ToolLine key={i} tool={tool} />
+            <ToolLine key={i} tool={tool} live={live} />
           ))}
         </ul>
       )}
@@ -349,10 +353,11 @@ function Entry({ entry, busy, onDecide }: EntryProps) {
   );
 }
 
-function ToolLine({ tool }: { tool: ToolActivity }) {
+function ToolLine({ tool, live }: { tool: ToolActivity; live: boolean }) {
   const { t } = useTranslation();
-  const state = tool.ok === null ? 'running' : tool.ok ? 'ok' : 'failed';
-  const Icon = { running: Loader2, ok: Check, failed: X }[state];
+  // A call whose result never arrived stops spinning with its reply.
+  const state = tool.ok === null ? (live ? 'running' : 'unknown') : tool.ok ? 'ok' : 'failed';
+  const Icon = { running: Loader2, unknown: CircleHelp, ok: Check, failed: X }[state];
 
   return (
     <li className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -378,6 +383,8 @@ interface PendingCardProps {
   busy: boolean;
   onDecide: (confirm: boolean) => void;
 }
+
+const PROBLEM_STATUSES: PendingAction['status'][] = ['failed', 'not_run', 'unknown'];
 
 /** The preview of a held write: exactly the arguments Confirm will run (design §6). */
 function PendingCard({ action, busy, onDecide }: PendingCardProps) {
@@ -442,12 +449,13 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
           </Button>
         </div>
       ) : (
-        <p className="text-muted-foreground text-xs">
-          {t(
-            action.status === 'confirmed'
-              ? 'assistant.action_confirmed'
-              : 'assistant.action_cancelled',
+        <p
+          className={cn(
+            'text-xs',
+            PROBLEM_STATUSES.includes(action.status) ? 'text-destructive' : 'text-muted-foreground',
           )}
+        >
+          {t(`assistant.action_${action.status}`)}
         </p>
       )}
     </section>

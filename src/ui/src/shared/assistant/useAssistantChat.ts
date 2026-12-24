@@ -4,13 +4,20 @@ import { useTranslation } from 'react-i18next';
 import { assistantFetch } from './client';
 import {
   clearConversation,
+  closeOpenCalls,
   EMPTY_CONVERSATION,
   loadConversation,
   saveConversation,
 } from './conversation';
 import { readEvents } from './readEvents';
 
-import type { AssistantEntry, Conversation, PendingAction, ToolActivity } from './conversation';
+import type {
+  AssistantEntry,
+  Conversation,
+  PendingAction,
+  PendingStatus,
+  ToolActivity,
+} from './conversation';
 import type { AttachedDocument } from './readDocument';
 import type { ServerEvent } from './readEvents';
 
@@ -85,6 +92,24 @@ function applyEvent(reply: AssistantReply, event: ServerEvent): AssistantReply {
   }
 }
 
+/** The card a Confirm or Cancel turn answers. */
+interface Decision {
+  index: number;
+  status: 'running' | 'cancelled';
+}
+
+function withStatus(
+  entries: AssistantEntry[],
+  index: number,
+  status: PendingStatus,
+): AssistantEntry[] {
+  return entries.map((entry, i) =>
+    i === index && entry.role === 'assistant' && entry.pending
+      ? { ...entry, pending: { ...entry.pending, status } }
+      : entry,
+  );
+}
+
 /**
  * One user's assistant conversation: sends a message, streams the reply into the last entry and
  * keeps the whole conversation in browser storage under the user's auth subject (design §3.3, §4).
@@ -107,17 +132,29 @@ export function useAssistantChat(subject: string): AssistantChat {
   );
 
   // One request: `request` is the turn's body; `shown` are the entries placed before the new reply.
-  async function runTurn(request: Record<string, unknown>, shown: AssistantEntry[]): Promise<void> {
+  async function runTurn(
+    request: Record<string, unknown>,
+    shown: AssistantEntry[],
+    base: unknown[],
+    decision?: Decision,
+  ): Promise<void> {
     const controller = new AbortController();
     abortRef.current = controller;
     setStreaming(true);
 
     let reply: AssistantReply = { role: 'assistant', text: '', tools: [] };
-    let history = conversation.history;
+    let history = base;
+    let status: PendingStatus | undefined = decision?.status;
+    const current = (): Conversation => ({
+      history,
+      entries: [...(decision && status ? withStatus(shown, decision.index, status) : shown), reply],
+    });
     const show = () => {
-      setConversation({ history, entries: [...shown, reply] });
+      setConversation(current());
     };
     show();
+    // The decision is on disk before the server can act on it, so a reload never offers it again.
+    if (decision) saveConversation(subject, current());
 
     try {
       const response = await assistantFetch('/messages', {
@@ -126,38 +163,56 @@ export function useAssistantChat(subject: string): AssistantChat {
         body: JSON.stringify({
           ...request,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          messages: conversation.history,
+          messages: base,
         }),
         signal: controller.signal,
       });
 
       if (!response.ok || !response.body) {
-        reply = {
-          ...reply,
-          error: t(
-            response.status === 429
-              ? 'assistant.limit_reached'
-              : response.status === 400 && 'image' in request
-                ? 'assistant.image_rejected'
-                : response.status === 400 && 'document' in request
-                  ? 'assistant.document_rejected'
-                  : 'assistant.failed',
-          ),
-        };
+        // These two are refused before anything runs, and the same token can work later.
+        const retry = status === 'running' && (response.status === 429 || response.status === 401);
+        // Any other 4xx also ran nothing; after a 5xx or an empty answer nobody knows.
+        if (status === 'running')
+          status = retry
+            ? 'waiting'
+            : response.status >= 400 && response.status < 500
+              ? 'not_run'
+              : 'unknown';
+        const error = retry
+          ? t(response.status === 429 ? 'assistant.confirm_limit' : 'assistant.confirm_signed_out')
+          : status === 'not_run' || status === 'unknown'
+            ? null
+            : t(
+                response.status === 429
+                  ? 'assistant.limit_reached'
+                  : response.status === 400 && 'image' in request
+                    ? 'assistant.image_rejected'
+                    : response.status === 400 && 'document' in request
+                      ? 'assistant.document_rejected'
+                      : 'assistant.failed',
+              );
+        if (error !== null) reply = { ...reply, error };
       } else {
         for await (const event of readEvents(response.body)) {
+          // Cleared while streaming: nothing more may reach the screen or storage.
+          if (controller.signal.aborted) return;
           if (event.type === 'history') {
             const added = field(event.data, 'messages');
             if (Array.isArray(added)) history = [...history, ...(added as unknown[])];
           } else {
             reply = applyEvent(reply, event);
           }
+          // The first result of a confirm turn is the held call's; later ones are the model's reads.
+          if (status === 'running' && event.type === 'tool_result') {
+            status = field(event.data, 'ok') === true ? 'confirmed' : 'failed';
+            saveConversation(subject, current());
+          }
           show();
         }
       }
     } catch {
       if (controller.signal.aborted) return;
-      reply = { ...reply, error: t('assistant.failed') };
+      if (status !== 'running') reply = { ...reply, error: t('assistant.failed') };
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
@@ -165,8 +220,10 @@ export function useAssistantChat(subject: string): AssistantChat {
       }
     }
 
+    if (controller.signal.aborted) return;
+    if (status === 'running') status = 'unknown';
     show();
-    saveConversation(subject, { history, entries: [...shown, reply] });
+    saveConversation(subject, current());
   }
 
   async function send(message: string, { image, document }: Attachments = {}): Promise<void> {
@@ -179,6 +236,9 @@ export function useAssistantChat(subject: string): AssistantChat {
       ...(image ? { image: true } : {}),
       ...(document ? { document: document.name } : {}),
     };
+    const lastDecided = conversation.entries.findLast(
+      (entry) => entry.role === 'assistant' && entry.pending,
+    );
     await runTurn(
       {
         message: trimmed,
@@ -186,6 +246,10 @@ export function useAssistantChat(subject: string): AssistantChat {
         ...(document ? { document } : {}),
       },
       [...conversation.entries, user],
+      closeOpenCalls(
+        conversation.history,
+        lastDecided?.role === 'assistant' ? lastDecided.pending?.status : undefined,
+      ),
     );
   }
 
@@ -193,14 +257,11 @@ export function useAssistantChat(subject: string): AssistantChat {
     const entry = conversation.entries[index];
     if (streaming || entry?.role !== 'assistant' || entry.pending?.status !== 'waiting') return;
 
-    const decided: AssistantEntry = {
-      ...entry,
-      pending: { ...entry.pending, status: confirm ? 'confirmed' : 'cancelled' },
-    };
-    const shown = conversation.entries.map((e, i) => (i === index ? decided : e));
     await runTurn(
       confirm ? { confirm: entry.pending.token } : { cancel: entry.pending.token },
-      shown,
+      conversation.entries,
+      conversation.history,
+      { index, status: confirm ? 'running' : 'cancelled' },
     );
   }
 

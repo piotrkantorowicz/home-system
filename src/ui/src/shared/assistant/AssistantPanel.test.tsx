@@ -64,6 +64,42 @@ async function openPanel() {
   return screen.findByRole('dialog', { name: 'Assistant' });
 }
 
+/** A response the test feeds event by event, and can break like a dropped connection. */
+function controlledStream() {
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const response = new HttpResponse(
+    new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    }),
+    { headers: { 'Content-Type': 'text/event-stream' } },
+  );
+  return {
+    response,
+    push: (...chunks: Uint8Array[]) => {
+      act(() => {
+        for (const chunk of chunks) controller?.enqueue(chunk);
+      });
+    },
+    close: () => {
+      act(() => {
+        controller?.close();
+      });
+    },
+    drop: () => {
+      act(() => {
+        controller?.error(new TypeError('network error'));
+      });
+    },
+  };
+}
+
+const HELD_CALL = sse('tool_call', { name: 'create_wallet', summary: 'name: Savings' });
+const HELD_OK = sse('tool_result', { name: 'create_wallet', ok: true });
+
+const stored = () => window.localStorage.getItem('home-system-assistant:alex') ?? '';
+
 async function ask(text: string) {
   await userEvent.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), text);
   await userEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -232,7 +268,12 @@ describe('AssistantPanel', () => {
                 sse('history', { messages: [{ role: 'user' }, { role: 'assistant' }] }),
                 sse('done', {}),
               )
-            : eventStream(sse('text', { text: 'Done, the wallet exists.' }), sse('done', {}));
+            : eventStream(
+                // A confirm always reports the held tool first; a cancel reports none.
+                ...('confirm' in (bodies.at(-1) as object) ? [HELD_CALL, HELD_OK] : []),
+                sse('text', { text: 'Done, the wallet exists.' }),
+                sse('done', {}),
+              );
         }),
       );
     }
@@ -282,6 +323,241 @@ describe('AssistantPanel', () => {
 
       expect(await screen.findByText('Cancelled')).toBeInTheDocument();
       expect(bodies[1]).toMatchObject({ cancel: 'signed-token' });
+    });
+
+    /** The held turn, then `answer` for every later request. */
+    function holdThen(answer: () => Response, bodies: unknown[] = []) {
+      server.use(
+        http.post(`${BASE}/messages`, async ({ request }) => {
+          bodies.push(await request.json());
+          return bodies.length === 1
+            ? eventStream(
+                sse('pending_action', held),
+                sse('history', {
+                  messages: [
+                    { role: 'user', contents: [{ $type: 'text', text: 'Create a wallet' }] },
+                    {
+                      role: 'assistant',
+                      contents: [{ $type: 'functionCall', callId: 'call-1', name: held.name }],
+                    },
+                  ],
+                }),
+                sse('done', {}),
+              )
+            : answer();
+        }),
+      );
+    }
+
+    async function confirmHeld() {
+      const view = renderPanel();
+      await openPanel();
+      await ask('Create a wallet');
+      await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+      return view;
+    }
+
+    const card = () => screen.getByRole('region', { name: 'Confirm this change' });
+    const message = () => screen.getByRole('textbox', { name: 'Message to the assistant' });
+
+    it('stores the decision before the request is sent', async () => {
+      let atRequest = '';
+      holdThen(() => {
+        atRequest = stored();
+        return eventStream(HELD_CALL, HELD_OK, sse('done', {}));
+      });
+
+      await confirmHeld();
+
+      await vi.waitFor(() => {
+        expect(atRequest).toContain('"status":"running"');
+      });
+    });
+
+    it('says Confirmed only after the server reports success, and stores it at once', async () => {
+      const stream = controlledStream();
+      holdThen(() => stream.response);
+      await confirmHeld();
+
+      expect(await within(card()).findByText('Running…')).toBeInTheDocument();
+      stream.push(HELD_CALL);
+      expect(await screen.findByLabelText('Running')).toBeInTheDocument();
+      expect(screen.queryByText('Confirmed')).not.toBeInTheDocument();
+
+      stream.push(HELD_OK);
+
+      expect(await within(card()).findByText('Confirmed')).toBeInTheDocument();
+      // The stream is still open: the outcome is already in storage.
+      expect(stored()).toContain('"status":"confirmed"');
+      stream.close();
+    });
+
+    it('shows a failed tool as failed', async () => {
+      holdThen(() =>
+        eventStream(
+          HELD_CALL,
+          sse('tool_result', { name: 'create_wallet', ok: false }),
+          sse('text', { text: 'The name is taken.' }),
+          sse('done', {}),
+        ),
+      );
+      await confirmHeld();
+
+      expect(await screen.findByText('The name is taken.')).toBeInTheDocument();
+      expect(within(card()).getByText('The change failed.')).toBeInTheDocument();
+      expect(screen.queryByText('Confirmed')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the outcome of the held call when a later read fails', async () => {
+      holdThen(() =>
+        eventStream(
+          HELD_CALL,
+          HELD_OK,
+          sse('tool_call', { name: 'list_wallets', summary: '' }),
+          sse('tool_result', { name: 'list_wallets', ok: false }),
+          sse('done', {}),
+        ),
+      );
+      await confirmHeld();
+
+      expect(await within(card()).findByText('Confirmed')).toBeInTheDocument();
+      expect(screen.getByLabelText('Failed')).toBeInTheDocument();
+    });
+
+    it.each([
+      [429, 'You have reached the assistant limit, so the change did not run.'],
+      [401, 'Your sign-in has expired, so the change did not run.'],
+    ])('lets a change refused with %i be confirmed again', async (status, error) => {
+      const bodies: unknown[] = [];
+      holdThen(
+        () =>
+          bodies.length === 2
+            ? new HttpResponse(null, { status })
+            : eventStream(HELD_CALL, HELD_OK, sse('done', {})),
+        bodies,
+      );
+      await confirmHeld();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(error);
+      expect(stored()).toContain('"status":"waiting"');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      expect(await within(card()).findByText('Confirmed')).toBeInTheDocument();
+      expect(bodies[2]).toMatchObject({ confirm: 'signed-token' });
+    });
+
+    it('says an expired action did not run and does not offer Confirm', async () => {
+      holdThen(() =>
+        HttpResponse.json(
+          { errors: { confirm: ['The pending action has expired; ask the assistant again.'] } },
+          { status: 400 },
+        ),
+      );
+      await confirmHeld();
+
+      expect(
+        await within(card()).findByText(
+          'Not run: the server did not accept it. Ask the assistant again.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(message()).toBeEnabled();
+    });
+
+    const UNKNOWN = 'Result unknown. Check your data before you ask for this change again.';
+
+    it.each([
+      ['the request fails', () => HttpResponse.error()],
+      ['the server answers 500', () => new HttpResponse(null, { status: 500 })],
+      [
+        'the tool throws',
+        () => eventStream(HELD_CALL, sse('error', { message: 'Unavailable.' }), sse('done', {})),
+      ],
+    ])('says the result is unknown when %s', async (_, answer) => {
+      holdThen(answer);
+      await confirmHeld();
+
+      expect(await within(card()).findByText(UNKNOWN)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Running')).not.toBeInTheDocument();
+      expect(message()).toBeEnabled();
+    });
+
+    it('says the result is unknown when the connection drops mid-stream', async () => {
+      const stream = controlledStream();
+      holdThen(() => stream.response);
+      await confirmHeld();
+      stream.push(HELD_CALL);
+      await screen.findByLabelText('Running');
+
+      stream.drop();
+
+      expect(await within(card()).findByText(UNKNOWN)).toBeInTheDocument();
+      expect(screen.getByLabelText('Result unknown')).toBeInTheDocument();
+      expect(stored()).toContain('"status":"unknown"');
+    });
+
+    it('stays usable after a reload while the action runs, with a history the model accepts', async () => {
+      const bodies: unknown[] = [];
+      const stream = controlledStream();
+      holdThen(
+        () =>
+          bodies.length === 2
+            ? stream.response
+            : eventStream(sse('text', { text: 'Checked.' }), sse('done', {})),
+        bodies,
+      );
+      const first = await confirmHeld();
+      await within(card()).findByText('Running…');
+      await vi.waitFor(() => {
+        expect(bodies).toHaveLength(2);
+      });
+      first.unmount();
+
+      renderPanel();
+      await openPanel();
+
+      expect(within(card()).getByText(UNKNOWN)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
+      await ask('Did it work?');
+      expect(await screen.findByText('Checked.')).toBeInTheDocument();
+      expect(bodies[2]).toMatchObject({
+        messages: [
+          { role: 'user' },
+          { role: 'assistant' },
+          { role: 'tool', contents: [{ $type: 'functionResult', callId: 'call-1' }] },
+          { role: 'assistant' },
+        ],
+      });
+    });
+
+    it('keeps a cancel cancelled when its request fails', async () => {
+      holdThen(() => HttpResponse.error());
+      renderPanel();
+      await openPanel();
+      await ask('Create a wallet');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(within(card()).getByText('Cancelled')).toBeInTheDocument();
+    });
+
+    it('does not store the conversation again after clear while the action runs', async () => {
+      const stream = controlledStream();
+      holdThen(() => stream.response);
+      await confirmHeld();
+      await within(card()).findByText('Running…');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Clear conversation' }));
+      // Clear aborts the request; give the interrupted turn time to end.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(window.localStorage.getItem('home-system-assistant:alex')).toBeNull();
+      expect(screen.queryByText('Confirmed')).not.toBeInTheDocument();
     });
 
     it('shows an import’s rows as a table without the matching keys', async () => {

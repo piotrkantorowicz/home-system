@@ -1,6 +1,9 @@
-import { loadConversation, recentTurns, saveConversation } from './conversation';
+import { closeOpenCalls, loadConversation, recentTurns, saveConversation } from './conversation';
 
-import type { AssistantEntry, Conversation } from './conversation';
+import type { AssistantEntry, Conversation, PendingStatus } from './conversation';
+
+import en from '@/shared/locales/en.json';
+import pl from '@/shared/locales/pl.json';
 
 function turn(n: number, size = 10): { history: unknown[]; entries: AssistantEntry[] } {
   return {
@@ -59,5 +62,101 @@ describe('saveConversation', () => {
     const stored = loadConversation('alex');
     expect(stored.entries.length).toBeLessThan(60);
     expect(stored.entries.at(-1)?.text).toBe('a29');
+  });
+});
+
+function withCard(status: PendingStatus): Conversation {
+  return {
+    history: [],
+    entries: [
+      {
+        role: 'assistant',
+        text: '',
+        tools: [],
+        pending: { token: 't', name: 'create_wallet', arguments: {}, destructive: false, status },
+      },
+    ],
+  };
+}
+
+describe('loadConversation', () => {
+  it.each([
+    ['running', 'unknown'],
+    ['waiting', 'waiting'],
+    ['confirmed', 'confirmed'],
+    ['cancelled', 'cancelled'],
+  ] as const)('loads a stored %s card as %s', (saved, loaded) => {
+    window.localStorage.clear();
+    saveConversation('alex', withCard(saved));
+
+    expect(loadConversation('alex').entries).toEqual(withCard(loaded).entries);
+  });
+});
+
+describe('closeOpenCalls', () => {
+  const user = { role: 'user', contents: [{ $type: 'text', text: 'q' }] };
+  const calls = {
+    role: 'assistant',
+    contents: [
+      { $type: 'functionCall', callId: 'read', name: 'list_wallets' },
+      { $type: 'functionCall', callId: 'write', name: 'create_wallet' },
+    ],
+  };
+  const read = {
+    role: 'tool',
+    contents: [{ $type: 'functionResult', callId: 'read', result: '[]' }],
+  };
+  const reply = { role: 'assistant', contents: [{ $type: 'text', text: 'a' }] };
+
+  it('answers the call without a result, after the results already there', () => {
+    expect(closeOpenCalls([user, calls, read], 'unknown')).toEqual([
+      user,
+      calls,
+      read,
+      {
+        role: 'tool',
+        contents: [
+          {
+            $type: 'functionResult',
+            callId: 'write',
+            result: expect.stringContaining('may or may not') as string,
+          },
+        ],
+      },
+      { role: 'assistant', contents: [{ $type: 'text', text: 'Understood.' }] },
+    ]);
+  });
+
+  it.each([
+    ['cancelled', 'cancelled'],
+    ['not_run', 'did not run'],
+    ['failed', 'failed'],
+    ['confirmed', 'may or may not'],
+  ] as const)('tells the model what a %s card knows', (status, words) => {
+    expect(JSON.stringify(closeOpenCalls([user, calls, read], status))).toContain(words);
+  });
+
+  it('leaves a history with every call answered unchanged', () => {
+    const answered = {
+      role: 'tool',
+      contents: [{ $type: 'functionResult', callId: 'write', result: 'ok' }],
+    };
+    const history = [user, calls, read, answered, reply, { role: 'user' }];
+
+    expect(closeOpenCalls(history, 'confirmed')).toEqual(history);
+  });
+});
+
+describe('action texts', () => {
+  it.each([
+    'running',
+    'confirmed',
+    'failed',
+    'not_run',
+    'unknown',
+    'cancelled',
+  ] satisfies PendingStatus[])('has an English and a Polish text for %s', (status) => {
+    expect(en.assistant).toHaveProperty(`action_${status}`);
+    expect(pl.assistant).toHaveProperty(`action_${status}`);
   });
 });
