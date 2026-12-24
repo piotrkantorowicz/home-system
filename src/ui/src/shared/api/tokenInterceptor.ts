@@ -1,3 +1,4 @@
+import { setSessionLost } from '@shared/auth/sessionLost';
 import { userManager } from '@shared/auth/userManager';
 
 const DEBUG = import.meta.env.DEV;
@@ -89,17 +90,14 @@ export async function getValidToken(): Promise<string | null> {
     if (newToken) return newToken;
   }
 
-  return null;
+  // A renewal that failed for a passing reason must not throw away a token that still works.
+  return user && !user.expired ? user.access_token : null;
 }
 
 /**
- * Redirect to root so ProtectedRoute triggers a full re-auth.
- * Saves the current URL so AuthCallback can restore it.
+ * The server rejected the token and it could not be renewed. Does not navigate: that would throw
+ * away whatever is typed into the page. SessionLostDialog asks the user to sign in instead.
  */
 export function redirectToLogin(): void {
-  const currentPath = window.location.pathname + window.location.search;
-  if (currentPath !== '/' && currentPath.startsWith('/') && !currentPath.startsWith('//')) {
-    sessionStorage.setItem('returnUrl', currentPath);
-  }
-  window.location.href = '/';
+  setSessionLost(true);
 }

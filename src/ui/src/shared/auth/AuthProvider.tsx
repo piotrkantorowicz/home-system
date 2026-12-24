@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { AuthProvider as OidcAuthProvider } from 'react-oidc-context';
 
-import { userManager } from './userManager';
+import { setSessionLost } from './sessionLost';
+import { useSessionSync } from './useSessionSync';
+import { isRefusal, userManager } from './userManager';
 
 import type { ReactNode } from 'react';
 
@@ -15,12 +17,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
     window.history.replaceState({}, document.title, window.location.pathname);
   };
 
+  useSessionSync();
+
   // Listen for silent renew errors on the shared UserManager
   useEffect(() => {
     const handleSilentRenewError = (error: Error) => {
       console.warn('Silent token renewal failed:', error.message);
-      // Don't force redirect here — let ProtectedRoute handle it
-      // when the token actually expires and isAuthenticated flips to false.
+      // Only a refusal by Authentik means the session is over. Anything else (offline, timeout)
+      // may pass; if it does not, the next API call that gets a 401 opens SessionLostDialog.
+      if (isRefusal(error)) {
+        setSessionLost(true);
+      }
     };
 
     userManager.events.addSilentRenewError(handleSilentRenewError);
