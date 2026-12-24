@@ -49,6 +49,6 @@ internal sealed class UpdateRecipeCommandHandler(
             recipe.AddIngredient(RecipeIngredientId.New(), ProductId.From(ing.ProductId), ing.Amount, ing.Unit);
 
         repository.Update(recipe);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitRecipeAsync(command.Name, ct);
     }
 }

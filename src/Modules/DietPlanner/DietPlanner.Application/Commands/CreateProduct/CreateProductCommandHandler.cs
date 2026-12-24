@@ -56,7 +56,7 @@ internal sealed class CreateProductCommandHandler(
             visibility);
 
         await repository.AddAsync(product, ct);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitProductAsync(command.Name, ct);
 
         return id.Value;
     }

@@ -37,6 +37,6 @@ internal sealed class UpdateProductCommandHandler(
         product.Update(command.Name, nutrition, command.DefaultUnit, command.DensityGramsPerMl, command.GramPerPiece, now);
 
         repository.Update(product);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitProductAsync(command.Name, ct);
     }
 }
