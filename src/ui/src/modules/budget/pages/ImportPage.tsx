@@ -63,6 +63,12 @@ export default function ImportPage() {
         paidByPersonId: payer || (adults[0]?.personId ?? ''),
         participantIds: adults.map((m) => m.personId),
       };
+  // The list opens on the side the rows went to: a personal envelope is not in the shared view.
+  const ownerParam =
+    chosenAccount?.ownerPersonId && chosenAccount.ownerPersonId !== myPersonId
+      ? `&owner=${chosenAccount.ownerPersonId}`
+      : '';
+  const importedListHref = `/budget/expenses${personal ? `?scope=personal${ownerParam}` : ''}`;
   const tooLarge = file !== null && file.size > MAX_FILE_BYTES;
 
   const handlePreview = (previous: ReviewRow[] = []) => {
@@ -136,7 +142,7 @@ export default function ImportPage() {
             icon={FileUp}
             title={t('import_done_title', { count: step.count })}
             description={t('import_done_body')}
-            action={{ label: t('import_view_expenses'), href: '/budget/expenses' }}
+            action={{ label: t('import_view_expenses'), href: importedListHref }}
           />
           <div className="flex justify-center">
             <Button
