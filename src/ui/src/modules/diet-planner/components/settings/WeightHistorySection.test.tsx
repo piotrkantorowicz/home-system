@@ -56,4 +56,17 @@ describe('WeightHistorySection range', () => {
       expect(ranges).toContain(expected);
     });
   });
+
+  it('starts on the right day when the same time of day does not exist on it', async () => {
+    // Nuuk skipped 23:00 to midnight on 29 March 2025.
+    pinClock('2026-03-29T23:00:00-01:00', 'America/Nuuk');
+    const ranges = captureRanges();
+    render(<WeightHistorySection />, { wrapper: createWrapper() });
+
+    await userEvent.click(screen.getByRole('tab', { name: '1y' }));
+
+    await vi.waitFor(() => {
+      expect(ranges).toContain('2025-03-29..2026-03-29');
+    });
+  });
 });
