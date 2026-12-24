@@ -35,6 +35,7 @@ import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { LimitDialog } from '../components/LimitDialog';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
+import { useUrlState } from '../hooks/useUrlState';
 import { currentMonth, daysLeft, formatMonth, monthEnd, shiftMonth } from '../lib/dates';
 import {
   ENVELOPE_FILTERS,
@@ -55,10 +56,16 @@ export default function BudgetPage() {
   const { level } = useBudgetAccess();
   const { household, members, myPersonId } = useHousehold();
   const budget = useBudgetQuery();
-  const [month, setMonth] = useState(currentMonth());
-  const [scope, setScope] = useState<SummaryScope>(level === 'adult' ? 'shared' : 'personal');
-  const [owner, setOwner] = useState<string | null>(null);
-  const [filter, setFilter] = useState<EnvelopeFilter>('all');
+  const { params, set, month, monthParam } = useUrlState();
+  const managed = members.filter((m) => m.isManaged);
+  // Only adults have a choice: a child always sees their own, whatever the address says.
+  const scope: SummaryScope =
+    level === 'adult' && params.get('scope') !== 'personal' ? 'shared' : 'personal';
+  const owner =
+    level === 'adult' && scope === 'personal'
+      ? (managed.find((m) => m.personId === params.get('owner'))?.personId ?? null)
+      : null;
+  const filter: EnvelopeFilter = ENVELOPE_FILTERS.find((f) => f === params.get('show')) ?? 'all';
   const [adding, setAdding] = useState(false);
   const [limitFor, setLimitFor] = useState<string | null>(null);
 
@@ -77,7 +84,6 @@ export default function BudgetPage() {
   );
   const latestRows = latest.items;
   const currency = summary.data?.currency ?? budget.data?.currency ?? '';
-  const managed = members.filter((m) => m.isManaged);
   const monthLabel = formatMonth(month, i18n.language);
   const reload = () => {
     setLimitFor(null);
@@ -146,17 +152,19 @@ export default function BudgetPage() {
           previousLabel={t('previous_month')}
           nextLabel={t('next_month')}
           onPrevious={() => {
-            setMonth(shiftMonth(month, -1));
+            set({ month: monthParam(shiftMonth(month, -1)) });
           }}
           onNext={() => {
-            setMonth(shiftMonth(month, 1));
+            set({ month: monthParam(shiftMonth(month, 1)) });
           }}
         />
         {level === 'adult' && (
           <SegmentedControl
             label={t('scope')}
             value={scope}
-            onChange={setScope}
+            onChange={(value) => {
+              set({ scope: value === 'shared' ? null : value, owner: null });
+            }}
             options={[
               { value: 'shared', label: t('scope_shared') },
               { value: 'personal', label: t('scope_mine') },
@@ -170,7 +178,7 @@ export default function BudgetPage() {
               className="inline-block w-auto"
               value={owner ?? ''}
               onChange={(event) => {
-                setOwner(event.target.value || null);
+                set({ owner: event.target.value });
               }}
             >
               <option value="">{t('you')}</option>
@@ -291,7 +299,7 @@ export default function BudgetPage() {
                     variant="outline"
                     aria-pressed={filter === f}
                     onClick={() => {
-                      setFilter(f);
+                      set({ show: f === 'all' ? null : f });
                     }}
                   >
                     {t(`envelope_filters.${f}`)}
@@ -412,7 +420,13 @@ export default function BudgetPage() {
               <h2 id="recent-title" className="text-section font-semibold">
                 {t('latest')}
               </h2>
-              <Link to="/budget/expenses" className="text-primary text-sm underline">
+              <Link
+                to={{
+                  pathname: '/budget/expenses',
+                  search: monthParam(month) === null ? '' : `?month=${month}`,
+                }}
+                className="text-primary text-sm underline"
+              >
                 {t('all_expenses')}
               </Link>
             </div>
