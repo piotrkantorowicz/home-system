@@ -1,4 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { useReturnFocus } from '@shared/hooks/useReturnFocus';
 import { cn } from '@shared/lib/utils';
 import { X } from 'lucide-react';
 
@@ -53,8 +54,10 @@ function SheetContent({
   children,
   onClose,
   side = 'left',
+  onCloseAutoFocus,
   ...props
 }: SheetContentProps) {
+  const { remember, returnFocus } = useReturnFocus(onCloseAutoFocus);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
@@ -77,7 +80,9 @@ function SheetContent({
           className,
         )}
         {...props}
+        onCloseAutoFocus={returnFocus}
       >
+        {remember}
         {children}
         <DialogPrimitive.Close
           onClick={onClose}

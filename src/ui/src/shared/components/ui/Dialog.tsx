@@ -1,4 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { useReturnFocus } from '@shared/hooks/useReturnFocus';
 import { cn } from '@shared/lib/utils';
 import { X } from 'lucide-react';
 
@@ -36,8 +37,10 @@ function DialogContent({
   style,
   'aria-describedby': ariaDescribedBy,
   onEscapeKeyDown,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  const { remember, returnFocus } = useReturnFocus(onCloseAutoFocus);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -59,7 +62,9 @@ function DialogContent({
             e.preventDefault();
         }}
         {...props}
+        onCloseAutoFocus={returnFocus}
       >
+        {remember}
         {children}
         <DialogPrimitive.Close className="ring-offset-background hover:bg-accent focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-lg p-1 opacity-70 transition-all duration-200 hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:pointer-events-none">
           <X className="h-4 w-4" />
