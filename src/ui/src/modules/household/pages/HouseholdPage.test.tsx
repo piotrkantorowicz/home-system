@@ -271,10 +271,56 @@ describe('Household UI', () => {
     household = { ...fixture, myRole: role };
     renderPage();
     await screen.findByRole('button', { name: 'Leave household' });
-    expect(screen.queryByRole('button', { name: 'Add person' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Role for Sam')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete household' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Leave household' })).toBeEnabled();
+  });
+
+  it.each(['Child', 'Guest'])('offers no way to add a person to %s members', async (role) => {
+    household = { ...fixture, myRole: role };
+    renderPage();
+    await screen.findByRole('button', { name: 'Leave household' });
+    expect(screen.queryByRole('button', { name: 'Add person' })).not.toBeInTheDocument();
+  });
+
+  it('offers an owner both the invitation and the managed member form', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add person' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Add member' }));
+    expect(dialog.getByRole('tab', { name: 'By email' })).toHaveAttribute('aria-selected', 'true');
+    expect(dialog.getByRole('tab', { name: 'Managed member' })).toBeInTheDocument();
+  });
+
+  it('lets an adult add a managed member and nothing else', async () => {
+    household = { ...fixture, myRole: 'Adult' };
+    const post = vi.fn();
+    server.use(
+      http.post(`${BASE}/api/households/home-1/managed-members`, async ({ request }) => {
+        post(await request.json());
+        return new HttpResponse(null, { status: 201 });
+      }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add person' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Add managed member' }));
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      'Create a profile for someone without a login, such as a child.',
+    );
+    expect(dialog.getAllByText(/Create a profile for someone without a login/)).toHaveLength(1);
+    expect(dialog.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(dialog.queryByRole('tabpanel')).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText('Email address')).not.toBeInTheDocument();
+    await userEvent.type(dialog.getByLabelText('Display name'), 'Taylor');
+    await userEvent.click(dialog.getByRole('button', { name: 'Add member' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(post).toHaveBeenCalledWith({
+      displayName: 'Taylor',
+      role: 'Child',
+      email: null,
+      nickname: null,
+    });
   });
 
   it.each(['managed', 'invite'] as const)('submits the %s add-member flow', async (mode) => {

@@ -188,12 +188,12 @@ test.describe('Household roles', () => {
         await ownerHousehold.goto();
         await expect(ownerHousehold.roleSelectFor(memberName)).toHaveValue(role);
 
-        // The member sees the same household read-only.
+        // The member sees the same household without owner controls; an adult may still add a person.
         await invitee.household.goto();
         await expect(invitee.household.summary(household.name)).toBeVisible();
         await expect(invitee.household.memberRow(memberName)).toContainText(role);
         await expect(invitee.household.roleSelects).toHaveCount(0);
-        await expect(invitee.household.addMemberButton).toBeHidden();
+        await expect(invitee.household.addMemberButton).toBeVisible({ visible: role === 'Adult' });
         await expect(invitee.household.settingsHeading).toBeHidden();
         await expect(invitee.household.deleteButton).toBeHidden();
         await expect(invitee.household.leaveButton).toBeEnabled();
@@ -217,7 +217,7 @@ test.describe('Household roles', () => {
         'Adult',
       );
       await invitee.household.goto();
-      await expect(invitee.household.addMemberButton).toBeHidden();
+      await expect(invitee.household.settingsHeading).toBeHidden();
 
       await ownerHousehold.goto();
       await ownerHousehold.changeRole(memberName, 'Owner');

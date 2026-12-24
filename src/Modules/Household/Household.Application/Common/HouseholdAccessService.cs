@@ -8,7 +8,7 @@ using HouseholdAggregate = Household.Domain.Aggregates.Household;
 
 /// <summary>
 /// Resolves the calling <see cref="Person"/> from its Authentik subject and enforces the
-/// membership / owner checks that every household command shares.
+/// membership / role checks that household commands share.
 /// </summary>
 internal sealed class HouseholdAccessService
 {
@@ -42,6 +42,17 @@ internal sealed class HouseholdAccessService
 
         if (household.RoleOf(caller.Id) != HouseholdRole.Owner)
             throw new ForbiddenException("Only an owner can perform this operation.");
+
+        return (caller, household);
+    }
+
+    public async Task<(Person Caller, HouseholdAggregate Household)> RequireOwnerOrAdultAsync(
+        string authSubject, Guid householdId, CancellationToken ct)
+    {
+        var (caller, household) = await RequireMemberAsync(authSubject, householdId, ct);
+
+        if (household.RoleOf(caller.Id) is not (HouseholdRole.Owner or HouseholdRole.Adult))
+            throw new ForbiddenException("Only an owner or adult can perform this operation.");
 
         return (caller, household);
     }

@@ -22,12 +22,14 @@ import { HOUSEHOLD_ROLES } from '../types';
 type AddMode = 'invite' | 'managed';
 interface AddMemberDialogProps {
   id: string;
+  /** Without it the dialog offers only the managed member form. */
+  canInvite: boolean;
   onClose: () => void;
 }
 
-export function AddMemberDialog({ id, onClose }: AddMemberDialogProps) {
+export function AddMemberDialog({ id, canInvite, onClose }: AddMemberDialogProps) {
   const { t } = useTranslation('household');
-  const [mode, setMode] = useState<AddMode>('invite');
+  const [mode, setMode] = useState<AddMode>(canInvite ? 'invite' : 'managed');
   return (
     <Dialog
       open
@@ -36,54 +38,69 @@ export function AddMemberDialog({ id, onClose }: AddMemberDialogProps) {
       }}
     >
       <DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="add-description">
-        <DialogTitle>{t('add_member')}</DialogTitle>
-        <DialogDescription id="add-description">{t('add_description')}</DialogDescription>
-        <div role="tablist" aria-label={t('add_method')} className="flex flex-wrap gap-2">
-          {(['invite', 'managed'] as const).map((value, index, modes) => (
-            <Button
-              key={value}
-              type="button"
-              role="tab"
-              id={`tab-${value}`}
-              aria-controls={`panel-${value}`}
-              aria-selected={mode === value}
-              tabIndex={mode === value ? 0 : -1}
-              variant={mode === value ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => {
-                setMode(value);
-              }}
-              onKeyDown={(event) => {
-                const next =
-                  event.key === 'ArrowRight'
-                    ? modes[(index + 1) % modes.length]
-                    : event.key === 'ArrowLeft'
-                      ? modes[(index + modes.length - 1) % modes.length]
-                      : event.key === 'Home'
-                        ? modes[0]
-                        : event.key === 'End'
-                          ? modes[1]
-                          : undefined;
-                if (next) {
-                  event.preventDefault();
-                  setMode(next);
-                  document.getElementById(`tab-${next}`)?.focus();
-                }
-              }}
-            >
-              {t(value)}
-            </Button>
-          ))}
-        </div>
-        <div role="tabpanel" id={`panel-${mode}`} aria-labelledby={`tab-${mode}`}>
-          <AddMemberForm key={mode} mode={mode} id={id} onClose={onClose} />
-        </div>
+        <DialogTitle>{t(canInvite ? 'add_member' : 'add_managed_title')}</DialogTitle>
+        <DialogDescription id="add-description">
+          {t(canInvite ? 'add_description' : 'managed_hint')}
+        </DialogDescription>
+        {canInvite ? (
+          <>
+            <div role="tablist" aria-label={t('add_method')} className="flex flex-wrap gap-2">
+              {(['invite', 'managed'] as const).map((value, index, modes) => (
+                <Button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  id={`tab-${value}`}
+                  aria-controls={`panel-${value}`}
+                  aria-selected={mode === value}
+                  tabIndex={mode === value ? 0 : -1}
+                  variant={mode === value ? 'secondary' : 'ghost'}
+                  size="sm"
+                  onClick={() => {
+                    setMode(value);
+                  }}
+                  onKeyDown={(event) => {
+                    const next =
+                      event.key === 'ArrowRight'
+                        ? modes[(index + 1) % modes.length]
+                        : event.key === 'ArrowLeft'
+                          ? modes[(index + modes.length - 1) % modes.length]
+                          : event.key === 'Home'
+                            ? modes[0]
+                            : event.key === 'End'
+                              ? modes[1]
+                              : undefined;
+                    if (next) {
+                      event.preventDefault();
+                      setMode(next);
+                      document.getElementById(`tab-${next}`)?.focus();
+                    }
+                  }}
+                >
+                  {t(value)}
+                </Button>
+              ))}
+            </div>
+            <div role="tabpanel" id={`panel-${mode}`} aria-labelledby={`tab-${mode}`}>
+              <AddMemberForm key={mode} mode={mode} id={id} onClose={onClose} />
+            </div>
+          </>
+        ) : (
+          <AddMemberForm mode="managed" id={id} hideHint onClose={onClose} />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function AddMemberForm({ mode, id, onClose }: AddMemberDialogProps & { mode: AddMode }) {
+interface AddMemberFormProps {
+  mode: AddMode;
+  id: string;
+  hideHint?: boolean;
+  onClose: () => void;
+}
+
+function AddMemberForm({ mode, id, hideHint = false, onClose }: AddMemberFormProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation('household');
@@ -126,7 +143,7 @@ function AddMemberForm({ mode, id, onClose }: AddMemberDialogProps & { mode: Add
         })(event);
       }}
     >
-      <p className="text-text-2 text-sm">{t(`${mode}_hint`)}</p>
+      {!hideHint && <p className="text-text-2 text-sm">{t(`${mode}_hint`)}</p>}
       <Field
         id="member-value"
         label={t(mode === 'invite' ? 'email' : 'display_name')}

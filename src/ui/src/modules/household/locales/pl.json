@@ -12,6 +12,7 @@
   "saving": "Zapisywanie…",
   "joined": "Dołączono do domu {{name}}.",
   "add_member": "Dodaj domownika",
+  "add_managed_title": "Dodaj profil zarządzany",
   "add_description": "Wybierz sposób dodania osoby do domu.",
   "add_method": "Sposób dodania domownika",
   "invite": "Przez e-mail",

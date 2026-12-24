@@ -12,6 +12,7 @@
   "saving": "Saving…",
   "joined": "You've joined the {{name}} household.",
   "add_member": "Add member",
+  "add_managed_title": "Add managed member",
   "add_description": "Choose how to add someone to your household.",
   "add_method": "How to add a member",
   "invite": "By email",

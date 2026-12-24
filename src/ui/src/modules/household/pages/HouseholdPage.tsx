@@ -18,6 +18,7 @@ export default function HouseholdPage() {
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<'leave' | 'delete' | null>(null);
   const owner = household?.myRole === 'Owner';
+  const canAdd = owner || household?.myRole === 'Adult';
   const lastOwner =
     owner && household.members.filter((member) => member.role === 'Owner').length === 1;
   return (
@@ -30,7 +31,7 @@ export default function HouseholdPage() {
             : t('subtitle')
         }
         actions={
-          household && owner ? (
+          household && canAdd ? (
             <Button
               size="xl"
               onClick={() => {
@@ -131,9 +132,10 @@ export default function HouseholdPage() {
           </Card>
         </div>
       )}
-      {adding && household && owner && (
+      {adding && household && canAdd && (
         <AddMemberDialog
           id={household.id}
+          canInvite={owner}
           onClose={() => {
             setAdding(false);
           }}
