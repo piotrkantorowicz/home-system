@@ -8,7 +8,9 @@ using Shared.Abstractions.Cqrs;
 using Shared.Abstractions.Messaging;
 
 internal sealed class GoalMilestoneEvaluator(
-    IUserGoalRepository userGoalRepository,
+    IUserProfileRepository userProfileRepository,
+    IWeightEntryRepository weightEntryRepository,
+    IDietReminderSettingsRepository reminderSettingsRepository,
     IIntegrationEventBus integrationEventBus,
     IHouseholdQueryService persons,
     TimeProvider clock)
@@ -22,17 +24,25 @@ internal sealed class GoalMilestoneEvaluator(
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
 
-        var goal = await userGoalRepository.GetByPersonIdAsync(domainEvent.PersonId, ct);
-        if (goal is null) return;
+        var profile = await userProfileRepository.GetByPersonIdAsync(domainEvent.PersonId, ct);
+        if (profile is null) return;
 
-        if (!goal.ShouldEmitWeightMilestone(domainEvent.WeightKg)) return;
+        // Runs before the save: a new entry is not queryable yet, a corrected one is and must be left out.
+        var sameDay = await weightEntryRepository.GetByPersonAndDateAsync(domainEvent.PersonId, domainEvent.Date, ct);
+        var latestOther = await weightEntryRepository.GetLatestByPersonAsync(domainEvent.PersonId, sameDay?.Id, ct);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (!profile.TryMarkTargetWeightReached(domainEvent.Date, domainEvent.WeightKg, latestOther, now)) return;
+
+        userProfileRepository.Update(profile);
+
+        // Reached is recorded either way, so switching alerts on later does not report an old target.
+        // Without saved settings alerts are on, as DietReminderSettings.Create and the settings form default.
+        var settings = await reminderSettingsRepository.GetByPersonIdAsync(domainEvent.PersonId, ct);
+        if (settings is { GoalAlertsEnabled: false }) return;
 
         string? authSubject = await persons.GetAuthSubjectForPersonAsync(domainEvent.PersonId, ct);
         if (authSubject is null) return;
-
-        var now = clock.GetUtcNow().UtcDateTime;
-        goal.MarkMilestoneAchieved(now);
-        userGoalRepository.Update(goal);
 
         var integrationEvent = new GoalMilestoneReachedIntegrationEvent(
             EventId: Guid.CreateVersion7(),
@@ -40,8 +50,8 @@ internal sealed class GoalMilestoneEvaluator(
             UserId: authSubject,
             Locale: DefaultLocale,
             GoalKind: GoalKind,
-            MilestoneLabel: $"Reached target weight of {goal.TargetWeightKg} kg",
-            Value: goal.TargetWeightKg);
+            MilestoneLabel: $"Reached target weight of {profile.TargetWeightKg} kg",
+            Value: profile.TargetWeightKg);
 
         await integrationEventBus.PublishAsync(integrationEvent, ct);
     }

@@ -63,6 +63,8 @@ public sealed class UserProfile : AggregateRoot<UserProfileId>
     public decimal? CurrentWeightKg { get; private set; }
     /// <summary>Weight the user is aiming for, in kilograms, if set.</summary>
     public decimal? TargetWeightKg { get; private set; }
+    /// <summary>When the current target weight was reached, UTC; <see langword="null"/> until then.</summary>
+    public DateTime? TargetWeightReachedAt { get; private set; }
     /// <summary>Activity level for the TDEE multiplier, if provided.</summary>
     public ActivityLevel? ActivityLevel { get; private set; }
     /// <summary>Creation time, UTC.</summary>
@@ -70,7 +72,10 @@ public sealed class UserProfile : AggregateRoot<UserProfileId>
     /// <summary>Time of the last change, UTC; <see langword="null"/> if never changed.</summary>
     public DateTime? UpdatedAt { get; private set; }
 
-    /// <summary>Replaces every field at once; pass <see langword="null"/> to clear one.</summary>
+    /// <summary>
+    /// Replaces every field at once; pass <see langword="null"/> to clear one. A different target
+    /// weight can be reached again.
+    /// </summary>
     /// <param name="dateOfBirth">New date of birth.</param>
     /// <param name="gender">New gender.</param>
     /// <param name="heightCm">New height in centimetres.</param>
@@ -87,6 +92,9 @@ public sealed class UserProfile : AggregateRoot<UserProfileId>
         ActivityLevel? activityLevel,
         DateTime now)
     {
+        if (targetWeightKg != TargetWeightKg)
+            TargetWeightReachedAt = null;
+
         DateOfBirth = dateOfBirth;
         Gender = gender;
         HeightCm = heightCm;
@@ -103,5 +111,33 @@ public sealed class UserProfile : AggregateRoot<UserProfileId>
     {
         CurrentWeightKg = weightKg;
         UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Records that the target weight was reached, if this weigh-in is what reaches it: it is the
+    /// newest by date, and the weight moved from one side of the target to it or past it since the
+    /// entry before. The first entry has nothing to move from, and a target counts only once.
+    /// </summary>
+    /// <param name="date">The day of the weigh-in.</param>
+    /// <param name="weightKg">The weight of the weigh-in in kilograms.</param>
+    /// <param name="latestOther">The newest entry apart from this one, or <see langword="null"/> when there is none.</param>
+    /// <param name="now">Current time, UTC; supplied by the caller.</param>
+    /// <returns><see langword="true"/> when the target has just been reached.</returns>
+    public bool TryMarkTargetWeightReached(DateOnly date, decimal weightKg, WeightEntry? latestOther, DateTime now)
+    {
+        if (TargetWeightKg is not { } target || TargetWeightReachedAt is not null)
+            return false;
+
+        if (latestOther is null || latestOther.Date > date)
+            return false;
+
+        var before = latestOther.WeightKg;
+        var reached = (before > target && weightKg <= target) || (before < target && weightKg >= target);
+        if (!reached)
+            return false;
+
+        TargetWeightReachedAt = now;
+        UpdatedAt = now;
+        return true;
     }
 }

@@ -3,7 +3,7 @@ namespace DietPlanner.Contracts.Events;
 using Shared.Abstractions.Messaging;
 
 /// <summary>
-/// Published once when a user's goal milestone is first reached — today only the target weight,
+/// Published when a user reaches a goal milestone, once per target — today only the target weight,
 /// evaluated after every weight entry. Consumed by Notifications to send a goal alert.
 /// </summary>
 /// <param name="EventId">Unique identity of this occurrence; consumers de-duplicate on it.</param>

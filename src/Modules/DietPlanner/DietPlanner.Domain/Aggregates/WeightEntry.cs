@@ -9,7 +9,7 @@ using Shared.Abstractions.Core.Domain;
 /// One weigh-in: a user's weight on a calendar day (at most one per day, enforced by the command).
 /// Weight must be between 0.1 and 999 kg and the day cannot be in the future. Creating or changing
 /// an entry raises <see cref="WeightEntryAddedDomainEvent"/> so the profile's current weight and the
-/// goal milestone are re-evaluated.
+/// target weight are re-evaluated.
 /// </summary>
 public sealed class WeightEntry : AggregateRoot<WeightEntryId>
 {
