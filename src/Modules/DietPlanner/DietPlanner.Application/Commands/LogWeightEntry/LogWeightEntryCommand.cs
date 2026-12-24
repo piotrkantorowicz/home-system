@@ -6,7 +6,7 @@ using Shared.Abstractions.Cqrs;
 /// Records the caller's weight for a day. If the day already has an entry its weight is corrected instead of adding a second one; either way the profile's current weight is refreshed.
 /// </summary>
 /// <param name="PersonId">Person identifier of the caller; the command only touches this user's data.</param>
-/// <param name="Date">The day of the weigh-in; today or earlier.</param>
+/// <param name="Date">The day of the weigh-in; at most one day after the UTC day.</param>
 /// <param name="WeightKg">Weight in kilograms, 1–600.</param>
 public sealed record LogWeightEntryCommand(
     Guid PersonId,
