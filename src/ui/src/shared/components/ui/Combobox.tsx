@@ -6,6 +6,10 @@ import { Input } from './Input';
 export interface ComboboxOption {
   id: string;
   name: string;
+  /** Decorative picture before the name. */
+  media?: React.ReactNode;
+  /** Short text at the end of the row. */
+  detail?: string | undefined;
 }
 
 export interface ComboboxProps {
@@ -145,7 +149,7 @@ export function Combobox({
                       tabIndex={-1}
                       aria-selected={option.id === selectedId}
                       className={cn(
-                        'hover:bg-accent/50 w-full px-3 py-2 text-left text-sm transition-colors',
+                        'hover:bg-accent/50 flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors',
                         option.id === selectedId && 'font-semibold',
                         option.id === activeId && 'bg-accent text-accent-foreground',
                       )}
@@ -153,7 +157,12 @@ export function Combobox({
                         select(option);
                       }}
                     >
-                      {option.name}
+                      {option.media}
+                      <span className="min-w-0 flex-1 break-words">{option.name}</span>
+                      {/* Keeps the two texts apart in the option's accessible name. */}{' '}
+                      {option.detail ? (
+                        <span className="tnum shrink-0 font-normal">{option.detail}</span>
+                      ) : null}
                     </button>
                   </li>
                 ))}

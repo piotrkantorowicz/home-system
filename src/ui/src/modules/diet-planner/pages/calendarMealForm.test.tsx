@@ -35,6 +35,7 @@ beforeAll(() => {
   });
 });
 
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -10,12 +10,14 @@ import { MealForm } from './MealForm';
 import type { MealAssignee } from './MealForm';
 
 import { server } from '@/test/mocks/server';
+import { HouseholdWrapper } from '@/test/utils/householdWrapper';
 
 const BASE = 'http://localhost:5050';
 
 // Not implemented in jsdom.
 Element.prototype.scrollIntoView = vi.fn();
 
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -38,9 +40,11 @@ function renderForm(props: { assignees?: MealAssignee[]; mode?: 'create' | 'edit
   const Wrapper = createWrapper();
   render(
     <Wrapper>
-      <MemoryRouter>
-        <MealForm open onClose={vi.fn()} onSubmit={vi.fn()} mode="create" {...props} />
-      </MemoryRouter>
+      <HouseholdWrapper>
+        <MemoryRouter>
+          <MealForm open onClose={vi.fn()} onSubmit={vi.fn()} mode="create" {...props} />
+        </MemoryRouter>
+      </HouseholdWrapper>
     </Wrapper>,
   );
 }
@@ -105,7 +109,7 @@ describe('MealForm — recipe and servings', () => {
         return HttpResponse.json({
           items: [
             { id: 'r1', name: 'Oatmeal' },
-            { id: 'r2', name: 'Omelette' },
+            { id: 'r2', name: 'Omelette', nutritionPerServing: { calories: 320 } },
           ].filter((r) => r.name.toLowerCase().includes(search.toLowerCase())),
         });
       }),
@@ -118,15 +122,17 @@ describe('MealForm — recipe and servings', () => {
     const Wrapper = createWrapper();
     render(
       <Wrapper>
-        <MemoryRouter>
-          <MealForm
-            open
-            mode="create"
-            onClose={onClose}
-            onSubmit={onSubmit}
-            initialValues={initialValues}
-          />
-        </MemoryRouter>
+        <HouseholdWrapper>
+          <MemoryRouter>
+            <MealForm
+              open
+              mode="create"
+              onClose={onClose}
+              onSubmit={onSubmit}
+              initialValues={initialValues}
+            />
+          </MemoryRouter>
+        </HouseholdWrapper>
       </Wrapper>,
     );
     return { onSubmit, onClose };
@@ -164,11 +170,11 @@ describe('MealForm — recipe and servings', () => {
     const { onSubmit } = renderMeal({ ...values, recipeId: '', recipeName: '' });
 
     await userEvent.click(recipe());
-    await screen.findByRole('option', { name: 'Omelette' });
+    await screen.findByRole('option', { name: /^Omelette 320/ });
     await userEvent.keyboard('{ArrowDown}{ArrowDown}');
     expect(recipe()).toHaveAttribute(
       'aria-activedescendant',
-      screen.getByRole('option', { name: 'Omelette' }).id,
+      screen.getByRole('option', { name: /^Omelette 320/ }).id,
     );
     await userEvent.keyboard('{Enter}');
 
@@ -184,7 +190,8 @@ describe('MealForm — recipe and servings', () => {
 
     await userEvent.click(recipe());
 
-    expect(await screen.findByRole('option', { name: 'Omelette' })).toBeInTheDocument();
+    const option = await screen.findByRole('option', { name: /^Omelette 320/ });
+    expect(within(option).getByTestId('recipe-image')).toBeInTheDocument();
   });
 
   it('replaces a picked name when the person types', async () => {
@@ -194,7 +201,7 @@ describe('MealForm — recipe and servings', () => {
     await userEvent.keyboard('ome');
 
     expect(recipe()).toHaveValue('ome');
-    expect(await screen.findByRole('option', { name: 'Omelette' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /^Omelette 320/ })).toBeInTheDocument();
   });
 
   it('keeps the list open when the mouse is pressed beside the options', async () => {

@@ -226,9 +226,10 @@ function renderCard(
 const card = () => screen.getByRole('listitem', { name: recipe.name });
 // Decorative thumbnails intentionally have no accessible name or keyboard stop.
 const thumbnail = () => card().querySelector('img');
+const placeholder = () => within(card()).getByTestId('recipe-image').querySelector('svg');
 function setNear(near: boolean) {
   act(() => {
-    intersections.get(card())?.(near);
+    intersections.get(within(card()).getByTestId('recipe-image'))?.(near);
   });
 }
 async function expectThumbnail() {
@@ -240,6 +241,7 @@ async function expectThumbnail() {
 it('loads only the authenticated thumbnail when the card enters the viewport margin', async () => {
   renderCard();
   expect(thumbnail()).toBeNull();
+  expect(placeholder()).toBeInTheDocument();
   expect(readThumbnail).not.toHaveBeenCalled();
   setNear(true);
   await expectThumbnail();
@@ -250,8 +252,6 @@ it('loads only the authenticated thumbnail when the card enters the viewport mar
   expect(readDetail).not.toHaveBeenCalled();
   expect(thumbnail()).toHaveAttribute('alt', '');
   expect(thumbnail()).toHaveAttribute('aria-hidden', 'true');
-  expect(thumbnail()).toHaveAttribute('width', '48');
-  expect(thumbnail()).toHaveAttribute('height', '48');
   expect(within(card()).getAllByRole('img')).toHaveLength(1); // Only the nutrition chart is announced.
   expect(screen.getByRole('link', { name: recipe.name })).toHaveAttribute(
     'href',
@@ -261,10 +261,11 @@ it('loads only the authenticated thumbnail when the card enters the viewport mar
   expect(screen.getByText(/500/)).toBeInTheDocument();
 });
 
-it('keeps cards without photos free of image elements and image requests', () => {
+it('shows the placeholder without image requests when there is no photo', () => {
   recipe = { ...recipe, image: null };
   renderCard();
   setNear(true);
+  expect(placeholder()).toBeInTheDocument();
   expect(thumbnail()).toBeNull();
   expect(readThumbnail).not.toHaveBeenCalled();
   expect(readDetail).not.toHaveBeenCalled();
@@ -289,6 +290,7 @@ it.each([403, 404, 500])(
       expect(client.isFetching()).toBe(0);
     });
     expect(thumbnail()).toBeNull();
+    expect(placeholder()).toBeInTheDocument();
     expect(screen.getByText('Public')).toBeInTheDocument();
     expect(screen.getByText(/500/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
@@ -306,6 +308,7 @@ it('drops a broken image and releases its URL without a retry loop', async () =>
   const element = thumbnail();
   if (!element) throw new Error('Thumbnail is missing');
   fireEvent.error(element);
+  expect(placeholder()).toBeInTheDocument();
   expect(thumbnail()).toBeNull();
   expect(revokeUrl).toHaveBeenCalledWith('blob:thumbnail-1');
   expect(readThumbnail).toHaveBeenCalledOnce();
