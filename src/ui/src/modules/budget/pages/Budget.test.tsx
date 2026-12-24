@@ -608,6 +608,15 @@ describe('Spending by envelope', () => {
     expect(bars(thisMonth)).toHaveLength(4);
   });
 
+  it('names the envelope beside each amount for the stacked phone layout', async () => {
+    const table = await renderChart();
+
+    const row = within(table).getAllByRole('row').at(-1);
+    expect(
+      [...(row?.querySelectorAll('td > [aria-hidden]') ?? [])].map((l) => l.textContent),
+    ).toEqual(['Envelope a', 'Envelope b', 'Envelope c', 'Other', 'Total']);
+  });
+
   it('shows the amounts to everyone through a disclosure', async () => {
     const table = await renderChart();
     expect(screen.getByRole('img', { name: /spending by envelope/i })).toBeInTheDocument();
