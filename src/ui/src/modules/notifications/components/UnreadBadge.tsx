@@ -9,7 +9,7 @@ const unreadBadgeVariants = cva('justify-center py-0', {
     size: {
       default: 'h-5 min-w-[1.25rem] px-1.5 text-[0.65rem]',
       /** For the corner of an icon button, where the default one hides the icon. */
-      sm: 'text-10px h-4 min-w-4 px-1 leading-none',
+      sm: 'text-label h-4 min-w-4 px-1 leading-none',
     },
   },
   defaultVariants: { size: 'default' },
