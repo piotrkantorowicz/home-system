@@ -106,6 +106,7 @@
     "common@pk": true,
     "backend@pk": true,
     "frontend@pk": true,
-    "devops@pk": true
+    "devops@pk": true,
+    "home-wiki@pk": true
   }
 }

@@ -16,12 +16,11 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>plan_meal</c>, <c>update_planned_meal</c> and <c>delete_planned_meal</c>:
 /// REST-equivalent results, operation-key replay and access checks through real dispatchers and PostgreSQL.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpMealPlanToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpMealPlanToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>A meal planned over MCP reads back the same through REST.</summary>
@@ -196,7 +195,6 @@ public sealed class McpMealPlanToolsTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static string Key() => Guid.CreateVersion7().ToString();
 

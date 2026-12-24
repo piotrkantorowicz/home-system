@@ -7,7 +7,7 @@ using Investments.IntegrationTests.Infrastructure;
 using ModelContextProtocol;
 
 /// <summary>#667 — wallet management tools: same wallet as REST shows, other adults' private wallets out of reach, scope enforced.</summary>
-public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private const string Scopes = $"{InvestmentsMcp.ReadScope} {InvestmentsMcp.WriteScope}";
 
@@ -19,16 +19,9 @@ public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<Investments
     /// <param name="fixture">The shared databases for this class.</param>
     public InvestmentsWalletWriteToolsTests(InvestmentsDatabaseFixture fixture)
     {
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
-        _mcp = new InvestmentsMcpHost(_factory);
-    }
-
-    /// <summary>Disposes the hosts created for this test instance.</summary>
-    public void Dispose()
-    {
-        _mcp.Dispose();
-        _factory.Dispose();
+        _mcp = fixture.Mcp;
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

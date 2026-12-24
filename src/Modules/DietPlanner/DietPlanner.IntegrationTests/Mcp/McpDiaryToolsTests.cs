@@ -10,10 +10,9 @@ using DietPlanner.IntegrationTests.Infrastructure;
 using DietPlanner.Mcp;
 
 /// <summary>Integration tests for the diary MCP tools: the caller's month matches REST, ranges are bounded and other people's diaries stay out.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpDiaryToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>A full calendar month of planned and completed meals reads the same over MCP as over REST.</summary>
@@ -50,6 +49,15 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IDisposable
         var me = $"diary-sum-{_tag}";
         var rest = _mcp.Rest(me);
         await PlanMonthAsync(rest, $"Stew {_tag}");
+        // The 31st stays planned, so its meal must not count.
+        for (var day = 1; day <= 30; day++)
+        {
+            (await rest.PostAsJsonAsync(
+                "/api/v1/meals/bulk-complete",
+                new BulkCompleteMealsRequest(new DateOnly(2026, 10, day)),
+                TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        }
+
         var expected = await rest.GetFromJsonAsync<IReadOnlyList<DailyNutritionDto>>(
             "/api/v1/meals/nutrition-summary?from=2026-10-01&to=2026-10-31", TestContext.Current.CancellationToken);
 
@@ -57,7 +65,7 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IDisposable
         var summary = await McpTestHost.CallAsync<IReadOnlyList<DailyNutritionDto>>(client, "get_nutrition_summary", Range("2026-10-01", "2026-10-31"));
 
         summary.ShouldBe(expected);
-        summary.Count.ShouldBe(31);
+        summary.Count.ShouldBe(30);
     }
 
     /// <summary>Ranges longer than 31 days or reversed are rejected.</summary>
@@ -89,7 +97,6 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static Dictionary<string, object?> Range(string from, string to) => new() { ["from"] = from, ["to"] = to };
 

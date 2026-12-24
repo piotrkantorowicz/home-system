@@ -9,7 +9,7 @@ using global::Budget.Mcp;
 using ModelContextProtocol;
 
 /// <summary>#661 — create, correct and void expenses over MCP: replay by operation key, field-path errors, scope and visibility enforced.</summary>
-public sealed class BudgetExpenseWriteToolsTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetExpenseWriteToolsTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
@@ -19,16 +19,9 @@ public sealed class BudgetExpenseWriteToolsTests : IClassFixture<BudgetDatabaseF
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetExpenseWriteToolsTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
-        _mcp = new BudgetMcpHost(_factory);
-    }
-
-    /// <summary>Disposes the hosts created for this test instance.</summary>
-    public void Dispose()
-    {
-        _mcp.Dispose();
-        _factory.Dispose();
+        _mcp = fixture.Mcp;
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

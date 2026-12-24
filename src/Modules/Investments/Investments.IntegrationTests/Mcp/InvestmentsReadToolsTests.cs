@@ -11,7 +11,7 @@ using ModelContextProtocol;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>#665 — wallet and net-worth read tools: same results as REST for the same caller, same visibility, scope enforced.</summary>
-public sealed class InvestmentsReadToolsTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class InvestmentsReadToolsTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private readonly InvestmentsApiFactory _factory;
     private readonly InvestmentsScenario _scenario;
@@ -21,16 +21,9 @@ public sealed class InvestmentsReadToolsTests : IClassFixture<InvestmentsDatabas
     /// <param name="fixture">The shared databases for this class.</param>
     public InvestmentsReadToolsTests(InvestmentsDatabaseFixture fixture)
     {
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
-        _mcp = new InvestmentsMcpHost(_factory);
-    }
-
-    /// <summary>Disposes the hosts created for this test instance.</summary>
-    public void Dispose()
-    {
-        _mcp.Dispose();
-        _factory.Dispose();
+        _mcp = fixture.Mcp;
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
