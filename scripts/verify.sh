@@ -61,6 +61,31 @@ step() {                       # step <name> <command...>
 }
 FAILED=0
 
+# Steps that do not depend on each other: start them with bg_step, collect them with bg_wait.
+# Each one writes to its own log, printed in one piece, in the order of the calls.
+BG_NAMES=(); BG_PIDS=(); BG_LOGS=()
+bg_step() {                    # bg_step <name> <command...>
+  local name=$1 log; shift
+  log=$(mktemp)
+  echo "▶ $name (in parallel)"
+  "$@" >"$log" 2>&1 &
+  BG_NAMES+=("$name"); BG_PIDS+=("$!"); BG_LOGS+=("$log")
+}
+bg_wait() {
+  local i result
+  for i in "${!BG_PIDS[@]}"; do
+    if wait "${BG_PIDS[$i]}"; then result="✅ pass"; else result="❌ FAIL"; FAILED=1; fi
+    echo
+    echo "▶ ${BG_NAMES[$i]}"
+    cat "${BG_LOGS[$i]}"
+    rm -f "${BG_LOGS[$i]}"
+    record "${BG_NAMES[$i]}" "$result"
+  done
+  BG_NAMES=(); BG_PIDS=(); BG_LOGS=()
+}
+# Bash starts background jobs with Ctrl-C ignored, so they would outlive the script.
+trap 'trap - INT; rm -f "${BG_LOGS[@]}"; kill 0' INT
+
 # WebApplicationFactory-based integration tests each open inotify watchers; a dev box with an
 # IDE + Vite running hits the 128-instance user limit fast. Polling avoids it entirely.
 export DOTNET_USE_POLLING_FILE_WATCHER=1
@@ -141,10 +166,19 @@ fi
 # ── Frontend ─────────────────────────────────────────────────────────────────
 if matches "$FRONTEND_RE"; then
   pushd src/ui >/dev/null
-  step "ui format:check" npm run -s format:check
-  step "ui lint" npm run -s lint
-  step "ui type-check" npm run -s type-check
-  step "ui vitest" npx vitest run --reporter=dot
+  LINT=(npm run -s lint)
+  # The hook lints with a cache (minutes → seconds). It can miss a type-aware finding in a file that did
+  # not change itself, so --branch, --all and CI lint without it.
+  if [[ "$MODE" == staged ]]; then
+    LINT+=(-- --cache --cache-strategy content --cache-location node_modules/.cache/eslint/)
+  fi
+  echo
+  bg_step "ui format:check" npm run -s format:check
+  bg_step "ui lint" "${LINT[@]}"
+  bg_step "ui type-check" npm run -s type-check
+  bg_step "ui vitest" npx vitest run --reporter=dot
+  bg_wait
+  # Not in parallel: it writes the same tsc build files as the type-check.
   step "ui build" npm run -s build
   popd >/dev/null
 fi

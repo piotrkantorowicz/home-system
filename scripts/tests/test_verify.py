@@ -97,6 +97,63 @@ class VerifyTests(unittest.TestCase):
             self.assertNotIn("Other", slnf)
             self.assertIn("--include src/Modules/Demo/Demo.Domain/Required.cs", " ".join(calls))
 
+    def run_ui_checks(self, mode, failing="none"):
+        """Run the UI checks with stubs; returns the result and the calls of the stubs."""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            def git(*args):
+                result = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+                self.assertEqual(0, result.returncode, result.stderr)
+            git("init", "-b", "feat/1-example")
+            (root / "scripts").mkdir()
+            shutil.copy(SCRIPT, root / "scripts/verify.sh")
+            (root / "src/ui").mkdir(parents=True)
+            (root / "src/ui/changed.ts").write_text("changed\n")
+            git("add", ".")
+            stubs = root / "stubs"
+            stubs.mkdir()
+            log = root / "calls.log"
+            for name in ("npm", "npx", "dotnet"):
+                tool = stubs / name
+                # Two lines with a pause: they mix with those of other steps unless output is kept apart.
+                tool.write_text(
+                    f'#!/bin/sh\necho "{name} $*" >> "{log}"\n'
+                    'echo "first $*"; sleep 0.2; echo "last $*"\n'
+                    f'case "$*" in *"{failing}"*) exit 1 ;; esac\n')
+                tool.chmod(0o755)
+            result = subprocess.run(
+                ["bash", "scripts/verify.sh", mode], cwd=root,
+                env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"},
+                capture_output=True, text=True,
+            )
+            return result, log.read_text().splitlines()
+
+    def test_every_ui_check_runs_and_any_failure_fails_the_script(self):
+        checks = {"ui format:check": "format:check", "ui lint": "lint", "ui type-check": "type-check",
+                  "ui vitest": "vitest", "ui build": "build"}
+        for failing in (None, *checks):
+            with self.subTest(failing=failing):
+                result, _ = self.run_ui_checks("--staged", checks.get(failing, "none"))
+                self.assertEqual(1 if failing else 0, result.returncode, result.stdout + result.stderr)
+                summary = result.stdout.split("verify (staged)")[1]
+                for name in checks:
+                    self.assertRegex(summary, rf"{name} +{'❌ FAIL' if name == failing else '✅ pass'}")
+
+    def test_output_of_parallel_checks_is_not_mixed(self):
+        result, calls = self.run_ui_checks("--staged")
+        lines = result.stdout.splitlines()
+        firsts = [i for i, line in enumerate(lines) if line.startswith("first ")]
+        self.assertEqual(5, len(firsts))
+        for i in firsts:
+            self.assertEqual(lines[i].replace("first", "last", 1), lines[i + 1])
+        self.assertIn("build", calls[-1])
+
+    def test_only_staged_lints_with_the_cache(self):
+        _, staged = self.run_ui_checks("--staged")
+        self.assertTrue(any("lint -- --cache" in call for call in staged), staged)
+        _, everything = self.run_ui_checks("--all")
+        self.assertIn("npm run -s lint", everything)
+
 
 if __name__ == "__main__":
     unittest.main()
