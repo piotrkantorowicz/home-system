@@ -75,6 +75,7 @@ export function createRouter() {
             },
             {
               path: '/settings/app',
+              handle: { titleKey: 'preferences.title' },
               element: (
                 <SuspenseWrapper>
                   <Preferences />
@@ -82,7 +83,11 @@ export function createRouter() {
               ),
             },
             ...buildModuleRoutes(),
-            { path: '*', element: <RouteError /> },
+            {
+              path: '*',
+              element: <RouteError />,
+              handle: { titleKey: 'common.route_error.not_found_title' },
+            },
           ],
         },
       ],

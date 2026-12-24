@@ -32,5 +32,5 @@ export const adminModule: AppModule = {
       Badge: DeadLetterBadge,
     },
   ],
-  routes: [{ index: true, Component: DeadLetters }],
+  routes: [{ index: true, Component: DeadLetters, handle: { titleKey: 'admin:title' } }],
 };

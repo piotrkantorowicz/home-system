@@ -8,6 +8,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { BottomTabBar } from './BottomTabBar';
 import { CommandPalette } from './CommandPalette';
 import { Header } from './Header';
+import { PageTitle } from './PageTitle';
 import { Sidebar } from './Sidebar';
 import { getActiveModule, isSwitcherModule, LAST_MODULE_STORAGE_KEY } from './navModel';
 
@@ -31,6 +32,7 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen overflow-hidden">
+      <PageTitle />
       {/* Desktop: one 240px sidebar. Below md it gives way to the floating bottom tab bar and
           the mobile header (which holds the module switcher). */}
       <Sidebar />

@@ -2,6 +2,11 @@ import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router-dom';
 
+/** `handle` of a page route: the i18n key of the page name shown in the browser title. */
+export interface PageHandle {
+  titleKey: string;
+}
+
 /** Reserved `group` value: listed in the command palette but left out of the module's nav,
  * because the shell already links the page (e.g. Settings). */
 export const NAV_GROUP_SETTINGS = '__settings__';
