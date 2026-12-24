@@ -20,7 +20,7 @@ test('a week planned through the assistant shows up in the planner, not eaten', 
   const recipe = `Assistant week ${Date.now()}`;
   const assistant = new AssistantPanel(page);
   const calendar = new CalendarPage(page);
-  await calendar.goto();
+  await calendar.open();
   // The Fake plans lunches; a fresh worker has no meal slots, so the preview would refuse it.
   await seedMealSchedule(page);
 
