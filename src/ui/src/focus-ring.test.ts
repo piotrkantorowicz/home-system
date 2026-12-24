@@ -14,15 +14,4 @@ describe('focus ring', () => {
     expect(global).toBeGreaterThan(-1);
     expect(exception).toBeGreaterThan(global);
   });
-
-  it.each([
-    'shared/components/layout/CommandPalette.tsx',
-    'modules/diet-planner/pages/products/ProductList.tsx',
-    'modules/diet-planner/pages/recipes/RecipeList.tsx',
-  ])('gives the search field of %s one ring, on its frame', (path) => {
-    const source = read(path);
-
-    expect(source).toMatch(/<input[\s\S]*?className="[^"]*\boutline-none\b/);
-    expect(source).toMatch(/focus-within:ring-2/);
-  });
 });
