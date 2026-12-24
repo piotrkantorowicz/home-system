@@ -33,7 +33,8 @@ test.describe('Diet Reminder Settings', () => {
     // With nothing saved, Save is enabled so that the suggested values can be kept.
     await prefsPage.goto();
     await seedDietReminderSettings(page);
-    await prefsPage.goto();
+    // Not goto(): the URL differs only in its hash, so the page would keep the old data.
+    await page.reload();
 
     await page
       .waitForResponse(
