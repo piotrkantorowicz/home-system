@@ -80,6 +80,28 @@ public sealed class InvestmentsWriteToolsTests : IClassFixture<InvestmentsDataba
         (await SnapshotsAsync(h.Owner, savings.Id)).TotalCount.ShouldBe(1);
     }
 
+    /// <summary>Neither write tool erases a saved note by leaving it out; an empty note clears it.</summary>
+    [Fact]
+    public async Task WriteTools_WithoutNote_KeepIt_AndEmptyNoteClearsIt()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Broker", "Shared");
+        (await h.Owner.PutAsJsonAsync(
+            $"/api/investments/wallets/{wallet.Id}/snapshots/2026-09-01", new { amount = "1", note = "payday" }, Ct))
+            .EnsureSuccessStatusCode();
+        await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
+
+        await InvestmentsMcpHost.CallAsync(client, "record_snapshot",
+            new() { ["walletId"] = wallet.Id, ["asOf"] = "2026-09-01", ["amount"] = "2" });
+        await InvestmentsMcpHost.CallAsync(client, "record_check_in",
+            new() { ["asOf"] = "2026-09-01", ["entries"] = Entries(new { walletId = wallet.Id, amount = "3" }) });
+        (await SnapshotsAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().Note.ShouldBe("payday");
+
+        await InvestmentsMcpHost.CallAsync(client, "record_check_in",
+            new() { ["asOf"] = "2026-09-01", ["entries"] = Entries(new { walletId = wallet.Id, amount = "3", note = "" }) });
+        (await SnapshotsAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().Note.ShouldBeNull();
+    }
+
     /// <summary>Another adult's private wallet is unreachable: a check-in naming it saves nothing, and recording or deleting its balance fails like a missing wallet.</summary>
     [Fact]
     public async Task WriteTools_WithAnotherAdultsPrivateWallet_FailLikeMissingAndSaveNothing()

@@ -1359,7 +1359,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Page a visible wallet's balances, newest first, each with the previous balance */
+        /** Page a visible wallet's balances, newest first, each with the previous balance; to (YYYY-MM-DD) leaves out later dates */
         get: operations["ListInvestmentSnapshots"];
         put?: never;
         post?: never;
@@ -1377,7 +1377,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Record a wallet's balance for a date (YYYY-MM-DD); the same date replaces amount and note */
+        /** Record a wallet's balance for a date (YYYY-MM-DD); the same date replaces the amount, and the note when one is sent */
         put: operations["RecordInvestmentSnapshot"];
         post?: never;
         /** Remove a wallet's balance for a date */
@@ -2087,6 +2087,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+            /** Format: date */
+            planStartDate: null | string;
         };
         GoalRequest: {
             /** Format: int32 */
@@ -2099,6 +2101,8 @@ export interface components {
             fatGrams: null | number | string;
             /** Format: double */
             fiberGrams: null | number | string;
+            /** Format: date */
+            planStartDate?: null | string;
         };
         /** @description Body of `GET /health`. */
         HealthResponse: {
@@ -12046,6 +12050,7 @@ export interface operations {
             query?: {
                 page?: number | string;
                 pageSize?: number | string;
+                to?: string;
             };
             header?: never;
             path: {
