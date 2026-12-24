@@ -1,5 +1,6 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -71,6 +72,60 @@ describe('Hydration page', () => {
     const notes = screen.getAllByText(/^(first|last)$/).map((n) => n.textContent);
     expect(notes).toEqual(['last', 'first']);
     expect(screen.getByText(/hydration.drinks_count.*"count":2/)).toBeInTheDocument();
+  });
+
+  it('keeps focus on a quick add button while the drink is being saved', async () => {
+    server.use(
+      config(),
+      // Never answers: the save stays pending.
+      http.post(`${BASE}/api/v1/hydration/intake`, () => new Promise<never>(() => undefined)),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const quickAdd = await screen.findByRole('button', { name: /\+330/ });
+    quickAdd.focus();
+
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(quickAdd).toHaveAttribute('aria-disabled', 'true');
+    });
+    // A `disabled` button loses focus in a browser, which jsdom does not show.
+    expect(quickAdd).not.toBeDisabled();
+    expect(quickAdd).toHaveFocus();
+  });
+
+  it('keeps keyboard focus through deleting a water entry', async () => {
+    let entries = [{ id: '1', amountMl: 250, timestamp: '2024-01-15T08:00:00', note: 'first' }];
+    server.use(
+      config(),
+      http.get(`${BASE}/api/v1/hydration/intake`, () =>
+        HttpResponse.json({ date: 'x', totalMl: 250, entries }),
+      ),
+      http.delete(`${BASE}/api/v1/hydration/intake/:id`, () => {
+        entries = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const trash = () => screen.getByRole('button', { name: 'hydration.delete_entry_aria' });
+    (await screen.findByRole('button', { name: 'hydration.delete_entry_aria' })).focus();
+
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'hydration.remove_entry_no' })).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(trash()).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    screen.getByRole('button', { name: 'hydration.remove_entry_yes' }).focus();
+    await user.keyboard('{Enter}');
+
+    const heading = screen.getByRole('heading', { name: 'hydration.entries_header' });
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
   });
 
   it('states the goal-met denominator over completed days', async () => {
