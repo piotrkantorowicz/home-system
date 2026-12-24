@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.UpdateProduct;
 
+using DietPlanner.Application.Commands;
 using DietPlanner.Application.Households;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
@@ -28,10 +29,14 @@ internal sealed class UpdateProductCommandHandler(
             product.ChangeVisibility(visibility);
         }
 
+        // Without this the unique index answers a rename to a taken name with a 500.
+        if (await repository.GetByNameAsync(command.Name, product.CreatedByUserId, ct) is { } other && other.Id != product.Id)
+            throw DuplicateName.Product(command.Name);
+
         var nutrition = new NutritionPer100g(command.Calories, command.Protein, command.Carbs, command.Fat, command.Fiber);
         product.Update(command.Name, nutrition, command.DefaultUnit, command.DensityGramsPerMl, command.GramPerPiece, now);
 
         repository.Update(product);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitProductAsync(command.Name, ct);
     }
 }

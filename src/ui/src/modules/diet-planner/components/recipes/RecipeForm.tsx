@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useProducts } from '@modules/diet-planner/api/hooks/useProducts';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
+import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import {
   Button,
   Input,
@@ -29,7 +30,7 @@ const ingredientSchema = z.object({
 });
 
 const recipeSchema = z.object({
-  name: z.string().min(1, 'Recipe name is required'),
+  name: z.string().min(1, 'Recipe name is required').max(INPUT_LIMITS.nameLength),
   description: z.string().optional(),
   instructions: z.string().optional(),
   servings: z.number().int().min(1, 'Servings must be at least 1'),
@@ -249,6 +250,7 @@ export function RecipeForm({
             <Input
               id="name"
               {...register('name')}
+              maxLength={INPUT_LIMITS.nameLength}
               placeholder={t('recipe_form.name_placeholder')}
             />
             {errors.name && (

@@ -812,6 +812,8 @@
     "create_btn": "Create Plan"
   },
   "product_form": {
+    "calories_max": "Calories cannot exceed {{max}} kcal per 100 g.",
+    "name_taken": "This name is already taken.",
     "edit_title": "Edit Product",
     "create_title": "Create New Product",
     "update_subtitle": "Update {{name}}",
@@ -908,6 +910,7 @@
     "private_product_error": "This recipe uses a private product, so it cannot be shared. Share the product, or make the recipe private."
   },
   "weightHistory": {
+    "weight_range": "Weight must be between {{min}} and {{max}} kg.",
     "log_header": "Log a weight entry",
     "log_desc": "Record your weight for any past date. Logging the same date again replaces the entry.",
     "log_success": "Weight logged",

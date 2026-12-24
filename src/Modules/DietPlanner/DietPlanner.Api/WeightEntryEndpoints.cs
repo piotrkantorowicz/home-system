@@ -94,7 +94,7 @@ public static class WeightEntryEndpoints
 /// Body of a weigh-in.
 /// </summary>
 /// <param name="Date">The day of the weigh-in; today or earlier.</param>
-/// <param name="WeightKg">Weight in kilograms, 0.1–999.</param>
+/// <param name="WeightKg">Weight in kilograms, 1–600.</param>
 public sealed record LogWeightEntryRequest(DateOnly Date, decimal WeightKg);
 
 /// <summary>

@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.UpdateRecipe;
 
+using DietPlanner.Application.Commands;
 using DietPlanner.Application.Households;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
@@ -45,6 +46,10 @@ internal sealed class UpdateRecipeCommandHandler(
             RecipeSharing.DemandNoPrivateProducts(
                 nameof(UpdateRecipeCommand), recipe.Visibility, await productRepository.GetByIdsAsync(toCheck, ct));
 
+        // Without this the unique index answers a rename to a taken name with a 500.
+        if (await repository.GetByNameAsync(command.Name, recipe.CreatedByUserId, ct) is { } other && other.Id != recipe.Id)
+            throw DuplicateName.Recipe(command.Name);
+
         recipe.Update(command.Name, command.Description, command.Instructions,
             command.Servings, command.PrepTimeMinutes, now);
 
@@ -53,6 +58,6 @@ internal sealed class UpdateRecipeCommandHandler(
             recipe.AddIngredient(RecipeIngredientId.New(), ProductId.From(ing.ProductId), ing.Amount, ing.Unit);
 
         repository.Update(recipe);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitRecipeAsync(command.Name, ct);
     }
 }

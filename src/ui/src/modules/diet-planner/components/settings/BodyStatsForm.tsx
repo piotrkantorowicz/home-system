@@ -4,6 +4,7 @@ import {
   useCreateProfile,
   useUpdateProfile,
 } from '@modules/diet-planner/api/hooks/useProfile';
+import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import {
   Card,
   CardHeader,
@@ -28,8 +29,8 @@ const bodyStatsSchema = z.object({
   dateOfBirth: z.string().nullable().optional(),
   gender: z.enum(['Male', 'Female', 'Other']).nullable().optional(),
   heightCm: optionalNumber(1, 300),
-  currentWeightKg: optionalNumber(1, 600),
-  targetWeightKg: optionalNumber(1, 600),
+  currentWeightKg: optionalNumber(INPUT_LIMITS.minWeightKg, INPUT_LIMITS.maxWeightKg),
+  targetWeightKg: optionalNumber(INPUT_LIMITS.minWeightKg, INPUT_LIMITS.maxWeightKg),
   activityLevel: z
     .enum(['Sedentary', 'LightlyActive', 'ModeratelyActive', 'VeryActive', 'ExtraActive'])
     .nullable()

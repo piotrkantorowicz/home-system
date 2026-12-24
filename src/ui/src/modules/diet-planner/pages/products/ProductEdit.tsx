@@ -1,7 +1,9 @@
 import { productOptions, useUpdateProduct } from '@modules/diet-planner/api/hooks/useProducts';
+import { isNameTaken } from '@modules/diet-planner/utils/isNameTaken';
 import { PageContainer } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -13,6 +15,7 @@ export default function ProductEdit() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const toast = useToast();
+  const [nameError, setNameError] = useState<string>();
   const { data: product } = useSuspenseQuery(productOptions(id ?? ''));
   const updateMutation = useUpdateProduct(id ?? '');
 
@@ -30,10 +33,12 @@ export default function ProductEdit() {
       // null keeps the current visibility — only the creator may change it.
       visibility: product?.isOwner ? data.visibility : null,
     };
+    setNameError(undefined);
     try {
       await updateMutation.mutateAsync(request);
-    } catch {
-      toast.error(t('product_form.update_error'));
+    } catch (error) {
+      if (isNameTaken(error)) setNameError(t('product_form.name_taken'));
+      else toast.error(t('product_form.update_error'));
       return;
     }
     toast.success(t('product_form.update_success'));
@@ -71,6 +76,7 @@ export default function ProductEdit() {
           visibility: toVisibility(product.visibility),
         }}
         canChangeVisibility={product.isOwner}
+        nameError={nameError}
         onSubmit={handleSubmit}
         isSubmitting={updateMutation.isPending}
         submitLabel={t('product_form.update_btn')}

@@ -1,5 +1,6 @@
 namespace DietPlanner.Infrastructure.Persistence.Configurations;
 
+using DietPlanner.Domain;
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.Property(x => x.Name)
             .IsRequired()
-            .HasMaxLength(200)
+            .HasMaxLength(InputLimits.NameLength)
             .HasColumnName("name");
 
         builder.HasIndex(x => new { x.CreatedByUserId, x.Name })
