@@ -813,6 +813,11 @@
     "profile_settings": "Profil i Ustawienia",
     "settings": "Ustawienia"
   },
+  "mobile_tabs": {
+    "dashboard": "Dziś",
+    "meal_plan": "Plan",
+    "shopping_list": "Zakupy"
+  },
   "diet_plan_form": {
     "title": "Utwórz Nowy Plan Diety",
     "name_label": "Nazwa Planu *",

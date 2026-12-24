@@ -49,11 +49,11 @@ export function NotificationsPanel() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label={t('panel.open_aria')}
-        className="text-muted-foreground hover:text-foreground hover:bg-tint focus-visible:ring-primary relative inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="text-muted-foreground hover:text-foreground hover:bg-tint focus-visible:ring-primary relative inline-flex size-11 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         <Bell className="h-5 w-5" />
-        <span className="pointer-events-none absolute -top-1 -right-1">
-          <UnreadBadge />
+        <span className="pointer-events-none absolute top-0.5 right-0 flex">
+          <UnreadBadge size="sm" />
         </span>
       </SheetTrigger>
       <SheetContent side="right" className="bg-card flex h-full flex-col gap-0 p-0" onClose={close}>

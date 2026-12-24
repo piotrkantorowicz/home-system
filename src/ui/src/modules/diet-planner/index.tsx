@@ -56,6 +56,7 @@ export const dietPlannerModule: AppModule = {
       mobileTab: true,
       icon: Home,
       translationKey: 'common.dashboard',
+      tabTranslationKey: 'mobile_tabs.dashboard',
       group: 'nav_groups.plan',
     },
     {
@@ -64,6 +65,7 @@ export const dietPlannerModule: AppModule = {
       mobileTab: true,
       icon: CalendarDays,
       translationKey: 'common.meal_plan',
+      tabTranslationKey: 'mobile_tabs.meal_plan',
       group: 'nav_groups.plan',
     },
     {
@@ -95,6 +97,7 @@ export const dietPlannerModule: AppModule = {
       mobileTab: true,
       icon: ShoppingCart,
       translationKey: 'common.shopping_list',
+      tabTranslationKey: 'mobile_tabs.shopping_list',
       group: 'nav_groups.library',
     },
     // Track

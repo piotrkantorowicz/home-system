@@ -31,6 +31,7 @@ const modules = [
         href: '/diet-planner/calendar',
         icon,
         translationKey: 'nav.plan',
+        tabTranslationKey: 'tab.plan',
         group: 'nav_groups.plan',
         mobileTab: true,
       },
@@ -182,7 +183,7 @@ describe('BottomTabBar', () => {
     );
     expect(labels).toEqual([
       'nav.today',
-      'nav.plan',
+      'tab.plan',
       'nav.recipes',
       'nav.shopping',
       'common.shell.more',
@@ -194,6 +195,16 @@ describe('BottomTabBar', () => {
     expect(within(bar).getByRole('link', { name: 'nav.today' })).not.toHaveAttribute(
       'aria-current',
     );
+  });
+
+  it('names a tab by its short label when the item has one', () => {
+    renderBar('/diet-planner');
+    const bar = screen.getByRole('navigation', { name: 'common.diet_planner' });
+    expect(within(bar).getByRole('link', { name: 'tab.plan' })).toHaveAttribute(
+      'href',
+      '/diet-planner/calendar',
+    );
+    expect(within(bar).queryByRole('link', { name: 'nav.plan' })).not.toBeInTheDocument();
   });
 
   it('puts the raised action between the tabs, linking to the add form', async () => {

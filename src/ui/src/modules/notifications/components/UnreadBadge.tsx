@@ -1,13 +1,25 @@
 import { Badge } from '@shared/components/ui';
 import { cn } from '@shared/lib/utils';
+import { cva, type VariantProps } from 'class-variance-authority';
 
 import { useUnreadCount } from '../api/hooks/useUnreadCount';
 
-interface UnreadBadgeProps {
+const unreadBadgeVariants = cva('justify-center py-0', {
+  variants: {
+    size: {
+      default: 'h-5 min-w-[1.25rem] px-1.5 text-[0.65rem]',
+      /** For the corner of an icon button, where the default one hides the icon. */
+      sm: 'text-10px h-4 min-w-4 px-1 leading-none',
+    },
+  },
+  defaultVariants: { size: 'default' },
+});
+
+interface UnreadBadgeProps extends VariantProps<typeof unreadBadgeVariants> {
   className?: string;
 }
 
-export function UnreadBadge({ className }: UnreadBadgeProps) {
+export function UnreadBadge({ className, size }: UnreadBadgeProps) {
   const { data } = useUnreadCount();
   const total = data ? Number(data.total) : 0;
   if (total <= 0) return null;
@@ -18,7 +30,7 @@ export function UnreadBadge({ className }: UnreadBadgeProps) {
     <Badge
       variant="destructive"
       aria-label={`${String(total)} unread`}
-      className={cn('h-5 min-w-[1.25rem] justify-center px-1.5 py-0 text-[0.65rem]', className)}
+      className={cn(unreadBadgeVariants({ size }), className)}
     >
       {label}
     </Badge>
