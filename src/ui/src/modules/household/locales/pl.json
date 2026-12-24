@@ -77,7 +77,7 @@
   "leave": "Opuść dom",
   "delete": "Usuń dom",
   "leave_warning": "Stracisz dostęp do wspólnych zasobów tego domu. Aby wrócić, właściciel będzie musiał dodać Cię ponownie.",
-  "delete_warning": "Dom i wszystkie członkostwa zostaną usunięte. Każdy zachowa swoje przepisy, produkty i plany posiłków, ale straci dostęp do tego, co inni udostępnili domowi. Nikt nie otworzy już budżetu tego domu. Tej operacji nie można cofnąć.",
+  "delete_warning": "Dom i wszystkie członkostwa zostaną usunięte. Każdy zachowa swoje przepisy, produkty i plany posiłków, ale straci dostęp do tego, co inni udostępnili domowi. Plany i wpisy profili zarządzanych nie będą już dostępne dla nikogo. Nikt nie otworzy już budżetu tego domu. Tej operacji nie można cofnąć.",
   "subtitle_household_one": "{{name}} · {{count}} osoba dzieli przepisy, plany i listę zakupów",
   "subtitle_household_few": "{{name}} · {{count}} osoby dzielą przepisy, plany i listę zakupów",
   "subtitle_household_many": "{{name}} · {{count}} osób dzieli przepisy, plany i listę zakupów",
@@ -87,6 +87,6 @@
   "you": "(Ty)",
   "person_actions": "Działania dla {{name}}",
   "leave_hint": "Utracisz dostęp do wspólnych przepisów, planów i listy zakupów tego gospodarstwa.",
-  "delete_hint": "Kończy wszystkie członkostwa. Każdy zachowa swoje przepisy, produkty i plany posiłków, ale nikt nie otworzy już budżetu. Nie można cofnąć.",
+  "delete_hint": "Kończy wszystkie członkostwa. Każdy zachowa swoje przepisy, produkty i plany posiłków, ale nikt nie otworzy już budżetu. Plany i wpisy profili zarządzanych nie będą już dostępne dla nikogo. Nie można cofnąć.",
   "invitations_hint": "Zaproszone osoby zobaczą zaproszenie po zalogowaniu się na ten adres e-mail — wiadomość nie jest wysyłana."
 }
