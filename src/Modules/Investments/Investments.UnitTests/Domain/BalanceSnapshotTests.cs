@@ -61,6 +61,17 @@ public sealed class BalanceSnapshotTests
     public void Record_NoteTooLong_Throws()
         => Should.Throw<InvestmentsDomainException>(() => Record(NewWallet(), Today, note: new string('x', BalanceSnapshot.MaxNoteLength + 1)));
 
+    /// <summary>A correction without a note keeps the saved one.</summary>
+    [Fact]
+    public void Correct_WithoutNote_KeepsIt()
+    {
+        var snapshot = Record(NewWallet(), Today, "100", "x");
+
+        snapshot.Correct(Amount("150"), null, TestClock.Now.AddHours(1));
+
+        snapshot.Note.ShouldBe("x");
+    }
+
     /// <summary>A correction replaces amount and note and moves the update time; a no-op keeps it.</summary>
     [Fact]
     public void Correct_ReplacesAndStampsOnlyOnChange()

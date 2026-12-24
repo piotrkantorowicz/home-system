@@ -25,7 +25,7 @@ internal sealed class SnapshotWriteTools
         [Description("Wallet id from list_wallets.")] Guid walletId,
         [Description("Date of the balance, yyyy-MM-dd; not in the future.")] DateOnly asOf,
         [Description("Balance in the wallet's currency as a decimal string, e.g. \"12450.10\": not negative, at most two decimals.")] string amount,
-        [Description("Optional note, at most 200 characters.")] string? note = null,
+        [Description("Note, at most 200 characters; omit it to keep the saved one, send an empty string to clear it.")] string? note = null,
         CancellationToken ct = default)
         => McpErrors.AsToolErrorsAsync(() => commands.SendAsync<RecordSnapshotCommand, RecordSnapshotResult>(
             new RecordSnapshotCommand(user.AuthSubject(), walletId, asOf, amount, note), ct));
@@ -36,7 +36,7 @@ internal sealed class SnapshotWriteTools
         McpToolUser user,
         ICommandDispatcher commands,
         [Description("Date of every balance, yyyy-MM-dd; not in the future.")] DateOnly asOf,
-        [Description("One entry per wallet, at most 100: walletId from list_wallets, amount as a decimal string such as \"12450.10\", optional note.")] IReadOnlyList<CheckInEntry> entries,
+        [Description("One entry per wallet, at most 100: walletId from list_wallets, amount as a decimal string such as \"12450.10\", optional note (omit it to keep the saved one, empty string to clear it).")] IReadOnlyList<CheckInEntry> entries,
         CancellationToken ct = default)
         => McpErrors.AsToolErrorsAsync(() => commands.SendAsync<RecordCheckInCommand, RecordCheckInResult>(
             new RecordCheckInCommand(user.AuthSubject(), asOf, entries), ct));
