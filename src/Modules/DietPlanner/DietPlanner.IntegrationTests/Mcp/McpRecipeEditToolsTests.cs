@@ -86,9 +86,9 @@ public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IClassFixture<
         (await GetAsync(me, id)).Name.ShouldBe($"Bread {_tag}");
     }
 
-    /// <summary>What the description promises after a delete: gone from search, cannot be planned, planned meals keep it.</summary>
+    /// <summary>What the description promises after a delete: gone from search, cannot be planned, past meals keep it.</summary>
     [Fact]
-    public async Task DeleteRecipe_RemovesItButPlannedMealsKeepIt()
+    public async Task DeleteRecipe_RemovesItButPastMealsKeepIt()
     {
         var me = $"re-delete-{_tag}";
         var rest = _mcp.Rest(me);
@@ -96,9 +96,9 @@ public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IClassFixture<
         var import = new ImportDto(
             [new ImportProductDto($"Paneer {_tag}", 300m, 18m, 4m, 22m, 0m, "g", null, null)],
             [new ImportRecipeDto(recipe, null, null, 1, null, [new ImportIngredientDto($"Paneer {_tag}", 200m, "g")])],
-            [new ImportScheduleDto("2026-11-05", [new ImportMealDto("Lunch", recipe, 1m, null)])]);
+            [new ImportScheduleDto("2026-09-01", [new ImportMealDto("Lunch", recipe, 1m, null)])]);
         (await rest.PostAsJsonAsync("/api/v1/meals/import", import, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
-        var meal = (await rest.GetFromJsonAsync<IReadOnlyList<MealEntryDto>>("/api/v1/meals?from=2026-11-05&to=2026-11-05", TestContext.Current.CancellationToken))!.Single();
+        var meal = (await rest.GetFromJsonAsync<IReadOnlyList<MealEntryDto>>("/api/v1/meals?from=2026-09-01&to=2026-09-01", TestContext.Current.CancellationToken))!.Single();
         await using var client = await _mcp.ConnectAsync(me, WriteScopes);
 
         var deleted = await McpTestHost.CallAsync<DeletedItemDto>(client, "delete_recipe", new() { ["recipeId"] = meal.RecipeId });
@@ -106,7 +106,7 @@ public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IClassFixture<
         var get = await rest.GetAsync($"/api/v1/recipes/{meal.RecipeId}", TestContext.Current.CancellationToken);
         var plan = await rest.PostAsJsonAsync("/api/v1/meals",
             new CreateMealEntryRequest(new DateOnly(2026, 11, 6), meal.MealSlotId, meal.RecipeId, 1m, null, null, null), TestContext.Current.CancellationToken);
-        var diary = (await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", new() { ["from"] = "2026-11-05", ["to"] = "2026-11-05" })).Single();
+        var diary = (await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", new() { ["from"] = "2026-09-01", ["to"] = "2026-09-01" })).Single();
         var again = await McpTestHost.CallExpectingErrorAsync(client, "delete_recipe", new() { ["recipeId"] = meal.RecipeId });
 
         deleted.Id.ShouldBe(meal.RecipeId);

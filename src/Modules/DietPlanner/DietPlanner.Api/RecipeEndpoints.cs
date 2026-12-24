@@ -123,7 +123,7 @@ public static class RecipeEndpoints
         CancellationToken ct)
     {
         var userId = GetUserId(user);
-        await dispatcher.SendAsync(new DeleteRecipeCommand(id, userId), ct);
+        await dispatcher.SendAsync(new DeleteRecipeCommand(id, userId, PersonalDataClaims.GetPersonId(user)), ct);
         return TypedResults.NoContent();
     }
 

@@ -9,6 +9,7 @@ using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.IntegrationTests.Infrastructure;
 using DietPlanner.Mcp;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 using Shared.Infrastructure.Web;
@@ -99,9 +100,9 @@ public sealed class McpProductEditToolsTests(DatabaseFixture db) : IClassFixture
         again.ShouldContain(id.ToString());
     }
 
-    /// <summary>What the description promises after a delete: recipes keep an Unknown line without nutrition, diary meals keep the product.</summary>
+    /// <summary>A product a recipe uses is refused; once the recipe is gone it can be deleted, and diary meals keep it.</summary>
     [Fact]
-    public async Task DeleteProduct_RecipesShowUnknownAndDiaryKeepsIt()
+    public async Task DeleteProduct_RefusedWhileARecipeUsesItAndDiaryKeepsIt()
     {
         var me = $"pe-refs-{_tag}";
         var rest = _mcp.Rest(me);
@@ -109,21 +110,28 @@ public sealed class McpProductEditToolsTests(DatabaseFixture db) : IClassFixture
         var import = new ImportDto(
             [new ImportProductDto(product, 300m, 18m, 4m, 22m, 0m, "g", null, null)],
             [new ImportRecipeDto(recipe, null, null, 1, null, [new ImportIngredientDto(product, 200m, "g")])],
-            [new ImportScheduleDto("2026-11-05", [new ImportMealDto("Lunch", recipe, 1m, null)])]);
+            [new ImportScheduleDto("2026-09-01", [new ImportMealDto("Lunch", recipe, 1m, null)])]);
         (await rest.PostAsJsonAsync("/api/v1/meals/import", import, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
         await using var client = await _mcp.ConnectAsync(me, WriteScopes);
         var productId = (await McpTestHost.CallAsync<CatalogPageDto<CatalogProductDto>>(client, "search_products", new() { ["query"] = product })).Items.Single().Id;
         var recipeId = (await McpTestHost.CallAsync<CatalogPageDto<CatalogRecipeDto>>(client, "search_recipes", new() { ["query"] = recipe })).Items.Single().Id;
-        var meal = (await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", Day("2026-11-05"))).Single();
+        var meal = (await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", Day("2026-09-01"))).Single();
+
+        var refused = await McpTestHost.CallExpectingErrorAsync(client, "delete_product", new() { ["productId"] = productId });
+        var refusedRest = await rest.DeleteAsync($"/api/v1/products/{productId}", TestContext.Current.CancellationToken);
+        var problem = await refusedRest.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(TestContext.Current.CancellationToken);
+        var intact = await McpTestHost.CallAsync<CatalogRecipeDto>(client, "get_recipe", new() { ["recipeId"] = recipeId });
         (await rest.PatchAsJsonAsync($"/api/v1/meals/{meal.Id}/override",
             new OverrideMealEntryRequest(null, [new ActualProductRequest(productId, 50m, "g")]), TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
-
+        // The meal is in the past, so it does not hold the recipe; the eaten product does not hold itself.
+        await McpTestHost.CallAsync<DeletedItemDto>(client, "delete_recipe", new() { ["recipeId"] = recipeId });
         await McpTestHost.CallAsync<DeletedItemDto>(client, "delete_product", new() { ["productId"] = productId });
-        var details = await McpTestHost.CallAsync<CatalogRecipeDto>(client, "get_recipe", new() { ["recipeId"] = recipeId });
-        var diary = (await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", Day("2026-11-05"))).Single();
+        var diary = (await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", Day("2026-09-01"))).Single();
 
-        details.Ingredients.ShouldHaveSingleItem().ProductName.ShouldBe("Unknown");
-        details.NutritionPerServing.ShouldNotBeNull().Calories.ShouldBe(0m);
+        refused.ShouldContain(recipe);
+        refusedRest.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        problem.ShouldNotBeNull().Errors["recipes"].ShouldBe([recipe]);
+        intact.Ingredients.ShouldHaveSingleItem().ProductName.ShouldBe(product);
         diary.ActualProducts.ShouldBe([$"{product} 50 g"]);
     }
 

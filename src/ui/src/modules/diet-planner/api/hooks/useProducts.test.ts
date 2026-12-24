@@ -3,7 +3,13 @@ import { http, HttpResponse } from 'msw';
 
 import { queryKeys } from '../queryKeys';
 
-import { productListOptions, productOptions, useProduct, useProducts } from './useProducts';
+import {
+  productListOptions,
+  productOptions,
+  useDeleteProduct,
+  useProduct,
+  useProducts,
+} from './useProducts';
 
 import { server } from '@/test/mocks/server';
 import { createWrapper } from '@/test/utils/queryWrapper';
@@ -120,5 +126,21 @@ describe('useProduct', () => {
 
   it('shares its key with productOptions so prefetches hit the same cache entry', () => {
     expect(productOptions('p1').queryKey).toEqual(queryKeys.products.detail('p1'));
+  });
+});
+
+describe('useDeleteProduct', () => {
+  it('rejects with the server answer when the product is still used', async () => {
+    server.use(
+      http.delete('http://localhost:5050/api/v1/products/:id', () =>
+        HttpResponse.json({ errors: { recipes: ['Curry'] } }, { status: 422 }),
+      ),
+    );
+
+    const { result } = renderHook(() => useDeleteProduct(), { wrapper: createWrapper() });
+
+    await expect(result.current.mutateAsync({ id: 'used' })).rejects.toMatchObject({
+      errors: { recipes: ['Curry'] },
+    });
   });
 });
