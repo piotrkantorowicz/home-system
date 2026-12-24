@@ -38,11 +38,12 @@ export function walletsOptions(subject: string | undefined, householdId: string 
   });
 }
 
-export function useWalletsQuery() {
+export function useWalletsQuery(options?: { refetchOnMount: 'always' }) {
   const auth = useAuth();
   const { household } = useHousehold();
   return useQuery({
     ...walletsOptions(auth.user?.profile.sub, household?.id),
+    ...options,
     enabled: auth.isAuthenticated && !!household,
   });
 }
@@ -142,6 +143,7 @@ export function useCheckInHistoryQueries(
   return useQueries({
     queries: wallets.map((wallet) => ({
       ...snapshotsUpToOptions(auth.user?.profile.sub, household?.id, wallet.id, asOf),
+      refetchOnMount: 'always' as const,
       enabled: auth.isAuthenticated && !!household && needed(wallet),
     })),
   });

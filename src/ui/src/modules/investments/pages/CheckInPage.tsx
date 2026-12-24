@@ -26,7 +26,8 @@ export default function CheckInPage() {
   const { money } = useFormat();
   const toast = useToast();
   const navigate = useNavigate();
-  const wallets = useWalletsQuery();
+  // Refetched on open: a partner may have recorded a balance since the list was cached.
+  const wallets = useWalletsQuery({ refetchOnMount: 'always' });
   const mutation = useCheckInMutation();
   const today = todayInWarsaw();
   const [asOf, setAsOf] = useState(today);
@@ -55,7 +56,9 @@ export default function CheckInPage() {
       : around?.find((s) => s.asOf < asOf);
     const known = certain || around !== undefined;
     // Saving must not replace a balance the user was never shown.
-    const checked = certain || history?.isSuccess === true;
+    const checked = certain
+      ? !wallets.isFetching
+      : history?.isSuccess === true && !history.isFetching;
     const text = amounts[wallet.id]?.trim() ?? '';
     const normalized = text === '' ? null : normalizeAmount(text);
     const invalid = text !== '' && normalized === null;
@@ -153,7 +156,12 @@ export default function CheckInPage() {
                         date: formatDate(previous.asOf, i18n.language),
                       })
                     : known
-                      ? t('no_balance_yet')
+                      ? // With a balance on or after the date, "no balance yet" would be untrue.
+                        t(
+                          existing || wallet.latestAsOf !== null
+                            ? 'no_earlier_balance'
+                            : 'no_balance_yet',
+                        )
                       : ''
                 }
                 replaces={
