@@ -287,6 +287,7 @@
     }
   },
   "override_dialog": {
+    "no_products": "Nie znaleziono produktów",
     "title": "Co zjadłeś zamiast tego?",
     "replace_recipe": {
       "heading": "Zastąp innym przepisem",
@@ -302,7 +303,8 @@
     "submit": "Zapisz zmianę",
     "cancel": "Anuluj",
     "validation": {
-      "empty": "Wybierz przepis lub dodaj przynajmniej jeden produkt."
+      "empty": "Wybierz przepis lub dodaj przynajmniej jeden produkt.",
+      "incomplete": "Wybierz przepis i produkty z listy oraz podaj ilość każdego produktu."
     }
   },
   "nutrition_summary": {
@@ -579,6 +581,8 @@
     }
   },
   "meal_form": {
+    "no_recipes": "Nie znaleziono przepisów",
+    "servings_range": "Podaj liczbę od {{min}} do {{max}}.",
     "schedule_required": "Dodaj porę posiłku, zanim zaplanujesz posiłek.",
     "configure_schedule": "Ustaw harmonogram posiłków",
     "schedule_error": "Nie udało się wczytać harmonogramu posiłków.",

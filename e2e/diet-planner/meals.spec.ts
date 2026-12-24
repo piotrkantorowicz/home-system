@@ -189,6 +189,7 @@ test.describe('Calendar CRUD & Navigation', () => {
         name: 'What did you eat instead?',
       });
       await override.getByPlaceholder('Search recipes…').fill(recipeName);
+      await override.getByRole('option', { name: recipeName }).first().click();
       await expect(override.getByRole('button', { name: 'Save override' })).toBeEnabled();
       await override.getByRole('button', { name: 'Save override' }).click();
       await expect(override).toBeHidden();

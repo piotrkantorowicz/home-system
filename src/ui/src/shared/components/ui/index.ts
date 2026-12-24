@@ -83,3 +83,4 @@ export { Num } from './Num';
 export { MoneyText, type MoneyTextProps } from './MoneyText';
 export { LimitMeter, type LimitMeterProps } from './LimitMeter';
 export { MonthStepper, type MonthStepperProps } from './MonthStepper';
+export { Combobox, type ComboboxProps, type ComboboxOption } from './Combobox';
