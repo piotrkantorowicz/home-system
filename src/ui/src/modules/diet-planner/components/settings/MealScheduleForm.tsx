@@ -6,7 +6,7 @@ import {
 import { Banner, Card, CardContent, Button, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Save, Plus, Trash2 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -41,7 +41,10 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
   'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
-  const { data: schedule, isLoading, isError, refetch } = useMealSchedule(personId);
+  const { data: schedule, dataUpdatedAt, isLoading, isError, refetch } = useMealSchedule(personId);
+  // When the latest fetch arrived, and up to when fetches are already applied or outdated.
+  const receivedAt = useRef(0);
+  const settledAt = useRef(0);
   const updateMutation = useUpdateMealSchedule(personId);
 
   const {
@@ -65,14 +68,19 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
   useEffect(() => {
     // An edit in progress wins over a background refetch. All or nothing: merging the server's
     // slots field by field would mix up rows the user added or removed.
-    if (!isDirty && schedule && schedule.slots.length > 0) {
+    receivedAt.current = dataUpdatedAt;
+    // Each fetch applies once: saving makes the form clean, and the cache still holds the
+    // schedule from before the save until the reload arrives.
+    if (isDirty || dataUpdatedAt <= settledAt.current) return;
+    if (schedule && schedule.slots.length > 0) {
+      settledAt.current = dataUpdatedAt;
       reset({
         slots: schedule.slots
           .toSorted((a, b) => Number(a.sortOrder) - Number(b.sortOrder))
           .map((slot) => ({ id: slot.id, name: slot.name, defaultTime: slot.defaultTime })),
       });
     }
-  }, [schedule, isDirty, reset]);
+  }, [schedule, dataUpdatedAt, isDirty, reset]);
 
   const onSubmit = async (data: MealScheduleFormData) => {
     try {
@@ -81,6 +89,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
       toast.error(t('meal_schedule.save_error'));
       return;
     }
+    settledAt.current = receivedAt.current;
     reset(data);
     toast.success(t('meal_schedule.save_success'));
     onSuccess?.();
