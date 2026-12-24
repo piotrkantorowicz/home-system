@@ -11,6 +11,8 @@ export interface DailyBar {
   value: number | null;
   /** Pre-formatted figure shown above the bar. */
   text: string;
+  /** Trails the figure, and is left out where the chart is too narrow for it. */
+  unit?: string;
   over?: boolean;
   isToday?: boolean;
   /** Full text equivalent for screen readers. */
@@ -65,7 +67,11 @@ export function DailyBars({
 
   return (
     <figure className={cn('m-0 min-w-0', className)} aria-label={ariaLabel}>
-      <div aria-hidden="true" className="relative border-b" style={{ height: PLOT_H + LABEL_H }}>
+      <div
+        aria-hidden="true"
+        className="@container relative border-b"
+        style={{ height: PLOT_H + LABEL_H }}
+      >
         {target !== null && (
           <div
             data-testid="target-line"
@@ -90,6 +96,9 @@ export function DailyBars({
                 )}
               >
                 {day.value === null ? missingText : `${day.over ? '▲ ' : ''}${day.text}`}
+                {day.value !== null && day.unit ? (
+                  <span className="hidden @xl:inline"> {day.unit}</span>
+                ) : null}
               </span>
               <div
                 className={cn(

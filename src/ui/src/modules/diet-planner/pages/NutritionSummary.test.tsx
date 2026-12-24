@@ -81,6 +81,31 @@ describe('NutritionSummary', () => {
     expect(screen.getByText('33%')).toBeInTheDocument();
   });
 
+  it('keeps amounts in the tile hints on one line', () => {
+    useNutritionSummary.mockReturnValue(ok([day('2026-10-03', 2400)]));
+    render(<NutritionSummary />);
+
+    const hint = screen.getByText(/nutrition_page.intake_over/).textContent;
+    expect(hint).toContain('400\u00a0kcal');
+    expect(hint).toContain('2\u00a0000\u00a0kcal');
+  });
+
+  it('lists each logged day with its totals for narrow screens, newest first', () => {
+    useNutritionSummary.mockReturnValue(ok([day('2026-10-02', 1800), day('2026-10-03', 2400)]));
+    render(<NutritionSummary />);
+
+    const list = screen.getByRole('list', { name: 'nutrition_page.daily_breakdown' });
+    const [newest = document.body, older = document.body] = within(list).getAllByRole('listitem');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(newest).getByText('2 400 kcal')).toBeInTheDocument();
+    expect(within(newest).getByText(/status_over.*"amount":"400 kcal"/)).toBeInTheDocument();
+    expect(newest).toHaveTextContent('nutrition_summary.protein 120');
+    expect(newest).toHaveTextContent('nutrition_summary.carbs 200');
+    expect(newest).toHaveTextContent('nutrition_summary.fat 70');
+    expect(newest).toHaveTextContent('nutrition_summary.fiber 25');
+    expect(within(older).getByText('1 800 kcal')).toBeInTheDocument();
+  });
+
   it('queries 30 and 90 days and pages beyond 31 rows', async () => {
     const dates = Array.from({ length: 40 }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`);
     useNutritionSummary.mockReturnValue(ok(dates.slice(0, 30).map((d) => day(d, 2000))));

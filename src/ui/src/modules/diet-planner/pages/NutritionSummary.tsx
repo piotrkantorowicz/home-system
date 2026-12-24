@@ -27,6 +27,7 @@ import {
   type DailyBar,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { usePreferences } from '@shared/hooks/usePreferences';
 import { goalStatus } from '@shared/lib/format';
 import { CalendarX } from 'lucide-react';
 import { useState } from 'react';
@@ -40,6 +41,7 @@ const PAGE_SIZE = 31;
 export default function NutritionSummary() {
   const { t } = useTranslation();
   const fmt = useFormat();
+  const { prefs } = usePreferences();
   const [range, setRange] = useState<Range>('7');
   const [page, setPage] = useState(1);
 
@@ -73,7 +75,9 @@ export default function NutritionSummary() {
       label: !compact || i % 7 === 0 ? fmt.dayShort(d) : '',
       sublabel: '',
       value: kcal,
-      text: kcal === null ? '' : fmt.energy(kcal),
+      // The unit is apart from the figure, so that seven bars fit on a phone without it.
+      text: kcal === null ? '' : fmt.energy(kcal).slice(0, -prefs.energyUnit.length).trim(),
+      unit: prefs.energyUnit,
       over: kcal !== null && goalStatus(kcal, target, 'limit').state === 'over',
       isToday: date === today,
       srText: `${fmt.dayShort(d)}: ${kcal === null ? t('dashboard.nothing_logged') : fmt.energy(kcal)}`,
@@ -94,6 +98,16 @@ export default function NutritionSummary() {
     rows.length > PAGE_SIZE ? rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : rows;
   const g = (n: number | null) => `${fmt.grams(n)} g`;
   const int = (n: number) => fmt.grams(Math.round(n));
+  /** Stops an amount from breaking apart where a narrow tile wraps its hint. */
+  const whole = (amount: string) => amount.replaceAll(' ', '\u00a0');
+  const statusText = (calories: number) => {
+    const status = goalStatus(calories, target, 'limit');
+    if (status.state === 'none') return '—';
+    if (status.state === 'onTarget') return t('nutrition_page.status_on_target');
+    return t(`nutrition_page.status_${status.state}`, {
+      amount: fmt.energy(Math.abs(status.diff)),
+    });
+  };
 
   return (
     <PageContainer>
@@ -137,7 +151,7 @@ export default function NutritionSummary() {
         />
       ) : (
         <div className="flex flex-col gap-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <MetricTile
               label={t('nutrition_page.avg_intake')}
               value={fmt.energy(summary.avgCalories)}
@@ -145,10 +159,10 @@ export default function NutritionSummary() {
                 intake === null
                   ? t('nutrition_page.no_goal')
                   : intake.state === 'onTarget'
-                    ? t('nutrition_page.on_target', { target: fmt.energy(target) })
+                    ? t('nutrition_page.on_target', { target: whole(fmt.energy(target)) })
                     : t(`nutrition_page.intake_${intake.state === 'over' ? 'over' : 'under'}`, {
-                        amount: fmt.energy(Math.abs(intake.diff)),
-                        target: fmt.energy(target),
+                        amount: whole(fmt.energy(Math.abs(intake.diff))),
+                        target: whole(fmt.energy(target)),
                       })
               }
             />
@@ -160,10 +174,10 @@ export default function NutritionSummary() {
                   ? t('nutrition_page.no_goal')
                   : proteinShort.state === 'short'
                     ? t('nutrition_page.protein_short', {
-                        amount: g(Math.abs(proteinShort.diff)),
-                        goal: g(proteinGoal),
+                        amount: whole(g(Math.abs(proteinShort.diff))),
+                        goal: whole(g(proteinGoal)),
                       })
-                    : t('nutrition_page.protein_met', { goal: g(proteinGoal) })
+                    : t('nutrition_page.protein_met', { goal: whole(g(proteinGoal)) })
               }
             />
             <MetricTile
@@ -182,12 +196,12 @@ export default function NutritionSummary() {
                   ? t('nutrition_page.no_goal')
                   : summary.avgOver === null
                     ? t('nutrition_page.none_over')
-                    : t('nutrition_page.over_each', { amount: fmt.energy(summary.avgOver) })
+                    : t('nutrition_page.over_each', { amount: whole(fmt.energy(summary.avgOver)) })
               }
             />
           </div>
 
-          <Card className="flex flex-col gap-4 p-6">
+          <Card className="flex flex-col gap-4 p-4 sm:p-6">
             <div className="text-15px font-bold">{t('nutrition_page.intake_vs_target')}</div>
             <DailyBars
               days={bars}
@@ -206,56 +220,84 @@ export default function NutritionSummary() {
 
           <MacroKcalCard actual={split} goal={goalSplit} />
 
-          <Card className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('nutrition_page.date')}</TableHead>
-                  <TableHead className="text-right">kcal</TableHead>
-                  <TableHead>{t('nutrition_page.vs_target')}</TableHead>
-                  <TableHead className="text-right">{t('nutrition_summary.protein')}</TableHead>
-                  <TableHead className="text-right">{t('nutrition_summary.carbs')}</TableHead>
-                  <TableHead className="text-right">{t('nutrition_summary.fat')}</TableHead>
-                  <TableHead className="text-right">{t('nutrition_summary.fiber')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paged.map(({ date, row }) => {
-                  if (!row) return null;
-                  const status = goalStatus(row.calories, target, 'limit');
-                  const amount = fmt.energy(Math.abs(status.diff));
-                  return (
-                    <TableRow key={date} data-date={date} className="h-11">
-                      <TableCell className="py-0 font-semibold">
-                        {fmt.dayShort(new Date(`${date}T00:00:00`))}
-                      </TableCell>
-                      <TableCell className="tnum py-0 text-right font-semibold">
-                        {fmt.energy(row.calories)}
-                      </TableCell>
-                      <TableCell className="text-text-2 py-0">
-                        {status.state === 'none'
-                          ? '—'
-                          : status.state === 'onTarget'
-                            ? t('nutrition_page.status_on_target')
-                            : t(`nutrition_page.status_${status.state}`, { amount })}
-                      </TableCell>
-                      <TableCell className="tnum text-text-2 py-0 text-right">
-                        {int(row.protein)}
-                      </TableCell>
-                      <TableCell className="tnum text-text-2 py-0 text-right">
-                        {int(row.carbs)}
-                      </TableCell>
-                      <TableCell className="tnum text-text-2 py-0 text-right">
-                        {int(row.fat)}
-                      </TableCell>
-                      <TableCell className="tnum text-text-2 py-0 text-right">
-                        {int(row.fiber)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+          {/* Seven columns need about 48rem; below that each day is a two-line list item. */}
+          <Card className="@container p-0">
+            <div className="hidden @3xl:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('nutrition_page.date')}</TableHead>
+                    <TableHead className="text-right">kcal</TableHead>
+                    <TableHead>{t('nutrition_page.vs_target')}</TableHead>
+                    <TableHead className="text-right">{t('nutrition_summary.protein')}</TableHead>
+                    <TableHead className="text-right">{t('nutrition_summary.carbs')}</TableHead>
+                    <TableHead className="text-right">{t('nutrition_summary.fat')}</TableHead>
+                    <TableHead className="text-right">{t('nutrition_summary.fiber')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paged.map(({ date, row }) => {
+                    if (!row) return null;
+                    return (
+                      <TableRow key={date} data-date={date} className="h-11">
+                        <TableCell className="py-0 font-semibold whitespace-nowrap">
+                          {fmt.dayShort(new Date(`${date}T00:00:00`))}
+                        </TableCell>
+                        <TableCell className="tnum py-0 text-right font-semibold whitespace-nowrap">
+                          {fmt.energy(row.calories)}
+                        </TableCell>
+                        <TableCell className="text-text-2 py-0 whitespace-nowrap">
+                          {statusText(row.calories)}
+                        </TableCell>
+                        <TableCell className="tnum text-text-2 py-0 text-right">
+                          {int(row.protein)}
+                        </TableCell>
+                        <TableCell className="tnum text-text-2 py-0 text-right">
+                          {int(row.carbs)}
+                        </TableCell>
+                        <TableCell className="tnum text-text-2 py-0 text-right">
+                          {int(row.fat)}
+                        </TableCell>
+                        <TableCell className="tnum text-text-2 py-0 text-right">
+                          {int(row.fiber)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+            <ul aria-label={t('nutrition_page.daily_breakdown')} className="divide-y @3xl:hidden">
+              {paged.map(({ date, row }) => {
+                if (!row) return null;
+                const macros = [
+                  { key: 'protein', value: row.protein },
+                  { key: 'carbs', value: row.carbs },
+                  { key: 'fat', value: row.fat },
+                  { key: 'fiber', value: row.fiber },
+                ] as const;
+                return (
+                  <li key={date} className="flex flex-col gap-1 px-4 py-2.5">
+                    <div className="text-body flex justify-between gap-3 font-semibold whitespace-nowrap">
+                      <span>{fmt.dayShort(new Date(`${date}T00:00:00`))}</span>
+                      <span className="tnum">{fmt.energy(row.calories)}</span>
+                    </div>
+                    <div className="text-text-2 text-label flex flex-wrap justify-between gap-x-3">
+                      <span className="tnum flex gap-2 whitespace-nowrap">
+                        {macros.map(({ key, value }) => (
+                          <span key={key}>
+                            <span aria-hidden="true">{t(`nutrition_page.abbr_${key}`)}</span>
+                            <span className="sr-only">{t(`nutrition_summary.${key}`)}</span>{' '}
+                            {int(value)}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="whitespace-nowrap">{statusText(row.calories)}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </Card>
           {rows.length > PAGE_SIZE ? (
             <Pagination
