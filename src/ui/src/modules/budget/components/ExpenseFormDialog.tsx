@@ -18,6 +18,7 @@ import { cn } from '@shared/lib/utils';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import { errorStatus } from '../api/client';
@@ -28,6 +29,7 @@ import {
   useExpensesQuery,
 } from '../api/queries';
 import { useRequestId } from '../hooks/useRequestId';
+import { useSpendingScope } from '../hooks/useSpendingScope';
 import { isIsoDate, shiftDays, todayLocal } from '../lib/dates';
 import { minorToDecimal, normalizeAmount, splitEqual, toMinor } from '../lib/money';
 import { EXPENSE_CATEGORIES } from '../types';
@@ -83,8 +85,17 @@ function ExpenseFormDialogContent({ expense, onClose, onReload }: ExpenseFormDia
   }
   const adultIds = people.filter((p) => !p.former).map((p) => p.id);
 
+  // A new expense starts in an envelope of the scope on screen, so it does not vanish from the list.
+  const [params] = useSearchParams();
+  const view = useSpendingScope(params);
+  const inView = accounts.find((a) =>
+    view.scope === 'shared'
+      ? a.visibility === 'Household'
+      : a.visibility === 'Personal' && a.ownerPersonId === (view.owner ?? myPersonId),
+  );
   const initialAccount =
     expense?.accountId ??
+    inView?.id ??
     accounts.find((a) => a.visibility === 'Household')?.id ??
     accounts[0]?.id ??
     '';
