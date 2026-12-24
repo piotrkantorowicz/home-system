@@ -92,6 +92,9 @@ jobs:
         if: steps.filter.outputs.relevant == 'true'
         env:
           TARGET: ${{ steps.tests.outputs.target }}
+          # Console provider only: tests that capture logs through their own provider still see
+          # Information. Keeps ~15k info lines per run out of the log, so real errors stand out.
+          Logging__Console__LogLevel__Default: Warning
         run: |
           dotnet test --solution "$TARGET" \
             --no-build \
