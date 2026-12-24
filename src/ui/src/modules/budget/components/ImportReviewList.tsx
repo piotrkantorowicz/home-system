@@ -14,6 +14,7 @@ const statusVariant = {
   New: 'good',
   PossibleDuplicate: 'over',
   AlreadyImported: 'neutral',
+  VoidedEarlier: 'neutral',
 } as const;
 
 export interface ImportReviewListProps {
