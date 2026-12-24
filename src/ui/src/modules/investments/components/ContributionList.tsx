@@ -103,18 +103,30 @@ export function ContributionList({ wallet }: ContributionListProps) {
               date,
             });
             return (
-              <li key={c.id} className="flex items-center gap-4 px-4 py-2 text-sm">
-                <span className="w-28 shrink-0">{date}</span>
-                <span className="text-text-2 w-24 shrink-0">{t(`direction_${c.direction}`)}</span>
+              // Phones stack date over direction, with the note on its own line, so delete stays on screen.
+              <li
+                key={c.id}
+                className="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 px-4 py-2 text-sm sm:flex sm:gap-4"
+              >
+                <span className="col-start-1 row-start-1 sm:w-28 sm:shrink-0">{date}</span>
+                <span className="text-text-2 col-start-1 row-start-2 sm:w-24 sm:shrink-0">
+                  {t(`direction_${c.direction}`)}
+                </span>
                 <span
-                  className={cn('tnum w-32 shrink-0 text-right', !deposit && 'text-destructive')}
+                  className={cn(
+                    'tnum col-start-2 row-span-2 row-start-1 text-right sm:w-32 sm:shrink-0',
+                    !deposit && 'text-destructive',
+                  )}
                 >
                   {`${deposit ? '+' : '−'}${money(c.amount, currency)}`}
                 </span>
-                <span className="text-text-2 min-w-0 flex-1 truncate">{c.note}</span>
+                <span className="text-text-2 col-span-3 row-start-3 min-w-0 wrap-anywhere sm:flex-1 sm:truncate">
+                  {c.note}
+                </span>
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="col-start-3 row-span-2 row-start-1"
                   disabled={mutation.isPending}
                   aria-label={label}
                   onClick={() => {
