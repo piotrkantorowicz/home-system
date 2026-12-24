@@ -54,7 +54,7 @@ const MAX_REASON = 200;
 const MAX_DESCRIPTION = 80;
 const HOUSEHOLD_PAYER = 'household';
 
-function ExpenseFormDialogContent({ expense, onClose, onReload }: ExpenseFormDialogProps) {
+function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation('budget');
@@ -229,370 +229,348 @@ function ExpenseFormDialogContent({ expense, onClose, onReload }: ExpenseFormDia
     'border-border bg-card text-text-2 hover:border-border-strong has-checked:border-primary has-checked:bg-accent has-checked:text-primary has-focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold has-focus-visible:ring-2';
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
+    <form
+      className="flex min-h-0 flex-1 flex-col"
+      noValidate
+      onSubmit={(event) => {
+        void handleSubmit((data) => {
+          if (blocked) return;
+          const note = data.description.trim();
+          const input: ExpenseInput = {
+            accountId: data.accountId,
+            amount: normalizeAmount(data.amount) ?? data.amount,
+            occurredOn: data.occurredOn,
+            category: data.category,
+            fundingSource: personal ? 'Individual' : data.fundingSource,
+            paidByPersonId: split ? data.paidByPersonId : null,
+            participantIds: split ? data.participantIds : [],
+            description: note.length > 0 ? note : null,
+          };
+          const reason = data.reason.trim();
+          const key = requestId.idFor(
+            JSON.stringify([input, reason, expense?.id, expense?.revision]),
+          );
+          mutation.mutate(
+            expense
+              ? {
+                  kind: 'update',
+                  requestId: key,
+                  id: expense.id,
+                  expectedRevision: Number(expense.revision),
+                  reason,
+                  input,
+                }
+              : { kind: 'create', requestId: key, input },
+            {
+              onSuccess: () => {
+                requestId.reset();
+                toast.success(t(editing ? 'expense_corrected' : 'expense_added'));
+                onClose();
+              },
+            },
+          );
+        })(event);
       }}
     >
-      <DialogContent
-        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 max-md:inset-0 max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0 md:max-w-[560px]"
-        aria-describedby="expense-description"
-      >
-        <div className="shrink-0 px-5 pt-5 pb-3 md:px-6 md:pt-6">
-          <DialogTitle>{editing ? t('correct_expense') : t('add_expense')}</DialogTitle>
-          <DialogDescription id="expense-description" className="sr-only">
-            {editing ? t('correct_description') : t('add_description')}
-          </DialogDescription>
-        </div>
-        <form
-          className="flex min-h-0 flex-1 flex-col"
-          noValidate
-          onSubmit={(event) => {
-            void handleSubmit((data) => {
-              if (blocked) return;
-              const note = data.description.trim();
-              const input: ExpenseInput = {
-                accountId: data.accountId,
-                amount: normalizeAmount(data.amount) ?? data.amount,
-                occurredOn: data.occurredOn,
-                category: data.category,
-                fundingSource: personal ? 'Individual' : data.fundingSource,
-                paidByPersonId: split ? data.paidByPersonId : null,
-                participantIds: split ? data.participantIds : [],
-                description: note.length > 0 ? note : null,
-              };
-              const reason = data.reason.trim();
-              const key = requestId.idFor(
-                JSON.stringify([input, reason, expense?.id, expense?.revision]),
-              );
-              mutation.mutate(
-                expense
-                  ? {
-                      kind: 'update',
-                      requestId: key,
-                      id: expense.id,
-                      expectedRevision: Number(expense.revision),
-                      reason,
-                      input,
-                    }
-                  : { kind: 'create', requestId: key, input },
-                {
-                  onSuccess: () => {
-                    requestId.reset();
-                    toast.success(t(editing ? 'expense_corrected' : 'expense_added'));
-                    onClose();
-                  },
-                },
-              );
-            })(event);
-          }}
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-2 md:px-6">
+        <Field
+          id="expense-amount"
+          label={t('amount_label')}
+          error={errors.amount?.message}
+          className="text-center md:text-left"
         >
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-2 md:px-6">
-            <Field
+          <div className="relative">
+            <Input
               id="expense-amount"
-              label={t('amount_label')}
-              error={errors.amount?.message}
-              className="text-center md:text-left"
+              aria-label={t('amount', { currency })}
+              inputMode="decimal"
+              autoComplete="off"
+              // REASON: the amount is the one thing this form is for (SPEC §5.3 asks for autofocus).
+              // eslint-disable-next-line jsx-a11y/no-autofocus
+              autoFocus
+              placeholder="0.00"
+              className="h-16 pr-16 text-[36px] font-semibold md:pl-5"
+              {...register('amount')}
+              aria-invalid={!!errors.amount}
+            />
+            <span
+              aria-hidden="true"
+              className="text-text-2 pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-lg"
             >
-              <div className="relative">
-                <Input
-                  id="expense-amount"
-                  aria-label={t('amount', { currency })}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  // REASON: the amount is the one thing this form is for (SPEC §5.3 asks for autofocus).
-                  // eslint-disable-next-line jsx-a11y/no-autofocus
-                  autoFocus
-                  placeholder="0.00"
-                  className="h-16 pr-16 text-[36px] font-semibold md:pl-5"
-                  {...register('amount')}
-                  aria-invalid={!!errors.amount}
+              {currency}
+            </span>
+          </div>
+        </Field>
+
+        <Field
+          id="expense-note"
+          label={t('what_for')}
+          hint={t('what_for_optional')}
+          error={errors.description?.message}
+        >
+          <Input
+            id="expense-note"
+            maxLength={MAX_DESCRIPTION}
+            autoComplete="off"
+            {...register('description')}
+            aria-invalid={!!errors.description}
+          />
+        </Field>
+
+        <fieldset>
+          <legend className="text-label text-text-2 mb-1.5 font-semibold">{t('category')}</legend>
+          <div className="flex flex-wrap gap-2">
+            {EXPENSE_CATEGORIES.map((c) => (
+              <label key={c} className={chip}>
+                <input type="radio" value={c} className="sr-only" {...register('category')} />
+                {t(`categories.${c}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            id="expense-envelope"
+            label={t('envelope')}
+            error={errors.accountId?.message}
+            hint={editing ? t('envelope_move_hint') : undefined}
+          >
+            <Select id="expense-envelope" {...register('accountId')}>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {t(a.visibility === 'Personal' ? 'envelope_personal' : 'envelope_shared', {
+                    name: a.name,
+                  })}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            id="expense-date"
+            label={t('date')}
+            error={errors.occurredOn?.message}
+            hint={isIsoDate(date) && date > todayLocal() ? t('date_future') : undefined}
+          >
+            <Input
+              id="expense-date"
+              type="date"
+              {...register('occurredOn')}
+              aria-invalid={!!errors.occurredOn}
+            />
+          </Field>
+        </div>
+
+        {personal && (
+          <p className="text-text-2 text-sm">{t('paid_by_owner', { name: ownerName })}</p>
+        )}
+
+        {shared && (
+          <fieldset>
+            <legend className="text-label text-text-2 mb-1.5 font-semibold">{t('who_paid')}</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {people.map((p) => (
+                <label key={p.id} className={chip}>
+                  <input
+                    type="radio"
+                    name="expense-payer"
+                    className="sr-only"
+                    checked={payer === p.id}
+                    onChange={() => {
+                      choosePayer(p.id);
+                    }}
+                  />
+                  <Avatar label={p.name} />
+                  <span className="min-w-0 break-words">{personLabel(p)}</span>
+                </label>
+              ))}
+              <label className={chip}>
+                <input
+                  type="radio"
+                  name="expense-payer"
+                  className="sr-only"
+                  checked={payer === HOUSEHOLD_PAYER}
+                  onChange={() => {
+                    choosePayer(HOUSEHOLD_PAYER);
+                  }}
                 />
-                <span
-                  aria-hidden="true"
-                  className="text-text-2 pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-lg"
-                >
-                  {currency}
-                </span>
-              </div>
-            </Field>
-
-            <Field
-              id="expense-note"
-              label={t('what_for')}
-              hint={t('what_for_optional')}
-              error={errors.description?.message}
-            >
-              <Input
-                id="expense-note"
-                maxLength={MAX_DESCRIPTION}
-                autoComplete="off"
-                {...register('description')}
-                aria-invalid={!!errors.description}
-              />
-            </Field>
-
-            <fieldset>
-              <legend className="text-label text-text-2 mb-1.5 font-semibold">
-                {t('category')}
-              </legend>
-              <div className="flex flex-wrap gap-2">
-                {EXPENSE_CATEGORIES.map((c) => (
-                  <label key={c} className={chip}>
-                    <input type="radio" value={c} className="sr-only" {...register('category')} />
-                    {t(`categories.${c}`)}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                id="expense-envelope"
-                label={t('envelope')}
-                error={errors.accountId?.message}
-                hint={editing ? t('envelope_move_hint') : undefined}
-              >
-                <Select id="expense-envelope" {...register('accountId')}>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {t(a.visibility === 'Personal' ? 'envelope_personal' : 'envelope_shared', {
-                        name: a.name,
-                      })}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field
-                id="expense-date"
-                label={t('date')}
-                error={errors.occurredOn?.message}
-                hint={isIsoDate(date) && date > todayLocal() ? t('date_future') : undefined}
-              >
-                <Input
-                  id="expense-date"
-                  type="date"
-                  {...register('occurredOn')}
-                  aria-invalid={!!errors.occurredOn}
-                />
-              </Field>
+                <Avatar label={t('household_account_initial')} />
+                <span className="min-w-0 break-words">{t('household_account')}</span>
+              </label>
             </div>
-
-            {personal && (
-              <p className="text-text-2 text-sm">{t('paid_by_owner', { name: ownerName })}</p>
+            {errors.paidByPersonId?.message && (
+              <p className="text-destructive mt-1 text-xs">{errors.paidByPersonId.message}</p>
             )}
+          </fieldset>
+        )}
+        {shared && values.fundingSource === 'HouseholdFunds' && (
+          <p className="text-text-2 text-sm">{t('household_funds_note')}</p>
+        )}
 
-            {shared && (
-              <fieldset>
-                <legend className="text-label text-text-2 mb-1.5 font-semibold">
-                  {t('who_paid')}
-                </legend>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {people.map((p) => (
-                    <label key={p.id} className={chip}>
-                      <input
-                        type="radio"
-                        name="expense-payer"
-                        className="sr-only"
-                        checked={payer === p.id}
+        {split && (
+          <fieldset>
+            <legend className="text-label text-text-2 mb-1.5 font-semibold">
+              {t('split_between')}
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {people.map((p) => {
+                const on = participantIds.includes(p.id);
+                const share = shares.get(p.id);
+                return (
+                  <label key={p.id} className={cn(chip, 'justify-between')}>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Checkbox
+                        checked={on}
+                        aria-label={p.former ? t('former', { name: p.name }) : p.name}
                         onChange={() => {
-                          choosePayer(p.id);
+                          toggleParticipant(p.id);
                         }}
                       />
-                      <Avatar label={p.name} />
                       <span className="min-w-0 break-words">{personLabel(p)}</span>
-                    </label>
-                  ))}
-                  <label className={chip}>
-                    <input
-                      type="radio"
-                      name="expense-payer"
-                      className="sr-only"
-                      checked={payer === HOUSEHOLD_PAYER}
-                      onChange={() => {
-                        choosePayer(HOUSEHOLD_PAYER);
-                      }}
-                    />
-                    <Avatar label={t('household_account_initial')} />
-                    <span className="min-w-0 break-words">{t('household_account')}</span>
+                    </span>
+                    <span className="tnum" aria-hidden="true">
+                      {on && share !== undefined ? minorToDecimal(share) : '–'}
+                    </span>
                   </label>
-                </div>
-                {errors.paidByPersonId?.message && (
-                  <p className="text-destructive mt-1 text-xs">{errors.paidByPersonId.message}</p>
-                )}
-              </fieldset>
-            )}
-            {shared && values.fundingSource === 'HouseholdFunds' && (
-              <p className="text-text-2 text-sm">{t('household_funds_note')}</p>
-            )}
-
-            {split && (
-              <fieldset>
-                <legend className="text-label text-text-2 mb-1.5 font-semibold">
-                  {t('split_between')}
-                </legend>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {people.map((p) => {
-                    const on = participantIds.includes(p.id);
-                    const share = shares.get(p.id);
-                    return (
-                      <label key={p.id} className={cn(chip, 'justify-between')}>
-                        <span className="flex min-w-0 items-center gap-2">
-                          <Checkbox
-                            checked={on}
-                            aria-label={p.former ? t('former', { name: p.name }) : p.name}
-                            onChange={() => {
-                              toggleParticipant(p.id);
-                            }}
-                          />
-                          <span className="min-w-0 break-words">{personLabel(p)}</span>
-                        </span>
-                        <span className="tnum" aria-hidden="true">
-                          {on && share !== undefined ? minorToDecimal(share) : '–'}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-                <p className="text-muted-foreground mt-1.5 text-xs">{t('split_equal_note')}</p>
-                {errors.participantIds?.message && (
-                  <p className="text-destructive text-xs">{errors.participantIds.message}</p>
-                )}
-              </fieldset>
-            )}
-
-            {editing && (
-              <Field
-                id="expense-reason"
-                label={t('reason')}
-                error={errors.reason?.message}
-                hint={t('reason_hint')}
-              >
-                <Input
-                  id="expense-reason"
-                  maxLength={MAX_REASON}
-                  {...register('reason')}
-                  aria-invalid={!!errors.reason}
-                />
-              </Field>
-            )}
-
-            <div role="status" aria-live="polite" className="space-y-2">
-              {checking && <p className="text-text-2 text-sm">{t('duplicates_checking')}</p>}
-              {matches.length > 0 && (
-                <div className="border-border space-y-2 rounded-xl border p-3">
-                  <p className="text-sm font-semibold">
-                    {t('duplicates_title', { count: matches.length })}
-                  </p>
-                  <ul className="space-y-1 text-sm">
-                    {matches.map((m) => (
-                      <li key={m.id}>
-                        {m.occurredOn} · {t(`categories.${m.category}`)} · {m.amount} {currency} ·{' '}
-                        {accountName(m.accountId)} · {m.addedByDisplayName}
-                      </li>
-                    ))}
-                  </ul>
-                  {decided === 'keep' ? (
-                    <p className="text-text-2 text-sm">{t('duplicates_kept')}</p>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => {
-                          setDecision({ key: hintKey, kind: 'keep' });
-                        }}
-                      >
-                        {t('keep_both')}
-                      </Button>
-                      <Button type="button" size="sm" variant="outline" onClick={onClose}>
-                        {t('cancel')}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-              {lookupFailed && (
-                <Banner variant="warning">
-                  <p>{t('duplicates_failed')}</p>
-                  {decided === 'skip' ? (
-                    <p className="mt-1">{t('duplicates_skipped')}</p>
-                  ) : (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          void hint.refetch();
-                        }}
-                      >
-                        {t('retry')}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setDecision({ key: hintKey, kind: 'skip' });
-                        }}
-                      >
-                        {t('save_without_checking')}
-                      </Button>
-                    </div>
-                  )}
-                </Banner>
-              )}
-            </div>
-
-            {mutation.isError &&
-              (errorStatus(mutation.error) === 409 && editing ? (
-                <Banner
-                  variant="error"
-                  {...(onReload ? { onRetry: onReload, retryLabel: t('reload') } : {})}
-                >
-                  {t('expense_conflict')}
-                </Banner>
-              ) : (
-                <Banner variant="error">
-                  {errorStatus(mutation.error) === 422
-                    ? t('expense_rejected')
-                    : t('expense_save_error')}
-                </Banner>
-              ))}
-          </div>
-
-          {/* Outside the scrolling body, so Save stays reachable on a phone with the keyboard open. */}
-          <div className="border-border bg-card flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
-            <p className="text-text-2 text-sm max-md:hidden">
-              {t('recorded_by_you', {
-                name: members.find((m) => m.personId === myPersonId)?.displayName ?? '',
+                );
               })}
-            </p>
-            <div className="flex flex-1 gap-2 max-md:w-full md:flex-none">
-              <Button
-                type="button"
-                variant="outline"
-                size="xl"
-                onClick={onClose}
-                className="max-md:hidden"
-              >
-                {t('cancel')}
-              </Button>
-              <Button
-                type="submit"
-                size="xl"
-                className="max-md:flex-1"
-                disabled={mutation.isPending || blocked}
-              >
-                {saveLabel}
-              </Button>
             </div>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+            <p className="text-muted-foreground mt-1.5 text-xs">{t('split_equal_note')}</p>
+            {errors.participantIds?.message && (
+              <p className="text-destructive text-xs">{errors.participantIds.message}</p>
+            )}
+          </fieldset>
+        )}
+
+        {editing && (
+          <Field
+            id="expense-reason"
+            label={t('reason')}
+            error={errors.reason?.message}
+            hint={t('reason_hint')}
+          >
+            <Input
+              id="expense-reason"
+              maxLength={MAX_REASON}
+              {...register('reason')}
+              aria-invalid={!!errors.reason}
+            />
+          </Field>
+        )}
+
+        <div role="status" aria-live="polite" className="space-y-2">
+          {checking && <p className="text-text-2 text-sm">{t('duplicates_checking')}</p>}
+          {matches.length > 0 && (
+            <div className="border-border space-y-2 rounded-xl border p-3">
+              <p className="text-sm font-semibold">
+                {t('duplicates_title', { count: matches.length })}
+              </p>
+              <ul className="space-y-1 text-sm">
+                {matches.map((m) => (
+                  <li key={m.id}>
+                    {m.occurredOn} · {t(`categories.${m.category}`)} · {m.amount} {currency} ·{' '}
+                    {accountName(m.accountId)} · {m.addedByDisplayName}
+                  </li>
+                ))}
+              </ul>
+              {decided === 'keep' ? (
+                <p className="text-text-2 text-sm">{t('duplicates_kept')}</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setDecision({ key: hintKey, kind: 'keep' });
+                    }}
+                  >
+                    {t('keep_both')}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={onClose}>
+                    {t('cancel')}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+          {lookupFailed && (
+            <Banner variant="warning">
+              <p>{t('duplicates_failed')}</p>
+              {decided === 'skip' ? (
+                <p className="mt-1">{t('duplicates_skipped')}</p>
+              ) : (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void hint.refetch();
+                    }}
+                  >
+                    {t('retry')}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setDecision({ key: hintKey, kind: 'skip' });
+                    }}
+                  >
+                    {t('save_without_checking')}
+                  </Button>
+                </div>
+              )}
+            </Banner>
+          )}
+        </div>
+
+        {mutation.isError &&
+          (errorStatus(mutation.error) === 409 && editing ? (
+            <Banner
+              variant="error"
+              {...(onReload ? { onRetry: onReload, retryLabel: t('reload') } : {})}
+            >
+              {t('expense_conflict')}
+            </Banner>
+          ) : (
+            <Banner variant="error">
+              {errorStatus(mutation.error) === 422
+                ? t('expense_rejected')
+                : t('expense_save_error')}
+            </Banner>
+          ))}
+      </div>
+
+      {/* Outside the scrolling body, so Save stays reachable on a phone with the keyboard open. */}
+      <div className="border-border bg-card flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
+        <p className="text-text-2 text-sm max-md:hidden">
+          {t('recorded_by_you', {
+            name: members.find((m) => m.personId === myPersonId)?.displayName ?? '',
+          })}
+        </p>
+        <div className="flex flex-1 gap-2 max-md:w-full md:flex-none">
+          <Button
+            type="button"
+            variant="outline"
+            size="xl"
+            onClick={onClose}
+            className="max-md:hidden"
+          >
+            {t('cancel')}
+          </Button>
+          <Button
+            type="submit"
+            size="xl"
+            className="max-md:flex-1"
+            disabled={mutation.isPending || blocked}
+          >
+            {saveLabel}
+          </Button>
+        </div>
+      </div>
+    </form>
   );
 }
 
@@ -614,7 +592,8 @@ function Avatar({ label }: { label: string }) {
 export function ExpenseFormDialog(props: ExpenseFormDialogProps) {
   const { t } = useTranslation('budget');
   const accounts = useAccountsQuery();
-  if (accounts.isSuccess) return <ExpenseFormDialogContent {...props} />;
+  const editing = props.expense !== undefined;
+  // One dialog for both states: a second one would take the opener's place for the returning focus.
   return (
     <Dialog
       open
@@ -622,23 +601,34 @@ export function ExpenseFormDialog(props: ExpenseFormDialogProps) {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent aria-describedby="expense-loading">
-        <DialogTitle>{props.expense ? t('correct_expense') : t('add_expense')}</DialogTitle>
-        <DialogDescription id="expense-loading" className="sr-only">
-          {t('add_description')}
-        </DialogDescription>
-        {accounts.isError ? (
-          <Banner
-            variant="error"
-            onRetry={() => {
-              void accounts.refetch();
-            }}
-            retryLabel={t('retry')}
-          >
-            {t('load_error')}
-          </Banner>
+      <DialogContent
+        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 max-md:inset-0 max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0 md:max-w-[560px]"
+        aria-describedby="expense-description"
+      >
+        <div className="shrink-0 px-5 pt-5 pb-3 md:px-6 md:pt-6">
+          <DialogTitle>{editing ? t('correct_expense') : t('add_expense')}</DialogTitle>
+          <DialogDescription id="expense-description" className="sr-only">
+            {editing ? t('correct_description') : t('add_description')}
+          </DialogDescription>
+        </div>
+        {accounts.isSuccess ? (
+          <ExpenseForm {...props} />
         ) : (
-          <p role="status">{t('loading')}</p>
+          <div className="px-5 pb-6 md:px-6">
+            {accounts.isError ? (
+              <Banner
+                variant="error"
+                onRetry={() => {
+                  void accounts.refetch();
+                }}
+                retryLabel={t('retry')}
+              >
+                {t('load_error')}
+              </Banner>
+            ) : (
+              <p role="status">{t('loading')}</p>
+            )}
+          </div>
         )}
       </DialogContent>
     </Dialog>
