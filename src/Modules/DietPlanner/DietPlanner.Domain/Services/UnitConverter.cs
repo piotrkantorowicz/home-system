@@ -88,6 +88,9 @@ public static class UnitConverter
         ["fl oz"] = 29.5735m
     };
 
+    /// <summary>The canonical units as one text, for attributes, which only take constants.</summary>
+    public const string SupportedUnitList = "g, kg, oz, lb, ml, l, cup, tbsp, tsp, fl oz, piece";
+
     /// <summary>Converts an amount in any supported unit to grams.</summary>
     /// <param name="amount">The quantity in <paramref name="unit"/>.</param>
     /// <param name="unit">A unit or alias. Writes reject unknown units; rows stored before that are still read, as grams.</param>

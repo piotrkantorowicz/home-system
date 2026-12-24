@@ -163,7 +163,7 @@
           "type": "string"
         },
         "unit": {
-          "description": "Default unit: g, ml or piece.",
+          "description": "Default unit, one of: g, kg, oz, lb, ml, l, cup, tbsp, tsp, fl oz, piece.",
           "type": "string"
         },
         "caloriesPer100g": {
@@ -215,7 +215,7 @@
           "default": null
         },
         "gramPerPiece": {
-          "description": "Grams per piece, needed for the piece unit, if known.",
+          "description": "Grams per piece; required when the unit is piece.",
           "type": [
             "number",
             "null"
@@ -283,7 +283,7 @@
                 "type": "number"
               },
               "unit": {
-                "description": "Unit of the amount, e.g. g, ml, piece, tbsp, cup.",
+                "description": "Unit of the amount, one of: g, kg, oz, lb, ml, l, cup, tbsp, tsp, fl oz, piece.",
                 "type": "string"
               }
             },
@@ -1160,7 +1160,7 @@
                 "type": "number"
               },
               "unit": {
-                "description": "Unit of the amount, e.g. g, ml, piece, tbsp, cup.",
+                "description": "Unit of the amount, one of: g, kg, oz, lb, ml, l, cup, tbsp, tsp, fl oz, piece.",
                 "type": [
                   "string",
                   "null"
@@ -2020,7 +2020,7 @@
           "type": "string"
         },
         "unit": {
-          "description": "Default unit: g, ml or piece.",
+          "description": "Default unit, one of: g, kg, oz, lb, ml, l, cup, tbsp, tsp, fl oz, piece.",
           "type": "string"
         },
         "caloriesPer100g": {
@@ -2072,7 +2072,7 @@
           "default": null
         },
         "gramPerPiece": {
-          "description": "Grams per piece, needed for the piece unit, if known.",
+          "description": "Grams per piece; required when the unit is piece.",
           "type": [
             "number",
             "null"
@@ -2141,7 +2141,7 @@
                 "type": "number"
               },
               "unit": {
-                "description": "Unit of the amount, e.g. g, ml, piece, tbsp, cup.",
+                "description": "Unit of the amount, one of: g, kg, oz, lb, ml, l, cup, tbsp, tsp, fl oz, piece.",
                 "type": "string"
               }
             },
