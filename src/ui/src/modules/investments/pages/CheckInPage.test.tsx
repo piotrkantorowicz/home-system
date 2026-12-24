@@ -1,6 +1,6 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryCache, QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -297,14 +297,15 @@ describe('CheckInPage', () => {
         await delay(100);
         return HttpResponse.json({ items: [recorded], totalCount: 1, page: 1, pageSize: 100 });
       }),
-      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, () =>
-        HttpResponse.json({
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => {
+        await delay(100);
+        return HttpResponse.json({
           items: [{ asOf: todayInWarsaw(), amount: '1100.00', note: null }],
           totalCount: 1,
           page: 1,
           pageSize: 2,
-        }),
-      ),
+        });
+      }),
     );
     renderPage();
 
@@ -331,6 +332,96 @@ describe('CheckInPage', () => {
       expect(screen.getAllByText('No balance yet')).toHaveLength(1);
     },
   );
+
+  // Like the app's client once a failed background refetch is reset to success to keep the data.
+  function keepDataOnError() {
+    client = new QueryClient({
+      queryCache: new QueryCache({
+        onError: (_error, query) => {
+          if (query.state.data !== undefined) query.setState({ status: 'success', error: null });
+        },
+      }),
+      defaultOptions: { queries: { retry: false } },
+    });
+  }
+
+  const todays = { asOf: todayInWarsaw(), amount: '1100.00', note: null };
+  const historyOfToday = () =>
+    HttpResponse.json({ items: [todays], totalCount: 1, page: 1, pageSize: 2 });
+  const fail = () => new HttpResponse(null, { status: 500 });
+
+  it('asks the history when a failed wallet refetch was reset to success', async () => {
+    keepDataOnError();
+    server.use(http.get(`${BASE}/api/investments/wallets/w1/snapshots`, historyOfToday));
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+
+    server.use(http.get(`${BASE}/api/investments/wallets`, fail));
+    await act(() => client.refetchQueries());
+
+    expect(await screen.findByText(/This replaces 1.100.00 PLN/)).toBeInTheDocument();
+  });
+
+  it('blocks and offers a retry when a failed history refetch was reset to success', async () => {
+    keepDataOnError();
+    let broken = false;
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, () =>
+        HttpResponse.json({
+          items: [{ ...xtb, latestAsOf: todayInWarsaw() }],
+          totalCount: 1,
+          page: 1,
+          pageSize: 100,
+        }),
+      ),
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, () =>
+        broken ? fail() : historyOfToday(),
+      ),
+    );
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+    const save = screen.getByRole('button', { name: 'Save 1 balance' });
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+
+    broken = true;
+    await act(() => client.refetchQueries());
+
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(save).toBeDisabled();
+    broken = false;
+    await userEvent.click(retry);
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+  });
+
+  it('blocks while a refetch is paused offline, and saves again once back online', async () => {
+    keepDataOnError();
+    server.use(http.get(`${BASE}/api/investments/wallets/w1/snapshots`, historyOfToday));
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+    const save = screen.getByRole('button', { name: 'Save 1 balance' });
+
+    try {
+      act(() => {
+        onlineManager.setOnline(false);
+      });
+      await act(() => client.refetchQueries());
+
+      // One for each wallet the stale list can no longer vouch for.
+      expect(await screen.findAllByRole('button', { name: 'Try again' })).not.toHaveLength(0);
+      expect(save).toBeDisabled();
+    } finally {
+      act(() => {
+        onlineManager.setOnline(true);
+      });
+    }
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+  });
 
   it('shows why the server rejected the batch', async () => {
     server.use(
