@@ -693,6 +693,7 @@
     }
   },
   "dietReminderSettings": {
+    "suggested": "Przypomnienia o posiłkach, wodzie i podsumowaniu tygodnia nie są jeszcze ustawione, więc nie są wysyłane. To wartości proponowane: zapisz je, aby włączyć przypomnienia.",
     "nav": "Przypomnienia Dietetyczne",
     "title": "Przypomnienia Dietetyczne",
     "subtitle": "Skonfiguruj kiedy mają się pojawiać przypomnienia — wszystkie czasy w Twojej strefie",
@@ -724,6 +725,7 @@
     }
   },
   "hydration": {
+    "suggested": "Nie masz jeszcze zapisanych ustawień wody. To wartości proponowane: zapisz je, aby z nich korzystać.",
     "title": "Woda",
     "subtitle": "Śledź dzienne spożycie wody i zarządzaj ustawieniami nawodnienia",
     "today_section": "Dzisiejsze Spożycie Wody",

@@ -5,12 +5,18 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { WaterSummary } from './WaterSummary';
 
-const mocks = vi.hoisted(() => ({
-  add: vi.fn(),
-  config: {
+interface WaterConfig {
+  dailyWaterTargetMl: number;
+  glassSizeMl: number;
+  trackWaterIntake: boolean;
+}
+
+const mocks = vi.hoisted(() => {
+  const config: { data: WaterConfig | null } = {
     data: { dailyWaterTargetMl: 2500, glassSizeMl: 250, trackWaterIntake: true },
-  },
-}));
+  };
+  return { add: vi.fn(), config };
+});
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
@@ -51,6 +57,18 @@ describe('WaterSummary', () => {
 
     expect(mocks.add).toHaveBeenNthCalledWith(1, 250);
     expect(mocks.add).toHaveBeenNthCalledWith(2, 500);
+  });
+
+  it('shows no progress and links to the settings when no goal is saved', () => {
+    mocks.config.data = null;
+    renderWater();
+
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'hydration.water_settings' })).toHaveAttribute(
+      'href',
+      '/diet-planner/profile?section=hydration',
+    );
+    expect(screen.getByRole('button', { name: '+250 ml' })).toBeInTheDocument();
   });
 
   it('links to the water settings when tracking is off', () => {

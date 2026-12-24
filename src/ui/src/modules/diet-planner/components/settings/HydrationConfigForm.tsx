@@ -6,6 +6,7 @@ import {
   useDeleteWaterIntake,
 } from '@modules/diet-planner/api/hooks/useHydration';
 import {
+  Banner,
   Card,
   CardHeader,
   CardTitle,
@@ -62,10 +63,13 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
   const updateConfigMutation = useUpdateHydrationConfig();
   const deleteIntakeMutation = useDeleteWaterIntake();
 
-  const dailyTargetMl = config?.dailyWaterTargetMl ?? DEFAULT_DAILY_TARGET_ML;
+  // `null` = never saved (`undefined` = not known). After a save the reload may still be on its way.
+  const isSuggestion = config === null && !updateConfigMutation.isSuccess;
+  const dailyTargetMl = config?.dailyWaterTargetMl ?? null;
   const totalMl = intake?.totalMl ?? 0;
   const entries = intake?.entries ?? [];
-  const progressPercent = Math.min((totalMl / dailyTargetMl) * 100, 100);
+  const progressPercent =
+    dailyTargetMl === null ? 0 : Math.min((totalMl / dailyTargetMl) * 100, 100);
 
   const {
     register,
@@ -131,25 +135,32 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
             <div className="mb-2 flex items-center justify-between">
               <span className="text-muted-foreground text-sm">{t('hydration.progress_label')}</span>
               <span className="text-sm font-medium">
-                {totalMl} / {dailyTargetMl} ml
+                {dailyTargetMl === null ? totalMl : `${String(totalMl)} / ${String(dailyTargetMl)}`}{' '}
+                ml
               </span>
             </div>
-            <div className="bg-track h-3 w-full overflow-hidden rounded-full">
-              <div
-                className="bg-water h-full rounded-full transition-all duration-500"
-                style={{ width: `${String(progressPercent)}%` }}
-                role="progressbar"
-                aria-valuenow={totalMl}
-                aria-valuemin={0}
-                aria-valuemax={dailyTargetMl}
-                aria-label={t('hydration.progress_aria')}
-              />
-            </div>
-            <p className="text-muted-foreground mt-2 text-center text-sm">
-              {progressPercent >= 100
-                ? t('hydration.goal_reached')
-                : t('hydration.remaining', { amount: dailyTargetMl - totalMl })}
-            </p>
+            {dailyTargetMl === null ? (
+              <p className="text-muted-foreground text-sm">{t('hydration.no_goal')}</p>
+            ) : (
+              <>
+                <div className="bg-track h-3 w-full overflow-hidden rounded-full">
+                  <div
+                    className="bg-water h-full rounded-full transition-all duration-500"
+                    style={{ width: `${String(progressPercent)}%` }}
+                    role="progressbar"
+                    aria-valuenow={totalMl}
+                    aria-valuemin={0}
+                    aria-valuemax={dailyTargetMl}
+                    aria-label={t('hydration.progress_aria')}
+                  />
+                </div>
+                <p className="text-muted-foreground mt-2 text-center text-sm">
+                  {progressPercent >= 100
+                    ? t('hydration.goal_reached')
+                    : t('hydration.remaining', { amount: dailyTargetMl - totalMl })}
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -214,6 +225,7 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
           }}
           className="space-y-4"
         >
+          {isSuggestion && <Banner variant="info">{t('hydration.suggested')}</Banner>}
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('hydration.settings_header')}</CardTitle>
@@ -262,7 +274,11 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
           </Card>
 
           <div className="flex justify-end">
-            <Button type="submit" size="xl" disabled={updateConfigMutation.isPending || !isDirty}>
+            <Button
+              type="submit"
+              size="xl"
+              disabled={updateConfigMutation.isPending || !(isDirty || isSuggestion)}
+            >
               {updateConfigMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />

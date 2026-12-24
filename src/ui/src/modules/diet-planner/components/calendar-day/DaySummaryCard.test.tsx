@@ -16,4 +16,10 @@ describe('DaySummaryCard', () => {
     expect(intake).toHaveBeenCalledWith('2024-01-15');
     expect(screen.getByText('750')).toBeInTheDocument();
   });
+
+  it('shows no water progress when no goal is saved', () => {
+    render(<DaySummaryCard date="2024-01-15" meals={[]} goals={null} />);
+    expect(screen.queryByTestId('day-summary-water-bar')).not.toBeInTheDocument();
+    expect(screen.queryByText(/2500/)).not.toBeInTheDocument();
+  });
 });
