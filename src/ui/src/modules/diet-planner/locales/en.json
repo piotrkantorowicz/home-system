@@ -803,7 +803,7 @@
   },
   "product_form": {
     "calories_max": "Calories cannot exceed {{max}} kcal per 100 g.",
-    "name_taken": "You already have a product with this name.",
+    "name_taken": "This name is already taken.",
     "edit_title": "Edit Product",
     "create_title": "Create New Product",
     "update_subtitle": "Update {{name}}",

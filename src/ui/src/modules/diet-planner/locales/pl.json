@@ -827,7 +827,7 @@
   },
   "product_form": {
     "calories_max": "Kalorie nie mogą przekraczać {{max}} kcal na 100 g.",
-    "name_taken": "Masz już produkt o tej nazwie.",
+    "name_taken": "Ta nazwa jest już zajęta.",
     "edit_title": "Edytuj Produkt",
     "create_title": "Utwórz Nowy Produkt",
     "update_subtitle": "Aktualizuj {{name}}",

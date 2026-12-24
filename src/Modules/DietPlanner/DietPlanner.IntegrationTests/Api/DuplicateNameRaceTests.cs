@@ -3,6 +3,7 @@ namespace DietPlanner.IntegrationTests.Api;
 using System.Net;
 using System.Net.Http.Json;
 using DietPlanner.Api;
+using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
@@ -65,6 +66,34 @@ public sealed class DuplicateNameRaceTests : IDisposable
             new UpdateRecipeRequest("Race Soup", null, null, 1, null, ingredients), Ct));
     }
 
+    /// <summary>An import that loses the race for a product or a recipe name is refused, not a server error.</summary>
+    [Theory]
+    [InlineData("Race Flour", "Race Bread")]
+    [InlineData("Race Yeast", "Race Toast")]
+    public async Task Import_NameTakenWhileImporting_Is422(string product, string recipe)
+    {
+        var existing = await CreateAsync("/api/v1/products", Product("Race Flour " + product));
+        if (product == "Race Flour")
+        {
+            await CreateAsync("/api/v1/products", Product(product));
+        }
+        else
+        {
+            await CreateAsync("/api/v1/recipes",
+                new CreateRecipeRequest(recipe, null, null, 1, null, [new RecipeIngredientRequest(existing, 50m, "g")]));
+        }
+
+        var plan = new ImportDto(
+            [new ImportProductDto(product, 100m, 1m, 1m, 1m, null, "g", null, null)],
+            [new ImportRecipeDto(recipe, null, null, 1, null, [new ImportIngredientDto(product, 50m, "g")])],
+            []);
+
+        var response = await _client.PostAsJsonAsync("/api/v1/meals/import", plan, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("Run the import again");
+    }
+
     private static CreateProductRequest Product(string name) => new(name, 100m, 1m, 1m, 1m, null, "g", null, null);
 
     private static async Task ShouldRefuseNameAsync(HttpResponseMessage response)
@@ -99,7 +128,7 @@ public sealed class DuplicateNameRaceTests : IDisposable
             => inner.GetByIdsAsync(ids, ct);
 
         public Task<IReadOnlyList<Product>> GetByNamesAsync(IReadOnlyCollection<string> names, string userId, CancellationToken ct = default)
-            => inner.GetByNamesAsync(names, userId, ct);
+            => Task.FromResult<IReadOnlyList<Product>>([]);
 
         public Task AddAsync(Product product, CancellationToken ct = default) => inner.AddAsync(product, ct);
 
@@ -115,7 +144,7 @@ public sealed class DuplicateNameRaceTests : IDisposable
         public Task<Recipe?> GetByIdAsync(RecipeId id, CancellationToken ct = default) => inner.GetByIdAsync(id, ct);
 
         public Task<IReadOnlyList<Recipe>> GetByNamesAsync(IReadOnlyCollection<string> names, string userId, CancellationToken ct = default)
-            => inner.GetByNamesAsync(names, userId, ct);
+            => Task.FromResult<IReadOnlyList<Recipe>>([]);
 
         public Task AddAsync(Recipe recipe, CancellationToken ct = default) => inner.AddAsync(recipe, ct);
 
