@@ -156,6 +156,45 @@ describe('settings forms', () => {
     expect(screen.getByRole('button', { name: /^save/i })).toBeEnabled();
   });
 
+  it.each([
+    {
+      name: 'water settings',
+      Form: HydrationConfigForm,
+      path: 'hydration/config',
+      hint: /no water settings are saved yet/i,
+      saved: { dailyWaterTargetMl: 2500, glassSizeMl: 250, trackWaterIntake: true },
+    },
+    {
+      name: 'reminders',
+      Form: DietReminderSettingsForm,
+      path: 'diet-reminder-settings',
+      hint: /no reminders are set up yet/i,
+      saved: { waterRemindersEnabled: true, waterWindowStart: '06:00:00' },
+    },
+  ])('marks unsaved $name as suggestions that can be saved as they are', async (form) => {
+    let stored: object | null = null;
+    server.use(
+      http.get(`${API}/${form.path}`, () => HttpResponse.json(stored)),
+      http.put(`${API}/${form.path}`, async ({ request }) => {
+        stored = (await request.json()) as object;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderForm(form.Form);
+
+    expect(await screen.findByText(form.hint)).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+
+    await waitFor(() => {
+      expect(stored).toMatchObject(form.saved);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(form.hint)).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /^save/i })).toBeDisabled();
+  });
+
   const RELOADS = FORMS.flatMap((form) =>
     (['pending', 'failing'] as const).flatMap((reload) =>
       [false, true].map((changed) => ({ ...form, reload, changed })),

@@ -673,6 +673,7 @@
     }
   },
   "dietReminderSettings": {
+    "suggested": "No reminders are set up yet, so none are sent. These are suggested values: save them to turn the reminders on.",
     "nav": "Diet Reminders",
     "title": "Diet Reminders",
     "subtitle": "Configure when reminders fire — all times shown in your local timezone",
@@ -704,6 +705,7 @@
     }
   },
   "hydration": {
+    "suggested": "No water settings are saved yet. These are suggested values: save them to use them.",
     "title": "Water",
     "subtitle": "Track your daily water intake and manage hydration settings",
     "today_section": "Today's Water Intake",

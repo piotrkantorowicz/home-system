@@ -1,6 +1,6 @@
 import { useHydrationConfig, useWaterIntake } from '@modules/diet-planner/api/hooks/useHydration';
 import { useWeightEntries } from '@modules/diet-planner/api/hooks/useWeightEntries';
-import { DEFAULT_GLASS_ML, DEFAULT_TARGET_ML } from '@modules/diet-planner/components/GlassRow';
+import { DEFAULT_GLASS_ML } from '@modules/diet-planner/components/GlassRow';
 import { isWaterBehind, proteinDelta, weightSummary } from '@modules/diet-planner/utils/todayKpis';
 import { Card, StatusPill } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
@@ -55,13 +55,14 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
   // Water
   const config = configQuery.data;
   const tracking = config?.trackWaterIntake !== false;
-  // A successful `null` config means never saved: the defaults apply. Until then, no target.
   const water =
     configQuery.isSuccess && intakeQuery.data && tracking ? intakeQuery.data.totalMl : null;
-  const waterTarget = config?.dailyWaterTargetMl ?? DEFAULT_TARGET_ML;
-  const [amount = '', ...of] = fmt.waterProgress(water ?? 0, waterTarget, '/').split(' ');
+  const waterTarget = config?.dailyWaterTargetMl ?? null;
+  const [amount = '', ...of] = (
+    waterTarget === null ? fmt.litres(water ?? 0) : fmt.waterProgress(water ?? 0, waterTarget, '/')
+  ).split(' ');
   const glasses = Math.ceil(
-    (waterTarget - (water ?? 0)) / (config?.glassSizeMl ?? DEFAULT_GLASS_ML),
+    ((waterTarget ?? 0) - (water ?? 0)) / (config?.glassSizeMl ?? DEFAULT_GLASS_ML),
   );
 
   // Weight
@@ -118,7 +119,9 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
           t('dashboard.kpi_water_off')
         ) : configQuery.isError || intakeQuery.isError ? (
           t('dashboard.kpi_load_error')
-        ) : water === null ? null : glasses <= 0 ? (
+        ) : water === null ? null : waterTarget === null ? (
+          t('hydration.no_goal')
+        ) : glasses <= 0 ? (
           t('dashboard.kpi_water_reached')
         ) : (
           <>

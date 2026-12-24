@@ -24,8 +24,6 @@ export interface DaySummaryCardProps {
   className?: string;
 }
 
-const DEFAULT_DAILY_TARGET_ML = 2500;
-
 export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCardProps) {
   const { t } = useTranslation();
   const { data: hydrationConfig } = useHydrationConfig();
@@ -46,8 +44,9 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
   const total = meals.length;
 
   const waterMl = hydration?.totalMl ?? 0;
-  const waterTarget = hydrationConfig?.dailyWaterTargetMl ?? DEFAULT_DAILY_TARGET_ML;
-  const waterPct = waterTarget > 0 ? Math.min((waterMl / waterTarget) * 100, 100) : 0;
+  const waterTarget = hydrationConfig?.dailyWaterTargetMl ?? null;
+  const waterPct =
+    waterTarget !== null && waterTarget > 0 ? Math.min((waterMl / waterTarget) * 100, 100) : 0;
 
   return (
     <Card className={cn('lg:sticky lg:top-4', className)}>
@@ -142,16 +141,19 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
             <span className="tnum text-sm font-semibold">
               {Math.round(waterMl)}
               <span className="text-muted-foreground ml-0.5 text-xs font-normal">
-                /{Math.round(waterTarget)}ml
+                {waterTarget === null ? '' : `/${String(Math.round(waterTarget))}`}ml
               </span>
             </span>
           </div>
-          <div className="bg-track h-2 overflow-hidden rounded-full">
-            <div
-              className="bg-water h-full transition-all"
-              style={{ width: `${String(waterPct)}%` }}
-            />
-          </div>
+          {waterTarget !== null && (
+            <div className="bg-track h-2 overflow-hidden rounded-full">
+              <div
+                className="bg-water h-full transition-all"
+                style={{ width: `${String(waterPct)}%` }}
+                data-testid="day-summary-water-bar"
+              />
+            </div>
+          )}
         </section>
       </CardContent>
     </Card>
