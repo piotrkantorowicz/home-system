@@ -268,6 +268,10 @@ describe('Import statement', () => {
       paidByPersonId: null,
       participantIds: null,
     });
+    expect(screen.getByRole('link', { name: 'View expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?scope=personal',
+    );
   });
 
   it('shows a rejected row under that row and writes nothing', async () => {
