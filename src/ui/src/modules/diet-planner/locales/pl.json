@@ -362,6 +362,7 @@
     "averages_note_many": "Średnie z {{count}} zapisanych dni, bez dzisiejszego",
     "averages_note_other": "Średnie z {{count}} zapisanych dni, bez dzisiejszego",
     "none_over": "Żaden dzień ponad cel",
+    "none_over_without_today": "Żaden dzień ponad cel, bez dzisiejszego",
     "over_each": "↑ średnio o {{amount}}",
     "vs_target": "vs cel",
     "status_on_target": "zgodnie z celem",

@@ -134,7 +134,14 @@ export default function NutritionSummary() {
   const overHint = (() => {
     if (target === null) return t('nutrition_page.no_goal');
     if (summary.fullDays === 0) return null;
-    if (summary.avgOver === null) return t('nutrition_page.none_over');
+    if (summary.avgOver === null) {
+      // Today's bar and row can be marked over while the count, which leaves today out, is 0.
+      const todayKcal = summary.days.find((d) => d.date === today)?.row?.calories;
+      const todayOver =
+        todayKcal !== undefined &&
+        goalStatus(Math.round(todayKcal), target, 'limit').state === 'over';
+      return t(`nutrition_page.${todayOver ? 'none_over_without_today' : 'none_over'}`);
+    }
     return t('nutrition_page.over_each', { amount: whole(fmt.energy(summary.avgOver)) });
   })();
 
