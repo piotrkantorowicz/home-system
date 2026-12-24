@@ -23,8 +23,8 @@ tests use `planData.recipeNames[1]` (Chicken Rice).
 - `mealChips(recipeName)` — `getByRole('button', { name: recipeName })` (page-wide)
 - `clickAddMeal(weekday, slot)` — clicks the cell's `Add Meal` button, waits for
   the MealForm dialog
-- `fillMealForm` / `submitMealForm` — unchanged (recipe search + suggestion
-  button, servings, notes; submit `Add Meal` / `Save Changes`)
+- `fillMealForm` / `submitMealForm` — unchanged (recipe search + `option` in the
+  suggestion list, servings, notes; submit `Add Meal` / `Save Changes`)
 - `openEditMeal(name)` — clicks the chip, then the portaled `Edit` menuitem
 - `deleteMeal(name)` — clicks the chip, then the `Delete` menuitem, then confirms
   in the `Delete Meal` dialog

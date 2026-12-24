@@ -281,6 +281,7 @@
     }
   },
   "override_dialog": {
+    "no_products": "No products found",
     "title": "What did you eat instead?",
     "replace_recipe": {
       "heading": "Replace with a different recipe",
@@ -296,7 +297,8 @@
     "submit": "Save override",
     "cancel": "Cancel",
     "validation": {
-      "empty": "Pick a recipe or add at least one product."
+      "empty": "Pick a recipe or add at least one product.",
+      "incomplete": "Pick each recipe and product from the list, and enter an amount for every product."
     }
   },
   "nutrition_summary": {
@@ -559,6 +561,8 @@
     }
   },
   "meal_form": {
+    "no_recipes": "No recipes found",
+    "servings_range": "Enter a number from {{min}} to {{max}}.",
     "schedule_required": "Add a meal slot before planning a meal.",
     "configure_schedule": "Set up meal schedule",
     "schedule_error": "Could not load your meal schedule.",

@@ -1,5 +1,4 @@
 import { useMealSchedule } from '@modules/diet-planner/api/hooks/useMealSchedule';
-import { useRecipes } from '@modules/diet-planner/api/hooks/useRecipes';
 import { Banner } from '@shared/components/ui';
 import { Button } from '@shared/components/ui/Button';
 import { DatePicker } from '@shared/components/ui/DatePicker';
@@ -17,6 +16,11 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { RecipePicker } from './RecipePicker';
+
+const MIN_SERVINGS = 0.5;
+const MAX_SERVINGS = 50;
+
 export interface MealAssignee {
   /** Empty string = the caller. */
   value: string;
@@ -30,7 +34,8 @@ interface MealFormData {
   mealSlotId: string;
   recipeId: string;
   recipeName: string;
-  servings: number;
+  /** As typed: a number would turn "0." into 0 while typing "0.5". */
+  servings: string;
   notes: string;
   /** "HH:mm"; empty = the meal slot's time applies. */
   mealTime: string;
@@ -41,7 +46,8 @@ interface MealFormProps {
   onClose: () => void;
   /** `personId` null = the caller. */
   onSubmit: (
-    data: Omit<MealFormData, 'recipeName' | 'personId' | 'mealTime'> & {
+    data: Omit<MealFormData, 'recipeName' | 'personId' | 'mealTime' | 'servings'> & {
+      servings: number;
       personId: string | null;
       mealTime: string | null;
     },
@@ -83,15 +89,14 @@ export function MealForm({
   missingSchedule,
 }: MealFormProps) {
   const { t } = useTranslation();
-  const [recipeSearch, setRecipeSearch] = useState(initialValues?.recipeName ?? '');
-  const [showRecipeList, setShowRecipeList] = useState(false);
+  const [servingsInvalid, setServingsInvalid] = useState(false);
   const [form, setForm] = useState<MealFormData>({
     personId: initialPersonId,
     date: initialValues?.date ?? initialDate ?? '',
     mealSlotId: initialValues?.mealSlotId ?? initialMealSlotId ?? '',
     recipeId: initialValues?.recipeId ?? '',
     recipeName: initialValues?.recipeName ?? '',
-    servings: initialValues?.servings ?? 1,
+    servings: String(initialValues?.servings ?? 1),
     notes: initialValues?.notes ?? '',
     mealTime: initialValues?.mealTime ?? '',
   });
@@ -99,16 +104,6 @@ export function MealForm({
   const scheduleQuery = useMealSchedule(form.personId || undefined);
   const schedule = scheduleQuery.data;
   const slots = schedule?.slots ?? [];
-
-  const { data: recipesData } = useRecipes({ search: recipeSearch, pageSize: 20 });
-  const recipes =
-    (recipesData as { items?: { id: string; name: string }[] } | undefined)?.items ?? [];
-
-  const handleRecipeSelect = (id: string, name: string) => {
-    setForm((f) => ({ ...f, recipeId: id, recipeName: name }));
-    setRecipeSearch(name);
-    setShowRecipeList(false);
-  };
 
   const handleSubmit = (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -118,13 +113,13 @@ export function MealForm({
       date: form.date,
       mealSlotId: form.mealSlotId,
       recipeId: form.recipeId,
-      servings: form.servings,
+      servings: Number(form.servings),
       notes: form.notes,
       mealTime: form.mealTime || null,
     });
   };
 
-  const isValid = !!form.recipeId && !!form.date && !!form.mealSlotId && form.servings > 0;
+  const isValid = !!form.recipeId && !!form.date && !!form.mealSlotId;
 
   return (
     <Dialog
@@ -250,38 +245,17 @@ export function MealForm({
             </p>
           </div>
 
-          <div className="relative space-y-1.5">
+          <div className="space-y-1.5">
             <Label htmlFor="recipe-search">{t('meal_form.recipe_label')}</Label>
-            <Input
+            <RecipePicker
               id="recipe-search"
+              listLabel={t('meal_form.recipe_label')}
               placeholder={t('meal_form.recipe_placeholder')}
-              value={recipeSearch}
-              onChange={(e) => {
-                setRecipeSearch(e.target.value);
-                setForm((f) => ({ ...f, recipeId: '', recipeName: '' }));
-                setShowRecipeList(true);
+              value={{ id: form.recipeId, name: form.recipeName }}
+              onChange={(recipe) => {
+                setForm((f) => ({ ...f, recipeId: recipe.id, recipeName: recipe.name }));
               }}
-              onFocus={() => {
-                setShowRecipeList(true);
-              }}
-              autoComplete="off"
             />
-            {showRecipeList && recipeSearch && recipes.length > 0 && (
-              <div className="border-border bg-background absolute z-10 mt-1 w-full overflow-hidden rounded-md border shadow-lg backdrop-blur-xl">
-                {recipes.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    className="hover:bg-accent/50 w-full px-3 py-2 text-left text-sm transition-colors"
-                    onMouseDown={() => {
-                      handleRecipeSelect(r.id, r.name);
-                    }}
-                  >
-                    {r.name}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           <div className="space-y-1.5">
@@ -289,14 +263,29 @@ export function MealForm({
             <Input
               id="servings"
               type="number"
-              min="0.5"
-              max="50"
-              step="0.5"
+              required
+              min={MIN_SERVINGS}
+              max={MAX_SERVINGS}
+              step="any"
               value={form.servings}
+              aria-invalid={servingsInvalid}
+              aria-describedby={servingsInvalid ? 'servings-error' : undefined}
               onChange={(e) => {
-                setForm((f) => ({ ...f, servings: parseFloat(e.target.value) || 1 }));
+                setServingsInvalid(false);
+                setForm((f) => ({ ...f, servings: e.target.value }));
+              }}
+              // The browser checks the range on submit; its bubble is replaced by our message.
+              onInvalid={(e) => {
+                e.preventDefault();
+                setServingsInvalid(true);
+                e.currentTarget.focus();
               }}
             />
+            {servingsInvalid && (
+              <p id="servings-error" role="alert" className="text-destructive text-sm">
+                {t('meal_form.servings_range', { min: MIN_SERVINGS, max: MAX_SERVINGS })}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
