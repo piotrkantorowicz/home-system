@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using Investments.IntegrationTests.Infrastructure;
 
 /// <summary>#574 — wallet lifecycle and the design §4 permission matrix, over list and direct-ID routes.</summary>
-public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private readonly InvestmentsApiFactory _factory;
     private readonly InvestmentsScenario _scenario;
@@ -14,12 +14,9 @@ public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>, IDi
     /// <param name="fixture">The shared databases for this class.</param>
     public WalletTests(InvestmentsDatabaseFixture fixture)
     {
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

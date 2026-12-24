@@ -305,6 +305,15 @@ describe('getMobileNav', () => {
     expect(all.sort()).toEqual(['/m/1', '/m/2', '/m/3']);
   });
 
+  it('uses the short label for a tab and the full one for an item that overflows into More', () => {
+    const items = [1, 2, 3, 4, 5].map((n) =>
+      item(n, { mobileTab: true, tabTranslationKey: `short${String(n)}` }),
+    );
+    const nav = getMobileNav(t, mod(items));
+    expect(nav.tabs.map((i) => i.label)).toEqual(['short1', 'short2', 'short3', 'short4']);
+    expect(nav.moreGroups[0]?.items.map((i) => i.label)).toEqual(['item5']);
+  });
+
   it('drops a flagged tab the household role cannot see', () => {
     const nav = getMobileNav(
       t,

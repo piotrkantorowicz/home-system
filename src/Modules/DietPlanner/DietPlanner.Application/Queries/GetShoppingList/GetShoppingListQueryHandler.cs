@@ -98,19 +98,24 @@ internal sealed class GetShoppingListQueryHandler(
         var checkedRows = (await dbContext.ShoppingChecks
             .AsNoTracking()
             .Where(c => c.ScopeId == scopeId && c.RangeFrom == rangeFrom && c.RangeTo == rangeTo)
-            .Select(c => new { c.ProductId, c.Unit })
+            .Select(c => new { c.ProductId, c.Unit, c.CheckedAmount })
             .ToListAsync(ct))
-            .Select(c => (c.ProductId, c.Unit))
-            .ToHashSet();
+            .ToDictionary(c => (c.ProductId, c.Unit), c => c.CheckedAmount);
 
         return totals
             .Where(kvp => products.ContainsKey(kvp.Key.ProductId))
-            .Select(kvp => new ShoppingListItemDto(
-                kvp.Key.ProductId.Value,
-                products[kvp.Key.ProductId].Name,
-                Math.Round(kvp.Value, 2),
-                kvp.Key.Unit,
-                checkedRows.Contains(kvp.Key)))
+            .Select(kvp =>
+            {
+                var total = Math.Round(kvp.Value, 2);
+                var isTicked = checkedRows.TryGetValue(kvp.Key, out var bought);
+                return new ShoppingListItemDto(
+                    kvp.Key.ProductId.Value,
+                    products[kvp.Key.ProductId].Name,
+                    total,
+                    kvp.Key.Unit,
+                    isTicked && (bought is null || total <= bought),
+                    bought);
+            })
             .OrderBy(item => item.ProductName)
             .ThenBy(item => item.Unit)
             .ToList();

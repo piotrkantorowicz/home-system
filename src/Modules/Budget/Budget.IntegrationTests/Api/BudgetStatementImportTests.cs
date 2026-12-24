@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using Budget.IntegrationTests.Infrastructure;
 
 /// <summary>#672 — importing previewed rows: all or none, replay, overlap and the import as revision source.</summary>
-public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFixture>
 {
     private static readonly byte[] Mbank = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "Fixtures", "mbank.csv"));
 
@@ -16,12 +16,9 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetStatementImportTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -198,6 +195,26 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
 
         (await ImportAsync(h.Owner, Guid.NewGuid(), personal, Row(candidates[0], funding: null))).StatusCode.ShouldBe(HttpStatusCode.Created);
         (await ImportAsync(guest.Client, Guid.NewGuid(), personal, Row(candidates[1], funding: null))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    /// <summary>Voiding an imported expense frees its row: it previews as new, imports again, and is then already imported.</summary>
+    [Fact]
+    public async Task Import_VoidedRow_CanBeImportedAgain()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var candidates = await PreviewAsync(h.Owner, account);
+        var created = (await (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(candidates[0])))
+            .Content.ReadFromJsonAsync<ResultBody>(Ct))!;
+        (await h.Owner.PostAsJsonAsync($"/api/budget/expenses/{created.ExpenseIds[0]}/void",
+            new { clientRequestId = Guid.NewGuid(), expectedRevision = 1, reason = "wrong envelope" }, Ct)).EnsureSuccessStatusCode();
+
+        (await PreviewAsync(h.Owner, account))[0].Status.ShouldBe("VoidedEarlier");
+        var again = await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(candidates[0]));
+
+        again.StatusCode.ShouldBe(HttpStatusCode.Created, await again.Content.ReadAsStringAsync(Ct));
+        (await PreviewAsync(h.Owner, account))[0].Status.ShouldBe("AlreadyImported");
+        (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(candidates[0]))).StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
     private sealed record AccountBody(Guid Id);

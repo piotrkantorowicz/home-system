@@ -10,8 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>HTTP integration tests for the <c>TestSupport</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class TestSupportEndpointsTests
+public sealed class TestSupportEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private static readonly IReadOnlyDictionary<string, string?> TestSupportEnabled
         = new Dictionary<string, string?> { ["E2ETestSupport:Enabled"] = "true" };

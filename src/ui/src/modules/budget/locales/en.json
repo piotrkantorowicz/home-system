@@ -70,6 +70,7 @@
   "date_future": "This date is in the future.",
   "category": "Category",
   "envelope": "Envelope",
+  "envelope_move_hint": "Only envelopes the same people can see. To switch between shared and personal, void this expense and record or import it again.",
   "envelope_required": "Choose an envelope.",
   "recorded_by_you": "Recorded by {{name}} (you)",
   "paid_by_owner": "Paid by {{name}}, the owner of this envelope.",
@@ -172,6 +173,7 @@
   "limit_clear": "Clear limit",
   "limit_error": "Could not save the limit. Try again.",
   "limit_conflict": "Someone else changed this limit. Reload to see the latest.",
+  "settlement_tab": "Settle up",
   "settlement_nav": "Settle up",
   "settlement_title": "Settle up",
   "settlement_unavailable_title": "Settle up is for adults",
@@ -283,6 +285,7 @@
   "history_imported": "Imported from a bank statement by {{name}} · {{when}}",
   "history_corrected": "Corrected by {{name}} · {{when}}",
   "history_voided": "Voided by {{name}} · {{when}}",
+  "field_envelope": "Envelope",
   "history_no_changes": "No field changes",
   "history_empty_value": "none",
   "field_amount": "Amount",
@@ -361,6 +364,7 @@
   "import_status": {
     "New": "New",
     "PossibleDuplicate": "Possible duplicate",
+    "VoidedEarlier": "Voided earlier",
     "AlreadyImported": "Already imported"
   },
   "import_done_title_one": "{{count}} expense imported",

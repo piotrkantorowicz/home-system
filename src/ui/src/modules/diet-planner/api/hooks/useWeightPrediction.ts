@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { api } from '../client';
@@ -46,7 +47,7 @@ export function weightPredictionOptions(dailyCalorieTarget: number | null) {
       }
 
       if (!response.ok) {
-        throw new Error('Failed to fetch weight prediction');
+        throw httpError('Failed to fetch weight prediction', response);
       }
 
       return data ? normalize(data) : null;

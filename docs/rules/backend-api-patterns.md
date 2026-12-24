@@ -55,17 +55,9 @@ internal static class HouseholdEndpoints
 }
 ```
 
-### Typed results, not `IResult`
+### Typed results
 
-Return types are the concrete `Microsoft.AspNetCore.Http.HttpResults` types
-(`Ok<T>`, `Created`, `NoContent`, `NotFound`, …) or `Results<A, B, …>` when more than one is
-possible. The OpenAPI document is **inferred from the signature**, so:
-
-- No `.Produces<T>()` / `.Produces(404)` / `.ProducesValidationProblem()` chains — they are
-  redundant with typed results and drift from the code.
-- The compiler rejects an endpoint that returns a result type it did not declare.
-- Legacy `Task<IResult>` + `.Produces` endpoints (DietPlanner, Notifications) are being migrated
-  under #269; new endpoints never use `IResult`.
+Endpoints return concrete types, never `IResult`, and have no `.Produces` chains: `backend:backend-conventions`, *Endpoints*.
 
 Status codes produced by middleware (400 validation, 403, 404 from `NotFoundException`, 422
 domain, 401) are documented once via the global `ProblemDetails` OpenAPI transformer in the host,
@@ -75,7 +67,7 @@ not per endpoint.
 
 ```csharp
 group.MapPost("/", Create)
-     .WithName("CreateHousehold")                       // operationId → generated TS client method name
+     .WithName("CreateHousehold")                       // operationId → key in the generated TS types
      .WithSummary("Create a household owned by the caller");
 ```
 
@@ -173,12 +165,32 @@ so the mapped 4xx/499 exceptions are never logged as errors and an unhandled one
 ## Authorization
 
 - `.RequireAuthorization()` on every group. `.AllowAnonymous()` only with a comment saying why
-  (`/health` is the only case today).
+  (the health endpoints are the only case today).
 - The caller's identity comes from `ClaimsPrincipal` in the endpoint, through a small extension
   (`user.Subject()` → Authentik `sub`), and is passed **into** the command/query. Handlers never
   touch `HttpContext`.
 - Household / role rules are enforced in the application layer (`HouseholdAccessService`),
   never by comparing IDs in the endpoint.
+
+## Health endpoints
+
+| Route | Runs | Answers |
+|---|---|---|
+| `/health` | nothing | JSON with status, time and version |
+| `/health/live` | no checks | the process serves requests |
+| `/health/ready` | every check tagged `ready` | plain text; the failing check is in the log |
+
+- Readiness fails (`Unhealthy`, 503) only on what the pod cannot serve without: the module databases.
+  Each module registers its own check in its Infrastructure `DependencyInjection`
+  (`AddDbContextCheck`, or a `SELECT 1` for a Dapper module).
+- A dependency that would take every replica out of service at once registers as `Degraded` (200),
+  with a timeout: Authentik (host) and image storage (Diet Planner).
+- Other outside services, such as the exchange-rate API or the assistant model, stay out of readiness.
+- The Authentik check reads the cached signing keys, so an outage after startup does not fail it.
+- The image storage check reads a key that is never written. Credentials that may not list the
+  bucket leave it `Degraded`.
+- `HealthCheckEndpointsTests` covers unreachable databases. `scripts/smoke-api-image.sh` covers an
+  unreachable Authentik.
 
 ## MCP tools (transport endpoints)
 

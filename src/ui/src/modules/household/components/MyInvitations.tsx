@@ -68,14 +68,15 @@ export function MyInvitations() {
                 size="sm"
                 disabled={mutation.isPending}
                 onClick={() => {
-                  mutation.mutate(
-                    { kind: 'accept-invitation', invitationId: invitation.id },
-                    {
-                      onSuccess: () => {
+                  // Not mutate's callback: joining swaps this panel out, which would drop it.
+                  mutation
+                    .mutateAsync({ kind: 'accept-invitation', invitationId: invitation.id })
+                    .then(
+                      () => {
                         toast.success(t('joined', { name: invitation.householdName }));
                       },
-                    },
-                  );
+                      () => undefined, // shown through mutation.isError
+                    );
                 }}
               >
                 {t('accept')}

@@ -8,16 +8,13 @@ using Shared.Abstractions.Core.Domain;
 using Shared.Abstractions.Cqrs;
 
 /// <summary>Proves Budget composes into the real host alongside the other modules without stealing their unit of work.</summary>
-public sealed class HostCompositionTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class HostCompositionTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
 
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="fixture">The shared databases for this class.</param>
-    public HostCompositionTests(BudgetDatabaseFixture fixture) => _factory = new BudgetApiFactory(fixture);
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
+    public HostCompositionTests(BudgetDatabaseFixture fixture) => _factory = fixture.Factory;
 
     /// <summary>The module-scoped unit of work is Budget's own context; the global one is not rebound to it.</summary>
     [Fact]

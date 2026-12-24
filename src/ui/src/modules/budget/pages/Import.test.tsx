@@ -211,6 +211,23 @@ describe('Import statement', () => {
     expect(within(review).getByText('1 row skipped')).toBeInTheDocument();
   });
 
+  it('offers a row that was voided earlier without ticking it', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          candidates: [candidate('a', 'Pharmacy', 'VoidedEarlier')],
+        }),
+      ),
+    );
+    const review = await previewStatement();
+
+    const tick = within(review).getByRole('checkbox', { name: 'Import Pharmacy' });
+    expect(tick).toBeEnabled();
+    expect(tick).not.toBeChecked();
+    expect(within(review).getByText('Voided earlier')).toBeInTheDocument();
+  });
+
   it('sends only the selected rows with their edits and shows the result', async () => {
     const review = await previewStatement();
     const [pharmacy, bakery] = within(review).getAllByRole('listitem');
@@ -268,6 +285,10 @@ describe('Import statement', () => {
       paidByPersonId: null,
       participantIds: null,
     });
+    expect(screen.getByRole('link', { name: 'View expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?scope=personal',
+    );
   });
 
   it('shows a rejected row under that row and writes nothing', async () => {

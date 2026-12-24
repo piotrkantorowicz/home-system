@@ -23,6 +23,13 @@ commit SHA), `deployment.environment.name` = the ASP.NET Core environment name.
 
 Local viewer: `docker compose --profile observability up -d` (Aspire dashboard, UI at `http://localhost:18888`),
 then run the API with `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317`. See `infrastructure/README.md`.
+`scripts/otlp-smoke.sh` checks the export from end to end.
+
+The dashboard serves JSON at `/api/telemetry/traces`, `/api/telemetry/logs` and `/api/telemetry/resources`.
+There is no JSON endpoint for metrics: read them in the dashboard UI.
+
+Browser spans go to `/otlp`. The Vite dev server proxies it when `OTLP_PROXY_TARGET` is set, and strips the
+`/otlp` prefix. Without the rewrite the collector answers 404 and the spans are lost silently.
 
 ## What is instrumented
 
@@ -127,7 +134,7 @@ How the host enforces its part:
 - request and response bodies are never recorded;
 - the hosting `Request starting …{QueryString}` log record is filtered out of the OpenTelemetry logger provider (`Microsoft.AspNetCore.Hosting.Diagnostics` is Warning+ there), so query strings never reach exported logs.
 
-Logs follow `backend-coding-standards.md` → Logging: structured placeholders for IDs, no tokens, e-mails or
+Logs follow `backend:backend-conventions`, *Logging*: structured placeholders for IDs, no tokens, e-mails or
 bodies. A placeholder value becomes an exported attribute, so the IDs-only rule applies to it too.
 
 A slice that adds telemetry on a path handling user content (assistant, imports, MCP tools) adds a test that

@@ -106,25 +106,20 @@ transaction.
 
 ```csharp
 // BudgetPlan.Application/EventHandlers/BudgetPlanCreatedDomainEventHandler.cs
-internal sealed class BudgetPlanCreatedDomainEventHandler
+internal sealed class BudgetPlanCreatedDomainEventHandler(IIntegrationEventBus bus, TimeProvider clock)
     : IDomainEventHandler<BudgetPlanCreatedDomainEvent>
 {
-    private readonly IIntegrationEventBus _bus;
-
-    public BudgetPlanCreatedDomainEventHandler(IIntegrationEventBus bus)
-        => _bus = bus;
-
     public Task HandleAsync(BudgetPlanCreatedDomainEvent domainEvent, CancellationToken ct)
     {
         var integrationEvent = new BudgetPlanCreatedIntegrationEvent(
-            EventId:      Guid.NewGuid(),
-            OccurredAt:   DateTime.UtcNow,
+            EventId:      Guid.CreateVersion7(),
+            OccurredAt:   clock.GetUtcNow().UtcDateTime,
             BudgetPlanId: domainEvent.BudgetPlanId.Value,
             UserId:       domainEvent.UserId.Value,
             LimitValue:   domainEvent.Limit.Value,
             LimitCurrency: domainEvent.Limit.Currency);
 
-        return _bus.PublishAsync(integrationEvent, ct);
+        return bus.PublishAsync(integrationEvent, ct);
     }
 }
 ```

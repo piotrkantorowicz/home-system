@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import {
   keepPreviousData,
   queryOptions,
@@ -108,7 +109,7 @@ export function productListOptions(params: ProductsQueryParams = {}) {
       });
 
       if (!response.data) {
-        throw new Error('Failed to fetch products');
+        throw httpError('Failed to fetch products', response.response);
       }
 
       const raw = response.data as {
@@ -143,7 +144,7 @@ export function productOptions(id: string) {
       }
 
       if (!response.data) {
-        throw new Error('Failed to fetch product');
+        throw httpError('Failed to fetch product', response.response);
       }
 
       return mapProduct(response.data);
@@ -211,6 +212,11 @@ export function useDeleteProduct() {
           path: { id },
         },
       });
+
+      // The problem body says where the item is still used.
+      // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages render.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      if (response.error) throw response.error;
 
       return response.data;
     },

@@ -133,7 +133,7 @@ Indexes: wallets by `(household_id, owner_person_id)`; snapshots by `(wallet_id,
 
 ### Writes
 
-- Snapshot write is an **upsert keyed by `(wallet, AsOf)`**: same date replaces amount and note, updates `UpdatedAt`. This makes retries idempotent without a request-ID table.
+- Snapshot write is an **upsert keyed by `(wallet, AsOf)`**: same date replaces the amount, and the note only when one is sent (an omitted note is kept, `""` clears it), updates `UpdatedAt`. This makes retries idempotent without a request-ID table.
 - Snapshots on archived wallets: corrections and deletes allowed, new dates rejected (matches Budget's archive semantics).
 - Check-in batch: one transaction; every entry validated (visibility, archive state, precision, date) before any write. Any invalid entry → 422 listing the failing entries by the wallet IDs the caller sent; nothing is saved.
 - Wallet edits use the `xmin` token; stale edit → typed 409.
@@ -179,7 +179,7 @@ Module `src/ui/src/modules/investments/`, registered in the module registry with
 - **Stale flag:** wallet whose latest snapshot is older than 45 days shows “Updated N days ago” in warning style. Constant in code; not configurable.
 - **Incomplete flag:** when `incomplete` is true, the total shows a warning naming the wallets without a rate.
 - **Wallet detail:** native-currency balance first, PLN second with the NBP rate and table number; inline “Record balance” form (date, amount, note; same date replaces); history table with change vs previous and PLN at that date's rate; Edit / Archive.
-- **Monthly check-in** (approved for phase 1): one date for the batch; one row per active visible wallet with last balance and date; empty input means “skip”; live change per row; Save button labelled with the count; single batch request.
+- **Monthly check-in** (approved for phase 1): one date for the batch; one row per active visible wallet with the last balance before the chosen date; a balance already saved for that date is named before it is replaced, and Save waits until that is known; an optional note (untouched keeps the saved one, emptied clears it); empty input means “skip”; live change per row; Save button labelled with the count; single batch request.
 - **Add/edit wallet:** form with name, institution, kind, currency, owner (self or managed members), visibility. Owner, kind, and currency read-only after creation.
 - Empty state: no wallets → explains what a wallet is and offers “Add wallet”.
 
@@ -243,5 +243,8 @@ Balances alone cannot tell growth from top-ups. A **contribution** records money
 
 - `Contribution` is its own aggregate (table `contributions`): wallet, household (composite FK as for snapshots), date, direction, amount in the wallet's currency (> 0, two decimals), optional note ≤ 200, recorded-by snapshot. Several per date are allowed; entries are immutable — correct by delete and re-add.
 - Date rules match snapshots: not in the future, not before 2002-01-02. An archived wallet takes no new entries; deleting stays allowed. Access is the snapshot permission matrix; invisible wallets are 404.
-- Net worth (#795): invested and gain per wallet and in total. Net contributions are converted to PLN at the reference date's NBP rate — the same rate as the balance — so gain is measured in the wallet's currency and excludes currency moves. A wallet with no contributions has `invested: null` and is left out of the gain instead of counting its whole balance as profit. Invested is as of the reference date while the balance is the latest check-in on or before it, so a deposit made after the last check-in shows as a loss until the next balance is recorded; the wallet's `balanceAsOf` lets the UI flag it.
+- Net worth (#795): invested and gain per wallet and in total. Net contributions are converted to PLN at the reference date's NBP rate — the same rate as the balance — so gain is measured in the wallet's currency and excludes currency moves. A wallet with no contributions has `invested: null` and is left out of the gain instead of counting its whole balance as profit. 
+- A balance is the end of its day. A deposit or withdrawal dated the same day is inside it; a later one (up to the reference date) makes the balance outdated (`balanceOutdated: true`): the wallet has no `gainPln`, and the UI asks for a new balance instead of showing a false gain or loss.
+- Total invested and gain cover the same wallets: those with contributions, a balance that is not outdated, and a rate. The dashboard names the wallets left out. The history's invested line is not filtered by outdated balances.
+- Change since the previous balance (`changeSincePrevious` per wallet, `change` per history row) is balance − previous balance − net contributions dated after the previous balance up to and including the later one, in the wallet's currency. The percentage is that over the previous balance (none from zero). The net-worth range change and the check-in preview still include deposits, and are labelled so.
 - Phase 2 `Deposit` / `Withdrawal` transactions (§10) replace this ledger for transaction-mode wallets; snapshot-mode wallets keep it.

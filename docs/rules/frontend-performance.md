@@ -1,20 +1,10 @@
 # Frontend — Performance
 
-## Rendering — let the compiler do it
+> When to memoise by hand, and what the React Compiler needs, is in the plugin skill `frontend:frontend-conventions`. The compiler is
+> on in this repo.
 
-The React Compiler (`babel-plugin-react-compiler`) memoises components and hooks automatically
-when they follow the Rules of React. Enablement is tracked in #269; write code
-as if it is on:
-
-- **No hand memoisation by default.** `useMemo` / `useCallback` / `React.memo` only after
-  profiling shows a specific re-render the compiler cannot prevent, with a comment stating the
-  measurement. Today's 24 `useMemo` / 6 `useCallback` are removed opportunistically.
-- **Keep components compilable:** no prop/state mutation, no `ref.current` reads during render,
-  hooks unconditional, no side effects in render. `eslint-plugin-react-hooks` v7 flags what the
-  compiler would skip.
-- Stable references still matter for **third-party** children that compare by identity
-  (Radix `onOpenChange`, chart libraries). Define constants outside the component; for
-  callbacks the compiler handles it.
+Children from other libraries that compare by identity (Radix `onOpenChange`, charts) still need stable references. Define
+constants outside the component; the compiler takes care of callbacks.
 
 ## Avoid the classic re-render traps
 
@@ -50,8 +40,11 @@ const queryClient = useQueryClient();
 const [goals, schedule] = useQueries({ queries: [goalsOptions(), mealScheduleOptions()] });
 ```
 
-- `staleTime` defaults to 5 min (`shared/api/queryClient.ts`); `refetchOnWindowFocus` is off.
-  Override per query only for data that must be fresh (notifications: 30 s + SignalR push).
+- Data is shared by a household, so `staleTime` and `refetchOnWindowFocus` are TanStack's
+  defaults: refetch on page open and on return to the foreground. Raise `staleTime` per query
+  only for data nobody else changes.
+- A failed background refetch keeps the content (`shared/api/queryClient.ts`); 403 and 404 do
+  not. Query functions throw `httpError` so the status is known.
 - `placeholderData: keepPreviousData` on paginated lists — no flash of empty table.
 - Mutations invalidate by key prefix (`queryKeys.products.all()`), never `queryClient.clear()`.
 - Lists are paged server-side (`PagedList<T>`); never fetch "all" and filter in the client.

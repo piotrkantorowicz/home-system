@@ -12,12 +12,11 @@ using DietPlanner.Mcp;
 /// against the checked-in <c>tool-schemas.json</c>. Refactors of how tools are hosted must not change it.
 /// Run with <c>MCP_SCHEMA_UPDATE=1</c> to rewrite the file after an intended change.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpToolSchemaTests(DatabaseFixture db) : IDisposable
+public sealed class McpToolSchemaTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
 
     /// <summary>The listed tools match the checked-in snapshot exactly.</summary>
     [Fact]
@@ -38,7 +37,6 @@ public sealed class McpToolSchemaTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static string SnapshotPath([CallerFilePath] string source = "")
         => Path.Join(Path.GetDirectoryName(source)!, "tool-schemas.json");

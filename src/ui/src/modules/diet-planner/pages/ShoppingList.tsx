@@ -1,8 +1,10 @@
 import {
   rowKey,
+  toCheck,
   useLocalShoppingChecks,
 } from '@modules/diet-planner/api/hooks/useLocalShoppingChecks';
 import {
+  applyCheck,
   useClearShoppingChecks,
   useSetShoppingCheck,
   useShoppingList,
@@ -96,7 +98,9 @@ export default function ShoppingList() {
   // A check the API refused stays visible, marked as saved on this device only.
   const items = (data ?? []).map((i) => {
     const kept = local.checks[rowKey(i.productId, i.unit)];
-    return kept === undefined ? { ...i, isLocal: false } : { ...i, isChecked: kept, isLocal: true };
+    return kept === undefined
+      ? { ...i, isLocal: false }
+      : { ...applyCheck(i, toCheck(kept)), isLocal: true };
   });
 
   // Re-sync once per household and range: push kept checks, and drop each one the API accepts.
@@ -105,9 +109,9 @@ export default function ShoppingList() {
     const scope = `${household?.id ?? 'none'}|${appliedRange.from}|${appliedRange.to}`;
     if (!data || synced.current === scope) return;
     synced.current = scope;
-    for (const [k, isChecked] of Object.entries(local.checks)) {
+    for (const [k, kept] of Object.entries(local.checks)) {
       const [productId = '', unit = ''] = k.split('|');
-      setCheck.mutateAsync({ productId, unit, isChecked }).then(
+      setCheck.mutateAsync({ productId, unit, ...toCheck(kept) }).then(
         () => {
           local.clear(productId, unit);
         },
@@ -127,12 +131,13 @@ export default function ShoppingList() {
   };
 
   const toggle = (item: ShoppingListItemDto, isChecked: boolean) => {
-    setCheck.mutateAsync({ productId: item.productId, unit: item.unit, isChecked }).then(
+    const amount = isChecked ? Number(item.totalAmount) : undefined;
+    setCheck.mutateAsync({ productId: item.productId, unit: item.unit, isChecked, amount }).then(
       () => {
         local.clear(item.productId, item.unit);
       },
       () => {
-        local.set(item.productId, item.unit, isChecked);
+        local.set(item.productId, item.unit, amount ?? false);
         toast.error(t('shopping_list.saved_locally_toast'));
       },
     );
@@ -192,6 +197,10 @@ export default function ShoppingList() {
     );
   };
 
+  /** How much was already bought, when the plan now needs more than that. */
+  const partlyBought = (item: ShoppingListItemDto) =>
+    item.isChecked ? null : (item.checkedAmount ?? null);
+
   const renderRow = (item: ShoppingListItemDto & { isLocal: boolean }) => (
     <li key={`${item.productId}-${item.unit}`}>
       <label
@@ -209,6 +218,15 @@ export default function ShoppingList() {
           className={`min-w-0 flex-1 font-medium ${item.isChecked ? 'text-muted-foreground line-through' : ''}`}
         >
           {item.productName}
+          {partlyBought(item) !== null ? (
+            <span className="text-muted-foreground block text-xs font-normal">
+              {t('shopping_list.more_needed', {
+                // Amounts have two decimals; fewer here could read "0 kg more".
+                more: quantity(Number(item.totalAmount) - Number(item.checkedAmount), item.unit, 2),
+                bought: quantity(Number(item.checkedAmount), item.unit, 2),
+              })}
+            </span>
+          ) : null}
           {item.isLocal ? (
             <span className="text-muted-foreground block text-xs font-normal no-underline">
               {t('shopping_list.saved_locally')}

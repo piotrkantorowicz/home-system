@@ -34,7 +34,7 @@ internal sealed class DiaryTools
     }
 
     [McpServerTool(Name = "get_nutrition_summary", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Per-day calorie and macro totals of everything planned or eaten by the caller between two dates (inclusive, at most 31 days). Modified meals count what was actually eaten; unknown product values count as zero. Days without meals are omitted.")]
+    [Description("Per-day calorie and macro totals of the meals the caller has eaten (Done or Modified) between two dates (inclusive, at most 31 days). Planned meals are not counted; get_meal_entries lists them with their values. Modified meals count what was actually eaten; unknown product values count as zero. Days with no eaten meal are omitted.")]
     public static async Task<IReadOnlyList<DailyNutritionDto>> GetNutritionSummary(
         McpCaller caller,
         IQueryDispatcher dispatcher,

@@ -64,12 +64,39 @@ jobs:
         if: steps.filter.outputs.relevant == 'true'
         run: dotnet build HomeSystem.slnx --no-restore --configuration Release
 
-      # Every *.UnitTests / *.Tests / *.IntegrationTests project in the solution.
-      # Integration tests use Testcontainers — Docker is available on ubuntu-latest.
-      - name: Run all tests
+      # PRs run only the test projects their change can affect (scripts/ci-affected-tests.sh);
+      # pushes to main / epic run every test project as the safety net. The PR checkout is the
+      # merge commit, so HEAD^1 is the base tip and the diff is exactly the PR's change.
+      - name: Select test projects
+        id: tests
         if: steps.filter.outputs.relevant == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          dotnet test --solution HomeSystem.slnx \
+          target=HomeSystem.slnx
+          if [[ "$EVENT" == pull_request ]]; then
+            git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+            selected=$(scripts/ci-affected-tests.sh "$RUNNER_TEMP/changed.txt")
+            [[ "$selected" != all ]] && target=$selected
+          fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          if [[ "$target" == HomeSystem.slnx ]]; then
+            echo "Running every test project"
+          else
+            echo "Running:"
+            grep -oP '"src/[^"]+' "$target" | tr -d '"'
+          fi
+
+      # Integration tests use Testcontainers — Docker is available on ubuntu-latest.
+      - name: Run tests
+        if: steps.filter.outputs.relevant == 'true'
+        env:
+          TARGET: ${{ steps.tests.outputs.target }}
+          # Console provider only: tests that capture logs through their own provider still see
+          # Information. Keeps ~15k info lines per run out of the log, so real errors stand out.
+          Logging__Console__LogLevel__Default: Warning
+        run: |
+          dotnet test --solution "$TARGET" \
             --no-build \
             --configuration Release \
             --results-directory TestResults \

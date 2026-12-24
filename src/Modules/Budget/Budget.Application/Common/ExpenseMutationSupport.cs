@@ -32,15 +32,20 @@ internal static class ExpenseMutationSupport
     /// <summary>
     /// Serialises this request identity, then returns the original result when it was already
     /// committed (before any stale-revision or roster validation); a reused key with a different
-    /// request is a conflict. <see langword="null"/> means the request is new.
+    /// request is a conflict. <see langword="null"/> means the request is new. A request that did not name
+    /// an envelope (<paramref name="keepsAccount"/>) matches whichever envelope it was applied in.
     /// </summary>
     public static async Task<ExpenseMutationResult?> FindReplayAsync(
-        IExpenseRepository expenses, BudgetCaller caller, Expense expense, Guid clientRequestId, ExpenseRequest request, CancellationToken ct)
+        IExpenseRepository expenses, BudgetCaller caller, Expense expense, Guid clientRequestId, ExpenseRequest request, CancellationToken ct,
+        bool keepsAccount = false)
     {
         await expenses.LockRequestAsync(expense.BudgetId, caller.PersonId, clientRequestId, ct);
         var previous = await expenses.FindRevisionByRequestAsync(expense.BudgetId, caller.PersonId, clientRequestId, ct);
         if (previous is null)
             return null;
+
+        if (keepsAccount)
+            request = request with { AccountId = previous.Request.AccountId };
 
         return previous.Request.Matches(request)
             ? new ExpenseMutationResult(previous.ExpenseId.Value, previous.RevisionNumber, Created: false)

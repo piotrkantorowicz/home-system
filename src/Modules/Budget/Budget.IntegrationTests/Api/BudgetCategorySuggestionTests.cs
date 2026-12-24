@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using Budget.IntegrationTests.Infrastructure;
 
 /// <summary>#673 — the preview suggests the category last imported for a merchant, per budget and scope.</summary>
-public sealed class BudgetCategorySuggestionTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetCategorySuggestionTests : IClassFixture<BudgetDatabaseFixture>
 {
     private static readonly byte[] Mbank = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "Fixtures", "mbank.csv"));
 
@@ -16,12 +16,9 @@ public sealed class BudgetCategorySuggestionTests : IClassFixture<BudgetDatabase
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetCategorySuggestionTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

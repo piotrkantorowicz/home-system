@@ -13,8 +13,7 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 
 /// <summary>Integration tests for MCP operational controls: switches, Origin check, rate and size limits, pinned metadata URLs and redacted logs.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpOperationsTests(DatabaseFixture db)
+public sealed class McpOperationsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string AllScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope} {DietPlannerMcp.ImportScope}";
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];

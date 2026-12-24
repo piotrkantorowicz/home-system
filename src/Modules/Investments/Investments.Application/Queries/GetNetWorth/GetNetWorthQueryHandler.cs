@@ -49,7 +49,8 @@ internal sealed class GetNetWorthQueryHandler(InvestmentsAccessService access, I
                 v.Pln?.RateMissing ?? false,
                 WalletReadExtensions.Format(v.Invested),
                 WalletReadExtensions.Format(v.InvestedPln?.Amount),
-                WalletReadExtensions.Format(v.GainPln)))],
+                WalletReadExtensions.Format(v.GainPln),
+                v.BalanceOutdated))],
             [.. point.Wallets.Select(v => v.Pln?.Rate).OfType<FxQuote>().Distinct()
                 .OrderBy(r => r.Currency)
                 .Select(r => new NetWorthRateDto(r.Currency.ToString(), r.Mid.ToString("F6", CultureInfo.InvariantCulture), r.EffectiveDate, r.TableNo))],

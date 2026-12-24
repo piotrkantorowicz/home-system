@@ -20,7 +20,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         myPersonId: query.data?.myPersonId ?? null,
         members: household?.members ?? [],
         isLoading: query.isPending,
-        isError: query.isError,
+        // Only a failed first load: a failed background refetch must not replace the page.
+        isError: query.isLoadingError,
         refetch: () => {
           void query.refetch();
         },

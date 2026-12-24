@@ -33,13 +33,20 @@ internal sealed class UpdateExpenseCommandHandler(
         var participantIds = (command.ParticipantIds ?? []).Order().ToList();
         var description = Expense.NormalizeDescription(command.Description);
         var request = new ExpenseRequest(
-            "Update", account.Id.Value, amount.ToString(), category, command.OccurredOn, funding,
+            "Update", command.AccountId ?? account.Id.Value, amount.ToString(), category, command.OccurredOn, funding,
             isPersonal ? account.OwnerPersonId : command.PaidByPersonId, participantIds,
             expense.Id.Value, command.ExpectedRevision, command.Reason.Trim(), description);
 
-        var replay = await ExpenseMutationSupport.FindReplayAsync(expenses, caller, expense, command.ClientRequestId, request, ct);
+        var replay = await ExpenseMutationSupport.FindReplayAsync(expenses, caller, expense, command.ClientRequestId, request, ct, keepsAccount: command.AccountId is null);
         if (replay is not null)
             return replay;
+
+        (BudgetAccount From, BudgetAccount To)? move = null;
+        if (command.AccountId is { } targetId && targetId != account.Id.Value)
+        {
+            move = (account, await accounts.LoadManageableAsync(budgets, caller, targetId, ct));
+            Expense.EnsureCanMove(move.Value.From, move.Value.To);
+        }
 
         var (paidBy, participants) = isPersonal
             ? ResolvePersonal(caller, account, command, funding)
@@ -47,7 +54,7 @@ internal sealed class UpdateExpenseCommandHandler(
 
         expense.Update(
             command.ExpectedRevision, command.Reason, amount, category, command.OccurredOn, funding, paidBy, participants,
-            caller.Self, command.ClientRequestId, request, clock.GetUtcNow().UtcDateTime, description);
+            caller.Self, command.ClientRequestId, request, clock.GetUtcNow().UtcDateTime, description, move);
 
         await unitOfWork.CommitOrThrowConflictAsync(ct);
 

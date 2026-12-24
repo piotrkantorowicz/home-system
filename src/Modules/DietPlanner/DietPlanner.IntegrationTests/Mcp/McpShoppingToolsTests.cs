@@ -16,14 +16,13 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>get_shopping_list</c>, <c>check_shopping_item</c>, <c>clear_shopping_checks</c>
 /// and <c>get_weekly_summary</c>: the same lists, ticks and totals as REST, scoped by household and date range.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpShoppingToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpShoppingToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private const string From = "2026-11-02";
     private const string To = "2026-11-08";
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>The list sums every household member's planned meals and equals the REST list.</summary>
@@ -189,12 +188,11 @@ public sealed class McpShoppingToolsTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static Dictionary<string, object?> Range(string from = From, string to = To) => new() { ["from"] = from, ["to"] = to };
 
     private static Dictionary<string, object?> Check(ShoppingListItemDto item, bool isChecked)
-        => new() { ["from"] = From, ["to"] = To, ["productId"] = item.ProductId, ["unit"] = item.Unit, ["isChecked"] = isChecked };
+        => new() { ["from"] = From, ["to"] = To, ["productId"] = item.ProductId, ["unit"] = item.Unit, ["isChecked"] = isChecked, ["amount"] = item.TotalAmount };
 
     private static Dictionary<string, JsonElement> Json(Dictionary<string, object?> args)
         => args.ToDictionary(a => a.Key, a => JsonSerializer.SerializeToElement(a.Value));

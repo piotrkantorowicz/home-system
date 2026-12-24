@@ -5,16 +5,13 @@ using System.Net.Http.Json;
 using Budget.IntegrationTests.Infrastructure;
 
 /// <summary>#456 — linking a managed member to a real account ends adults' delegated access to their private envelope.</summary>
-public sealed class BudgetMemberLinkingTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetMemberLinkingTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
 
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="fixture">The shared databases for this class.</param>
-    public BudgetMemberLinkingTests(BudgetDatabaseFixture fixture) => _factory = new BudgetApiFactory(fixture);
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
+    public BudgetMemberLinkingTests(BudgetDatabaseFixture fixture) => _factory = fixture.Factory;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

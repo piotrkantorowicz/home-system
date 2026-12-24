@@ -9,7 +9,7 @@ using Investments.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 /// <summary>#575 — balance snapshots: upsert by date, validation, archive rules, visibility, paging.</summary>
-public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private readonly InvestmentsDatabaseFixture _fixture;
     private readonly InvestmentsApiFactory _factory;
@@ -20,12 +20,9 @@ public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>, I
     public SnapshotTests(InvestmentsDatabaseFixture fixture)
     {
         _fixture = fixture;
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -43,7 +40,7 @@ public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>, I
 
     private sealed record LatestPage(List<Latest> Items);
 
-    /// <summary>A new date is created; the same request again changes nothing; a different amount replaces it.</summary>
+    /// <summary>A new date is created; the same request again changes nothing; a different amount replaces it, keeping the note.</summary>
     [Fact]
     public async Task Put_SameDate_IsIdempotentAndReplaces()
     {
@@ -60,7 +57,7 @@ public sealed class SnapshotTests : IClassFixture<InvestmentsDatabaseFixture>, I
         correction.StatusCode.ShouldBe(HttpStatusCode.OK);
         var only = history.Items.ShouldHaveSingleItem();
         only.Amount.ShouldBe("1200.00");
-        only.Note.ShouldBeNull();
+        only.Note.ShouldBe("opening");
         only.RecordedByName.ShouldBe("Owner");
     }
 

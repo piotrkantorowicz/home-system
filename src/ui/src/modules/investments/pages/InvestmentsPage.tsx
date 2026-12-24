@@ -93,6 +93,9 @@ export default function InvestmentsPage() {
       wallet={wallet}
       ownerLabel={ownerLabel(wallet)}
       gainPln={netWorth.data?.wallets.find((w) => w.id === wallet.id)?.gainPln ?? null}
+      balanceOutdated={
+        netWorth.data?.wallets.find((w) => w.id === wallet.id)?.balanceOutdated ?? false
+      }
       busy={mutation.isPending}
       onEdit={() => {
         setEditing(wallet);

@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using Budget.IntegrationTests.Infrastructure;
 
 /// <summary>#489 — list aggregates cover the whole filter, never just the loaded page; monthly counts in the summary.</summary>
-public sealed class BudgetExpenseTotalsTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetExpenseTotalsTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
@@ -14,12 +14,9 @@ public sealed class BudgetExpenseTotalsTests : IClassFixture<BudgetDatabaseFixtu
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetExpenseTotalsTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -49,6 +46,56 @@ public sealed class BudgetExpenseTotalsTests : IClassFixture<BudgetDatabaseFixtu
 
     private static async Task<ListBody> ListAsync(HttpClient client, string query = "")
         => (await client.GetFromJsonAsync<ListBody>($"/api/budget/expenses{query}", Ct))!;
+
+    /// <summary>#968 — for each scope the list and the monthly summary count the same expenses, and never another member's.</summary>
+    [Fact]
+    public async Task Totals_MatchTheSummary_ForEachScope()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var bea = await _scenario.MemberAsync(h, "Adult");
+        var shared = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var mine = await PersonalAsync(h.Owner);
+        var theirs = await PersonalAsync(bea.Client);
+        await CreateAsync(h.Owner, shared, "10.00", "2026-10-01");
+        await CreateAsync(h.Owner, mine, "3.00", "2026-10-31", personal: true);
+        await CreateAsync(bea.Client, theirs, "99.00", "2026-10-02", personal: true);
+
+        foreach (var (scope, total) in new[] { ("shared", "10.00"), ("personal", "3.00") })
+        {
+            var list = await ListAsync(h.Owner, $"?scope={scope}&from=2026-10-01&to=2026-10-31");
+            var summary = (await h.Owner.GetFromJsonAsync<SummaryTotals>($"/api/budget/summary?month=2026-10&scope={scope}", Ct))!;
+
+            (list.TotalAmount, list.ActiveCount).ShouldBe((total, 1));
+            (summary.TotalSpent, summary.ExpenseCount).ShouldBe((total, 1));
+        }
+
+        (await h.Owner.GetAsync($"/api/budget/expenses?scope=personal&ownerPersonId={bea.PersonId}", Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await h.Owner.GetAsync("/api/budget/expenses?scope=all", Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    /// <summary>A child sees neither the shared scope nor another person's spending in the list.</summary>
+    [Fact]
+    public async Task ExpenseList_ChildAskingForSharedOrAnotherOwner_IsForbidden()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var child = await _scenario.MemberAsync(h, "Child");
+
+        (await child.Client.GetAsync("/api/budget/expenses?scope=shared", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await child.Client.GetAsync($"/api/budget/expenses?scope=personal&ownerPersonId={h.OwnerPersonId}", Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    private sealed record SummaryTotals(string TotalSpent, int ExpenseCount);
+
+    private static async Task<Guid> PersonalAsync(HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync("/api/budget/accounts", new { name = "Mine", visibility = "Personal" }, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<AccountBody>(Ct))!.Id;
+    }
+
+    private sealed record AccountBody(Guid Id);
 
     /// <summary>101 expenses over three days: totals, counts and day totals are exact while only one small page is loaded.</summary>
     [Fact]

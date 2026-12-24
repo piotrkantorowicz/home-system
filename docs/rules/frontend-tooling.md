@@ -32,8 +32,19 @@ Rules that bite most often and how to satisfy them:
 | `react-hooks/exhaustive-deps` | fix the deps; move the callback inside the effect; never disable |
 | `react-refresh/only-export-components` | keep non-component exports (schemas, constants) in separate files |
 
-`eslint-disable` is allowed only with `// REASON:` on the same or previous line. Existing
-disables without a reason are cleaned up when a file is touched.
+`eslint-disable` is allowed only with `// REASON:` on the same or previous line.
+
+## Modern JavaScript
+
+| Need | Use |
+|---|---|
+| A sorted copy, or a grouping | `toSorted` and `Object.groupBy` (`lib` is ES2024), not `[...x].sort()` or a `reduce` |
+| Enter that submits | `isSubmitEnter` from `@shared/lib/keyboard`: it skips IME confirmation, Safari's `keyCode === 229` included |
+
+## Major versions
+
+- MSW 3: the `server.listen` option `onUnhandledRequest` is now `onUnhandledFrame`
+  (`src/test/setup.ts`). The old name fails type-check.
 
 ## Prettier (`src/ui/.prettierrc`)
 
@@ -69,7 +80,7 @@ Single quotes. Tailwind classes are sorted by the plugin — never hand-order th
 
 | Hook | What it does |
 |---|---|
-| `pre-commit` | `lint-staged` in `src/ui` (ESLint `--fix` + Prettier on staged `ts/tsx`, Prettier on `json/css/md`), then `scripts/verify.sh --staged --no-integration` — path-aware backend/frontend/e2e checks; integration tests run in `/verify` and CI |
+| `pre-commit` | `lint-staged` in `src/ui` (ESLint `--fix` + Prettier on staged `ts/tsx`, Prettier on `json/css/md`), then `scripts/verify.sh --staged --no-integration` — path-aware backend/frontend/e2e checks; integration tests run in `scripts/verify.sh --branch` and CI |
 | `commit-msg` | `commitlint` (`@commitlint/config-conventional`, lower-case subject, header ≤ 72) |
 | `pre-push` | branch name must match `<type>/<issue>-<kebab-slug>` |
 
