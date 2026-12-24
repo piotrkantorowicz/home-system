@@ -89,7 +89,7 @@ bg_wait() {
 # The steps are in other process groups: Ctrl-C does not reach them, so stop them here.
 bg_stop() {                    # bg_stop <exit code>
   local pid
-  trap - INT TERM HUP
+  trap '' INT TERM HUP         # a second signal must not end the clean-up early
   for pid in "${BG_PIDS[@]}"; do kill -- "-$pid" 2>/dev/null; done
   rm -f "${BG_LOGS[@]}"
   exit "$1"
