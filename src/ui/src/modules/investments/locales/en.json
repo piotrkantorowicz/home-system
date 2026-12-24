@@ -101,7 +101,7 @@
   "range_6m": "6M",
   "range_1y": "1Y",
   "range_all": "All",
-  "incomplete_warning": "Not included for lack of an NBP exchange rate: {{wallets}}. The total is incomplete.",
+  "incomplete_warning": "Not included in the total or the gain for lack of an NBP exchange rate: {{wallets}}. The total is incomplete.",
   "incomplete_short": "incomplete",
   "history_chart": "Net worth over time",
   "by_kind": "By kind",

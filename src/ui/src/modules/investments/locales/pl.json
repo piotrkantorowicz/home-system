@@ -101,7 +101,7 @@
   "range_6m": "6M",
   "range_1y": "1R",
   "range_all": "Wszystko",
-  "incomplete_warning": "Pominięte z braku kursu NBP: {{wallets}}. Suma jest niepełna.",
+  "incomplete_warning": "Pominięte w sumie i w zysku z braku kursu NBP: {{wallets}}. Suma jest niepełna.",
   "incomplete_short": "niepełne",
   "history_chart": "Majątek netto w czasie",
   "by_kind": "Według rodzaju",

@@ -338,7 +338,9 @@ describe('InvestmentsPage net worth', () => {
     renderPage();
 
     expect(
-      await screen.findByText(/Not included for lack of an NBP exchange rate: Retirement/),
+      await screen.findByText(
+        /Not included in the total or the gain for lack of an NBP exchange rate: Retirement/,
+      ),
     ).toBeInTheDocument();
   });
 
