@@ -128,6 +128,65 @@ describe('Hydration page', () => {
     });
   });
 
+  /** Two entries, the first one's DELETE held until `release`, pressed with Yes on its row. */
+  async function startDeletingTheNewest() {
+    let entries = [
+      { id: '1', amountMl: 250, timestamp: '2024-01-15T08:00:00', note: 'first' },
+      { id: '2', amountMl: 500, timestamp: '2024-01-15T20:00:00', note: 'last' },
+    ];
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      config(),
+      http.get(`${BASE}/api/v1/hydration/intake`, () =>
+        HttpResponse.json({ date: 'x', totalMl: 750, entries }),
+      ),
+      http.delete(`${BASE}/api/v1/hydration/intake/:id`, async () => {
+        await held;
+        entries = entries.filter((e) => e.id !== '2');
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('last');
+    const [newest] = screen.getAllByRole('button', { name: 'hydration.delete_entry_aria' });
+    if (!newest) throw new Error('no entry to delete');
+    await user.click(newest);
+    await user.click(screen.getByRole('button', { name: 'hydration.remove_entry_yes' }));
+    const removed = () =>
+      waitFor(() => {
+        expect(screen.queryByText(/hydration.drinks_count.*"count":2/)).not.toBeInTheDocument();
+      });
+    return { user, release, removed };
+  }
+
+  it('leaves focus where it went while a water entry was being deleted', async () => {
+    const { release, removed } = await startDeletingTheNewest();
+    const quickAdd = screen.getByRole('button', { name: /\+330/ });
+    quickAdd.focus();
+
+    release();
+    await removed();
+
+    expect(quickAdd).toHaveFocus();
+  });
+
+  it("keeps another row's confirmation open when a delete finishes", async () => {
+    const { user, release, removed } = await startDeletingTheNewest();
+    const trash = screen.getByRole('button', { name: 'hydration.delete_entry_aria' });
+    await user.click(trash);
+    const no = screen.getByRole('button', { name: 'hydration.remove_entry_no' });
+
+    release();
+    await removed();
+
+    expect(no).toBeInTheDocument();
+    expect(no).toHaveFocus();
+  });
+
   it('states the goal-met denominator over completed days', async () => {
     server.use(
       config(),

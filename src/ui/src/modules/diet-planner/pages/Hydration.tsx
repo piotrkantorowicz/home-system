@@ -56,12 +56,15 @@ export default function Hydration() {
     b.timestamp.localeCompare(a.timestamp),
   );
 
-  function confirmRemove(id: string) {
+  function confirmRemove(id: string, row: HTMLLIElement | null) {
     void remove(id).then((removed) => {
       if (!removed) return;
-      setConfirmDeleteId(null);
-      // The row and its buttons are gone.
-      entriesHeading.current?.focus();
+      // Read before the state change, which takes the confirm buttons away.
+      const focused = document.activeElement;
+      const focusGoesWithTheRow = focused === document.body || row?.contains(focused);
+      // Another row may be asking to be confirmed by now.
+      setConfirmDeleteId((current) => (current === id ? null : current));
+      if (focusGoesWithTheRow) entriesHeading.current?.focus();
     });
   }
 
@@ -247,8 +250,8 @@ export default function Hydration() {
                         variant="destructive"
                         className="aria-disabled:opacity-50"
                         aria-disabled={pendingKeys.has(`remove-${entry.id}`)}
-                        onClick={() => {
-                          confirmRemove(entry.id);
+                        onClick={(event) => {
+                          confirmRemove(entry.id, event.currentTarget.closest('li'));
                         }}
                       >
                         {t('hydration.remove_entry_yes')}
