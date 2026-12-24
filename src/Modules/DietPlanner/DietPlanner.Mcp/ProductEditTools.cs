@@ -5,6 +5,7 @@ using DietPlanner.Application.Commands.DeleteProduct;
 using DietPlanner.Application.Commands.UpdateProduct;
 using DietPlanner.Application.Queries.GetProductById;
 using DietPlanner.Application.Queries.SearchProducts;
+using DietPlanner.Domain.Services;
 using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -30,14 +31,14 @@ internal sealed class ProductEditTools
         IQueryDispatcher queries,
         [Description("Product id from search_products or get_product.")] Guid productId,
         [Description("Product name, unique in the caller's catalog.")] string name,
-        [Description("Default unit: g, ml or piece.")] string unit,
+        [Description("Default unit, one of: " + UnitConverter.SupportedUnitList + ".")] string unit,
         [Description("Energy in kcal per 100 g, if known.")] decimal? caloriesPer100g = null,
         [Description("Protein in grams per 100 g, if known.")] decimal? proteinPer100g = null,
         [Description("Carbohydrates in grams per 100 g, if known.")] decimal? carbsPer100g = null,
         [Description("Fat in grams per 100 g, if known.")] decimal? fatPer100g = null,
         [Description("Fibre in grams per 100 g, if known.")] decimal? fiberPer100g = null,
         [Description("Grams per millilitre, needed to measure it in volume units, if known.")] decimal? densityGramsPerMl = null,
-        [Description("Grams per piece, needed for the piece unit, if known.")] decimal? gramPerPiece = null,
+        [Description("Grams per piece; required when the unit is piece.")] decimal? gramPerPiece = null,
         [Description("Private or Household; omit to keep the current one. Only the creator may change it.")] string? visibility = null,
         CancellationToken ct = default)
     {
@@ -55,7 +56,7 @@ internal sealed class ProductEditTools
     }
 
     [McpServerTool(Name = "delete_product", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Deletes a product the caller may edit (their own, or a household product as an adult of that household), with the same rules as the app. It disappears from search; recipes that use it keep the ingredient line but show it as Unknown and without its nutrition; meals already in the diary keep showing it. There is no undo: confirm with the user first. Repeating the call after a successful delete reports not found; the product is already gone.")]
+    [Description("Deletes a product the caller may edit (their own, or a household product as an adult of that household), with the same rules as the app. Refused while a recipe uses it (change or delete those recipes first). Otherwise it disappears from search; meals already in the diary keep showing it. There is no undo: confirm with the user first. Repeating the call after a successful delete reports not found; the product is already gone.")]
     public static async Task<DeletedItemDto> DeleteProduct(
         McpCaller caller,
         ICommandDispatcher commands,

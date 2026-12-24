@@ -127,6 +127,7 @@
     "fiber_placeholder": "np. 30",
     "save_btn": "Zapisz Cele",
     "save_success": "Cele zapisane pomyślnie!",
+    "save_error": "Nie udało się zapisać celów. Spróbuj ponownie.",
     "nutrition_header": "Cele żywieniowe",
     "nutrition_desc": "Ustaw dzienny cel kalorii i makroskładników",
     "direction_limit": "Limit: robi się czerwony po przekroczeniu.",
@@ -138,6 +139,7 @@
     "direction_explainer": "Limity robią się czerwone po przekroczeniu; minima zielone po osiągnięciu."
   },
   "products": {
+    "delete_in_use": "Nie można usunąć. Używany w przepisach: {{items}}.",
     "title": "Produkty",
     "subtitle": "Zarządzaj swoimi produktami spożywczymi i ich informacjami żywieniowymi",
     "add_product": "Dodaj Produkt",
@@ -160,7 +162,7 @@
     },
     "delete_dialog": {
       "title": "Usuń Produkt",
-      "description": "Czy na pewno chcesz usunąć ten produkt? Tej operacji nie można cofnąć. Produkt zostanie usunięty tylko jeśli nie jest używany w żadnych przepisach.",
+      "description": "Tej operacji nie można cofnąć. Nie można usunąć produktu używanego w przepisie.",
       "confirm": "Usuń",
       "deleting": "Usuwanie..."
     },
@@ -184,6 +186,7 @@
     "sort_by": "Sortuj wg {{column}}"
   },
   "recipes": {
+    "delete_in_use": "Nie można usunąć. Zaplanowany na: {{items}}.",
     "title": "Przepisy",
     "subtitle": "Przeglądaj i zarządzaj swoimi przepisami oraz informacjami o wartościach odżywczych",
     "create_recipe": "Utwórz Przepis",
@@ -202,7 +205,7 @@
     "view": "Podgląd",
     "delete_dialog": {
       "title": "Usuń Przepis",
-      "description": "Czy na pewno chcesz usunąć \"{{name}}\"? Tej operacji nie można cofnąć. Przepis zostanie usunięty tylko jeśli nie jest używany w żadnych planach posiłków.",
+      "description": "Usunąć \"{{name}}\"? Tej operacji nie można cofnąć. Nie można usunąć przepisu zaplanowanego na dziś lub później.",
       "confirm": "Usuń",
       "deleting": "Usuwanie..."
     },
@@ -227,8 +230,7 @@
     "no_schedule": "Skonfiguruj plan posiłków w Profilu, aby zobaczyć tu pory posiłków.",
     "view_label": "Widok",
     "view": {
-      "week": "Tydzień",
-      "day": "Dzień"
+      "week": "Tydzień"
     },
     "meal_status": {
       "planned": "Zaplanowane",
@@ -323,12 +325,16 @@
     "to": "Do",
     "apply": "Zastosuj",
     "no_data": "Brak danych posiłków dla wybranego zakresu",
-    "no_data_desc": "Spróbuj dostosować zakres dat, aby znaleźć zalogowane posiłki",
+    "no_data_desc": "Liczą się tu tylko posiłki oznaczone jako zjedzone. Spróbuj dłuższego zakresu.",
     "date_range_error": "Data 'Od' musi być wcześniejsza niż data 'Do'",
     "totals": "Sumy ({{days}} dni)",
     "daily_avg": "Średnia Dzienna",
     "vs_goal": "Realizacja Celu (cel na {{days}} dni)",
     "daily_breakdown": "Podział Dzienny",
+    "abbr_protein": "B",
+    "abbr_carbs": "W",
+    "abbr_fat": "T",
+    "abbr_fiber": "Bł",
     "date": "Data",
     "range_label": "Zakres",
     "range_7": "7 dni",
@@ -592,6 +598,12 @@
     "save_btn": "Zapisz Zmiany",
     "delete_title": "Usuń Posiłek",
     "delete_description": "Czy na pewno chcesz usunąć \"{{name}}\" z tego dnia? Tej operacji nie można cofnąć.",
+    "add_success": "Posiłek dodany pomyślnie",
+    "edit_success": "Posiłek zaktualizowany pomyślnie",
+    "add_error": "Nie udało się dodać posiłku",
+    "edit_error": "Nie udało się zaktualizować posiłku",
+    "delete_success": "Posiłek usunięty",
+    "delete_error": "Nie udało się usunąć posiłku",
     "person_label": "Zaplanuj dla"
   },
   "prediction": {
@@ -630,6 +642,7 @@
     "activity_header": "Poziom Aktywności",
     "activity_desc": "Wybierz poziom aktywności najlepiej opisujący Twoją codzienną rutynę",
     "date_of_birth": "Data Urodzenia",
+    "date_of_birth_placeholder": "Wybierz datę",
     "gender": "Płeć",
     "gender_male": "Mężczyzna",
     "gender_female": "Kobieta",
@@ -645,6 +658,7 @@
     "activity_extra": "Ekstremalnie Aktywny",
     "save_btn": "Zapisz Profil",
     "save_success": "Profil zapisany pomyślnie!",
+    "save_error": "Nie udało się zapisać profilu. Spróbuj ponownie.",
     "settings_title": "Ustawienia",
     "settings_subtitle": "Profil, cele, pory posiłków, woda i przypomnienia",
     "tabs": "Sekcje ustawień",
@@ -739,6 +753,11 @@
     "track_toggle_label": "Śledź spożycie wody",
     "save_settings_btn": "Zapisz Ustawienia",
     "settings_saved": "Ustawienia zapisane pomyślnie!",
+    "settings_save_error": "Nie udało się zapisać ustawień. Spróbuj ponownie.",
+    "log_success": "Zapisano +{{amount}} ml",
+    "log_error": "Nie udało się zapisać spożycia wody. Spróbuj ponownie.",
+    "delete_success": "Wpis usunięty",
+    "delete_error": "Nie udało się usunąć wpisu. Spróbuj ponownie.",
     "quick_title": "Nawodnienie dzisiaj",
     "glasses_count": "{{current}} / {{target}} szklanek",
     "to_go": "Jeszcze {{amount}} L",
@@ -783,6 +802,8 @@
     "reminders_off": "Wyłączone"
   },
   "common": {
+    "in_use": "Nie można usunąć: element jest nadal używany.",
+    "in_use_more": "Inne użycia: {{count}}.",
     "cancel": "Anuluj",
     "delete": "Usuń",
     "deleting": "Usuwanie...",
@@ -801,6 +822,11 @@
     "profile_settings": "Profil i Ustawienia",
     "settings": "Ustawienia"
   },
+  "mobile_tabs": {
+    "dashboard": "Dziś",
+    "meal_plan": "Plan",
+    "shopping_list": "Zakupy"
+  },
   "diet_plan_form": {
     "title": "Utwórz Nowy Plan Diety",
     "name_label": "Nazwa Planu *",
@@ -810,6 +836,8 @@
     "create_btn": "Utwórz Plan"
   },
   "product_form": {
+    "calories_max": "Kalorie nie mogą przekraczać {{max}} kcal na 100 g.",
+    "name_taken": "Ta nazwa jest już zajęta.",
     "edit_title": "Edytuj Produkt",
     "create_title": "Utwórz Nowy Produkt",
     "update_subtitle": "Aktualizuj {{name}}",
@@ -821,7 +849,15 @@
     "units": {
       "g": "Gramy (g)",
       "ml": "Mililitry (ml)",
-      "piece": "Sztuka"
+      "piece": "Sztuka",
+      "kg": "Kilogramy (kg)",
+      "oz": "Uncje (oz)",
+      "lb": "Funty (lb)",
+      "l": "Litry (l)",
+      "cup": "Kubki amerykańskie (cup)",
+      "tbsp": "Łyżki",
+      "tsp": "Łyżeczki",
+      "fl oz": "Uncje płynu (fl oz)"
     },
     "nutrition_header": "Wartości Odżywcze (na 100g)",
     "calories_label": "Kalorie (kcal) *",
@@ -837,10 +873,15 @@
     "density_help": "Do przeliczania między gramami a mililitrami",
     "piece_label": "Waga Sztuki (g)",
     "piece_placeholder": "np. 150 dla średniego jabłka",
+    "piece_required": "Podaj wagę jednej sztuki w gramach",
     "piece_help": "Średnia waga jednej sztuki w gramach",
     "create_btn": "Utwórz Produkt",
     "update_btn": "Aktualizuj Produkt",
     "saving": "Zapisywanie...",
+    "create_success": "Produkt utworzony pomyślnie",
+    "create_error": "Nie udało się utworzyć produktu. Sprawdź dane i spróbuj ponownie.",
+    "update_success": "Produkt zaktualizowany pomyślnie",
+    "update_error": "Nie udało się zaktualizować produktu. Sprawdź dane i spróbuj ponownie.",
     "macros_reconcile": "Makroskładniki zgadzają się z wartością energetyczną.",
     "macros_mismatch_title": "Makroskładniki nie zgadzają się z kaloriami",
     "macros_mismatch": "{{macroCal}} kcal z makro vs {{calories}} kcal wpisane."
@@ -860,7 +901,8 @@
     "add_slot": "Dodaj Slot",
     "remove_slot": "Usuń slot",
     "save_btn": "Zapisz Harmonogram",
-    "save_success": "Harmonogram posiłków zapisany pomyślnie!"
+    "save_success": "Harmonogram posiłków zapisany pomyślnie!",
+    "save_error": "Nie udało się zapisać harmonogramu posiłków. Spróbuj ponownie."
   },
   "recipe_form": {
     "edit_title": "Edytuj Przepis",
@@ -890,9 +932,14 @@
     "servings_summary": "Porcje:",
     "prep_time_summary": "Czas Przygotowania:",
     "create_btn": "Utwórz Przepis",
-    "update_btn": "Aktualizuj Przepis"
+    "update_btn": "Aktualizuj Przepis",
+    "create_success": "Przepis utworzony pomyślnie",
+    "create_error": "Nie udało się utworzyć przepisu. Sprawdź dane i spróbuj ponownie.",
+    "update_success": "Przepis zaktualizowany pomyślnie",
+    "update_error": "Nie udało się zaktualizować przepisu. Sprawdź dane i spróbuj ponownie."
   },
   "weightHistory": {
+    "weight_range": "Waga musi mieścić się w zakresie {{min}}–{{max}} kg.",
     "log_header": "Zarejestruj wagę",
     "log_desc": "Zapisz swoją wagę dla dowolnej przeszłej daty. Ponowny wpis na ten sam dzień zastępuje istniejący.",
     "log_success": "Waga zapisana",

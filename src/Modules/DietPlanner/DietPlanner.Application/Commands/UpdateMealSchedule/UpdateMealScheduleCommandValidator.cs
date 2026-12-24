@@ -1,6 +1,7 @@
 namespace DietPlanner.Application.Commands.UpdateMealSchedule;
 
 using System.Globalization;
+using DietPlanner.Domain;
 using Shared.Abstractions.Cqrs;
 
 internal sealed class UpdateMealScheduleCommandValidator : ICommandValidator<UpdateMealScheduleCommand>
@@ -22,6 +23,8 @@ internal sealed class UpdateMealScheduleCommandValidator : ICommandValidator<Upd
 
             if (string.IsNullOrWhiteSpace(slot.Name))
                 yield return new ValidationError($"Slots[{i}].Name", "Slot name is required.");
+            else if (slot.Name.Length > InputLimits.SlotNameLength)
+                yield return new ValidationError($"Slots[{i}].Name", $"Slot name must not exceed {InputLimits.SlotNameLength} characters.");
 
             if (!TimeOnly.TryParse(slot.DefaultTime, CultureInfo.InvariantCulture, out _))
                 yield return new ValidationError($"Slots[{i}].DefaultTime", "DefaultTime must be a valid time in HH:mm format.");

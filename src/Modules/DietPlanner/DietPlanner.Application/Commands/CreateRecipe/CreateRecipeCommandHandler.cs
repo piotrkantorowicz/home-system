@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.CreateRecipe;
 
+using DietPlanner.Application.Commands;
 using DietPlanner.Application.Households;
 using DietPlanner.Application.OperationReceipts;
 using DietPlanner.Domain.Aggregates;
@@ -48,8 +49,7 @@ internal sealed class CreateRecipeCommandHandler(
 
         var existing = await repository.GetByNameAsync(command.Name, command.UserId, ct);
         if (existing is not null)
-            throw new DietPlanner.Domain.Exceptions.DietPlannerDomainException(
-                $"A recipe with the name '{command.Name}' already exists.");
+            throw DuplicateName.Recipe(command.Name);
 
         var recipe = Recipe.Create(id, command.Name, command.Description, command.Instructions,
             command.Servings, command.PrepTimeMinutes, command.UserId, now,
@@ -59,7 +59,7 @@ internal sealed class CreateRecipeCommandHandler(
             recipe.AddIngredient(RecipeIngredientId.New(), ProductId.From(ing.ProductId), ing.Amount, ing.Unit);
 
         await repository.AddAsync(recipe, ct);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitRecipeAsync(command.Name, ct);
 
         return id.Value;
     }

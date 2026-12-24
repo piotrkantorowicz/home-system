@@ -90,11 +90,11 @@ const expense = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-function ui() {
+function ui(path = '/budget') {
   return (
     <HouseholdStateContext value={{ ...household }}>
       <ToastProvider>
-        <MemoryRouter initialEntries={['/budget']}>
+        <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/budget" element={<BudgetLayout />}>
               <Route index element={<BudgetPage />} />
@@ -106,11 +106,11 @@ function ui() {
   );
 }
 
-function renderPage() {
+function renderPage(path?: string) {
   const Wrapper = createWrapper(client);
   return render(
     <Wrapper>
-      <>{ui()}</>
+      <>{ui(path)}</>
     </Wrapper>,
   );
 }
@@ -163,6 +163,26 @@ describe('Overview', () => {
     expect(screen.getByText('Groceries')).toBeInTheDocument();
     expect(summaryParams[0]?.get('scope')).toBe('shared');
     expect(summaryParams[0]?.get('month')).toBe(currentMonth());
+  });
+
+  it('restores month and scope from the address and links to the same month', async () => {
+    renderPage('/budget?month=2025-11&scope=personal');
+    expect(await screen.findByRole('radio', { name: 'Just mine', checked: true })).toBeVisible();
+    expect(summaryParams[0]?.get('month')).toBe('2025-11');
+    expect(summaryParams[0]?.get('scope')).toBe('personal');
+    expect(await screen.findByRole('link', { name: 'All expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?month=2025-11&scope=personal',
+    );
+  });
+
+  it('ignores a scope or owner from the address that a child may not use', async () => {
+    household.myRole = 'Child';
+    renderPage('/budget?month=junk&scope=shared&owner=kid');
+    await screen.findByText('12.34');
+    expect(summaryParams[0]?.get('month')).toBe(currentMonth());
+    expect(summaryParams[0]?.get('scope')).toBe('personal');
+    expect(summaryParams[0]?.has('ownerPersonId')).toBe(false);
   });
 
   it('shows "No limit" for a missing limit and a real remaining amount for zero', async () => {

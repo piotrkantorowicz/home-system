@@ -1,5 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useProducts } from '@modules/diet-planner/api/hooks/useProducts';
+import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
+import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import {
   Button,
   Input,
@@ -28,7 +30,7 @@ const ingredientSchema = z.object({
 });
 
 const recipeSchema = z.object({
-  name: z.string().min(1, 'Recipe name is required'),
+  name: z.string().min(1, 'Recipe name is required').max(INPUT_LIMITS.nameLength),
   description: z.string().optional(),
   instructions: z.string().optional(),
   servings: z.number().int().min(1, 'Servings must be at least 1'),
@@ -50,7 +52,7 @@ interface RecipeFormProps {
 
 interface ProductPickerProps {
   value: { productId: string; productName: string };
-  onChange: (next: { productId: string; productName: string }) => void;
+  onChange: (next: { productId: string; productName: string; defaultUnit: string }) => void;
   placeholder?: string;
   invalid?: boolean;
   inputId?: string;
@@ -106,8 +108,12 @@ function ProductPicker({ value, onChange, placeholder, invalid, inputId }: Produ
   });
   const products = results?.items ?? [];
 
-  const commit = (product: { id: string; name: string }) => {
-    onChange({ productId: product.id, productName: product.name });
+  const commit = (product: { id: string; name: string; defaultUnit: string }) => {
+    onChange({
+      productId: product.id,
+      productName: product.name,
+      defaultUnit: product.defaultUnit,
+    });
     setInputValue(product.name);
     setIsOpen(false);
   };
@@ -244,6 +250,7 @@ export function RecipeForm({
             <Input
               id="name"
               {...register('name')}
+              maxLength={INPUT_LIMITS.nameLength}
               placeholder={t('recipe_form.name_placeholder')}
             />
             {errors.name && (
@@ -356,6 +363,8 @@ export function RecipeForm({
                         setValue(`ingredients.${idx}.productId`, next.productId, {
                           shouldValidate: true,
                         });
+                        // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                        setValue(`ingredients.${idx}.unit`, next.defaultUnit);
                       }}
                     />
                     {errors.ingredients?.[index]?.productId && (
@@ -394,9 +403,7 @@ export function RecipeForm({
                       // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                       {...register(`ingredients.${idx}.unit`)}
                     >
-                      <option value="g">{t('product_form.units.g')}</option>
-                      <option value="ml">{t('product_form.units.ml')}</option>
-                      <option value="piece">{t('product_form.units.piece')}</option>
+                      <UnitOptions current={row?.unit} />
                     </Select>
                     {errors.ingredients?.[index]?.unit && (
                       <p className="text-destructive mt-1.5 text-sm">

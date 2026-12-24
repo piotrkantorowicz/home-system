@@ -44,7 +44,7 @@ public static class MealEndpoints
         group.MapGet("/nutrition-summary", GetNutritionSummary)
             .WithName("GetNutritionSummary")
             .WithSummary("Get daily nutrition summary for a date range")
-            .WithDescription("Aggregates meal entries by day and returns total calories, protein, carbohydrates, fat, and fibre for each day in the range.");
+            .WithDescription("Aggregates eaten meals (Done or Modified) by day and returns total calories, protein, carbohydrates, fat, and fibre. Days with no eaten meal are omitted.");
 
         group.MapGet("/shopping-list", GetShoppingList)
             .WithName("GetShoppingList")

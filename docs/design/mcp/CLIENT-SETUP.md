@@ -28,7 +28,7 @@ lists the three grants and `S256`.
 ## 2. API
 
 MCP is off by default. Turn it on with configuration (environment variables shown;
-`/run-project` passes the same ones):
+`scripts/stack.sh up` passes the same ones):
 
 ```bash
 Mcp__Enabled=true

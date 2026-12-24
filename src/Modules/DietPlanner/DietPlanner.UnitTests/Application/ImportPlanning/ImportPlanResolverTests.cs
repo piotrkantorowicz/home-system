@@ -28,6 +28,18 @@ public sealed class ImportPlanResolverTests
         _sut = new ImportPlanResolver(_products, _recipes, _meals, _schedules);
     }
 
+    /// <summary>Energy above what 100 g can hold is an import error.</summary>
+    [Fact]
+    public async Task ResolveAsync_CaloriesAboveTheMaximum_IsAnError()
+    {
+        GivenSchedule(SixSlots);
+        var import = new ImportDto([ProductDef("Oats") with { CaloriesPer100g = 901m }], [], []);
+
+        var result = await ResolveAsync(import, strict: false);
+
+        result.Issues.ShouldContain(i => i.Path == "products[0].caloriesPer100g" && i.Severity == ImportPlanResolver.Error);
+    }
+
     /// <summary>A whole month of six meals a day with new catalog definitions resolves in strict mode.</summary>
     [Fact]
     public async Task ResolveAsync_StrictMonthOf186MealsWithNewCatalog_ResolvesEverything()
@@ -151,18 +163,30 @@ public sealed class ImportPlanResolverTests
         ShouldHaveError(result, "schedule[0].date");
     }
 
-    /// <summary>An unsupported unit is an error when strict and a warning in legacy mode.</summary>
+    /// <summary>An unsupported unit stops the import in both modes.</summary>
     [Theory]
-    [InlineData(true, "error")]
-    [InlineData(false, "warning")]
-    public async Task ResolveAsync_UnitUnsupported_ReportsBySeverity(bool strict, string severity)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ResolveAsync_UnitUnsupported_ReportsError(bool strict)
     {
         GivenSchedule("Lunch");
-        var import = new ImportDto([ProductDef("Flour")], [RecipeDef("Bread", ("Flour", 2m, "handful"))], []);
+        var import = new ImportDto([ProductDef("Flour", unit: "handful")], [RecipeDef("Bread", ("Flour", 2m, "handful"))], []);
 
         var result = await ResolveAsync(import, strict);
 
-        result.Issues.ShouldContain(i => i.Severity == severity && i.Path == "recipes[0].ingredients[0].unit");
+        ShouldHaveError(result, "products[0].unit");
+        ShouldHaveError(result, "recipes[0].ingredients[0].unit");
+    }
+
+    /// <summary>A new product measured in pieces needs a weight per piece.</summary>
+    [Fact]
+    public async Task ResolveAsync_NewPieceProductWithoutWeight_ReportsError()
+    {
+        GivenSchedule("Lunch");
+
+        var result = await ResolveAsync(new ImportDto([ProductDef("Egg", unit: "piece")], [], []), strict: false);
+
+        ShouldHaveError(result, "products[0].gramPerPiece");
     }
 
     /// <summary>Without a schedule, strict mode rejects the plan; legacy mode warns that a default one will be created.</summary>

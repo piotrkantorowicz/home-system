@@ -374,6 +374,7 @@ async function mutateExpense(action: ExpenseAction) {
             clientRequestId: action.requestId,
             expectedRevision: action.expectedRevision,
             reason: action.reason,
+            accountId: input.accountId,
             ...fields,
           },
         });

@@ -44,7 +44,30 @@ public static class UnitConverter
         ["pcs"] = "piece",
         ["pc"] = "piece",
         ["unit"] = "piece",
-        ["units"] = "piece"
+        ["units"] = "piece",
+
+        // Polish names. "szklanka" (250 ml) and "dag" have no matching factor, so they stay unsupported.
+        ["gramy"] = "g",
+        ["gramów"] = "g",
+        ["kilogramy"] = "kg",
+        ["kilogramów"] = "kg",
+        ["mililitr"] = "ml",
+        ["mililitry"] = "ml",
+        ["mililitrów"] = "ml",
+        ["litr"] = "l",
+        ["litry"] = "l",
+        ["litrów"] = "l",
+        ["łyżka"] = "tbsp",
+        ["łyżki"] = "tbsp",
+        ["łyżek"] = "tbsp",
+        ["łyżeczka"] = "tsp",
+        ["łyżeczki"] = "tsp",
+        ["łyżeczek"] = "tsp",
+        ["sztuka"] = "piece",
+        ["sztuki"] = "piece",
+        ["sztuk"] = "piece",
+        ["szt"] = "piece",
+        ["szt."] = "piece"
     };
 
     private static readonly Dictionary<string, decimal> WeightToGrams = new()
@@ -65,9 +88,12 @@ public static class UnitConverter
         ["fl oz"] = 29.5735m
     };
 
+    /// <summary>The canonical units as one text, for attributes, which only take constants.</summary>
+    public const string SupportedUnitList = "g, kg, oz, lb, ml, l, cup, tbsp, tsp, fl oz, piece";
+
     /// <summary>Converts an amount in any supported unit to grams.</summary>
     /// <param name="amount">The quantity in <paramref name="unit"/>.</param>
-    /// <param name="unit">A unit or alias; unknown units are returned unchanged (treated as grams).</param>
+    /// <param name="unit">A unit or alias. Writes reject unknown units; rows stored before that are still read, as grams.</param>
     /// <param name="densityGramsPerMl">The product's density, used for volume units; 1 g/ml when <see langword="null"/>.</param>
     /// <param name="gramPerPiece">The product's weight per piece, used for <c>piece</c>; 100 g when <see langword="null"/>.</param>
     /// <returns>The amount in grams.</returns>
@@ -95,9 +121,14 @@ public static class UnitConverter
     public static bool IsValidUnit(string unit)
         => UnitAliases.ContainsKey(unit);
 
-    /// <summary>Every accepted unit spelling, including aliases.</summary>
+    /// <summary>The canonical units; the SPA's unit list (<c>units.ts</c>) mirrors it.</summary>
     public static IEnumerable<string> GetSupportedUnits()
-        => UnitAliases.Keys;
+        => UnitAliases.Values.Distinct();
+
+    /// <summary>The canonical spelling of a unit or alias; an unrecognised value is returned unchanged.</summary>
+    /// <param name="unit">A unit or alias.</param>
+    public static string Canonical(string unit)
+        => UnitAliases.GetValueOrDefault(unit, unit);
 
     /// <summary>Classifies a unit as <c>weight</c>, <c>volume</c>, <c>piece</c> or <c>unknown</c>.</summary>
     /// <param name="unit">A unit or alias.</param>

@@ -10,6 +10,6 @@ using Shared.Abstractions.Cqrs;
 /// <param name="WalletId">A wallet the caller may see.</param>
 /// <param name="AsOf">The date; not in the future.</param>
 /// <param name="Amount">Decimal string, ≥ 0, at most two decimals, e.g. <c>"12450.10"</c>.</param>
-/// <param name="Note">Optional note, at most 200 characters.</param>
+/// <param name="Note">Note, at most 200 characters; omit it to keep the saved one, send an empty string to clear it.</param>
 public sealed record RecordSnapshotCommand(string AuthSubject, Guid WalletId, DateOnly AsOf, string Amount, string? Note)
     : ICommand<RecordSnapshotResult>;

@@ -22,7 +22,7 @@ internal sealed class WeightTools
         McpCaller caller,
         ICommandDispatcher commands,
         [Description("Calendar day of the weigh-in, ISO yyyy-MM-dd; today or earlier.")] DateOnly date,
-        [Description("Weight in kilograms (convert from lb or st first); more than 0, at most 999.")] decimal weightKg,
+        [Description("Weight in kilograms (convert from lb or st first); at least 1, at most 600.")] decimal weightKg,
         CancellationToken ct = default)
         => await McpErrors.AsToolErrorsAsync(() => commands.SendAsync<LogWeightEntryCommand, LogWeightEntryResult>(
             new LogWeightEntryCommand(caller.PersonId(), date, weightKg), ct));

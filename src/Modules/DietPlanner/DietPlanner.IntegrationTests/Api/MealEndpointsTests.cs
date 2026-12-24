@@ -11,8 +11,7 @@ using DietPlanner.IntegrationTests.Infrastructure;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>HTTP integration tests for the <c>Meal</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class MealEndpointsTests
+public sealed class MealEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private readonly DatabaseFixture _db;
     private readonly HttpClient _client;
@@ -22,11 +21,11 @@ public sealed class MealEndpointsTests
     public MealEndpointsTests(DatabaseFixture db)
     {
         _db = db;
-        _client = new DietPlannerWebApplicationFactory(db.ConnectionString).CreateClient();
+        _client = db.ClientFor();
     }
 
     private HttpClient FreshClient(string userId)
-        => new DietPlannerWebApplicationFactory(_db.ConnectionString, userId).CreateClient();
+        => _db.ClientFor(userId);
 
     private static async Task<Guid> EnsureBreakfastSlotAsync(HttpClient client)
     {

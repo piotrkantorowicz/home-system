@@ -12,7 +12,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@modules/diet-planner/api/hooks/useProducts', () => ({
-  useProducts: () => ({ data: { items: [] } }),
+  useProducts: () => ({ data: { items: [{ id: 'p1', name: 'Egg', defaultUnit: 'piece' }] } }),
 }));
 
 describe('RecipeForm', () => {
@@ -57,5 +57,37 @@ describe('RecipeForm', () => {
   it('hides the selector when the caller may not change visibility', () => {
     render(<RecipeForm onSubmit={vi.fn()} canChangeVisibility={false} />);
     expect(screen.queryByLabelText('visibility.label')).not.toBeInTheDocument();
+  });
+
+  it("selects the chosen product's default unit and offers every unit", async () => {
+    render(<RecipeForm onSubmit={vi.fn()} />);
+    const unit = screen.getByLabelText('recipe_form.unit_label');
+    expect(unit).toHaveValue('g');
+    expect(unit.querySelectorAll('option')).toHaveLength(11);
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'recipe_form.product_label' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Egg' }));
+
+    expect(unit).toHaveValue('piece');
+  });
+
+  it('shows a stored tbsp unit of an existing recipe and keeps it on save', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <RecipeForm
+        onSubmit={onSubmit}
+        submitLabel="save"
+        defaultValues={{
+          name: 'Dressing',
+          servings: 1,
+          ingredients: [{ productId: 'p2', productName: 'Oil', amount: 2, unit: 'tbsp' }],
+        }}
+      />,
+    );
+
+    expect(screen.getByLabelText('recipe_form.unit_label')).toHaveValue('tbsp');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ ingredients: [{ unit: 'tbsp' }] });
   });
 });

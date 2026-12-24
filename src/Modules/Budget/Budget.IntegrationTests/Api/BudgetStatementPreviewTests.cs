@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>#671 — statement preview: candidates, skipped rows, already-imported and possible duplicates; writes nothing.</summary>
-public sealed class BudgetStatementPreviewTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetStatementPreviewTests : IClassFixture<BudgetDatabaseFixture>
 {
     private static readonly byte[] Mbank = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "Fixtures", "mbank.csv"));
 
@@ -19,12 +19,9 @@ public sealed class BudgetStatementPreviewTests : IClassFixture<BudgetDatabaseFi
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetStatementPreviewTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -96,7 +93,7 @@ public sealed class BudgetStatementPreviewTests : IClassFixture<BudgetDatabaseFi
     }
 
     /// <summary>
-    /// A key imported earlier is <c>AlreadyImported</c> even after a void, but only in its own privacy
+    /// A key imported earlier is <c>AlreadyImported</c>, but only in its own privacy
     /// scope: a row imported privately never shows in another adult's household preview (§4.2).
     /// </summary>
     [Fact]
@@ -108,9 +105,7 @@ public sealed class BudgetStatementPreviewTests : IClassFixture<BudgetDatabaseFi
         var personal = await PersonalEnvelopeAsync(bea.Client);
         var keys = (await PreviewOkAsync(h.Owner, shared)).Candidates.Select(c => c.SourceKey).ToList();
 
-        var sharedExpense = await ExpenseAsync(h.Owner, shared, "438.02", "2026-10-18");
-        (await h.Owner.PostAsJsonAsync($"/api/budget/expenses/{sharedExpense}/void",
-            new { clientRequestId = Guid.NewGuid(), expectedRevision = 1, reason = "test" }, Ct)).EnsureSuccessStatusCode();
+        var sharedExpense = await ExpenseAsync(h.Owner, shared, "1.00", "2026-10-18");
         await MarkImportedAsync(sharedExpense, "household", keys[0]);
         await MarkImportedAsync(await ExpenseAsync(bea.Client, personal, "29.38", "2026-10-20", funding: null), bea.PersonId.ToString(), keys[1]);
 

@@ -7,6 +7,7 @@ using DietPlanner.Application.Queries.GetProductById;
 using DietPlanner.Application.Queries.GetRecipeById;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
+using DietPlanner.Domain.Services;
 using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -29,14 +30,14 @@ internal sealed class CatalogWriteTools
         IQueryDispatcher queries,
         [Description("Idempotency key for this product, 8-128 characters (a UUID works). Reuse it only to retry this same call.")] string operationKey,
         [Description("Product name, unique in the caller's catalog.")] string name,
-        [Description("Default unit: g, ml or piece.")] string unit,
+        [Description("Default unit, one of: " + UnitConverter.SupportedUnitList + ".")] string unit,
         [Description("Energy in kcal per 100 g, if known.")] decimal? caloriesPer100g = null,
         [Description("Protein in grams per 100 g, if known.")] decimal? proteinPer100g = null,
         [Description("Carbohydrates in grams per 100 g, if known.")] decimal? carbsPer100g = null,
         [Description("Fat in grams per 100 g, if known.")] decimal? fatPer100g = null,
         [Description("Fibre in grams per 100 g, if known.")] decimal? fiberPer100g = null,
         [Description("Grams per millilitre, needed to measure it in volume units, if known.")] decimal? densityGramsPerMl = null,
-        [Description("Grams per piece, needed for the piece unit, if known.")] decimal? gramPerPiece = null,
+        [Description("Grams per piece; required when the unit is piece.")] decimal? gramPerPiece = null,
         [Description("Private or Household; Household when omitted.")] string? visibility = null,
         CancellationToken ct = default)
     {

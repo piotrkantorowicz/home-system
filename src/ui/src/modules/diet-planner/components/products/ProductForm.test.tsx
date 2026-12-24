@@ -52,3 +52,66 @@ describe('ProductForm visibility', () => {
     expect(screen.queryByLabelText('visibility.label')).not.toBeInTheDocument();
   });
 });
+
+describe('ProductForm units', () => {
+  it('requires a weight per piece for a product measured in pieces', async () => {
+    const onSubmit = vi.fn();
+    render(<ProductForm onSubmit={onSubmit} submitLabel="save" />);
+
+    await fillRequired();
+    await userEvent.selectOptions(screen.getByLabelText('product_form.unit_label'), 'piece');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(await screen.findByText('product_form.piece_required')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByLabelText('product_form.piece_label'), '50');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ defaultUnit: 'piece', gramPerPiece: 50 });
+  });
+
+  it('shows a stored tbsp unit of an existing product and keeps it on save', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <ProductForm
+        onSubmit={onSubmit}
+        submitLabel="save"
+        defaultValues={{
+          name: 'Honey',
+          caloriesPer100g: 304,
+          proteinPer100g: 0,
+          carbsPer100g: 82,
+          fatPer100g: 0,
+          defaultUnit: 'tbsp',
+        }}
+      />,
+    );
+
+    expect(screen.getByLabelText('product_form.unit_label')).toHaveValue('tbsp');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ defaultUnit: 'tbsp' });
+  });
+});
+
+describe('ProductForm limits', () => {
+  it('shows the calorie maximum under the field and does not submit', async () => {
+    const onSubmit = vi.fn();
+    render(<ProductForm onSubmit={onSubmit} submitLabel="save" />);
+
+    await fillRequired();
+    await userEvent.type(screen.getByLabelText('product_form.calories_label'), '000');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(await screen.findByText('product_form.calories_max {"max":900}')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's answer under the name", () => {
+    render(<ProductForm onSubmit={vi.fn()} nameError="taken" />);
+
+    expect(screen.getByText('taken')).toBeInTheDocument();
+    expect(screen.getByLabelText('product_form.name_label')).toHaveAttribute('maxlength', '200');
+  });
+});

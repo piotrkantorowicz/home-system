@@ -1,5 +1,8 @@
 # Frontend — Testing (Vitest + Testing Library + MSW)
 
+> The general rules (how to find elements, waiting, what to fake, what to test) are in the plugin skill
+> `frontend:frontend-conventions`. This page holds what is specific to this repo.
+
 ## Stack
 
 | Layer | Tool |
@@ -20,7 +23,7 @@ expected to arrive with tests per `definition-of-done.md`, not to chase a percen
 import '@testing-library/jest-dom/vitest';
 import { server } from './mocks/server';
 
-server.listen({ onUnhandledRequest: 'warn' });   // top level: patches fetch before any client module captures it
+server.listen({ onUnhandledFrame: 'warn' });   // top level: patches fetch before any client module captures it
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 ```
@@ -61,22 +64,19 @@ describe('ProductCard', () => {
 });
 ```
 
-- Components that use `useTranslation` render under the real i18n instance (initialised in
-  setup) — assert on English text, or on roles/labels, not on keys.
+- The setup file does not initialise i18n. A test that checks text loads the real translations with
+  `initI18n([<module>Module])` from `@shared/lib/i18n`, in `beforeAll` or `beforeEach`, and asserts on that text.
+  A test that needs an instance of its own builds one with `createInstance()` and renders inside `I18nextProvider`.
+- English is the default. `i18n.changeLanguage('pl')` also writes to `localStorage`, where the next `initI18n` in the
+  same file reads it. A test that switches the language therefore switches it back, or every test in the file sets
+  its own.
+- A test that does not check translated text may stub `useTranslation` with `vi.mock('react-i18next', …)`, where `t`
+  usually returns the key. Such a test cannot notice a missing or wrong translation.
 - Components that use queries render inside `createWrapper()` from `src/test/utils/queryWrapper.tsx`
   (fresh `QueryClient`, `retry: false`).
 - Components that use router hooks render inside `createMemoryRouter` / `RouterProvider`.
 
-### Query priority
-
-1. `getByRole` (with `name`) — resilient, checks accessibility for free
-2. `getByLabelText` — form fields
-3. `getByPlaceholderText`, `getByText`, `getByDisplayValue`
-4. `getByTestId` — last resort; add `data-testid` only for elements with no accessible identity
-   (the e2e suite shares the same ids)
-
-`findBy*` for anything that appears after an await; never `waitFor` around a `getBy` that could
-simply be a `findBy`.
+The e2e suite uses the same `data-testid` values. Change them in both.
 
 ## Hook tests
 
@@ -102,22 +102,9 @@ it('maps the DTO into the view model', async () => {
 (`String(++counter)`), no faker. Keep the wire shape (the generated DTO), not the view model,
 unless the factory is explicitly for a mapped type.
 
-## What to test
-
-| Worth it | Skip |
-|---|---|
-| User interactions and visible outcomes | Tailwind classes, exact DOM structure |
-| Mapping / formatting logic in hooks and utils | TanStack Query internals |
-| Error, empty and loading states | Third-party primitives (Radix) |
-| a11y attributes on custom widgets | `console.*` calls |
-| i18n: both languages produce a label | Snapshot tests of whole pages |
-
 ## Rules
 
-- No `test.skip` / `it.only` in committed code (`forbidOnly` is on in CI for Playwright; for
-  Vitest the reviewer rejects it).
-- No fixed `setTimeout` waits; use `findBy*` / `waitFor` with a real condition, or
-  `vi.useFakeTimers()` + `vi.advanceTimersByTime()` for time-based logic.
-- Mock at the network boundary (MSW), not by `vi.mock`-ing your own hooks — except for
-  infrastructure singletons (`userManager`, `ToastContext`) where a light stub is fine.
-- One behaviour per `it`. Test names read as sentences.
+- Both languages give a label: a test for text that is built from keys checks `en` and `pl`.
+- Custom widgets have a test for their `aria-*` attributes. Radix primitives need none.
+- A light stub with `vi.mock` is fine for `userManager`, `ToastContext` and `react-i18next` (see *Component tests*).
+  Everything else is faked with MSW.

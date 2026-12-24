@@ -166,7 +166,10 @@ export function useCreateProduct() {
       });
 
       if (!response.response.ok) {
-        throw new Error('Failed to create product');
+        // The problem body says which field was refused.
+        // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages read.
+        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        throw response.error ?? new Error('Failed to create product');
       }
 
       return response.data;
@@ -190,7 +193,10 @@ export function useUpdateProduct(id: string) {
       });
 
       if (!response.response.ok) {
-        throw new Error('Failed to update product');
+        // The problem body says which field was refused.
+        // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages read.
+        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        throw response.error ?? new Error('Failed to update product');
       }
 
       return response.data;
@@ -212,6 +218,11 @@ export function useDeleteProduct() {
           path: { id },
         },
       });
+
+      // The problem body says where the item is still used.
+      // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages render.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      if (response.error) throw response.error;
 
       return response.data;
     },

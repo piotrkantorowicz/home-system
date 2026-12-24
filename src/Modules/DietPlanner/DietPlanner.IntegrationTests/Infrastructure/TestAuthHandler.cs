@@ -12,8 +12,8 @@ using Microsoft.Extensions.Options;
 public sealed record TestUserIdOverride(string UserId);
 
 /// <summary>
-/// Test authentication scheme: every request succeeds as a fixed user (<see cref="TestUserId"/>, or
-/// the <see cref="TestUserIdOverride"/> registered by the factory) with <c>sub</c> and
+/// Test authentication scheme: every request succeeds as the <see cref="UserHeader"/> subject, else a fixed user
+/// (<see cref="TestUserId"/>, or the <see cref="TestUserIdOverride"/> registered by the factory) with <c>sub</c> and
 /// <c>NameIdentifier</c> claims and an email, so endpoints see a normal authenticated principal without Authentik.
 /// </summary>
 /// <param name="options">Scheme options monitor supplied by ASP.NET.</param>
@@ -32,13 +32,17 @@ public sealed class TestAuthHandler(
 
     /// <summary>Auth subject used when no override is registered.</summary>
     public const string TestUserId = "test-user-001";
+    /// <summary>Request header that picks the subject per request, so one host can serve many test users.</summary>
+    public const string UserHeader = "X-Test-User";
     /// <summary>Name the scheme is registered under.</summary>
     public const string SchemeName = "Test";
 
     /// <inheritdoc />
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var userId = Context.RequestServices.GetService<TestUserIdOverride>()?.UserId ?? TestUserId;
+        var userId = Request.Headers[UserHeader].FirstOrDefault()
+            ?? Context.RequestServices.GetService<TestUserIdOverride>()?.UserId
+            ?? TestUserId;
 
         var claims = new List<Claim>
         {

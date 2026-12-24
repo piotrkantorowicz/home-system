@@ -137,6 +137,7 @@
     "direction_explainer": "Limits turn red when you go over; minimums turn green when you reach them."
   },
   "products": {
+    "delete_in_use": "Cannot delete. Used in recipes: {{items}}.",
     "title": "Products",
     "subtitle": "Manage your food products and their nutritional information",
     "add_product": "Add Product",
@@ -159,7 +160,7 @@
     },
     "delete_dialog": {
       "title": "Delete Product",
-      "description": "Are you sure you want to delete this product? This action cannot be undone. The product will only be deleted if it's not used in any recipes.",
+      "description": "This action cannot be undone. A product that a recipe uses cannot be deleted.",
       "confirm": "Delete",
       "deleting": "Deleting..."
     },
@@ -181,6 +182,7 @@
     "sort_by": "Sort by {{column}}"
   },
   "recipes": {
+    "delete_in_use": "Cannot delete. Planned on: {{items}}.",
     "title": "Recipes",
     "subtitle": "Browse and manage your recipes with nutrition info",
     "create_recipe": "Create Recipe",
@@ -197,7 +199,7 @@
     "view": "View",
     "delete_dialog": {
       "title": "Delete Recipe",
-      "description": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone. The recipe will only be deleted if it's not used in any meal plans.",
+      "description": "Delete \"{{name}}\"? This action cannot be undone. A recipe planned for today or later cannot be deleted.",
       "confirm": "Delete",
       "deleting": "Deleting..."
     },
@@ -220,6 +222,10 @@
     "title": "Meal plan",
     "today": "Today",
     "no_schedule": "Configure your meal schedule in Profile to see meal slots here.",
+    "view_label": "View",
+    "view": {
+      "week": "Week"
+    },
     "meal_status": {
       "planned": "Planned",
       "done": "Done",
@@ -313,12 +319,16 @@
     "to": "To",
     "apply": "Apply",
     "no_data": "No meal data for the selected range",
-    "no_data_desc": "Try adjusting the date range to find logged meals",
+    "no_data_desc": "Only meals marked as eaten count here. Try a longer range.",
     "date_range_error": "'From' date must be before 'To' date",
     "totals": "Totals ({{days}} days)",
     "daily_avg": "Daily Average",
     "vs_goal": "Goal Progress ({{days}}-day target)",
     "daily_breakdown": "Daily Breakdown",
+    "abbr_protein": "P",
+    "abbr_carbs": "C",
+    "abbr_fat": "F",
+    "abbr_fiber": "Fib",
     "date": "Date",
     "range_label": "Range",
     "range_7": "7 days",
@@ -612,6 +622,7 @@
     "activity_header": "Activity Level",
     "activity_desc": "Choose the activity level that best describes your daily routine",
     "date_of_birth": "Date of Birth",
+    "date_of_birth_placeholder": "Pick a date",
     "gender": "Gender",
     "gender_male": "Male",
     "gender_female": "Female",
@@ -767,6 +778,8 @@
     "reminders_off": "Off"
   },
   "common": {
+    "in_use": "Cannot delete: it is still in use.",
+    "in_use_more": "Other uses: {{count}}.",
     "cancel": "Cancel",
     "delete": "Delete",
     "deleting": "Deleting...",
@@ -785,6 +798,11 @@
     "profile_settings": "Profile & Settings",
     "settings": "Settings"
   },
+  "mobile_tabs": {
+    "dashboard": "Today",
+    "meal_plan": "Plan",
+    "shopping_list": "Shopping"
+  },
   "diet_plan_form": {
     "title": "Create New Diet Plan",
     "name_label": "Plan Name *",
@@ -794,6 +812,8 @@
     "create_btn": "Create Plan"
   },
   "product_form": {
+    "calories_max": "Calories cannot exceed {{max}} kcal per 100 g.",
+    "name_taken": "This name is already taken.",
     "edit_title": "Edit Product",
     "create_title": "Create New Product",
     "update_subtitle": "Update {{name}}",
@@ -805,7 +825,15 @@
     "units": {
       "g": "Grams (g)",
       "ml": "Milliliters (ml)",
-      "piece": "Piece"
+      "piece": "Piece",
+      "kg": "Kilograms (kg)",
+      "oz": "Ounces (oz)",
+      "lb": "Pounds (lb)",
+      "l": "Liters (l)",
+      "cup": "Cups",
+      "tbsp": "Tablespoons (tbsp)",
+      "tsp": "Teaspoons (tsp)",
+      "fl oz": "Fluid ounces (fl oz)"
     },
     "nutrition_header": "Nutrition (per 100g)",
     "calories_label": "Calories (kcal) *",
@@ -821,6 +849,7 @@
     "density_help": "For converting between grams and milliliters",
     "piece_label": "Grams per Piece",
     "piece_placeholder": "e.g., 150 for a medium apple",
+    "piece_required": "Enter the weight of one piece in grams",
     "piece_help": "Average weight of one piece in grams",
     "create_btn": "Create Product",
     "update_btn": "Update Product",
@@ -886,6 +915,7 @@
     "update_error": "Failed to update recipe. Check your inputs and try again."
   },
   "weightHistory": {
+    "weight_range": "Weight must be between {{min}} and {{max}} kg.",
     "log_header": "Log a weight entry",
     "log_desc": "Record your weight for any past date. Logging the same date again replaces the entry.",
     "log_success": "Weight logged",

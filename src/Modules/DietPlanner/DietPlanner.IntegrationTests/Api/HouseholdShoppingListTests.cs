@@ -5,8 +5,6 @@ using DietPlanner.Api;
 using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.GetShoppingList;
 using DietPlanner.IntegrationTests.Infrastructure;
-using global::Household.Infrastructure;
-using Microsoft.Extensions.Logging.Abstractions;
 
 /// <summary>
 /// #223 — the shopping list is a shared household resource: it aggregates the planned
@@ -20,23 +18,15 @@ public sealed class HouseholdShoppingListTests : IClassFixture<HouseholdShopping
     /// <param name="fx">The shared fixture.</param>
     public HouseholdShoppingListTests(HouseholdShoppingListFixture fx) => _fx = fx;
 
-    private DietPlannerWebApplicationFactory FactoryFor(string subject)
-        => new(
-            _fx.DietPlannerConnectionString,
-            subject,
-            new Dictionary<string, string?> { ["ConnectionStrings:Household"] = _fx.HouseholdConnectionString });
 
     /// <summary><c>ShoppingList</c> aggregates every household members planned meals.</summary>
     [Fact]
     public async Task ShoppingList_AggregatesEveryHouseholdMembersPlannedMeals()
     {
-        var ownerFactory = FactoryFor($"hh-owner-{Guid.NewGuid():N}");
-        var memberFactory = FactoryFor($"hh-member-{Guid.NewGuid():N}");
 
-        await ownerFactory.Services.MigrateHouseholdDatabaseAsync(NullLogger.Instance, TestContext.Current.CancellationToken);
 
-        var owner = ownerFactory.CreateClient();
-        var member = memberFactory.CreateClient();
+        var owner = _fx.ClientFor($"hh-owner-{Guid.NewGuid():N}");
+        var member = _fx.ClientFor($"hh-member-{Guid.NewGuid():N}");
         var date = TestClock.Today;
 
         // Owner sets up a household; the member joins it.

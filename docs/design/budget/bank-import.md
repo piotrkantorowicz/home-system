@@ -105,18 +105,19 @@ Enforcement: a unique index on `(budget_id, scope, source_key)`, where `scope` i
 | Status | Meaning | Default selection |
 |---|---|---|
 | `New` | No match | Selected |
-| `AlreadyImported` | The source key exists in the caller's visible scope for the chosen envelope | Not selectable |
+| `AlreadyImported` | A non-void expense with the source key exists in the caller's visible scope for the chosen envelope | Not selectable |
+| `VoidedEarlier` | No live expense with the source key in the chosen envelope's scope, and a void one in any scope the caller sees: the household (adults), their own or a managed member's. Never another adult's (#964) | Not selected; the user can tick it |
 | `PossibleDuplicate` | No source-key match, but a visible non-void expense has the exact amount and an `OccurredOn` within two calendar days. This is the parent §6 rule **without the category term**. A candidate's category is only a suggestion (often `Other` on a first import) and can change per row, so matching on it would miss the manual entries this status exists to catch. For the same reason, changing a row's category never re-runs the check. Up to five matches are returned. | Not selected; the user can tick it ("Keep both") |
 
 A duplicate check uses only the expenses the caller can see, as `GET /expenses` does.
 
 ## 5. Mapping to expenses
 
-The user chooses **one target envelope per import**. Defaults are set once per import, and each row can override them:
+The user chooses **a default target envelope per import**; each row can name another. Defaults are set once per import, and each row can override them:
 
 | Expense field | Default | Per-row override |
 |---|---|---|
-| Envelope | Chosen for the import | No. Import again into another envelope instead. |
+| Envelope | Chosen for the import | Yes (#964). Each envelope gets its own access, payer and duplicate rules; the preview's duplicate status is for the import's envelope, and a hit in another scope rejects that row. |
 | `Amount` | `abs(amount)` (Revolut: `abs(Amount) + Fee`) | No. The amount is what the bank says. |
 | `OccurredOn` | Purchase date: the `DATA TRANSAKCJI: YYYY-MM-DD` in the mBank card-payment title when present, else the operation date (`#Data operacji`, ING `Data transakcji`, PKO `Data operacji`); Revolut: date part of `Started Date` | No |
 | `Category` | BI5 suggestion if one exists, else the import default, else `Other` | Yes |
@@ -139,7 +140,7 @@ The preview returns each candidate's `merchantKey` (normalised like the fingerpr
 
 An import writes no receipt row. Each imported expense carries its `import_scope` and `import_source_key` as nullable columns on `expenses` (set together, enforced by `ck_expenses_import_source_complete`); the §4.2 unique index is `ux_expenses_import_source` on `(budget_id, import_scope, import_source_key)`, filtered to imported rows. Imports into one scope take a transaction-scoped advisory lock before the already-imported check, so two concurrent imports cannot race into the unique index. Replay of the whole import works through the revisions below (#672): a `statement_imports` table would hold nothing the revisions do not already record.
 
-Each imported expense still writes its own revision 1. That revision cannot reuse the import's `ClientRequestId`: `ux_expense_revisions_request_identity` is unique per `(BudgetId, ActorPersonId, ClientRequestId)`, so a two-row import would collide. Revision 1 instead uses a per-row ID derived as UUIDv5(namespace = import `ClientRequestId`, name = `sourceKey`). It is deterministic on replay and unique within the import. Revision 1 records the operation `Import`, where a manual entry records `Create`, and the expense history names the bank statement as its source (BI4). Later corrections and voids work as they do today. Voiding an imported expense keeps its source key, so re-importing the file does not bring the voided row back. To re-import a row, the user records it manually.
+Each imported expense still writes its own revision 1. That revision cannot reuse the import's `ClientRequestId`: `ux_expense_revisions_request_identity` is unique per `(BudgetId, ActorPersonId, ClientRequestId)`, so a two-row import would collide. Revision 1 instead uses a per-row ID derived as UUIDv5(namespace = import `ClientRequestId`, name = `sourceKey`). It is deterministic on replay and unique within the import. Revision 1 records the operation `Import`, where a manual entry records `Create`, and the expense history names the bank statement as its source (BI4). Later corrections and voids work as they do today. A voided expense keeps its source key but no longer blocks it (#964): the row previews as `VoidedEarlier`, unticked, and can be imported again, into the same or another envelope. `ux_expenses_import_source` covers non-void expenses only.
 
 ## 6. API shape
 
@@ -148,7 +149,7 @@ Both routes sit under `/api/budget` and follow parent §8 conventions.
 | Route | Body | Result |
 |---|---|---|
 | `POST /imports/preview` | `multipart/form-data`: `file`, `budgetAccountId` | Profile, statement period, candidates (row key, date, amount, description, merchant key, suggested category, status, matches), skipped rows with reasons, parse issues. No side effects. |
-| `POST /imports` | JSON: `clientRequestId`, `accountId`, selected rows (`sourceKey`, `occurredOn`, `amount`, `description`, `category`, `fundingSource`, `paidByPersonId`, `participantIds`). The UI applies the §5 defaults; the server receives full rows. | `201 { expenseIds, created: true }`; a replay returns `200` with `created: false` |
+| `POST /imports` | JSON: `clientRequestId`, `accountId`, selected rows (optional per-row `accountId`, `sourceKey`, `occurredOn`, `amount`, `description`, `category`, `fundingSource`, `paidByPersonId`, `participantIds`). The UI applies the §5 defaults; the server receives full rows. | `201 { expenseIds, created: true }`; a replay returns `200` with `created: false` |
 
 Import rows are user-asserted facts, exactly like manual entries. The server does not re-check them against a file it no longer has. A `sourceKey` must be exactly 64 lowercase hex characters and must appear at most once in a request; otherwise the request is rejected with 400, with a per-row validation error naming each offending row. A repeated key would otherwise derive the same revision request ID (§5.2) and collide on both unique indexes. In a personal envelope, a forged key only weakens the owner's own duplicate protection. In a household envelope, it can pre-claim a key, so another adult's later import of that row shows `AlreadyImported` or fails with 409. This residual risk is accepted: that adult can already write to the same envelope, and the row can still be recorded manually.
 
@@ -189,5 +190,5 @@ Importing into an envelope requires the same permission as recording an expense 
 | D2 | CSV profiles only in v1; CAMT.053 deferred; no MT940 | Owner, 2026-10-25 |
 | D3 | Duplicate uniqueness per Budget and privacy scope (§4.2), not per envelope | Owner, 2026-10-25 |
 | D4 | ATM withdrawals, incoming money, refunds and own transfers are skipped in v1 | Owner, 2026-10-25 |
-| D5 | A voided imported expense is not re-imported | Owner, 2026-10-25 |
+| D5 | A voided imported expense can be imported again (replaces the 2026-10-25 decision) | Owner, #964 |
 | D6 | Limits from §8 | Owner, 2026-10-25 |

@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.CreateProduct;
 
+using DietPlanner.Application.Commands;
 using DietPlanner.Application.Households;
 using DietPlanner.Application.OperationReceipts;
 using DietPlanner.Domain.Aggregates;
@@ -47,8 +48,7 @@ internal sealed class CreateProductCommandHandler(
 
         var existing = await repository.GetByNameAsync(command.Name, command.UserId, ct);
         if (existing is not null)
-            throw new DietPlanner.Domain.Exceptions.DietPlannerDomainException(
-                $"A product with the name '{command.Name}' already exists.");
+            throw DuplicateName.Product(command.Name);
 
         var nutrition = new NutritionPer100g(command.Calories, command.Protein, command.Carbs, command.Fat, command.Fiber);
         var product = Product.Create(id, command.Name, nutrition, command.DefaultUnit,
@@ -56,7 +56,7 @@ internal sealed class CreateProductCommandHandler(
             visibility);
 
         await repository.AddAsync(product, ct);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitProductAsync(command.Name, ct);
 
         return id.Value;
     }

@@ -10,7 +10,7 @@ using Budget.Application.Queries.GetExpense;
 /// <param name="Description">Proposed description, at most 80 characters.</param>
 /// <param name="MerchantKey">Merchant the category is learned for; send back on import. <see langword="null"/> when the row names none.</param>
 /// <param name="SuggestedCategory">Category last imported for this merchant in the envelope's scope; <see langword="null"/> when none.</param>
-/// <param name="Status"><c>New</c>, <c>AlreadyImported</c> (not selectable) or <c>PossibleDuplicate</c>.</param>
+/// <param name="Status"><c>New</c>, <c>AlreadyImported</c> (not selectable), <c>VoidedEarlier</c> (imported and then voided; select only on request) or <c>PossibleDuplicate</c>.</param>
 /// <param name="Matches">For <c>PossibleDuplicate</c>: up to five visible expenses with the same amount within two days.</param>
 public sealed record StatementCandidateDto(
     int LineNumber,

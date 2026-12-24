@@ -8,6 +8,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
+import { RecordRepaymentDialog } from '../components/RecordRepaymentDialog';
 import { budgetModule } from '../index';
 
 import SettlementPage from './SettlementPage';
@@ -22,11 +23,12 @@ const household: FakeHouseholdState = {
   household: { id: 'h1' },
   myRole: 'Owner',
   myPersonId: 'a',
-  members: [
-    { personId: 'a', displayName: 'Alex', role: 'Owner', isManaged: false },
-    { personId: 'b', displayName: 'Bea', role: 'Adult', isManaged: false },
-  ],
+  members: [],
 };
+const ADULTS: FakeHouseholdState['members'] = [
+  { personId: 'a', displayName: 'Alex', role: 'Owner', isManaged: false },
+  { personId: 'b', displayName: 'Bea', role: 'Adult', isManaged: false },
+];
 vi.mock('@modules/household', async () => {
   const { useFakeHousehold } = await import('@/test/utils/householdState');
   return { useHousehold: useFakeHousehold };
@@ -80,6 +82,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   household.myRole = 'Owner';
   household.myPersonId = 'a';
+  household.members = ADULTS;
   status = 200;
   requested = 0;
   repayments = [];
@@ -150,6 +153,33 @@ describe('Settle up', () => {
     await screen.findByRole('heading', { name: 'Balances' });
     expect(screen.getByText(/is owed/)).toBeInTheDocument();
     expect(screen.getByText(/^owes/)).toBeInTheDocument();
+  });
+
+  it('cannot record a payment with one adult, and says why', async () => {
+    household.members = ADULTS.slice(0, 1);
+    body = SETTLED;
+    renderPage();
+
+    expect(await screen.findByText(/needs two adults/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record payment' })).toBeDisabled();
+  });
+
+  it('says so when nobody is chosen as paid', async () => {
+    household.members = ADULTS.slice(0, 1);
+    const Wrapper = createWrapper(client);
+    render(
+      <Wrapper>
+        <ToastProvider>
+          <HouseholdStateContext value={{ ...household }}>
+            <RecordRepaymentDialog settlement={{ ...SETTLED, balances: [] }} onClose={vi.fn()} />
+          </HouseholdStateContext>
+        </ToastProvider>
+      </Wrapper>,
+    );
+    await userEvent.type(screen.getByLabelText('Amount (PLN)'), '10');
+    await userEvent.click(screen.getByRole('button', { name: 'Review' }));
+
+    expect(screen.getByText('Choose who was paid.')).toBeInTheDocument();
   });
 
   it('keeps the explanation in a collapsed details block', async () => {

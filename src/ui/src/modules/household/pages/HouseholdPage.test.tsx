@@ -239,8 +239,32 @@ describe('Household UI', () => {
     renderPage();
     expect(await screen.findByRole('button', { name: 'Leave household' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Delete household' })).toBeInTheDocument();
-    expect(screen.getByText(/Removes shared resources and every membership/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/keeps their own recipes.*nobody can open the budget again/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/You're the only owner/)).not.toBeInTheDocument();
+  });
+
+  it('says that deleting loses the plans of managed profiles, before and in the dialog', async () => {
+    renderPage();
+    const lost = /plans and logs of managed profiles will no longer be available to anyone/;
+    expect(await screen.findByText(lost)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete household' }));
+    expect(within(screen.getByRole('dialog')).getByText(lost)).toBeInTheDocument();
+  });
+
+  it.each([
+    { isManaged: true, warning: /meal plan, logs and personal budget will no longer be available/ },
+    { isManaged: false, warning: /will lose access to the household's shared resources/ },
+  ])('explains removing a member (managed: $isManaged)', async ({ isManaged, warning }) => {
+    household = {
+      ...fixture,
+      members: [fixture.members[0], { ...fixture.members[1], isManaged }] as Household['members'],
+    };
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove Sam' }));
+    expect(await screen.findByText(warning)).toBeInTheDocument();
   });
 
   it.each(['Adult', 'Child', 'Guest'])('hides owner controls from %s members', async (role) => {
