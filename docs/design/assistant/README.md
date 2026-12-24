@@ -193,6 +193,11 @@ sequenceDiagram
   re-proposes after the user decides.
 - **Imports keep their own preview:** `preview_plan_import` is read-only and runs at once;
   its result (with `previewToken`) feeds the card for the held `execute_plan_import`.
+- **The card shows what is known.** The panel stores the decision before it sends it, and says
+  *Confirmed* only when the held call's `tool_result` is ok (*failed* when it is not). A 429 or
+  401 ran nothing, so the card can be confirmed again; another 4xx means *not run*. With no
+  result (dropped connection, 5xx, reload) it says *result unknown* and offers no Confirm; before
+  the next message the panel answers the open call with a note that says so.
 - **Cancel** returns a tool result telling the model the user declined; nothing runs.
 - Editing a pending action in the card is out of scope; the user corrects through chat.
 
