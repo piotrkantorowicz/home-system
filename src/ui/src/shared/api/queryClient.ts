@@ -1,4 +1,5 @@
-import { QueryCache, QueryClient } from '@tanstack/react-query';
+import { rearmSessionLost } from '@shared/auth/sessionLost';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -10,6 +11,8 @@ export const queryClient = new QueryClient({
       query.setState({ status: 'success', error: null });
     },
   }),
+  // A mutation is the user doing something, so a closed session dialog may come back.
+  mutationCache: new MutationCache({ onMutate: rearmSessionLost }),
   defaultOptions: {
     queries: {
       // Data is shared by a household: no staleTime or focus opt-out, so TanStack's defaults
