@@ -65,8 +65,10 @@ test.describe('Nutrition Summary — with meal data', () => {
     const eaten = await api.post('/api/v1/meals/bulk-complete', {
       data: { date: format(new Date(), 'yyyy-MM-dd'), personId: null },
     });
-    await api.dispose();
     expect(eaten.ok()).toBe(true);
+    const { completed } = (await eaten.json()) as { completed: number };
+    await api.dispose();
+    expect(completed).toBeGreaterThan(0);
   });
 
   test('metric tiles and the intake chart appear for the default 7-day range', async ({ page }) => {

@@ -49,7 +49,8 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<Datab
         var me = $"diary-sum-{_tag}";
         var rest = _mcp.Rest(me);
         await PlanMonthAsync(rest, $"Stew {_tag}");
-        for (var day = 1; day <= 31; day++)
+        // The 31st stays planned, so its meal must not count.
+        for (var day = 1; day <= 30; day++)
         {
             (await rest.PostAsJsonAsync(
                 "/api/v1/meals/bulk-complete",
@@ -64,7 +65,7 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<Datab
         var summary = await McpTestHost.CallAsync<IReadOnlyList<DailyNutritionDto>>(client, "get_nutrition_summary", Range("2026-10-01", "2026-10-31"));
 
         summary.ShouldBe(expected);
-        summary.Count.ShouldBe(31);
+        summary.Count.ShouldBe(30);
     }
 
     /// <summary>Ranges longer than 31 days or reversed are rejected.</summary>
