@@ -73,8 +73,9 @@ const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues 
 ## i18n
 
 - All user-visible text through `useTranslation('<namespace>')` — no literals in JSX.
-- Add both `en` and `pl` keys in the same commit. Missing-key warnings fail the Vitest run
-  when `i18n.ts` runs in test mode.
+- Add both `en` and `pl` keys in the same commit. `src/ui/src/shared/lib/i18n.test.ts` fails when a key is in one
+  language only, or when a plural (`_one` and `_other` in English) lacks its Polish `_few` or `_many` form.
+- Nothing checks that a key used in code exists: one that is missing in both languages is not reported.
 - One label per element in the active language — never render both languages.
 
 ## Errors
