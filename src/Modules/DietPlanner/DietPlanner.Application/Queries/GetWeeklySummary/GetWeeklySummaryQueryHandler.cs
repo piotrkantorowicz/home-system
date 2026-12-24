@@ -102,12 +102,14 @@ internal sealed class GetWeeklySummaryQueryHandler
             .ToListAsync(ct);
 
         int mealsPlanned = entries.Count;
-        int mealsCompleted = entries.Count(e =>
-            e.Status == MealEntryStatus.Done || e.Status == MealEntryStatus.Modified);
+        var eaten = entries
+            .Where(e => e.Status == MealEntryStatus.Done || e.Status == MealEntryStatus.Modified)
+            .ToList();
+        int mealsCompleted = eaten.Count;
 
-        if (entries.Count == 0) return new KcalResult(0, mealsPlanned, mealsCompleted);
+        if (eaten.Count == 0) return new KcalResult(0, mealsPlanned, mealsCompleted);
 
-        var recipeIds = entries
+        var recipeIds = eaten
             .Select(EffectiveRecipeId)
             .Where(id => id is not null)
             .Select(id => id!)
@@ -135,7 +137,7 @@ internal sealed class GetWeeklySummaryQueryHandler
 
         var productIds = recipes.Values
             .SelectMany(r => r.Ingredients.Select(i => i.ProductId))
-            .Concat(entries.SelectMany(e => e.ActualProducts.Select(ap => ap.ProductId)))
+            .Concat(eaten.SelectMany(e => e.ActualProducts.Select(ap => ap.ProductId)))
             .Distinct()
             .ToList();
 
@@ -154,7 +156,7 @@ internal sealed class GetWeeklySummaryQueryHandler
 
         decimal totalCalories = 0;
 
-        foreach (var entry in entries)
+        foreach (var entry in eaten)
         {
             AccumulateRecipeCalories(entry, recipes, products, ref totalCalories);
 

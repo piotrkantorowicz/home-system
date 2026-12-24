@@ -65,7 +65,7 @@ export function HouseholdNameForm({ household }: HouseholdNameFormProps) {
       </Field>
       {mutation.isError && (
         <Banner variant="error" className="basis-full">
-          {t('save_error')}
+          {t(household ? 'rename_error' : 'save_error')}
         </Banner>
       )}
       <Button
