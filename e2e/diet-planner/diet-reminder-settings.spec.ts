@@ -30,7 +30,11 @@ test.describe('Diet Reminder Settings', () => {
 
   test('save button is disabled when form has not been changed', async ({ page }) => {
     const prefsPage = new DietReminderSettingsPage(page);
+    // With nothing saved, Save is enabled so that the suggested values can be kept.
     await prefsPage.goto();
+    await seedDietReminderSettings(page);
+    // Not goto(): the URL differs only in its hash, so the page would keep the old data.
+    await page.reload();
 
     await page
       .waitForResponse(

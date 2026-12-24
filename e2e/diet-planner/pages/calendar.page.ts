@@ -108,9 +108,9 @@ export class CalendarPage extends BasePage {
   async fillMealForm(recipeName: string, servings?: number, notes?: string) {
     const dialog = this.mealFormDialog;
 
-    const recipeInput = dialog.getByLabel(/recipe/i);
+    const recipeInput = dialog.getByRole('combobox', { name: /recipe/i });
     await recipeInput.fill(recipeName);
-    const suggestion = dialog.getByRole('button').filter({ hasText: recipeName }).first();
+    const suggestion = dialog.getByRole('option').filter({ hasText: recipeName }).first();
     await expect(suggestion).toBeVisible({ timeout: 5000 });
     await suggestion.click();
 

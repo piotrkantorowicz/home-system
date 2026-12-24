@@ -287,6 +287,7 @@
     }
   },
   "override_dialog": {
+    "no_products": "Nie znaleziono produktów",
     "title": "Co zjadłeś zamiast tego?",
     "replace_recipe": {
       "heading": "Zastąp innym przepisem",
@@ -302,7 +303,8 @@
     "submit": "Zapisz zmianę",
     "cancel": "Anuluj",
     "validation": {
-      "empty": "Wybierz przepis lub dodaj przynajmniej jeden produkt."
+      "empty": "Wybierz przepis lub dodaj przynajmniej jeden produkt.",
+      "incomplete": "Wybierz przepis i produkty z listy oraz podaj ilość każdego produktu."
     }
   },
   "nutrition_summary": {
@@ -356,11 +358,13 @@
     "protein_short": "{{amount}} mniej niż {{goal}} dziennie",
     "protein_met": "✓ Cel {{goal}} dziennie osiągnięty",
     "logged_of": "{{logged}} z {{total}}",
-    "averages_note_one": "Średnie z {{count}} zapisanego dnia",
-    "averages_note_few": "Średnie z {{count}} zapisanych dni",
-    "averages_note_many": "Średnie z {{count}} zapisanych dni",
-    "averages_note_other": "Średnie z {{count}} zapisanych dni",
+    "averages_note_zero": "Nie ma jeszcze pełnego dnia z wpisami",
+    "averages_note_one": "Średnie z {{count}} zapisanego dnia, bez dzisiejszego",
+    "averages_note_few": "Średnie z {{count}} zapisanych dni, bez dzisiejszego",
+    "averages_note_many": "Średnie z {{count}} zapisanych dni, bez dzisiejszego",
+    "averages_note_other": "Średnie z {{count}} zapisanych dni, bez dzisiejszego",
     "none_over": "Żaden dzień ponad cel",
+    "none_over_without_today": "Żaden dzień ponad cel, bez dzisiejszego",
     "over_each": "↑ średnio o {{amount}}",
     "vs_target": "vs cel",
     "status_on_target": "zgodnie z celem",
@@ -579,6 +583,8 @@
     }
   },
   "meal_form": {
+    "no_recipes": "Nie znaleziono przepisów",
+    "servings_range": "Podaj liczbę od {{min}} do {{max}}.",
     "schedule_required": "Dodaj porę posiłku, zanim zaplanujesz posiłek.",
     "configure_schedule": "Ustaw harmonogram posiłków",
     "schedule_error": "Nie udało się wczytać harmonogramu posiłków.",
@@ -693,6 +699,7 @@
     }
   },
   "dietReminderSettings": {
+    "suggested": "Przypomnienia o posiłkach, wodzie i podsumowaniu tygodnia nie są jeszcze ustawione, więc nie są wysyłane. To wartości proponowane: zapisz je, aby włączyć przypomnienia.",
     "nav": "Przypomnienia Dietetyczne",
     "title": "Przypomnienia Dietetyczne",
     "subtitle": "Skonfiguruj kiedy mają się pojawiać przypomnienia — wszystkie czasy w Twojej strefie",
@@ -724,6 +731,7 @@
     }
   },
   "hydration": {
+    "suggested": "Nie masz jeszcze zapisanych ustawień wody. To wartości proponowane: zapisz je, aby z nich korzystać.",
     "title": "Woda",
     "subtitle": "Śledź dzienne spożycie wody i zarządzaj ustawieniami nawodnienia",
     "today_section": "Dzisiejsze Spożycie Wody",

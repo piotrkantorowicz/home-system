@@ -60,9 +60,10 @@ intake-vs-target chart, the macro split, and the paginated daily breakdown.
 - **`a 90-day range … still renders`** — `selectRange('90')`, `Days logged` tile
   still visible.
 - **`the average-intake tile reflects the configured calorie goal`** — after
-  saving `dailyCalorieTarget: 2000`, the Avg-intake tile's hint sub-text is no
-  longer the literal `kcal` (it switches to a signed delta vs the goal).
-  Cross-spec state — this goal persists for the run.
+  saving `dailyCalorieTarget: 2000` and seeding one eaten day 11 days ago (the
+  averages leave today out), the Avg-intake tile's hint in the 30-day range
+  states the goal status and the 2 000 kcal target.
+  Cross-spec state — this goal and that day persist for the run.
 - **pagination** — defaults to `25`; `setPageSize` updates the selector;
   Previous is disabled on page 1.
 
@@ -74,15 +75,16 @@ intake-vs-target chart, the macro split, and the paginated daily breakdown.
   serving) on two dates 12-13 days ago, well outside any other spec's current-
   week data. Asserts the exact daily-breakdown row for both dates, the
   chart bar's accessible label (`role="img"`, `"<date>: <kcal> kcal"`) for
-  both, and the Avg-intake tile against the API's own aggregate over the
-  visible 30-day window (computed in the test, not hardcoded, since other
-  specs also log meals in that window).
+  both, and the Avg-intake tile against the API's days over the visible
+  30-day window without today (computed in the test, not hardcoded, since
+  other specs also log meals in that window).
 
 ## Acceptance
 
-The summary aggregates the selected preset range, reflects a configured calorie
-goal, paginates the daily breakdown, and gives the intake chart accessible
-per-day labels.
+The summary shows the selected preset range; its averages, macro split and
+over-target figures leave today out. It reflects a configured calorie goal,
+paginates the daily breakdown, and gives the intake chart accessible per-day
+labels.
 
 ## Gaps
 

@@ -3,8 +3,10 @@
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 
 
@@ -96,6 +98,242 @@ class VerifyTests(unittest.TestCase):
             self.assertIn("src/Modules/Demo/Demo.UnitTests/Demo.UnitTests.csproj", slnf)
             self.assertNotIn("Other", slnf)
             self.assertIn("--include src/Modules/Demo/Demo.Domain/Required.cs", " ".join(calls))
+
+    def make_epic_repo(self, root):
+        """main <- epic/1-lane (adds e2e work), as remote-tracking refs, with a checked-out epic."""
+        def git(*args):
+            result = subprocess.run(
+                ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                 "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
+                cwd=root, capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stderr)
+
+        def commit(path):
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("content\n")
+            git("add", path)
+            git("commit", "-m", f"test: add {target.name}")
+
+        git("init", "-b", "main")
+        (root / "scripts").mkdir()
+        shutil.copy(SCRIPT, root / "scripts/verify.sh")
+        (root / "e2e").mkdir()
+        (root / "src/ui").mkdir(parents=True)
+        commit("README.md")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        git("switch", "-c", "epic/1-lane")
+        commit("e2e/epic.spec.ts")
+        git("update-ref", "refs/remotes/origin/epic/1-lane", "HEAD")
+        return git, commit
+
+    def run_branch(self, root, *args):
+        stubs = root / "stubs"
+        stubs.mkdir(exist_ok=True)
+        for name in ("dotnet", "npm", "npx"):
+            tool = stubs / name
+            tool.write_text("#!/bin/sh\nexit 0\n")
+            tool.chmod(0o755)
+        return subprocess.run(
+            ["bash", "scripts/verify.sh", *args], cwd=root,
+            env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"},
+            capture_output=True, text=True)
+
+    def test_epic_child_is_compared_with_its_epic(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/2-child")
+            commit("src/ui/child.ts")
+            result = self.run_branch(root, "--branch")
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertIn("Comparing with origin/epic/1-lane", result.stdout)
+            self.assertIn("ui build", result.stdout)
+            self.assertNotIn("e2e tsc", result.stdout)
+
+    def test_branch_from_main_is_compared_with_main(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/3-other", "main")
+            commit("src/ui/other.ts")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with origin/main", result.stdout)
+            self.assertIn("ui build", result.stdout)
+
+    def test_branch_from_main_that_merged_an_epic_is_compared_with_main(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/3-other", "main")
+            commit("src/ui/other.ts")
+            git("merge", "--no-ff", "-m", "test: merge the epic", "epic/1-lane")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with origin/main", result.stdout)
+            self.assertIn("e2e tsc", result.stdout)
+
+    def test_epic_child_that_merged_a_newer_main_keeps_its_epic(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/2-child")
+            commit("src/ui/child.ts")
+            git("switch", "main")
+            for number in range(3):
+                commit(f"docs/{number}.md")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("switch", "fix/2-child")
+            git("merge", "--no-ff", "-m", "test: merge main", "main")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with origin/epic/1-lane", result.stdout)
+
+    def test_child_of_the_second_epic_is_compared_with_that_one(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "epic/4-other", "main")
+            commit("e2e/other.spec.ts")
+            git("update-ref", "refs/remotes/origin/epic/4-other", "HEAD")
+            git("switch", "-c", "fix/5-child")
+            commit("src/ui/child.ts")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with origin/epic/4-other", result.stdout)
+            self.assertNotIn("e2e tsc", result.stdout)
+
+    def test_local_main_is_the_base_without_origin(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            for ref in ("main", "epic/1-lane"):
+                git("update-ref", "-d", f"refs/remotes/origin/{ref}")
+            git("switch", "-c", "fix/3-other", "main")
+            commit("src/ui/other.ts")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with main", result.stdout)
+            self.assertIn("ui build", result.stdout)
+
+    def test_epic_branch_is_compared_with_main(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, _ = self.make_epic_repo(root)
+            for detached in (False, True):
+                with self.subTest(detached=detached):
+                    if detached:
+                        git("switch", "--detach")
+                    result = self.run_branch(root, "--branch")
+                    self.assertIn("Comparing with origin/main", result.stdout)
+                    self.assertIn("e2e tsc", result.stdout)
+
+    def test_base_argument(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/2-child")
+            commit("src/ui/child.ts")
+            result = self.run_branch(root, "--branch", "--base", "origin/main")
+            self.assertIn("Comparing with origin/main", result.stdout)
+            self.assertIn("e2e tsc", result.stdout)
+            for args in (["--base", "origin/missing"], ["--base"], ["--staged", "--base", "origin/main"]):
+                with self.subTest(args=args):
+                    self.assertEqual(64, self.run_branch(root, *args).returncode)
+
+    def ui_repo(self, temp, stub):
+        """A repo with one staged UI file, and `stub` as the body of npm, npx and dotnet."""
+        root = Path(temp)
+        def git(*args):
+            result = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stderr)
+        git("init", "-b", "feat/1-example")
+        (root / "scripts").mkdir()
+        shutil.copy(SCRIPT, root / "scripts/verify.sh")
+        (root / "src/ui").mkdir(parents=True)
+        (root / "src/ui/changed.ts").write_text("changed\n")
+        git("add", ".")
+        stubs = root / "stubs"
+        stubs.mkdir()
+        for name in ("npm", "npx", "dotnet"):
+            tool = stubs / name
+            tool.write_text(f'#!/bin/sh\necho "{name} $*" >> "{root}/calls.log"\n{stub}')
+            tool.chmod(0o755)
+        return root, {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"}
+
+    def run_ui_checks(self, mode, failing="none"):
+        """Run the UI checks with stubs; returns the result and the calls of the stubs."""
+        with tempfile.TemporaryDirectory() as temp:
+            # Two lines with a pause: they mix with those of other steps unless output is kept apart.
+            root, env = self.ui_repo(
+                temp, 'echo "first $*"; sleep 0.2; echo "last $*"\n'
+                f'case "$*" in *"{failing}"*) exit 1 ;; esac\n')
+            result = subprocess.run(["bash", "scripts/verify.sh", mode], cwd=root, env=env,
+                                    capture_output=True, text=True)
+            return result, (root / "calls.log").read_text().splitlines()
+
+    def test_every_ui_check_runs_and_any_failure_fails_the_script(self):
+        checks = {"ui format:check": "format:check", "ui lint": "lint", "ui type-check": "type-check",
+                  "ui vitest": "vitest", "ui build": "build"}
+        for failing in (None, *checks):
+            with self.subTest(failing=failing):
+                result, _ = self.run_ui_checks("--staged", checks.get(failing, "none"))
+                self.assertEqual(1 if failing else 0, result.returncode, result.stdout + result.stderr)
+                summary = result.stdout.split("verify (staged)")[1]
+                for name in checks:
+                    self.assertRegex(summary, rf"{name} +{'❌ FAIL' if name == failing else '✅ pass'}")
+
+    def test_output_of_parallel_checks_is_not_mixed(self):
+        result, calls = self.run_ui_checks("--staged")
+        lines = result.stdout.splitlines()
+        firsts = [i for i, line in enumerate(lines) if line.startswith("first ")]
+        self.assertEqual(5, len(firsts))
+        for i in firsts:
+            self.assertEqual(lines[i].replace("first", "last", 1), lines[i + 1])
+        self.assertIn("build", calls[-1])
+
+    def test_only_staged_lints_with_the_cache(self):
+        _, staged = self.run_ui_checks("--staged")
+        self.assertTrue(any("lint -- --cache" in call for call in staged), staged)
+        _, everything = self.run_ui_checks("--all")
+        self.assertIn("npm run -s lint", everything)
+
+    def test_stale_lint_cache_does_not_fail_the_hook(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root, env = self.ui_repo(
+                temp, 'case "$*" in *"lint -- --cache"*) [ ! -e node_modules/.cache/eslint/stale ] ;; esac\n')
+            stale = root / "src/ui/node_modules/.cache/eslint/stale"
+            stale.parent.mkdir(parents=True)
+            stale.touch()
+            result = subprocess.run(["bash", "scripts/verify.sh", "--staged"], cwd=root, env=env,
+                                    capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertFalse(stale.exists())
+
+    def test_a_signal_to_the_script_stops_the_steps_and_removes_their_logs(self):
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(sig=sig), tempfile.TemporaryDirectory() as temp:
+                # Like npm: the work is done by a child of the step.
+                root, env = self.ui_repo(temp, 'sleep 30 & echo $! >> "$PIDS"; wait\n')
+                logs, pids = root / "tmp", root / "pids"
+                logs.mkdir()
+                process = subprocess.Popen(
+                    ["bash", "scripts/verify.sh", "--staged"], cwd=root,
+                    env={**env, "TMPDIR": str(logs), "PIDS": str(pids)},
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+                self.wait_until(lambda: pids.exists() and len(pids.read_text().split()) == 4)
+                process.send_signal(sig)
+                self.assertEqual(128 + sig, process.wait(timeout=10))
+                self.assertEqual([], list(logs.iterdir()))
+                self.wait_until(lambda: not any(self.is_running(p) for p in pids.read_text().split()))
+
+    @staticmethod
+    def is_running(pid):
+        state = subprocess.run(["ps", "-o", "stat=", "-p", pid], capture_output=True, text=True).stdout
+        return bool(state.strip()) and not state.startswith("Z")
+
+    def wait_until(self, condition):
+        deadline = time.monotonic() + 10
+        while not condition():
+            self.assertLess(time.monotonic(), deadline, "timed out")
+            time.sleep(0.05)
 
 
 if __name__ == "__main__":

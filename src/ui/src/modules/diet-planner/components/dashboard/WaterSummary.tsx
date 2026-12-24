@@ -1,6 +1,6 @@
 import { useHydrationConfig, useWaterIntake } from '@modules/diet-planner/api/hooks/useHydration';
 import { useWaterActions } from '@modules/diet-planner/api/hooks/useWaterActions';
-import { DEFAULT_GLASS_ML, DEFAULT_TARGET_ML } from '@modules/diet-planner/components/GlassRow';
+import { DEFAULT_GLASS_ML } from '@modules/diet-planner/components/GlassRow';
 import { WaterCustomAmountPopover } from '@modules/diet-planner/components/WaterCustomAmountPopover';
 import { Banner, Button, Skeleton } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
@@ -18,7 +18,7 @@ export function WaterSummary({ date }: { date: string }) {
   const { add, pendingKeys } = useWaterActions(date);
   const config = configQuery.data;
   const total = intakeQuery.data?.totalMl ?? 0;
-  const target = config?.dailyWaterTargetMl ?? DEFAULT_TARGET_ML;
+  const target = config?.dailyWaterTargetMl ?? null;
   const glass = config?.glassSizeMl ?? DEFAULT_GLASS_ML;
 
   if (configQuery.isError || intakeQuery.isError)
@@ -49,9 +49,9 @@ export function WaterSummary({ date }: { date: string }) {
     );
 
   // "1.3 of 2.5 L": the first token is the figure that gets the large type.
-  const [amount = '', ...rest] = fmt
-    .waterProgress(total, target, t('dashboard.water_of'))
-    .split(' ');
+  const [amount = '', ...rest] = (
+    target === null ? fmt.volume(total) : fmt.waterProgress(total, target, t('dashboard.water_of'))
+  ).split(' ');
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -62,19 +62,28 @@ export function WaterSummary({ date }: { date: string }) {
         </strong>
         <span>{rest.join(' ')}</span>
       </p>
-      <div
-        role="progressbar"
-        aria-label={t('dashboard.water_title')}
-        aria-valuemin={0}
-        aria-valuemax={target}
-        aria-valuenow={Math.min(total, target)}
-        className="bg-track h-2 overflow-hidden rounded-full"
-      >
+      {target === null ? (
+        <p className="text-text-2 text-sm">
+          {t('hydration.no_goal')}{' '}
+          <Link to="/diet-planner/profile?section=hydration" className="text-primary font-semibold">
+            {t('hydration.water_settings')}
+          </Link>
+        </p>
+      ) : (
         <div
-          className="bg-water h-full rounded-full"
-          style={{ width: `${String(target > 0 ? Math.min(100, (total / target) * 100) : 0)}%` }}
-        />
-      </div>
+          role="progressbar"
+          aria-label={t('dashboard.water_title')}
+          aria-valuemin={0}
+          aria-valuemax={target}
+          aria-valuenow={Math.min(total, target)}
+          className="bg-track h-2 overflow-hidden rounded-full"
+        >
+          <div
+            className="bg-water h-full rounded-full"
+            style={{ width: `${String(target > 0 ? Math.min(100, (total / target) * 100) : 0)}%` }}
+          />
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {QUICK_ADD_ML.map((ml) => (
           <Button

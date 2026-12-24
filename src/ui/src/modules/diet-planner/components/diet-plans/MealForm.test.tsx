@@ -13,6 +13,9 @@ import { server } from '@/test/mocks/server';
 
 const BASE = 'http://localhost:5050';
 
+// Not implemented in jsdom.
+Element.prototype.scrollIntoView = vi.fn();
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -76,5 +79,165 @@ describe('MealForm — assign to', () => {
     expect(
       screen.queryByRole('combobox', { name: 'meal_form.person_label' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('MealForm — recipe and servings', () => {
+  const values = {
+    recipeId: 'r1',
+    recipeName: 'Oatmeal',
+    servings: 1,
+    notes: '',
+    mealSlotId: 'slot-1',
+    date: '2026-01-15',
+  };
+
+  beforeEach(() => {
+    server.use(
+      http.get(`${BASE}/api/v1/meal-schedule`, () =>
+        HttpResponse.json({
+          id: 's',
+          slots: [{ id: 'slot-1', name: 'Lunch', defaultTime: '13:00:00', sortOrder: 0 }],
+        }),
+      ),
+      http.get(`${BASE}/api/v1/recipes`, ({ request }) => {
+        const search = new URL(request.url).searchParams.get('Search') ?? '';
+        return HttpResponse.json({
+          items: [
+            { id: 'r1', name: 'Oatmeal' },
+            { id: 'r2', name: 'Omelette' },
+          ].filter((r) => r.name.toLowerCase().includes(search.toLowerCase())),
+        });
+      }),
+    );
+  });
+
+  function renderMeal(initialValues = values) {
+    const onSubmit = vi.fn();
+    const onClose = vi.fn();
+    const Wrapper = createWrapper();
+    render(
+      <Wrapper>
+        <MemoryRouter>
+          <MealForm
+            open
+            mode="create"
+            onClose={onClose}
+            onSubmit={onSubmit}
+            initialValues={initialValues}
+          />
+        </MemoryRouter>
+      </Wrapper>,
+    );
+    return { onSubmit, onClose };
+  }
+
+  const servings = () => screen.getByLabelText('meal_form.servings_label');
+  const recipe = () => screen.getByRole('combobox', { name: 'meal_form.recipe_label' });
+  const save = () => screen.getByRole('button', { name: 'meal_form.add_btn' });
+
+  it('takes a decimal while typing', async () => {
+    const { onSubmit } = renderMeal();
+
+    await userEvent.clear(servings());
+    expect(servings()).toHaveValue(null);
+    await userEvent.type(servings(), '0.5');
+    await userEvent.click(save());
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ servings: 0.5 }));
+  });
+
+  it.each(['0.4', '51', ''])('refuses %j servings with a message at the field', async (typed) => {
+    const { onSubmit } = renderMeal();
+
+    await userEvent.clear(servings());
+    if (typed) await userEvent.type(servings(), typed);
+    await userEvent.click(save());
+
+    expect(screen.getByRole('alert')).toHaveTextContent('meal_form.servings_range');
+    expect(servings()).toHaveAttribute('aria-invalid', 'true');
+    expect(servings()).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('offers recipes on focus and picks one with the keyboard', async () => {
+    const { onSubmit } = renderMeal({ ...values, recipeId: '', recipeName: '' });
+
+    await userEvent.click(recipe());
+    await screen.findByRole('option', { name: 'Omelette' });
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    expect(recipe()).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', { name: 'Omelette' }).id,
+    );
+    await userEvent.keyboard('{Enter}');
+
+    expect(recipe()).toHaveValue('Omelette');
+    expect(recipe()).toHaveAttribute('aria-expanded', 'false');
+    expect(onSubmit).not.toHaveBeenCalled();
+    await userEvent.click(save());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ recipeId: 'r2' }));
+  });
+
+  it('offers the other recipes when one is already picked', async () => {
+    renderMeal();
+
+    await userEvent.click(recipe());
+
+    expect(await screen.findByRole('option', { name: 'Omelette' })).toBeInTheDocument();
+  });
+
+  it('replaces a picked name when the person types', async () => {
+    renderMeal();
+
+    await userEvent.click(recipe());
+    await userEvent.keyboard('ome');
+
+    expect(recipe()).toHaveValue('ome');
+    expect(await screen.findByRole('option', { name: 'Omelette' })).toBeInTheDocument();
+  });
+
+  it('keeps the list open when the mouse is pressed beside the options', async () => {
+    renderMeal();
+    await userEvent.click(recipe());
+
+    // The scrollbar belongs to the list element itself.
+    await userEvent.click(await screen.findByRole('listbox'));
+
+    expect(recipe()).toHaveFocus();
+    expect(recipe()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('says when no recipe matches', async () => {
+    renderMeal({ ...values, recipeId: '', recipeName: '' });
+
+    await userEvent.type(recipe(), 'zzz');
+
+    expect(await screen.findByText('meal_form.no_recipes')).toBeInTheDocument();
+  });
+
+  it('says when the recipes could not be loaded', async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/recipes`, () =>
+        HttpResponse.json({ title: 'down' }, { status: 500 }),
+      ),
+    );
+    renderMeal({ ...values, recipeId: '', recipeName: '' });
+
+    await userEvent.click(recipe());
+
+    expect(await screen.findByText('dashboard.data_error')).toBeInTheDocument();
+  });
+
+  it('closes the list on the first Escape and the dialog on the second', async () => {
+    const { onClose } = renderMeal();
+    await userEvent.click(recipe());
+
+    await userEvent.keyboard('{Escape}');
+    expect(recipe()).toHaveAttribute('aria-expanded', 'false');
+    expect(onClose).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

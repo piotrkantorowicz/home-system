@@ -91,7 +91,7 @@ async function addedMealDate(url: string) {
 
   await userEvent.click(await screen.findByRole('button', { name: 'calendar.add_meal' }));
   await userEvent.type(screen.getByLabelText('meal_form.recipe_label'), 'Oat');
-  await userEvent.click(await screen.findByRole('button', { name: 'Oatmeal' }));
+  await userEvent.click(await screen.findByRole('option', { name: 'Oatmeal' }));
   await userEvent.click(screen.getByRole('button', { name: 'meal_form.add_btn' }));
 
   await waitFor(() => {
@@ -184,7 +184,7 @@ describe('Calendar — meal time and order', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'calendar.add_meal' }));
     await userEvent.type(screen.getByLabelText('meal_form.recipe_label'), 'Oat');
-    await userEvent.click(await screen.findByRole('button', { name: 'Oatmeal' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Oatmeal' }));
     await userEvent.type(screen.getByLabelText('meal_form.time_label'), '10:45');
     await userEvent.click(screen.getByRole('button', { name: 'meal_form.add_btn' }));
 
