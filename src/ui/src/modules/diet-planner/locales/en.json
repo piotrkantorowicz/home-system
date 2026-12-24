@@ -789,6 +789,11 @@
     "profile_settings": "Profile & Settings",
     "settings": "Settings"
   },
+  "mobile_tabs": {
+    "dashboard": "Today",
+    "meal_plan": "Plan",
+    "shopping_list": "Shopping"
+  },
   "diet_plan_form": {
     "title": "Create New Diet Plan",
     "name_label": "Plan Name *",
