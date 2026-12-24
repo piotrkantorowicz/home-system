@@ -2439,6 +2439,7 @@ export interface components {
             invested: null | string;
             investedPln: null | string;
             gainPln: null | string;
+            balanceOutdated: boolean;
         };
         NotificationDto: {
             /** Format: uuid */
@@ -2883,6 +2884,7 @@ export interface components {
             amountPln: null | string;
             rate: null | components["schemas"]["FxRateDto"];
             rateMissing: boolean;
+            change: null | string;
         };
         SseItemOfObject: {
             data?: unknown;
@@ -3130,6 +3132,7 @@ export interface components {
             rate: null | components["schemas"]["FxRateDto"];
             rateMissing: boolean;
             previousBalance: null | string;
+            changeSincePrevious: null | string;
         };
         WaterIntakeEntryDto: {
             /** Format: uuid */

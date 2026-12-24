@@ -2,6 +2,7 @@ namespace Investments.Application.Queries.ListSnapshots;
 
 using Investments.Application.Common;
 using Investments.Application.Persistence;
+using Investments.Domain.NetWorth;
 using Investments.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Shared.Abstractions.Core.Domain;
@@ -38,6 +39,7 @@ internal sealed class ListSnapshotsQueryHandler(InvestmentsAccessService access,
             .ToListAsync(ct);
 
         var rates = await db.LoadLatestRatesAsync([currency], ct);
+        var flows = await db.LoadFlowsAsync([walletId], ct);
         var items = rows.Take(pageSize).Select((r, i) =>
         {
             var pln = rates.ToPlnAtLatest(r.Amount, currency);
@@ -51,7 +53,11 @@ internal sealed class ListSnapshotsQueryHandler(InvestmentsAccessService access,
                 r.UpdatedAt,
                 WalletReadExtensions.Format(pln.Amount),
                 FxRateDto.From(pln.Rate),
-                pln.RateMissing);
+                pln.RateMissing,
+                i + 1 < rows.Count
+                    ? WalletReadExtensions.Format(NetWorthCalculator.ChangeExcludingFlows(
+                        new(walletId, rows[i + 1].AsOf, rows[i + 1].Amount), new(walletId, r.AsOf, r.Amount), flows[walletId]))
+                    : null);
         }).ToList();
 
         return new PagedList<SnapshotDto>(items, total, page, pageSize);
