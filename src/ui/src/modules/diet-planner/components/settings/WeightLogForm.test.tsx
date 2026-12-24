@@ -58,9 +58,11 @@ describe('WeightLogForm dates', () => {
     expect(picker).toHaveAttribute('data-value', '2026-07-15');
   });
 
-  it('refuses the day after the local date', async () => {
+  it('refuses the day after the local date while UTC is already there', async () => {
+    // 20:30 in New York is already the next day in UTC.
+    pinClock('2026-07-14T20:30:00-04:00', 'America/New_York');
     const posts = capturePosts();
-    render(<WeightLogForm defaultDate="2026-07-16" />, { wrapper: createWrapper() });
+    render(<WeightLogForm defaultDate="2026-07-15" />, { wrapper: createWrapper() });
 
     await submitWeight();
 
