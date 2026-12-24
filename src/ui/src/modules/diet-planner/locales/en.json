@@ -317,7 +317,7 @@
     "to": "To",
     "apply": "Apply",
     "no_data": "No meal data for the selected range",
-    "no_data_desc": "Try adjusting the date range to find logged meals",
+    "no_data_desc": "Only meals marked as eaten count here. Try a longer range.",
     "date_range_error": "'From' date must be before 'To' date",
     "totals": "Totals ({{days}} days)",
     "daily_avg": "Daily Average",
