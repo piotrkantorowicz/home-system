@@ -189,7 +189,7 @@ export default function Hydration() {
               <Button
                 key={ml}
                 variant="outline"
-                className="h-auto min-h-14 flex-col gap-0 py-2 aria-disabled:opacity-50"
+                className="h-auto min-h-14 flex-col gap-0 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50"
                 // Not `disabled`, which drops keyboard focus; a second press is ignored anyway.
                 aria-disabled={pendingKeys.has(`add-${String(ml)}`)}
                 onClick={() => {
@@ -248,7 +248,7 @@ export default function Hydration() {
                       <Button
                         size="xs"
                         variant="destructive"
-                        className="aria-disabled:opacity-50"
+                        className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
                         aria-disabled={pendingKeys.has(`remove-${entry.id}`)}
                         onClick={(event) => {
                           confirmRemove(entry.id, event.currentTarget.closest('li'));

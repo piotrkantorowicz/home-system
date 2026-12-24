@@ -89,7 +89,7 @@ export function WaterSummary({ date }: { date: string }) {
           <Button
             key={ml}
             variant="outline"
-            className="flex-1 aria-disabled:opacity-50"
+            className="flex-1 aria-disabled:pointer-events-none aria-disabled:opacity-50"
             // Not `disabled`, which drops keyboard focus; a second press is ignored anyway.
             aria-disabled={pendingKeys.has(`add-${String(ml)}`)}
             onClick={() => {
