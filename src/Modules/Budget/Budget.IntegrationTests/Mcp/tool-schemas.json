@@ -496,7 +496,7 @@
   {
     "name": "preview_expense_import",
     "title": null,
-    "description": "Parses a bank statement (CSV or XML export, passed as its full text) and classifies each row for import into one envelope, without changing anything. Candidates are outgoing booked rows with a sourceKey, a suggestedCategory when that merchant was imported before, and a status: New, AlreadyImported (cannot be imported again) or PossibleDuplicate (matches lists the similar expenses). Skipped rows and unparseable issues are listed. Show the candidates to the user, settle categories (ask when unsure), then call execute_expense_import with only the rows they confirmed.",
+    "description": "Parses a bank statement (CSV or XML export, passed as its full text) and classifies each row for import into one envelope, without changing anything. Candidates are outgoing booked rows with a sourceKey, a suggestedCategory when that merchant was imported before, and a status: New, AlreadyImported (cannot be imported again), VoidedEarlier (imported before and then voided on purpose: leave it out unless the user asks for it) or PossibleDuplicate (matches lists the similar expenses). Skipped rows and unparseable issues are listed. Show the candidates to the user, settle categories (ask when unsure), then call execute_expense_import with only the rows they confirmed.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -791,7 +791,7 @@
   {
     "name": "update_expense",
     "title": null,
-    "description": "Corrects an expense in place; envelope and recorder cannot change. Send every field (current values to keep them), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.",
+    "description": "Corrects an expense in place; the recorder cannot change. Send every field (current values to keep them; accountId may be omitted), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -861,6 +861,15 @@
             "string",
             "null"
           ],
+          "default": null
+        },
+        "accountId": {
+          "description": "Envelope id to move it to; omitted keeps the current one. Only between shared envelopes, or personal envelopes of the same person.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
           "default": null
         }
       },

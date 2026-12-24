@@ -6,6 +6,7 @@ import type { ExpenseRevision } from '../types';
 
 type Snap = ExpenseRevision['snapshot'];
 const snap = (over: Partial<Snap> = {}): Snap => ({
+  accountId: 'e1',
   amount: '100.00',
   category: 'Groceries',
   occurredOn: '2026-10-01',

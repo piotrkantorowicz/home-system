@@ -72,6 +72,7 @@
   "date_future": "Ta data jest w przyszłości.",
   "category": "Kategoria",
   "envelope": "Koperta",
+  "envelope_move_hint": "Tylko koperty widoczne dla tych samych osób. Aby przejść między wspólną a osobistą, unieważnij ten wydatek i dodaj lub zaimportuj go ponownie.",
   "envelope_required": "Wybierz kopertę.",
   "recorded_by_you": "Zapisuje: {{name}} (Ty)",
   "paid_by_owner": "Płaci {{name}}, właściciel tej koperty.",
@@ -296,6 +297,7 @@
   "history_imported": "Zaimportowano z wyciągu bankowego: {{name}} · {{when}}",
   "history_corrected": "Poprawiono: {{name}} · {{when}}",
   "history_voided": "Anulowano: {{name}} · {{when}}",
+  "field_envelope": "Koperta",
   "history_no_changes": "Brak zmian w polach",
   "history_empty_value": "brak",
   "field_amount": "Kwota",
@@ -384,6 +386,7 @@
   "import_status": {
     "New": "Nowy",
     "PossibleDuplicate": "Możliwy duplikat",
+    "VoidedEarlier": "Wcześniej unieważniony",
     "AlreadyImported": "Już zaimportowany"
   },
   "import_done_title_one": "Zaimportowano {{count}} wydatek",
