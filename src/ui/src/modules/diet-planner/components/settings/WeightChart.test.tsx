@@ -33,6 +33,8 @@ vi.mock('recharts', async () => {
 });
 
 describe('WeightChart', () => {
+  afterEach(restoreClock);
+
   it('renders empty state when no entries', () => {
     render(<WeightChart entries={[]} />);
     expect(screen.getByTestId('weight-chart-empty')).toBeInTheDocument();
@@ -64,7 +66,6 @@ describe('WeightChart', () => {
         entries={[{ id: '1', date: '2026-07-15', weightKg: 80, createdAt: '2026-07-15T12:00:00Z' }]}
       />,
     );
-    restoreClock();
 
     expect(screen.getByText('Jul 15', { selector: 'tspan' })).toBeInTheDocument();
   });
