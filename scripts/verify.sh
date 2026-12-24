@@ -6,7 +6,7 @@
 #
 #   --staged          files in the git index (pre-commit)
 #   --branch          files changed vs the base + working tree (default). The base is the epic branch
-#                     that the branch was cut from, otherwise origin/main
+#                     that the branch continues, otherwise origin/main (see detect_base)
 #   --base <ref>      compare --branch with this ref instead
 #   --all             ignore paths, run everything
 #   --no-integration  skip *.IntegrationTests (no Docker / fast loop)
@@ -50,17 +50,18 @@ if [[ -n "$BASE_REF" ]]; then
   git rev-parse --verify --quiet "$BASE_REF^{commit}" >/dev/null || { echo "unknown base: $BASE_REF" >&2; exit 64; }
 fi
 
-# The ref this branch was cut from: the epic branch that leaves fewer own commits than main does.
+# The base with the fewest own commits on top of it, main on a tie. Only first parents count: a branch
+# from main that merged an epic keeps main, and an epic child that merged main keeps its epic.
 # An epic branch is itself compared with main, so the run before its PR covers the whole epic.
 detect_base() {
   local main=origin/main branch best fewest own ref
   git rev-parse --verify --quiet "$main^{commit}" >/dev/null || main=main
   best=$main
   branch=$(git symbolic-ref --short --quiet HEAD)
-  if [[ -n "$branch" && "$branch" != epic/* ]] && fewest=$(git rev-list --count "$main..HEAD" 2>/dev/null); then
+  if [[ -n "$branch" && "$branch" != epic/* ]] && fewest=$(git rev-list --count --first-parent "$main..HEAD" 2>/dev/null); then
     while read -r ref; do
       [[ -n "$ref" ]] || continue
-      own=$(git rev-list --count "$ref..HEAD")
+      own=$(git rev-list --count --first-parent "$ref..HEAD")
       if (( own < fewest )); then best=$ref; fewest=$own; fi
     done <<< "$(git for-each-ref --format='%(refname:short)' refs/remotes/origin/epic/)"
   fi

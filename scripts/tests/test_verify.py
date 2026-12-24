@@ -159,6 +159,57 @@ class VerifyTests(unittest.TestCase):
             self.assertIn("Comparing with origin/main", result.stdout)
             self.assertIn("ui build", result.stdout)
 
+    def test_branch_from_main_that_merged_an_epic_is_compared_with_main(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/3-other", "main")
+            commit("src/ui/other.ts")
+            git("merge", "--no-ff", "-m", "test: merge the epic", "epic/1-lane")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with origin/main", result.stdout)
+            self.assertIn("e2e tsc", result.stdout)
+
+    def test_epic_child_that_merged_a_newer_main_keeps_its_epic(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/2-child")
+            commit("src/ui/child.ts")
+            git("switch", "main")
+            for number in range(3):
+                commit(f"docs/{number}.md")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("switch", "fix/2-child")
+            git("merge", "--no-ff", "-m", "test: merge main", "main")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with origin/epic/1-lane", result.stdout)
+
+    def test_child_of_the_second_epic_is_compared_with_that_one(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "epic/4-other", "main")
+            commit("e2e/other.spec.ts")
+            git("update-ref", "refs/remotes/origin/epic/4-other", "HEAD")
+            git("switch", "-c", "fix/5-child")
+            commit("src/ui/child.ts")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with origin/epic/4-other", result.stdout)
+            self.assertNotIn("e2e tsc", result.stdout)
+
+    def test_local_main_is_the_base_without_origin(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            for ref in ("main", "epic/1-lane"):
+                git("update-ref", "-d", f"refs/remotes/origin/{ref}")
+            git("switch", "-c", "fix/3-other", "main")
+            commit("src/ui/other.ts")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with main", result.stdout)
+            self.assertIn("ui build", result.stdout)
+
     def test_epic_branch_is_compared_with_main(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
