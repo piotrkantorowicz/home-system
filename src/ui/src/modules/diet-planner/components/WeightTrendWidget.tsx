@@ -5,6 +5,7 @@ import {
 } from '@modules/diet-planner/api/hooks/useWeightEntries';
 import { WeightLogForm } from '@modules/diet-planner/components/settings/WeightLogForm';
 import { normalizeWeight } from '@modules/diet-planner/utils/normalizeWeight';
+import { iso } from '@modules/diet-planner/utils/weekHistory';
 import {
   Button,
   Card,
@@ -30,7 +31,7 @@ function getRange(): { from: string; to: string } {
   const to = new Date();
   const from = new Date(to);
   from.setDate(from.getDate() - DAYS);
-  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
+  return { from: iso(from), to: iso(to) };
 }
 
 function computeDelta(entries: WeightEntryDto[]): { current: number; delta: number } | null {

@@ -42,7 +42,8 @@ function buildChartPoints(entries: WeightEntryDto[], locale: string): ChartPoint
     })),
   );
 
-  const fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
+  // A date without a time is read as UTC midnight, so it is formatted in UTC too.
+  const fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
   return sorted.map((e): ChartPoint => {
     const dayIndex = (new Date(e.date).getTime() - baseTime) / dayMs;

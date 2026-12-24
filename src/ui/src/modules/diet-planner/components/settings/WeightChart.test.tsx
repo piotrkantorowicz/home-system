@@ -1,9 +1,12 @@
 import { render, screen } from '@testing-library/react';
+import { cloneElement } from 'react';
 
 import { WeightChart } from './WeightChart';
 
 import type { WeightEntryDto } from '@modules/diet-planner/api/hooks/useWeightEntries';
 import type * as Recharts from 'recharts';
+
+import { pinClock, restoreClock } from '@/test/utils/clock';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -17,9 +20,13 @@ vi.mock('recharts', async () => {
   const actual = await vi.importActual<typeof Recharts>('recharts');
   return {
     ...actual,
-    ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
-      <div data-testid="responsive-container" style={{ width: 400, height: 300 }}>
-        {children}
+    ResponsiveContainer: ({
+      children,
+    }: {
+      children: React.ReactElement<{ width: number; height: number }>;
+    }) => (
+      <div data-testid="responsive-container">
+        {cloneElement(children, { width: 400, height: 300 })}
       </div>
     ),
   };
@@ -47,5 +54,18 @@ describe('WeightChart', () => {
     ];
     render(<WeightChart entries={entries} />);
     expect(screen.getByTestId('weight-chart')).toBeInTheDocument();
+  });
+
+  it('labels the day that was logged in a zone behind UTC', () => {
+    pinClock('2026-07-15T12:00:00Z', 'America/New_York');
+
+    render(
+      <WeightChart
+        entries={[{ id: '1', date: '2026-07-15', weightKg: 80, createdAt: '2026-07-15T12:00:00Z' }]}
+      />,
+    );
+    restoreClock();
+
+    expect(screen.getByText('Jul 15', { selector: 'tspan' })).toBeInTheDocument();
   });
 });

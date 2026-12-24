@@ -1,5 +1,6 @@
 import { useProfile } from '@modules/diet-planner/api/hooks/useProfile';
 import { useWeightEntries } from '@modules/diet-planner/api/hooks/useWeightEntries';
+import { iso } from '@modules/diet-planner/utils/weekHistory';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@shared/components/ui';
 import { cn } from '@shared/lib/utils';
 import { Loader2 } from 'lucide-react';
@@ -25,7 +26,7 @@ function rangeFromDays(days: number | null): { from?: string; to?: string } {
   const to = new Date();
   const from = new Date(to);
   from.setDate(from.getDate() - days);
-  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
+  return { from: iso(from), to: iso(to) };
 }
 
 export function WeightHistorySection() {
