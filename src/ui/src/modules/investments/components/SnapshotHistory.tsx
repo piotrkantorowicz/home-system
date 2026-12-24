@@ -35,6 +35,8 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
   const [pendingDelete, setPendingDelete] = useState<{ asOf: string; date: string } | null>(null);
   const currency = { currency: wallet.currency };
   const items = query.data?.items ?? [];
+  // For a PLN wallet the PLN value only repeats the balance.
+  const foreign = wallet.currency !== 'PLN';
 
   return (
     <section aria-labelledby="history-title" className="space-y-3">
@@ -58,22 +60,40 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
       )}
       {items.length > 0 && (
         <div className="bg-card overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[560px] border-collapse text-sm">
+          {/* Phones have no room for change, PLN and note columns: they move under the date and balance. */}
+          <table className="w-full border-collapse text-sm">
             <thead className="bg-tint text-foreground">
               <tr>
-                <th scope="col" className="h-11 px-4 text-left text-xs font-semibold uppercase">
+                <th
+                  scope="col"
+                  className="h-11 px-2 text-left text-xs font-semibold uppercase sm:px-4"
+                >
                   {t('date')}
                 </th>
-                <th scope="col" className="h-11 px-4 text-right text-xs font-semibold uppercase">
+                <th
+                  scope="col"
+                  className="h-11 px-2 text-right text-xs font-semibold uppercase sm:px-4"
+                >
                   {t('balance')}
                 </th>
-                <th scope="col" className="h-11 px-4 text-right text-xs font-semibold uppercase">
+                <th
+                  scope="col"
+                  className="h-11 px-4 text-right text-xs font-semibold uppercase max-sm:hidden"
+                >
                   {t('change')}
                 </th>
-                <th scope="col" className="h-11 px-4 text-right text-xs font-semibold uppercase">
-                  PLN
-                </th>
-                <th scope="col" className="h-11 px-4 text-left text-xs font-semibold uppercase">
+                {foreign && (
+                  <th
+                    scope="col"
+                    className="h-11 px-4 text-right text-xs font-semibold uppercase max-sm:hidden"
+                  >
+                    PLN
+                  </th>
+                )}
+                <th
+                  scope="col"
+                  className="h-11 px-4 text-left text-xs font-semibold uppercase max-sm:hidden"
+                >
                   {t('note')}
                 </th>
                 <th scope="col" className="w-12">
@@ -85,30 +105,45 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
               {items.map((s) => {
                 const delta = s.change;
                 const date = formatDate(s.asOf, i18n.language);
+                const signed =
+                  delta === null
+                    ? null
+                    : `${delta.startsWith('-') ? '' : '+'}${money(delta, currency)}`;
+                const tone = delta?.startsWith('-') ? 'text-destructive' : 'text-text-2';
+                const pln = s.amountPln === null ? null : money(s.amountPln, { currency: 'PLN' });
                 return (
                   <tr key={s.asOf} className="border-border border-t">
-                    <td className="px-4 py-2">{date}</td>
-                    <td className="tnum px-4 text-right">{money(s.amount, currency)}</td>
-                    <td
-                      className={cn(
-                        'tnum px-4 text-right',
-                        delta?.startsWith('-') ? 'text-destructive' : 'text-text-2',
-                      )}
-                    >
-                      {delta === null
-                        ? '—'
-                        : `${delta.startsWith('-') ? '' : '+'}${money(delta, currency)}`}
+                    <td className="px-2 py-2 sm:px-4">
+                      {date}
+                      {s.note && <p className="text-text-2 wrap-anywhere sm:hidden">{s.note}</p>}
                     </td>
-                    <td className="tnum text-text-2 px-4 text-right">
-                      {s.amountPln === null ? (
-                        <span title={t('rate_missing')}>
-                          —<span className="sr-only">{t('rate_missing')}</span>
-                        </span>
-                      ) : (
-                        money(s.amountPln, { currency: 'PLN' })
+                    <td className="tnum px-2 py-2 text-right whitespace-nowrap sm:px-4">
+                      {money(s.amount, currency)}
+                      {signed !== null && (
+                        <p className={cn('text-meta sm:hidden', tone)}>
+                          <span className="sr-only">{t('change')} </span>
+                          {signed}
+                        </p>
+                      )}
+                      {foreign && (
+                        <p className="text-text-2 text-meta sm:hidden">
+                          {pln === null ? t('rate_missing_short') : `≈ ${pln}`}
+                        </p>
                       )}
                     </td>
-                    <td className="text-text-2 px-4">{s.note}</td>
+                    <td className={cn('tnum px-4 text-right max-sm:hidden', tone)}>
+                      {signed ?? '—'}
+                    </td>
+                    {foreign && (
+                      <td className="tnum text-text-2 px-4 text-right max-sm:hidden">
+                        {pln ?? (
+                          <span title={t('rate_missing')}>
+                            —<span className="sr-only">{t('rate_missing')}</span>
+                          </span>
+                        )}
+                      </td>
+                    )}
+                    <td className="text-text-2 px-4 max-sm:hidden">{s.note}</td>
                     <td className="px-2">
                       <Button
                         variant="ghost"
