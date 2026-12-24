@@ -63,6 +63,7 @@
   "wallet_load_error": "Nie udało się wczytać portfela.",
   "latest_balance": "Ostatnie saldo",
   "as_of": "Na dzień {{date}}",
+  "no_earlier_balance": "Brak wcześniejszego salda",
   "no_balance_yet": "Brak salda",
   "change_previous": "Zmiana od poprzedniego salda:",
   "record_balance": "Zapisz saldo",

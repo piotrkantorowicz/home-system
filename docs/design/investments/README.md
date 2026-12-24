@@ -133,7 +133,7 @@ Indexes: wallets by `(household_id, owner_person_id)`; snapshots by `(wallet_id,
 
 ### Writes
 
-- Snapshot write is an **upsert keyed by `(wallet, AsOf)`**: same date replaces amount and note, updates `UpdatedAt`. This makes retries idempotent without a request-ID table.
+- Snapshot write is an **upsert keyed by `(wallet, AsOf)`**: same date replaces the amount, and the note only when one is sent (an omitted note is kept, `""` clears it), updates `UpdatedAt`. This makes retries idempotent without a request-ID table.
 - Snapshots on archived wallets: corrections and deletes allowed, new dates rejected (matches Budget's archive semantics).
 - Check-in batch: one transaction; every entry validated (visibility, archive state, precision, date) before any write. Any invalid entry → 422 listing the failing entries by the wallet IDs the caller sent; nothing is saved.
 - Wallet edits use the `xmin` token; stale edit → typed 409.
@@ -179,7 +179,7 @@ Module `src/ui/src/modules/investments/`, registered in the module registry with
 - **Stale flag:** wallet whose latest snapshot is older than 45 days shows “Updated N days ago” in warning style. Constant in code; not configurable.
 - **Incomplete flag:** when `incomplete` is true, the total shows a warning naming the wallets without a rate.
 - **Wallet detail:** native-currency balance first, PLN second with the NBP rate and table number; inline “Record balance” form (date, amount, note; same date replaces); history table with change vs previous and PLN at that date's rate; Edit / Archive.
-- **Monthly check-in** (approved for phase 1): one date for the batch; one row per active visible wallet with last balance and date; empty input means “skip”; live change per row; Save button labelled with the count; single batch request.
+- **Monthly check-in** (approved for phase 1): one date for the batch; one row per active visible wallet with the last balance before the chosen date; a balance already saved for that date is named before it is replaced, and Save waits until that is known; an optional note (untouched keeps the saved one, emptied clears it); empty input means “skip”; live change per row; Save button labelled with the count; single batch request.
 - **Add/edit wallet:** form with name, institution, kind, currency, owner (self or managed members), visibility. Owner, kind, and currency read-only after creation.
 - Empty state: no wallets → explains what a wallet is and offers “Add wallet”.
 

@@ -7,6 +7,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { investmentsQueryKeys } from '../api/queryKeys';
 import { investmentsModule } from '../index';
 import { todayInWarsaw } from '../lib/dates';
 
@@ -286,6 +287,51 @@ describe('CheckInPage', () => {
     });
     expect(screen.getByLabelText('XTB IKE')).toHaveValue('850');
   });
+
+  it('refetches a cached wallet list on open and waits for it before saving', async () => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    client.setQueryData(investmentsQueryKeys.wallets('alex', 'h1'), [xtb]);
+    // Someone else recorded today's balance after the list was cached.
+    const recorded = { ...xtb, latestBalance: '1100.00', latestAsOf: todayInWarsaw() };
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, async () => {
+        await delay(100);
+        return HttpResponse.json({ items: [recorded], totalCount: 1, page: 1, pageSize: 100 });
+      }),
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, () =>
+        HttpResponse.json({
+          items: [{ asOf: todayInWarsaw(), amount: '1100.00', note: null }],
+          totalCount: 1,
+          page: 1,
+          pageSize: 2,
+        }),
+      ),
+    );
+    renderPage();
+
+    await userEvent.type(screen.getByLabelText('XTB IKE'), '850');
+    const save = screen.getByRole('button', { name: 'Save 1 balance' });
+    expect(save).toBeDisabled();
+
+    expect(await screen.findByText(/This replaces 1.100.00 PLN/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+  });
+
+  it.each(['2026-08-31', '2026-08-01'])(
+    'says there is no earlier balance, not none at all, on %s',
+    async (date) => {
+      serveHistory(vi.fn());
+      renderPage();
+
+      await chooseDate(date);
+
+      expect(await screen.findByText('No earlier balance')).toBeInTheDocument();
+      // Only the wallet that really has none.
+      expect(screen.getAllByText('No balance yet')).toHaveLength(1);
+    },
+  );
 
   it('shows why the server rejected the batch', async () => {
     server.use(
