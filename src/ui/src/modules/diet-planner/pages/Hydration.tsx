@@ -17,7 +17,7 @@ import {
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { Droplet, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -42,6 +42,9 @@ export default function Hydration() {
   const intakeQuery = week[week.length - 1];
   const { add, remove, pendingKeys } = useWaterActions(today);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // Cancelling swaps the confirm buttons for the trash button again, which takes the focus back.
+  const [returnFocusId, setReturnFocusId] = useState<string | null>(null);
+  const entriesHeading = useRef<HTMLHeadingElement>(null);
 
   const config = configQuery.data;
   const goalMl =
@@ -53,9 +56,15 @@ export default function Hydration() {
     b.timestamp.localeCompare(a.timestamp),
   );
 
-  function confirmRemove(id: string) {
+  function confirmRemove(id: string, row: HTMLLIElement | null) {
     void remove(id).then((removed) => {
-      if (removed) setConfirmDeleteId(null);
+      if (!removed) return;
+      // Read before the state change, which takes the confirm buttons away.
+      const focused = document.activeElement;
+      const focusGoesWithTheRow = focused === document.body || row?.contains(focused);
+      // Another row may be asking to be confirmed by now.
+      setConfirmDeleteId((current) => (current === id ? null : current));
+      if (focusGoesWithTheRow) entriesHeading.current?.focus();
     });
   }
 
@@ -180,8 +189,9 @@ export default function Hydration() {
               <Button
                 key={ml}
                 variant="outline"
-                className="h-auto min-h-14 flex-col gap-0 py-2"
-                disabled={pendingKeys.has(`add-${String(ml)}`)}
+                className="h-auto min-h-14 flex-col gap-0 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                // Not `disabled`, which drops keyboard focus; a second press is ignored anyway.
+                aria-disabled={pendingKeys.has(`add-${String(ml)}`)}
                 onClick={() => {
                   add(ml);
                 }}
@@ -194,7 +204,9 @@ export default function Hydration() {
           </div>
 
           <div className="flex items-baseline justify-between gap-3 pt-2">
-            <h3 className="text-label font-semibold">{t('hydration.entries_header')}</h3>
+            <h3 ref={entriesHeading} tabIndex={-1} className="text-label font-semibold">
+              {t('hydration.entries_header')}
+            </h3>
             <span className="text-text-2 text-label">
               {t('hydration.drinks_count', { count: entries.length })}
             </span>
@@ -223,8 +235,12 @@ export default function Hydration() {
                       <Button
                         size="xs"
                         variant="outline"
+                        // REASON: it replaces the button that had focus, at the user's own request.
+                        // eslint-disable-next-line jsx-a11y/no-autofocus
+                        autoFocus
                         onClick={() => {
                           setConfirmDeleteId(null);
+                          setReturnFocusId(entry.id);
                         }}
                       >
                         {t('hydration.remove_entry_no')}
@@ -232,9 +248,10 @@ export default function Hydration() {
                       <Button
                         size="xs"
                         variant="destructive"
-                        disabled={pendingKeys.has(`remove-${entry.id}`)}
-                        onClick={() => {
-                          confirmRemove(entry.id);
+                        className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                        aria-disabled={pendingKeys.has(`remove-${entry.id}`)}
+                        onClick={(event) => {
+                          confirmRemove(entry.id, event.currentTarget.closest('li'));
                         }}
                       >
                         {t('hydration.remove_entry_yes')}
@@ -250,7 +267,11 @@ export default function Hydration() {
                       </span>
                       <button
                         type="button"
+                        // REASON: gives focus back after a cancel; false on the first render.
+                        // eslint-disable-next-line jsx-a11y/no-autofocus
+                        autoFocus={returnFocusId === entry.id}
                         onClick={() => {
+                          setReturnFocusId(null);
                           setConfirmDeleteId(entry.id);
                         }}
                         aria-label={t('hydration.delete_entry_aria')}
