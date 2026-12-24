@@ -7,8 +7,6 @@ using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.IntegrationTests.Infrastructure;
-using global::Household.Infrastructure;
-using Microsoft.Extensions.Logging.Abstractions;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>
@@ -178,24 +176,17 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private DietPlannerWebApplicationFactory FactoryFor(string subject)
-        => new(
-            _fx.DietPlannerConnectionString,
-            subject,
-            new Dictionary<string, string?> { ["ConnectionStrings:Household"] = _fx.HouseholdConnectionString });
 
     private async Task<Home> SetUpAsync()
     {
         var tag = Guid.NewGuid().ToString("N");
-        var ownerFactory = FactoryFor($"lib-owner-{tag}");
-        await ownerFactory.Services.MigrateHouseholdDatabaseAsync(NullLogger.Instance, TestContext.Current.CancellationToken);
 
-        var owner = await NewHouseholdAsync(ownerFactory.CreateClient());
+        var owner = await NewHouseholdAsync(_fx.ClientFor($"lib-owner-{tag}"));
         var householdId = (await owner.GetFromJsonAsync<IdBody>("/api/households/me", Ct))!.Id;
 
         async Task<HttpClient> JoinAsync(string role)
         {
-            var client = FactoryFor($"lib-{role.ToLowerInvariant()}-{tag}").CreateClient();
+            var client = _fx.ClientFor($"lib-{role.ToLowerInvariant()}-{tag}");
             (await client.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
             var email = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!.Email;
             var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations",
@@ -209,7 +200,7 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         var adult = await JoinAsync("Adult");
         var child = await JoinAsync("Child");
         var guest = await JoinAsync("Guest");
-        var outsider = await NewHouseholdAsync(FactoryFor($"lib-outsider-{tag}").CreateClient());
+        var outsider = await NewHouseholdAsync(_fx.ClientFor($"lib-outsider-{tag}"));
         return new Home(owner, adult, child, guest, outsider);
     }
 

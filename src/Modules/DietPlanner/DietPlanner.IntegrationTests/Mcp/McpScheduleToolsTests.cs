@@ -16,12 +16,11 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>update_meal_schedule</c> and <c>update_diet_reminders</c>, and the reminder
 /// settings in <c>get_diet_context</c>: the same records and constraints as REST, scoped to the caller.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpScheduleToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpScheduleToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>The first call creates slots; the next keeps slots sent with their id, adds new ones and drops the rest; REST reads the same.</summary>
@@ -167,7 +166,6 @@ public sealed class McpScheduleToolsTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static Dictionary<string, object?> Slots(params object[] slots) => new() { ["slots"] = slots };
 

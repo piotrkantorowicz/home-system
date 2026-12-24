@@ -18,12 +18,11 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>update_recipe</c> and <c>delete_recipe</c>: REST-equivalent results and
 /// ownership rules through real dispatchers and PostgreSQL.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>An update over MCP replaces fields and ingredients, and the result equals what REST reads back.</summary>
@@ -201,7 +200,6 @@ public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static Dictionary<string, object?> Args(Guid id, string name, int servings, params (Guid Product, decimal Amount, string Unit)[] ingredients)
         => Args(id, name, servings, ingredients, null);

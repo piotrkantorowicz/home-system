@@ -6,8 +6,6 @@ using DietPlanner.Api;
 using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.IntegrationTests.Infrastructure;
-using global::Household.Infrastructure;
-using Microsoft.Extensions.Logging.Abstractions;
 
 /// <summary>
 /// #229 — the meal plan is a shared household resource: members read each other's plan,
@@ -127,27 +125,20 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         await PlanAsync(hh.Owner, ownerSlot, hh.KidId, HttpStatusCode.NotFound);
     }
 
-    private DietPlannerWebApplicationFactory FactoryFor(string subject)
-        => new(
-            _fx.DietPlannerConnectionString,
-            subject,
-            new Dictionary<string, string?> { ["ConnectionStrings:Household"] = _fx.HouseholdConnectionString });
 
     private async Task<Home> SetUpHouseholdAsync()
     {
         var ct = TestContext.Current.CancellationToken;
         var tag = Guid.NewGuid().ToString("N");
-        var ownerFactory = FactoryFor($"mp-owner-{tag}");
-        await ownerFactory.Services.MigrateHouseholdDatabaseAsync(NullLogger.Instance, TestContext.Current.CancellationToken);
 
-        var owner = ownerFactory.CreateClient();
+        var owner = _fx.ClientFor($"mp-owner-{tag}");
         (await owner.PostAsync("/api/persons/me/sync", null, ct)).EnsureSuccessStatusCode();
         (await owner.PostAsJsonAsync("/api/households", new { name = "Meal Plan Home" }, ct)).EnsureSuccessStatusCode();
         var householdId = (await owner.GetFromJsonAsync<IdBody>("/api/households/me", ct))!.Id;
 
         async Task<(HttpClient Client, Guid PersonId)> JoinAsync(string role)
         {
-            var client = FactoryFor($"mp-{role.ToLowerInvariant()}-{tag}").CreateClient();
+            var client = _fx.ClientFor($"mp-{role.ToLowerInvariant()}-{tag}");
             (await client.PostAsync("/api/persons/me/sync", null, ct)).EnsureSuccessStatusCode();
             var person = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", ct))!;
             var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations",

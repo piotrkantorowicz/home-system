@@ -16,12 +16,11 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>set_profile</c>, <c>set_goals</c> and <c>get_weight_prediction</c>: the same
 /// records and calculations as REST, scoped to the caller, through real dispatchers and PostgreSQL.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpDietSetupToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpDietSetupToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>The first call creates the profile, the next replaces it (left-out values become unknown); REST reads the same.</summary>
@@ -179,7 +178,6 @@ public sealed class McpDietSetupToolsTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static Dictionary<string, object?> FullProfile() => new()
     {

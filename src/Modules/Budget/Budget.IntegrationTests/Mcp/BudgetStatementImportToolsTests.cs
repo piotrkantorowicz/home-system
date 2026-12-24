@@ -12,7 +12,7 @@ using global::Budget.Mcp;
 using ModelContextProtocol;
 
 /// <summary>#676 (tools half) — statement preview and import over MCP: same candidates as REST, confirmed rows only, replay, duplicates reported, scope enforced.</summary>
-public sealed class BudgetStatementImportToolsTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetStatementImportToolsTests : IClassFixture<BudgetDatabaseFixture>
 {
     private static readonly byte[] MbankBytes = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "Fixtures", "mbank.csv"));
 
@@ -24,16 +24,9 @@ public sealed class BudgetStatementImportToolsTests : IClassFixture<BudgetDataba
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetStatementImportToolsTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
-        _mcp = new BudgetMcpHost(_factory);
-    }
-
-    /// <summary>Disposes the hosts created for this test instance.</summary>
-    public void Dispose()
-    {
-        _mcp.Dispose();
-        _factory.Dispose();
+        _mcp = fixture.Mcp;
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

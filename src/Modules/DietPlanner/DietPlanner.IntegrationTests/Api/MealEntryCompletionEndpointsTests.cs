@@ -9,8 +9,7 @@ using DietPlanner.Application.Queries.GetNutritionSummary;
 using DietPlanner.IntegrationTests.Infrastructure;
 
 /// <summary>HTTP integration tests for the <c>MealEntryCompletion</c> endpoints: request → dispatcher → handler → PostgreSQL (Testcontainers) → response.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class MealEntryCompletionEndpointsTests
+public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFixture>
 {
     private static readonly DateOnly Today = TestClock.Today;
 
@@ -21,7 +20,7 @@ public sealed class MealEntryCompletionEndpointsTests
     public MealEntryCompletionEndpointsTests(DatabaseFixture db) => _db = db;
 
     private HttpClient FreshClient(string userId)
-        => new DietPlannerWebApplicationFactory(_db.ConnectionString, userId).CreateClient();
+        => _db.ClientFor(userId);
 
     private static async Task<Guid> EnsureBreakfastSlotAsync(HttpClient client)
     {

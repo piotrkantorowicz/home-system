@@ -10,10 +10,9 @@ using DietPlanner.IntegrationTests.Infrastructure;
 using DietPlanner.Mcp;
 
 /// <summary>Integration tests for the diary MCP tools: the caller's month matches REST, ranges are bounded and other people's diaries stay out.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpDiaryToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>A full calendar month of planned and completed meals reads the same over MCP as over REST.</summary>
@@ -89,7 +88,6 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static Dictionary<string, object?> Range(string from, string to) => new() { ["from"] = from, ["to"] = to };
 

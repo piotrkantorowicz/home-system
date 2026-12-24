@@ -4,16 +4,13 @@ using System.Net;
 using Investments.IntegrationTests.Infrastructure;
 
 /// <summary>The module composes into the host and its route group is authentication-protected.</summary>
-public sealed class InvestmentsRouteGroupTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class InvestmentsRouteGroupTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private readonly InvestmentsApiFactory _factory;
 
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="fixture">The shared database for this class.</param>
-    public InvestmentsRouteGroupTests(InvestmentsDatabaseFixture fixture) => _factory = new InvestmentsApiFactory(fixture);
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
+    public InvestmentsRouteGroupTests(InvestmentsDatabaseFixture fixture) => _factory = fixture.Factory;
 
     /// <summary>Anonymous callers are rejected anywhere under the prefix.</summary>
     [Theory]
