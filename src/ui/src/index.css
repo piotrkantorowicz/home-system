@@ -644,6 +644,17 @@ h4 {
   border-radius: 4px;
 }
 
+/* The rule above is unlayered, so it beats `outline-none`. A search field draws its ring on the
+   frame around the input, and a second outline on the input doubles or clips it. */
+input.outline-none:focus-visible {
+  outline: none;
+}
+
+/* The skip link focuses `main`, whose parent clips an outline drawn outside it. */
+main:focus-visible {
+  outline-offset: -2px;
+}
+
 /* ── Reduced motion ── render final state, no transitions/animations ── */
 @media (prefers-reduced-motion: reduce) {
   *,
