@@ -73,6 +73,7 @@ export {
   type SegmentedControlProps,
   type SegmentedControlOption,
 } from './SegmentedControl';
+export { tabPanelProps } from './tabIds';
 export { DailyBars, type DailyBar, type DailyBarsProps } from './DailyBars';
 export { Ring, type RingProps } from './Ring';
 export { Switch, type SwitchProps } from './Switch';

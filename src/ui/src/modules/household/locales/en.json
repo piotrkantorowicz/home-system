@@ -6,6 +6,7 @@
   "name_limit": "This name is too long.",
   "email_invalid": "Enter a valid email address.",
   "save_error": "Could not save this change. Check your permissions and try again; this person may already belong to a household.",
+  "rename_error": "Could not rename the household. Check your permissions and try again.",
   "saved": "Household name saved.",
   "save_name": "Save",
   "create": "Create household",
