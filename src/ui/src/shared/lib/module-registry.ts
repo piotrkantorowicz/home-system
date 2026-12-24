@@ -11,6 +11,8 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   translationKey: string;
+  /** i18n key of a shorter label for the phone tab, where the full one does not fit. */
+  tabTranslationKey?: string;
   Badge?: ComponentType;
   /**
    * Section-panel group heading, as an i18n key (resolved with `t()`), e.g.
