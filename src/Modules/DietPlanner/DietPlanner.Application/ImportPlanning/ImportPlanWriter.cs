@@ -50,7 +50,8 @@ internal sealed class ImportPlanWriter(
         foreach (var r in resolved.Recipes.Where(r => r.IsNew))
         {
             var d = r.Definition;
-            var recipe = Recipe.Create(r.Id, d.Name, d.Description, d.Instructions, d.Servings ?? 1, d.PrepTimeMinutes, userId, now);
+            var recipe = Recipe.Create(r.Id, d.Name, d.Description, d.Instructions, d.Servings ?? 1, d.PrepTimeMinutes, userId, now,
+                r.UsesPrivateProduct ? Visibility.Private : Visibility.Household);
             foreach (var ing in r.Ingredients)
                 recipe.AddIngredient(RecipeIngredientId.New(), ing.ProductId, ing.Amount, ing.Unit);
             await recipeRepository.AddAsync(recipe, ct);

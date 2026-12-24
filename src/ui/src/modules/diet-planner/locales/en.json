@@ -881,7 +881,8 @@
     "create_success": "Recipe created successfully",
     "create_error": "Failed to create recipe. Check your inputs and try again.",
     "update_success": "Recipe updated successfully",
-    "update_error": "Failed to update recipe. Check your inputs and try again."
+    "update_error": "Failed to update recipe. Check your inputs and try again.",
+    "private_product_error": "This recipe uses a private product, so it cannot be shared. Share the product, or make the recipe private."
   },
   "weightHistory": {
     "log_header": "Log a weight entry",

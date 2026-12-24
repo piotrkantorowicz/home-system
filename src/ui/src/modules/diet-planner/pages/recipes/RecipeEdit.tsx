@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { RecipeForm, type RecipeFormData } from '../../components/recipes/RecipeForm';
+import { sharesPrivateProduct } from '../../utils/sharesPrivateProduct';
 import { toVisibility } from '../../utils/visibility';
 
 export default function RecipeEdit() {
@@ -33,8 +34,14 @@ export default function RecipeEdit() {
     };
     try {
       await updateMutation.mutateAsync(request);
-    } catch {
-      toast.error(t('recipe_form.update_error'));
+    } catch (error) {
+      toast.error(
+        t(
+          sharesPrivateProduct(error)
+            ? 'recipe_form.private_product_error'
+            : 'recipe_form.update_error',
+        ),
+      );
       return;
     }
     toast.success(t('recipe_form.update_success'));

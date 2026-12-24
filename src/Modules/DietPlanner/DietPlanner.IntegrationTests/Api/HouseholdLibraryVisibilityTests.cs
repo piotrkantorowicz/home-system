@@ -64,6 +64,103 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         (await SearchRecipesAsync(hh.Outsider)).ShouldNotContain(r => r.Id == recipeId);
     }
 
+    /// <summary>A recipe others can see cannot be created with a private product; a private recipe can.</summary>
+    [Theory]
+    [InlineData("Household", HttpStatusCode.BadRequest)]
+    [InlineData("Public", HttpStatusCode.BadRequest)]
+    [InlineData("Private", HttpStatusCode.Created)]
+    public async Task POST_Recipe_WithPrivateProduct_OnlyWhenPrivate(string visibility, HttpStatusCode expected)
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductAsync(hh.Owner, "Private");
+
+        var response = await hh.Owner.PostAsJsonAsync("/api/v1/recipes", RecipeOf(productId, visibility), Ct);
+
+        response.StatusCode.ShouldBe(expected);
+        if (expected == HttpStatusCode.BadRequest)
+            (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("Visibility");
+    }
+
+    /// <summary>A private recipe with a private product cannot be shared until the product is shared.</summary>
+    [Fact]
+    public async Task PUT_Recipe_SharingWithPrivateProduct_IsRefusedUntilProductIsShared()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductAsync(hh.Owner, "Private");
+        var recipeId = await CreateRecipeAsync(hh.Owner, productId, "Private");
+
+        var refused = await hh.Owner.PutAsJsonAsync($"/api/v1/recipes/{recipeId}", UpdateOf(productId, "Household"), Ct);
+        (await SetProductVisibilityAsync(hh.Owner, productId, "Household")).EnsureSuccessStatusCode();
+        var allowed = await hh.Owner.PutAsJsonAsync($"/api/v1/recipes/{recipeId}", UpdateOf(productId, "Household"), Ct);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        allowed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>A private product cannot be added to a recipe that is already shared.</summary>
+    [Fact]
+    public async Task PUT_SharedRecipe_AddingPrivateProduct_IsRefused()
+    {
+        var hh = await SetUpAsync();
+        var recipeId = await CreateRecipeAsync(hh.Owner, await CreateProductAsync(hh.Owner, null), null);
+        var privateId = await CreateProductAsync(hh.Owner, "Private");
+
+        var update = await hh.Owner.PutAsJsonAsync($"/api/v1/recipes/{recipeId}", UpdateOf(privateId, null), Ct);
+
+        update.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    /// <summary>When a used product goes private, only its creator still sees its name, and an adult can still edit the recipe.</summary>
+    [Fact]
+    public async Task SharedRecipe_WhenProductGoesPrivate_HidesItsNameFromOthers()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductAsync(hh.Owner, null);
+        var recipeId = await CreateRecipeAsync(hh.Owner, productId, null);
+        (await SetProductVisibilityAsync(hh.Owner, productId, "Private")).EnsureSuccessStatusCode();
+
+        var forOwner = await GetAsync<RecipeDto>(hh.Owner, $"/api/v1/recipes/{recipeId}");
+        var forAdult = await GetAsync<RecipeDto>(hh.Adult, $"/api/v1/recipes/{recipeId}");
+        var listed = (await SearchRecipesAsync(hh.Adult)).Single(r => r.Id == recipeId);
+        var edit = await hh.Adult.PutAsJsonAsync($"/api/v1/recipes/{recipeId}", UpdateOf(productId, null), Ct);
+
+        forOwner.Ingredients.Single().ProductName.ShouldStartWith("lib-prod-");
+        forAdult.Ingredients.Single().ProductName.ShouldBe("Private product");
+        listed.Ingredients.Single().ProductName.ShouldBe("Private product");
+        edit.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>An imported recipe that uses the caller's private product is created private.</summary>
+    [Fact]
+    public async Task POST_Import_WithPrivateProduct_CreatesPrivateRecipe()
+    {
+        var hh = await SetUpAsync();
+        var product = await GetAsync<ProductDto>(hh.Owner, $"/api/v1/products/{await CreateProductAsync(hh.Owner, "Private")}");
+        var shared = await GetAsync<ProductDto>(hh.Owner, $"/api/v1/products/{await CreateProductAsync(hh.Owner, null)}");
+        var (secret, open) = ($"lib-recipe-{Guid.NewGuid():N}", $"lib-recipe-{Guid.NewGuid():N}");
+
+        var response = await hh.Owner.PostAsJsonAsync("/api/v1/meals/import", new ImportDto(
+            [],
+            [new ImportRecipeDto(secret, null, null, 1, null, [new ImportIngredientDto(product.Name, 80m, "g")]),
+             new ImportRecipeDto(open, null, null, 1, null, [new ImportIngredientDto(shared.Name, 80m, "g")])],
+            []), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var mine = await SearchRecipesAsync(hh.Owner);
+        mine.Single(r => r.Name == secret).Visibility.ShouldBe("Private");
+        mine.Single(r => r.Name == open).Visibility.ShouldBe("Household");
+    }
+
+    private static CreateRecipeRequest RecipeOf(Guid productId, string visibility)
+        => new($"lib-recipe-{Guid.NewGuid():N}", null, null, 1, null, [new RecipeIngredientRequest(productId, 200m, "g")], visibility);
+
+    private static UpdateRecipeRequest UpdateOf(Guid productId, string? visibility)
+        => new($"lib-recipe-{Guid.NewGuid():N}", null, null, 1, null, [new RecipeIngredientRequest(productId, 200m, "g")], visibility);
+
+    private static Task<HttpResponseMessage> SetProductVisibilityAsync(HttpClient client, Guid productId, string visibility)
+        => client.PutAsJsonAsync($"/api/v1/products/{productId}",
+            new UpdateProductRequest($"lib-prod-{Guid.NewGuid():N}", 100m, 5m, 10m, 2m, 1m, "g", null, null, visibility), Ct);
+
     /// <summary>A public item is visible to another household, which still cannot edit it.</summary>
     [Fact]
     public async Task Public_IsVisibleButReadOnlyToOutsider()
@@ -161,17 +258,18 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         hidden.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    /// <summary>A household recipe using a private product still shows that ingredient and counts its macros.</summary>
+    /// <summary>A household recipe whose product went private later keeps the ingredient line and its macros for others.</summary>
     [Fact]
     public async Task GET_HouseholdRecipeWithPrivateProduct_KeepsIngredientAndMacros()
     {
         var hh = await SetUpAsync();
-        var productId = await CreateProductAsync(hh.Owner, "Private");
+        var productId = await CreateProductAsync(hh.Owner, "Household");
         var recipeId = await CreateRecipeAsync(hh.Owner, productId, "Household");
+        (await SetProductVisibilityAsync(hh.Owner, productId, "Private")).EnsureSuccessStatusCode();
 
         var recipe = await GetAsync<RecipeDto>(hh.Adult, $"/api/v1/recipes/{recipeId}");
 
-        recipe.Ingredients.ShouldHaveSingleItem().ProductName.ShouldStartWith("lib-prod-");
+        recipe.Ingredients.ShouldHaveSingleItem().Amount.ShouldBe(200m);
         recipe.TotalNutrition.ShouldNotBeNull().Calories.ShouldBe(200m);
     }
 

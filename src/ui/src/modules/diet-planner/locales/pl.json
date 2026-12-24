@@ -905,7 +905,8 @@
     "create_success": "Przepis utworzony pomyślnie",
     "create_error": "Nie udało się utworzyć przepisu. Sprawdź dane i spróbuj ponownie.",
     "update_success": "Przepis zaktualizowany pomyślnie",
-    "update_error": "Nie udało się zaktualizować przepisu. Sprawdź dane i spróbuj ponownie."
+    "update_error": "Nie udało się zaktualizować przepisu. Sprawdź dane i spróbuj ponownie.",
+    "private_product_error": "Ten przepis zawiera prywatny produkt, więc nie można go udostępnić. Udostępnij produkt albo ustaw przepis jako prywatny."
   },
   "weightHistory": {
     "log_header": "Zarejestruj wagę",
