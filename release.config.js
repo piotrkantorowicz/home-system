@@ -13,7 +13,8 @@
 // rebase-merged so every child commit is analysed on its own):
 //   feat                                  → minor
 //   fix, perf, refactor, hotfix, revert   → patch
-//   type! / "BREAKING CHANGE:" footer     → major
+//   type! / "BREAKING CHANGE:" footer     → major, except refactor, hotfix and revert: patch
+//                                           (releaseRules below win over the default rules)
 //   docs, style, test, chore, ci, build   → no release
 export default {
   branches: ['main'],

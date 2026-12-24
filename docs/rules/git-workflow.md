@@ -27,8 +27,8 @@ Releases are **tags on `main`**, created by `.github/workflows/release.yml` (sem
 | Commit type | Version bump |
 |---|---|
 | `feat` | Minor (`v1.3.0`) |
-| `fix`, `perf`, `refactor`, `hotfix`, `revert` | Patch (`v1.2.1`) |
-| `type!` or a `BREAKING CHANGE:` footer | Major (`v2.0.0`) |
+| `fix`, `perf`; `refactor`, `hotfix` and `revert`, also with `!` or a `BREAKING CHANGE:` footer | Patch (`v1.2.1`) |
+| `type!` or a `BREAKING CHANGE:` footer, except for `refactor`, `hotfix` and `revert` | Major (`v2.0.0`) |
 | `docs`, `style`, `test`, `chore`, `ci`, `build` | none |
 
 - A release is the tag `vX.Y.Z`, a GitHub Release with notes grouped by type, and a "released in vX.Y.Z" comment on each closed
