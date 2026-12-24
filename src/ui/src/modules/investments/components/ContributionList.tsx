@@ -120,7 +120,7 @@ export function ContributionList({ wallet }: ContributionListProps) {
                 >
                   {`${deposit ? '+' : '−'}${money(c.amount, currency)}`}
                 </span>
-                <span className="text-text-2 col-span-3 row-start-3 min-w-0 break-words sm:flex-1 sm:truncate">
+                <span className="text-text-2 col-span-3 row-start-3 min-w-0 wrap-anywhere sm:flex-1 sm:truncate">
                   {c.note}
                 </span>
                 <Button

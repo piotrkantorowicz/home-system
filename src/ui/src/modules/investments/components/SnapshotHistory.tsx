@@ -115,7 +115,7 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
                   <tr key={s.asOf} className="border-border border-t">
                     <td className="px-2 py-2 sm:px-4">
                       {date}
-                      {s.note && <p className="text-text-2 break-words sm:hidden">{s.note}</p>}
+                      {s.note && <p className="text-text-2 wrap-anywhere sm:hidden">{s.note}</p>}
                     </td>
                     <td className="tnum px-2 py-2 text-right whitespace-nowrap sm:px-4">
                       {money(s.amount, currency)}
