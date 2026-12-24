@@ -21,6 +21,26 @@ export const APP_ORIGIN = 'http://localhost:5173';
 export async function loginViaAuthentik(page: Page, username: string, password: string) {
   await page.goto('/');
 
+  await submitAuthentikCredentials(page, username, password);
+
+  // Stage 3 — either the consent stage ("You're about to sign into …") or
+  // straight back to the SPA. Key the race on the consent copy, not on its
+  // "Continue" button: the password stage's submit button carries the same
+  // label and is still on screen for a moment after the click above.
+  const userMenu = page.getByRole('button', { name: /user menu/i });
+  const consentPrompt = page.getByText(/about to sign into/i);
+  await expect(consentPrompt.or(userMenu).first()).toBeVisible({ timeout: 30000 });
+  if (await consentPrompt.isVisible()) {
+    await page.getByRole('button', { name: /^continue$/i }).click();
+  }
+
+  // Stage 4 — back in the SPA with an authenticated shell.
+  await page.waitForURL(`${APP_ORIGIN}/**`, { timeout: 30000 });
+  await expect(userMenu).toBeVisible({ timeout: 10000 });
+}
+
+/** The username and password stages, for any page that is showing Authentik's login flow. */
+export async function submitAuthentikCredentials(page: Page, username: string, password: string) {
   // Stage 1 — username
   // Authentik renders inside shadow DOM, so getByLabel may not work.
   // Use getByPlaceholder as the primary locator with input[name] as fallback.
@@ -51,19 +71,4 @@ export async function loginViaAuthentik(page: Page, username: string, password: 
     .or(page.locator('button[type="submit"]'))
     .first()
     .click();
-
-  // Stage 3 — either the consent stage ("You're about to sign into …") or
-  // straight back to the SPA. Key the race on the consent copy, not on its
-  // "Continue" button: the password stage's submit button carries the same
-  // label and is still on screen for a moment after the click above.
-  const userMenu = page.getByRole('button', { name: /user menu/i });
-  const consentPrompt = page.getByText(/about to sign into/i);
-  await expect(consentPrompt.or(userMenu).first()).toBeVisible({ timeout: 30000 });
-  if (await consentPrompt.isVisible()) {
-    await page.getByRole('button', { name: /^continue$/i }).click();
-  }
-
-  // Stage 4 — back in the SPA with an authenticated shell.
-  await page.waitForURL(`${APP_ORIGIN}/**`, { timeout: 30000 });
-  await expect(userMenu).toBeVisible({ timeout: 10000 });
 }
