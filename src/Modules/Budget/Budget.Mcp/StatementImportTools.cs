@@ -17,7 +17,7 @@ using Shared.Infrastructure.Web;
 internal sealed class StatementImportTools
 {
     [McpServerTool(Name = "preview_expense_import", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Parses a bank statement (CSV or XML export, passed as its full text) and classifies each row for import into one envelope, without changing anything. Candidates are outgoing booked rows with a sourceKey, a suggestedCategory when that merchant was imported before, and a status: New, AlreadyImported (cannot be imported again) or PossibleDuplicate (matches lists the similar expenses). Skipped rows and unparseable issues are listed. Show the candidates to the user, settle categories (ask when unsure), then call execute_expense_import with only the rows they confirmed.")]
+    [Description("Parses a bank statement (CSV or XML export, passed as its full text) and classifies each row for import into one envelope, without changing anything. Candidates are outgoing booked rows with a sourceKey, a suggestedCategory when that merchant was imported before, and a status: New, AlreadyImported (cannot be imported again), VoidedEarlier (imported before and then voided on purpose: leave it out unless the user asks for it) or PossibleDuplicate (matches lists the similar expenses). Skipped rows and unparseable issues are listed. Show the candidates to the user, settle categories (ask when unsure), then call execute_expense_import with only the rows they confirmed.")]
     [Authorize(Policy = BudgetMcp.ReadScope)]
     public static Task<StatementPreviewDto> PreviewExpenseImport(
         McpToolUser user,

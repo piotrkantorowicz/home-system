@@ -385,6 +385,7 @@
   "import_status": {
     "New": "Nowy",
     "PossibleDuplicate": "Możliwy duplikat",
+    "VoidedEarlier": "Wcześniej unieważniony",
     "AlreadyImported": "Już zaimportowany"
   },
   "import_done_title_one": "Zaimportowano {{count}} wydatek",

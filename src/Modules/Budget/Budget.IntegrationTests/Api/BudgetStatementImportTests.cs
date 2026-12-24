@@ -212,7 +212,7 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
         (await h.Owner.PostAsJsonAsync($"/api/budget/expenses/{created.ExpenseIds[0]}/void",
             new { clientRequestId = Guid.NewGuid(), expectedRevision = 1, reason = "wrong envelope" }, Ct)).EnsureSuccessStatusCode();
 
-        (await PreviewAsync(h.Owner, account))[0].Status.ShouldNotBe("AlreadyImported");
+        (await PreviewAsync(h.Owner, account))[0].Status.ShouldBe("VoidedEarlier");
         var again = await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(candidates[0]));
 
         again.StatusCode.ShouldBe(HttpStatusCode.Created, await again.Content.ReadAsStringAsync(Ct));

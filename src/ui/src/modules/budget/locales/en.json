@@ -363,6 +363,7 @@
   "import_status": {
     "New": "New",
     "PossibleDuplicate": "Possible duplicate",
+    "VoidedEarlier": "Voided earlier",
     "AlreadyImported": "Already imported"
   },
   "import_done_title_one": "{{count}} expense imported",
