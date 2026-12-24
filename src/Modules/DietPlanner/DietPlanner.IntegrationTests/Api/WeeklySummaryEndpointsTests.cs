@@ -19,16 +19,16 @@ public sealed class WeeklySummaryEndpointsTests(DatabaseFixture db) : IClassFixt
 
     /// <summary><c>GET</c> weekly summary takes its calories from eaten (Done or Modified) meals only.</summary>
     [Fact]
-    public async Task GET_WeeklySummary_CountsCaloriesOfEatenMealsOnly()
+    public async Task GET_WeeklySummary_WithMixedWeek_CountsCaloriesOfEatenMealsOnly()
     {
         var client = db.ClientFor($"weekly-mixed-{Guid.NewGuid():N}");
         await SeedMixedWeekAsync(client);
 
         var summary = await GetSummaryAsync(client);
 
-        summary.TotalKcal.ShouldBe(480);
-        summary.MealsPlanned.ShouldBe(3);
-        summary.MealsCompleted.ShouldBe(2);
+        summary.TotalKcal.ShouldBe(680);
+        summary.MealsPlanned.ShouldBe(4);
+        summary.MealsCompleted.ShouldBe(3);
     }
 
     /// <summary>A week with nothing eaten reports no calories and keeps the planned count.</summary>
@@ -54,9 +54,9 @@ public sealed class WeeklySummaryEndpointsTests(DatabaseFixture db) : IClassFixt
 
         var stats = await GetStatsAsync(subject);
 
-        stats.TotalKcal.ShouldBe(480);
-        stats.MealsPlanned.ShouldBe(3);
-        stats.MealsCompleted.ShouldBe(2);
+        stats.TotalKcal.ShouldBe(680);
+        stats.MealsPlanned.ShouldBe(4);
+        stats.MealsCompleted.ShouldBe(3);
     }
 
     /// <summary>The notification figures for a week with nothing eaten have no calories.</summary>
@@ -73,8 +73,8 @@ public sealed class WeeklySummaryEndpointsTests(DatabaseFixture db) : IClassFixt
         stats.MealsCompleted.ShouldBe(0);
     }
 
-    // One meal stays planned (320 kcal), one is done (80 kcal), one is eaten differently:
-    // two servings of a 150 kcal recipe plus 50 g of a 200 kcal/100 g product (400 kcal).
+    // One meal stays planned (320 kcal), one is done (80 kcal), two are eaten differently: two servings of a
+    // 150 kcal recipe plus 50 g of a 200 kcal/100 g product (400 kcal), and 100 g of that product alone (200 kcal).
     private static async Task SeedMixedWeekAsync(HttpClient client)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -86,11 +86,16 @@ public sealed class WeeklySummaryEndpointsTests(DatabaseFixture db) : IClassFixt
         await CreateMealAsync(client, slotId, planned, servings: 4m, WeekStart);
         var done = await CreateMealAsync(client, slotId, planned, servings: 1m, WeekStart.AddDays(1));
         var modified = await CreateMealAsync(client, slotId, planned, servings: 2m, WeekStart.AddDays(2));
+        var productsOnly = await CreateMealAsync(client, slotId, planned, servings: 3m, WeekStart.AddDays(3));
 
         (await client.PatchAsync($"/api/v1/meals/{done}/complete", null, ct)).EnsureSuccessStatusCode();
         (await client.PatchAsJsonAsync(
             $"/api/v1/meals/{modified}/override",
             new OverrideMealEntryRequest(eatenInstead, [new ActualProductRequest(extra, 50m, "g")]),
+            ct)).EnsureSuccessStatusCode();
+        (await client.PatchAsJsonAsync(
+            $"/api/v1/meals/{productsOnly}/override",
+            new OverrideMealEntryRequest(ActualRecipeId: null, [new ActualProductRequest(extra, 100m, "g")]),
             ct)).EnsureSuccessStatusCode();
     }
 
