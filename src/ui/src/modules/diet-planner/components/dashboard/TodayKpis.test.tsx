@@ -115,7 +115,8 @@ describe('TodayKpis', () => {
     renderKpis();
 
     expect(await water().findByText('hydration.no_goal')).toBeInTheDocument();
-    expect(water().getByText('0.8')).toBeInTheDocument();
+    expect(water().getByText('800')).toBeInTheDocument();
+    expect(water().getByText('ml')).toBeInTheDocument();
     expect(water().queryByText('/ 2.5 L')).not.toBeInTheDocument();
     expect(water().queryByText('dashboard.kpi_glasses')).not.toBeInTheDocument();
   });

@@ -59,7 +59,7 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
     configQuery.isSuccess && intakeQuery.data && tracking ? intakeQuery.data.totalMl : null;
   const waterTarget = config?.dailyWaterTargetMl ?? null;
   const [amount = '', ...of] = (
-    waterTarget === null ? fmt.litres(water ?? 0) : fmt.waterProgress(water ?? 0, waterTarget, '/')
+    waterTarget === null ? fmt.volume(water ?? 0) : fmt.waterProgress(water ?? 0, waterTarget, '/')
   ).split(' ');
   const glasses = Math.ceil(
     ((waterTarget ?? 0) - (water ?? 0)) / (config?.glassSizeMl ?? DEFAULT_GLASS_ML),

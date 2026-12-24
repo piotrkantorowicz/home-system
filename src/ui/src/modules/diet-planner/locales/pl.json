@@ -693,7 +693,7 @@
     }
   },
   "dietReminderSettings": {
-    "suggested": "Nie masz jeszcze ustawionych przypomnień, więc żadne nie są wysyłane. To wartości proponowane: zapisz je, aby włączyć przypomnienia.",
+    "suggested": "Przypomnienia o posiłkach, wodzie i podsumowaniu tygodnia nie są jeszcze ustawione, więc nie są wysyłane. To wartości proponowane: zapisz je, aby włączyć przypomnienia.",
     "nav": "Przypomnienia Dietetyczne",
     "title": "Przypomnienia Dietetyczne",
     "subtitle": "Skonfiguruj kiedy mają się pojawiać przypomnienia — wszystkie czasy w Twojej strefie",

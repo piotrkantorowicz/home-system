@@ -168,7 +168,7 @@ describe('settings forms', () => {
       name: 'reminders',
       Form: DietReminderSettingsForm,
       path: 'diet-reminder-settings',
-      hint: /no reminders are set up yet/i,
+      hint: /reminders are not set up yet/i,
       saved: { waterRemindersEnabled: true, waterWindowStart: '06:00:00' },
     },
   ])('marks unsaved $name as suggestions that can be saved as they are', async (form) => {
