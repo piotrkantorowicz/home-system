@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { usePreferences } from '@shared/hooks/usePreferences';
+import { act, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 
@@ -13,10 +14,11 @@ vi.mock('react-i18next', () => ({
     i18n: { language: 'en' },
   }),
 }));
+const goals = { dailyCalorieTarget: 2000, proteinGrams: 140, carbsGrams: 240, fatGrams: 70 };
+const useGoals = vi.fn<() => { data: typeof goals | null }>(() => ({ data: goals }));
+
 vi.mock('@modules/diet-planner/api/hooks/useGoals', () => ({
-  useGoals: () => ({
-    data: { dailyCalorieTarget: 2000, proteinGrams: 140, carbsGrams: 240, fatGrams: 70 },
-  }),
+  useGoals: () => useGoals(),
 }));
 vi.mock('@modules/diet-planner/api/hooks/useMeals', () => ({
   useNutritionSummary: (p: { from: string; to: string }) => useNutritionSummary(p),
@@ -104,6 +106,32 @@ describe('NutritionSummary', () => {
     expect(newest).toHaveTextContent('nutrition_summary.fat 70');
     expect(newest).toHaveTextContent('nutrition_summary.fiber 25');
     expect(within(older).getByText('1 800 kcal')).toBeInTheDocument();
+  });
+
+  it('heads the energy column with the preferred unit', () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => {
+      result.current.set('energyUnit', 'kJ');
+    });
+    useNutritionSummary.mockReturnValue(ok([day('2026-10-03', 2000)]));
+    render(<NutritionSummary />);
+
+    expect(screen.getByRole('columnheader', { name: 'kJ' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'kcal' })).not.toBeInTheDocument();
+    act(() => {
+      result.current.set('energyUnit', 'kcal');
+    });
+  });
+
+  it('leaves the status out of a narrow row when there is no calorie goal', () => {
+    useGoals.mockReturnValue({ data: null });
+    useNutritionSummary.mockReturnValue(ok([day('2026-10-03', 2000)]));
+    render(<NutritionSummary />);
+
+    const list = screen.getByRole('list', { name: 'nutrition_page.daily_breakdown' });
+    expect(within(list).queryByText('—')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('—')).toBeInTheDocument();
+    useGoals.mockReturnValue({ data: goals });
   });
 
   it('queries 30 and 90 days and pages beyond 31 rows', async () => {

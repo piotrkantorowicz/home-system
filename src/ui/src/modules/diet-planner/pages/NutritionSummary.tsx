@@ -102,7 +102,7 @@ export default function NutritionSummary() {
   const whole = (amount: string) => amount.replaceAll(' ', '\u00a0');
   const statusText = (calories: number) => {
     const status = goalStatus(calories, target, 'limit');
-    if (status.state === 'none') return '—';
+    if (status.state === 'none') return null;
     if (status.state === 'onTarget') return t('nutrition_page.status_on_target');
     return t(`nutrition_page.status_${status.state}`, {
       amount: fmt.energy(Math.abs(status.diff)),
@@ -227,7 +227,7 @@ export default function NutritionSummary() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('nutrition_page.date')}</TableHead>
-                    <TableHead className="text-right">kcal</TableHead>
+                    <TableHead className="text-right">{prefs.energyUnit}</TableHead>
                     <TableHead>{t('nutrition_page.vs_target')}</TableHead>
                     <TableHead className="text-right">{t('nutrition_summary.protein')}</TableHead>
                     <TableHead className="text-right">{t('nutrition_summary.carbs')}</TableHead>
@@ -247,7 +247,7 @@ export default function NutritionSummary() {
                           {fmt.energy(row.calories)}
                         </TableCell>
                         <TableCell className="text-text-2 py-0 whitespace-nowrap">
-                          {statusText(row.calories)}
+                          {statusText(row.calories) ?? '—'}
                         </TableCell>
                         <TableCell className="tnum text-text-2 py-0 text-right">
                           {int(row.protein)}
@@ -292,7 +292,9 @@ export default function NutritionSummary() {
                           </span>
                         ))}
                       </span>
-                      <span className="whitespace-nowrap">{statusText(row.calories)}</span>
+                      {target === null ? null : (
+                        <span className="whitespace-nowrap">{statusText(row.calories)}</span>
+                      )}
                     </div>
                   </li>
                 );
