@@ -474,6 +474,10 @@ namespace DietPlanner.Infrastructure.Migrations
                         .HasColumnType("numeric(8,2)")
                         .HasColumnName("target_weight_kg");
 
+                    b.Property<DateTime?>("TargetWeightReachedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("target_weight_reached_at");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");

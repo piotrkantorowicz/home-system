@@ -4,9 +4,8 @@ using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
 
 /// <summary>
-/// A user's daily nutrition targets plus an optional target weight. One goal per user. The weight
-/// milestone is emitted once: <see cref="ShouldEmitWeightMilestone"/> is true only until
-/// <see cref="MarkMilestoneAchieved"/> has recorded it.
+/// A user's daily nutrition targets. One goal per user. The target weight people enter, and whether
+/// it was reached, belong to <see cref="UserProfile"/>.
 /// </summary>
 public sealed class UserGoal : AggregateRoot<UserGoalId>
 {
@@ -20,7 +19,7 @@ public sealed class UserGoal : AggregateRoot<UserGoalId>
     /// <param name="carbsGrams">Daily carbohydrate target in grams.</param>
     /// <param name="fatGrams">Daily fat target in grams.</param>
     /// <param name="fiberGrams">Daily fibre target in grams.</param>
-    /// <param name="targetWeightKg">Weight to reach, in kilograms; enables the milestone notification.</param>
+    /// <param name="targetWeightKg">Weight to reach, in kilograms.</param>
     /// <param name="planStartDate">First day of the plan; defaults to the date of <paramref name="now"/>.</param>
     /// <exception cref="ArgumentException"><paramref name="personId"/> is empty.</exception>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
@@ -70,14 +69,14 @@ public sealed class UserGoal : AggregateRoot<UserGoalId>
     public decimal? TargetWeightKg { get; private set; }
     /// <summary>First day of the diet plan, used to count the week of the plan.</summary>
     public DateOnly? PlanStartDate { get; private set; }
-    /// <summary>When the target weight was first reached, UTC; <see langword="null"/> until then.</summary>
-    public DateTime? MilestoneAchievedAt { get; private set; }
+    /// <summary>Not written any more; the reached state is <see cref="UserProfile.TargetWeightReachedAt"/>.</summary>
+    public DateTime? MilestoneAchievedAt { get; }
     /// <summary>Creation time, UTC.</summary>
     public DateTime CreatedAt { get; private set; }
     /// <summary>Time of the last change, UTC; <see langword="null"/> if never changed.</summary>
     public DateTime? UpdatedAt { get; private set; }
 
-    /// <summary>Replaces every target at once; pass <see langword="null"/> to clear one. Does not reset the milestone.</summary>
+    /// <summary>Replaces every target at once; pass <see langword="null"/> to clear one.</summary>
     /// <param name="dailyCalorieTarget">New daily energy target in kcal.</param>
     /// <param name="proteinGrams">New daily protein target in grams.</param>
     /// <param name="carbsGrams">New daily carbohydrate target in grams.</param>
@@ -104,24 +103,5 @@ public sealed class UserGoal : AggregateRoot<UserGoalId>
         FiberGrams = fiberGrams;
         TargetWeightKg = targetWeightKg;
         UpdatedAt = now;
-    }
-
-    /// <summary>
-    /// True iff a weight milestone is freshly reached on this evaluation: a target is set, it has
-    /// not been previously achieved, and the current weight has reached or crossed below the target.
-    /// </summary>
-    /// <param name="currentWeightKg">The user's latest weight in kilograms.</param>
-    public bool ShouldEmitWeightMilestone(decimal currentWeightKg)
-        => TargetWeightKg is not null
-           && MilestoneAchievedAt is null
-           && currentWeightKg <= TargetWeightKg.Value;
-
-    /// <summary>Records that the target weight was reached. Idempotent — a no-op if already achieved.</summary>
-    /// <param name="utcNow">The evaluation time, UTC.</param>
-    public void MarkMilestoneAchieved(DateTime utcNow)
-    {
-        if (MilestoneAchievedAt is not null) return;
-        MilestoneAchievedAt = utcNow;
-        UpdatedAt = utcNow;
     }
 }

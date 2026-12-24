@@ -43,6 +43,8 @@ internal sealed class UserProfileConfiguration : IEntityTypeConfiguration<UserPr
             .HasPrecision(8, 2)
             .HasColumnName("target_weight_kg");
 
+        builder.Property(x => x.TargetWeightReachedAt).HasColumnName("target_weight_reached_at");
+
         builder.Property(x => x.ActivityLevel)
             .HasConversion<string>()
             .HasMaxLength(32)

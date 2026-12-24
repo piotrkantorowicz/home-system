@@ -4,7 +4,7 @@ using Shared.Abstractions.Core.Domain;
 
 /// <summary>
 /// Raised whenever a weight entry is created or its weight changed. Handled in-module to refresh the
-/// profile's current weight and to check the goal's weight milestone; the milestone, if reached,
+/// profile's current weight and to check its target weight; a reached target
 /// is republished as <c>GoalMilestoneReachedIntegrationEvent</c>.
 /// </summary>
 /// <param name="PersonId">Person identifier of the owner.</param>
