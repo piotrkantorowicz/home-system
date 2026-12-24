@@ -1,6 +1,6 @@
 import { initI18n } from '@shared/lib/i18n';
 import { registerModule } from '@shared/lib/module-registry';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { House } from 'lucide-react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -114,6 +114,18 @@ describe('CommandPalette keyboard', () => {
     expect(screen.getByText('No matches')).toBeInTheDocument();
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox')).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  it('leaves the arrow keys to an input method that is composing', async () => {
+    await openPalette();
+    const input = screen.getByRole('combobox');
+
+    const down = fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true });
+    const up = fireEvent.keyDown(input, { key: 'ArrowUp', isComposing: true });
+
+    expect(selected()).toHaveTextContent('Products');
+    // Not cancelled, so the input method still gets them.
+    expect([down, up]).toEqual([true, true]);
   });
 
   it('starts with an empty query after a destination was opened', async () => {

@@ -116,8 +116,10 @@ export function CommandPalette() {
       if (destination) go(destination.href);
       return;
     }
+    // While an input method composes, its keys are its own.
+    if (event.nativeEvent.isComposing) return;
     // The dialog leaves Escape to an open combobox. Here the list is the dialog itself.
-    if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+    if (event.key === 'Escape') {
       handleOpenChange(false);
       return;
     }
