@@ -130,7 +130,10 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         var recipeId = await CreateRecipeAsync(hh.Owner, await CreateProductAsync(hh.Owner, null), "Public");
         var theirs = await CreateRecipeAsync(hh.Outsider, productId, "Private");
         var theirName = (await GetAsync<RecipeDto>(hh.Outsider, $"/api/v1/recipes/{theirs}")).Name;
-        await PlanAsync(hh.Outsider, await PutScheduleAsync(hh.Outsider), recipeId, TestClock.Today.AddDays(2));
+        var theirSlot = await PutScheduleAsync(hh.Outsider);
+        // Two meals on one day count as one other use, like the dates the caller does see.
+        await PlanAsync(hh.Outsider, theirSlot, recipeId, TestClock.Today.AddDays(2));
+        await PlanAsync(hh.Outsider, theirSlot, recipeId, TestClock.Today.AddDays(2));
 
         var product = await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct);
         var recipe = await hh.Owner.DeleteAsync($"/api/v1/recipes/{recipeId}", Ct);
