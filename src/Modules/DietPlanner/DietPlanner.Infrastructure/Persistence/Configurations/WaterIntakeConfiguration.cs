@@ -1,5 +1,6 @@
 namespace DietPlanner.Infrastructure.Persistence.Configurations;
 
+using DietPlanner.Domain;
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +31,7 @@ internal sealed class WaterIntakeConfiguration : IEntityTypeConfiguration<WaterI
             .HasColumnName("timestamp");
 
         builder.Property(x => x.Note)
-            .HasMaxLength(500)
+            .HasMaxLength(InputLimits.WaterNoteLength)
             .HasColumnName("note");
 
         builder.HasIndex(x => new { x.PersonId, x.Date })

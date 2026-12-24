@@ -2,6 +2,7 @@ namespace DietPlanner.Application.ImportPlanning;
 
 using System.Globalization;
 using DietPlanner.Application.Commands.ValidateImport;
+using DietPlanner.Domain;
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.Services;
@@ -31,7 +32,6 @@ internal sealed class ImportPlanResolver(
     public const int MaxIngredientsPerRecipe = 100;
 
     public const string OtherSlot = "Other";
-    private const int MaxNameLength = 200;
     private const int MaxSlots = 8;
     private const decimal LegacyDefaultAmount = 100m;
 
@@ -283,6 +283,9 @@ internal sealed class ImportPlanResolver(
                     add(Error, "validation", $"{path}.{field}", p.Name, $"{field} of '{p.Name}' is negative ({value}).", "Use a value ≥ 0, or omit it when unknown.");
             }
 
+            if (p.CaloriesPer100g > InputLimits.MaxCaloriesPer100g)
+                add(Error, "validation", $"{path}.caloriesPer100g", p.Name, $"caloriesPer100g of '{p.Name}' is above {InputLimits.MaxCaloriesPer100g} ({p.CaloriesPer100g}).", "Give the value per 100 g.");
+
             if (p.Unit is not null && !UnitConverter.IsValidUnit(p.Unit))
                 add(Error, "validation", $"{path}.unit", p.Name, $"Unit '{p.Unit}' of '{p.Name}' is not supported.", SupportedUnits());
             if (p.DensityGramsPerMl is <= 0)
@@ -389,9 +392,9 @@ internal sealed class ImportPlanResolver(
             return false;
         }
 
-        if (name.Length > MaxNameLength)
+        if (name.Length > InputLimits.NameLength)
         {
-            add(Error, "validation", $"{path}.name", name, $"{kind} name must not exceed {MaxNameLength} characters.", null);
+            add(Error, "validation", $"{path}.name", name, $"{kind} name must not exceed {InputLimits.NameLength} characters.", null);
             return false;
         }
 

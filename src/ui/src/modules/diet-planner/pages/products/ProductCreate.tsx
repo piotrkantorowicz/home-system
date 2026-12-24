@@ -1,6 +1,8 @@
 import { useCreateProduct } from '@modules/diet-planner/api/hooks/useProducts';
+import { isNameTaken } from '@modules/diet-planner/utils/isNameTaken';
 import { PageContainer } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -10,6 +12,7 @@ export default function ProductCreate() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+  const [nameError, setNameError] = useState<string>();
   const createMutation = useCreateProduct();
 
   const handleSubmit = async (data: ProductFormData) => {
@@ -25,10 +28,12 @@ export default function ProductCreate() {
       gramPerPiece: data.gramPerPiece ?? null,
       visibility: data.visibility,
     };
+    setNameError(undefined);
     try {
       await createMutation.mutateAsync(request);
-    } catch {
-      toast.error(t('product_form.create_error'));
+    } catch (error) {
+      if (isNameTaken(error)) setNameError(t('product_form.name_taken'));
+      else toast.error(t('product_form.create_error'));
       return;
     }
     toast.success(t('product_form.create_success'));
@@ -43,6 +48,7 @@ export default function ProductCreate() {
       </div>
 
       <ProductForm
+        nameError={nameError}
         onSubmit={handleSubmit}
         isSubmitting={createMutation.isPending}
         submitLabel={t('product_form.create_btn')}

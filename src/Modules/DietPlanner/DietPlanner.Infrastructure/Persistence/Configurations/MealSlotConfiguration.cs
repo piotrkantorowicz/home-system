@@ -1,5 +1,6 @@
 namespace DietPlanner.Infrastructure.Persistence.Configurations;
 
+using DietPlanner.Domain;
 using DietPlanner.Domain.Entities;
 using DietPlanner.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ internal sealed class MealSlotConfiguration : IEntityTypeConfiguration<MealSlot>
 
         builder.Property(x => x.Name)
             .IsRequired()
-            .HasMaxLength(100)
+            .HasMaxLength(InputLimits.SlotNameLength)
             .HasColumnName("name");
 
         builder.Property(x => x.DefaultTime)

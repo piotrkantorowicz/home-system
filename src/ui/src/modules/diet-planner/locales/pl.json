@@ -836,6 +836,8 @@
     "create_btn": "Utwórz Plan"
   },
   "product_form": {
+    "calories_max": "Kalorie nie mogą przekraczać {{max}} kcal na 100 g.",
+    "name_taken": "Ta nazwa jest już zajęta.",
     "edit_title": "Edytuj Produkt",
     "create_title": "Utwórz Nowy Produkt",
     "update_subtitle": "Aktualizuj {{name}}",
@@ -931,6 +933,7 @@
     "update_error": "Nie udało się zaktualizować przepisu. Sprawdź dane i spróbuj ponownie."
   },
   "weightHistory": {
+    "weight_range": "Waga musi mieścić się w zakresie {{min}}–{{max}} kg.",
     "log_header": "Zarejestruj wagę",
     "log_desc": "Zapisz swoją wagę dla dowolnej przeszłej daty. Ponowny wpis na ten sam dzień zastępuje istniejący.",
     "log_success": "Waga zapisana",
