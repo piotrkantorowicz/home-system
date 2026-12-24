@@ -118,7 +118,14 @@ export function Combobox({
         onKeyDown={handleKeyDown}
       />
       {isOpen && (
-        <div className="border-border bg-popover text-popover-foreground absolute z-10 mt-1 w-full overflow-hidden rounded-md border shadow-lg">
+        <div
+          role="presentation"
+          className="border-border bg-popover text-popover-foreground absolute z-10 mt-1 w-full overflow-hidden rounded-md border shadow-lg"
+          // Keeps the focus in the input: a click on an option or the scrollbar must not close the list by blur.
+          onMouseDown={(e) => {
+            e.preventDefault();
+          }}
+        >
           {message ? (
             <p role="status" className="text-muted-foreground px-3 py-2 text-sm">
               {message}
@@ -140,10 +147,6 @@ export function Combobox({
                         option.id === selectedId && 'font-semibold',
                         option.id === activeId && 'bg-accent text-accent-foreground',
                       )}
-                      // Keeps the focus in the input, so that blur does not close the list first.
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                      }}
                       onClick={() => {
                         select(option);
                       }}

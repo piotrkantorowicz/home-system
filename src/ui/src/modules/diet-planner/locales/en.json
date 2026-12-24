@@ -297,7 +297,8 @@
     "submit": "Save override",
     "cancel": "Cancel",
     "validation": {
-      "empty": "Pick a recipe or add at least one product."
+      "empty": "Pick a recipe or add at least one product.",
+      "incomplete": "Pick each recipe and product from the list, and enter an amount for every product."
     }
   },
   "nutrition_summary": {

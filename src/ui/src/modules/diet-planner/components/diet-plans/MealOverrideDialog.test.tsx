@@ -88,4 +88,40 @@ describe('MealOverrideDialog', () => {
       });
     });
   });
+
+  it('does not save while a typed name is not picked or a product has no amount', async () => {
+    const BASE = 'http://localhost:5050';
+    server.use(
+      http.get(`${BASE}/api/v1/recipes`, () =>
+        HttpResponse.json({ items: [{ id: 'r1', name: 'Oatmeal' }] }),
+      ),
+      http.get(`${BASE}/api/v1/products`, () =>
+        HttpResponse.json({ items: [{ id: 'p1', name: 'Banana' }] }),
+      ),
+    );
+    const user = userEvent.setup();
+    const Wrapper = createWrapper();
+    render(
+      <Wrapper>
+        <ToastProvider>
+          <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
+        </ToastProvider>
+      </Wrapper>,
+    );
+    const submit = screen.getByRole('button', { name: 'override_dialog.submit' });
+    const recipe = screen.getByRole('combobox', { name: 'override_dialog.replace_recipe.heading' });
+
+    await user.click(screen.getByRole('button', { name: /add_products.add_button/ }));
+    await user.type(screen.getByRole('combobox', { name: 'override_dialog.product' }), 'ban');
+    await user.click(await screen.findByRole('option', { name: 'Banana' }));
+    expect(submit).toBeDisabled();
+    await user.type(screen.getByPlaceholderText('override_dialog.amount'), '2');
+    expect(submit).toBeEnabled();
+
+    await user.type(recipe, 'Oatmeal');
+    expect(submit).toBeDisabled();
+    expect(screen.getByText('override_dialog.validation.incomplete')).toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: 'Oatmeal' }));
+    expect(submit).toBeEnabled();
+  });
 });

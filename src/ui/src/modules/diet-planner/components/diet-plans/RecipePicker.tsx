@@ -14,7 +14,8 @@ export interface RecipePickerProps {
 
 export function RecipePicker({ id, listLabel, placeholder, value, onChange }: RecipePickerProps) {
   const { t } = useTranslation();
-  const query = useRecipes({ search: value.name, pageSize: 20 });
+  // A picked name is not a search: the list then offers everything, not only the current choice.
+  const query = useRecipes({ search: value.id ? '' : value.name, pageSize: 20 });
   const recipes = query.data?.items ?? [];
 
   return (

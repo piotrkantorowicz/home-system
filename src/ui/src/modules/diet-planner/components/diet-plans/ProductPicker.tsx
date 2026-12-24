@@ -12,7 +12,13 @@ export interface ProductPickerProps {
 
 export function ProductPicker({ id, value, onChange }: ProductPickerProps) {
   const { t } = useTranslation();
-  const query = useProducts({ search: value.name, onlyMine: false, page: 1, pageSize: 20 });
+  // A picked name is not a search: the list then offers everything, not only the current choice.
+  const query = useProducts({
+    search: value.id ? '' : value.name,
+    onlyMine: false,
+    page: 1,
+    pageSize: 20,
+  });
   const products = query.data?.items ?? [];
 
   return (

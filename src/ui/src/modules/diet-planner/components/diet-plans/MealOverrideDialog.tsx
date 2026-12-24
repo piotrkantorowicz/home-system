@@ -57,8 +57,14 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
   const [recipe, setRecipe] = useState(NO_RECIPE);
   const [productRows, setProductRows] = useState<ProductRow[]>([]);
 
-  const isValid =
-    recipe.id !== '' || productRows.some((r) => r.productId !== '' && Number(r.amount) > 0);
+  const products = productRows.filter((r) => r.productId !== '' && Number(r.amount) > 0);
+  // Something was typed that would not be sent: a name without a pick, or a product without an amount.
+  const isIncomplete =
+    (recipe.id === '' && recipe.name.trim() !== '') ||
+    productRows.some(
+      (r) => !products.includes(r) && (r.productName.trim() !== '' || r.amount !== ''),
+    );
+  const isValid = !isIncomplete && (recipe.id !== '' || products.length > 0);
 
   const reset = () => {
     setRecipe(NO_RECIPE);
@@ -73,13 +79,11 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
   const handleSubmit = async () => {
     const body: OverrideMealEntryRequest = {
       actualRecipeId: recipe.id === '' ? null : recipe.id,
-      actualProducts: productRows
-        .filter((r) => r.productId !== '' && Number(r.amount) > 0)
-        .map((r) => ({
-          productId: r.productId,
-          amount: Number(r.amount),
-          unit: r.unit,
-        })),
+      actualProducts: products.map((r) => ({
+        productId: r.productId,
+        amount: Number(r.amount),
+        unit: r.unit,
+      })),
     };
 
     try {
@@ -196,7 +200,13 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
           </section>
 
           {!isValid && (
-            <p className="text-muted-foreground text-xs">{t('override_dialog.validation.empty')}</p>
+            <p role="status" className="text-muted-foreground text-xs">
+              {t(
+                isIncomplete
+                  ? 'override_dialog.validation.incomplete'
+                  : 'override_dialog.validation.empty',
+              )}
+            </p>
           )}
         </div>
 

@@ -303,7 +303,8 @@
     "submit": "Zapisz zmianę",
     "cancel": "Anuluj",
     "validation": {
-      "empty": "Wybierz przepis lub dodaj przynajmniej jeden produkt."
+      "empty": "Wybierz przepis lub dodaj przynajmniej jeden produkt.",
+      "incomplete": "Wybierz przepis i produkty z listy oraz podaj ilość każdego produktu."
     }
   },
   "nutrition_summary": {

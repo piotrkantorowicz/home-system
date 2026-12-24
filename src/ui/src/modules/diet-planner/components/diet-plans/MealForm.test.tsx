@@ -179,6 +179,25 @@ describe('MealForm — recipe and servings', () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ recipeId: 'r2' }));
   });
 
+  it('offers the other recipes when one is already picked', async () => {
+    renderMeal();
+
+    await userEvent.click(recipe());
+
+    expect(await screen.findByRole('option', { name: 'Omelette' })).toBeInTheDocument();
+  });
+
+  it('keeps the list open when the mouse is pressed beside the options', async () => {
+    renderMeal();
+    await userEvent.click(recipe());
+
+    // The scrollbar belongs to the list element itself.
+    await userEvent.click(await screen.findByRole('listbox'));
+
+    expect(recipe()).toHaveFocus();
+    expect(recipe()).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('says when no recipe matches', async () => {
     renderMeal({ ...values, recipeId: '', recipeName: '' });
 
