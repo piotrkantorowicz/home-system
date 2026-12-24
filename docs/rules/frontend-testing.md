@@ -64,8 +64,11 @@ describe('ProductCard', () => {
 });
 ```
 
-- Components that use `useTranslation` render under the real i18n instance (initialised in
-  setup) — assert on English text, or on roles/labels, not on keys.
+- The setup file does not initialise i18n. A test that checks text loads the real translations with
+  `initI18n([<module>Module])` from `@shared/lib/i18n`, at the top of the file or in `beforeAll`, and asserts on
+  that text. The language is English unless `localStorage` holds another; switch it with `i18n.changeLanguage('pl')`.
+- A test that does not check text may stub `useTranslation` with `vi.mock('react-i18next', …)`, where `t` returns
+  the key. Such a test cannot notice a missing or wrong translation.
 - Components that use queries render inside `createWrapper()` from `src/test/utils/queryWrapper.tsx`
   (fresh `QueryClient`, `retry: false`).
 - Components that use router hooks render inside `createMemoryRouter` / `RouterProvider`.
@@ -100,4 +103,5 @@ unless the factory is explicitly for a mapped type.
 
 - Both languages give a label: a test for text that is built from keys checks `en` and `pl`.
 - Custom widgets have a test for their `aria-*` attributes. Radix primitives need none.
-- A light stub with `vi.mock` is fine for `userManager` and `ToastContext`. Everything else is faked with MSW.
+- A light stub with `vi.mock` is fine for `userManager`, `ToastContext` and `react-i18next` (see *Component tests*).
+  Everything else is faked with MSW.
