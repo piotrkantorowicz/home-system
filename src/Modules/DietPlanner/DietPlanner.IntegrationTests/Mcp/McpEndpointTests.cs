@@ -20,7 +20,7 @@ public sealed class McpEndpointTests(DatabaseFixture db) : IDisposable, IClassFi
 {
     private static readonly string[] AllMealSlotsMissing = ["profile", "goal", "meal_schedule"];
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly List<IDisposable> _disposables = [];
 
     /// <summary>With the read scope, <c>get_diet_context</c> returns the caller's own profile, goal and slots.</summary>
@@ -140,7 +140,6 @@ public sealed class McpEndpointTests(DatabaseFixture db) : IDisposable, IClassFi
     /// <inheritdoc />
     public void Dispose()
     {
-        _mcp.Dispose();
         foreach (var disposable in _disposables)
             disposable.Dispose();
     }

@@ -15,12 +15,12 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>get_hydration</c>, <c>update_hydration_config</c>, <c>log_water_intake</c> and
 /// <c>delete_water_intake</c>: the same settings and drink log as REST, kept apart, scoped to the caller.
 /// </summary>
-public sealed class McpHydrationToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
+public sealed class McpHydrationToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private const string Day = "2026-02-10";
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>Settings are created then replaced, match REST, and changing them leaves logged drinks alone.</summary>
@@ -170,7 +170,6 @@ public sealed class McpHydrationToolsTests(DatabaseFixture db) : IDisposable, IC
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static string Key() => Guid.CreateVersion7().ToString();
 

@@ -16,12 +16,12 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>complete_meal</c>, <c>override_meal</c>, <c>reset_meal</c> and <c>complete_day</c>:
 /// the same status transitions and nutrition as REST, through real dispatchers and PostgreSQL.
 /// </summary>
-public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
+public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private const string Day = "2026-11-05";
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>Complete marks Done and repeats harmlessly; a Modified meal is refused until reset.</summary>
@@ -177,7 +177,6 @@ public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IDisposab
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static Dictionary<string, object?> Meal(Guid id) => new() { ["mealId"] = id };
 

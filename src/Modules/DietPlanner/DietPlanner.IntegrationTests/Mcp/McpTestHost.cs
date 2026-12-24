@@ -20,10 +20,12 @@ using Shared.Testing.Mcp;
 /// <param name="connectionString">Connection string of the shared test database.</param>
 /// <param name="configureServices">Extra service overrides, e.g. to inject a failure.</param>
 /// <param name="settings">Configuration overrides on top of the MCP defaults below.</param>
+/// <param name="disposeAfterTest">Whether the host is disposed when the test that booted it ends; false for a fixture-owned host.</param>
 internal sealed class McpTestHost(
     string connectionString,
     Action<IServiceCollection>? configureServices = null,
-    IReadOnlyDictionary<string, string?>? settings = null) : IDisposable
+    IReadOnlyDictionary<string, string?>? settings = null,
+    bool disposeAfterTest = true) : IDisposable
 {
     public const string Issuer = McpTestAuth.Issuer;
     public const string PublicBaseUrl = McpTestAuth.PublicBaseUrl;
@@ -95,7 +97,7 @@ internal sealed class McpTestHost(
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
             effective[key] = value;
 
-        var root = Track(new DietPlannerWebApplicationFactory(connectionString, settings: effective));
+        var root = Track(new DietPlannerWebApplicationFactory(connectionString, settings: effective, disposeAfterTest: disposeAfterTest));
 
         return Track(root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {

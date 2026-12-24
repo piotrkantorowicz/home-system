@@ -10,11 +10,11 @@ using DietPlanner.Mcp;
 using ModelContextProtocol.Client;
 
 /// <summary>Integration tests for <c>preview_plan_import</c>: a whole month previews without writing, invalid plans get paths and no token.</summary>
-public sealed class McpPreviewImportTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
+public sealed class McpPreviewImportTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string[] SixSlots = ["Breakfast", "Second breakfast", "Lunch", "Snack", "Dinner", "Supper"];
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>A 31-day, 186-meal plan with new products and recipes previews in full, issues a token and writes nothing.</summary>
@@ -111,7 +111,6 @@ public sealed class McpPreviewImportTests(DatabaseFixture db) : IDisposable, ICl
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private ImportDto MonthPlan()
         => new(

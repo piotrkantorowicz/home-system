@@ -6,9 +6,9 @@ using DietPlanner.IntegrationTests.Infrastructure;
 using DietPlanner.Mcp;
 
 /// <summary>Integration tests for the catalog MCP tools: visibility, details and paging match REST through real dispatchers and PostgreSQL.</summary>
-public sealed class McpCatalogToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
+public sealed class McpCatalogToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>Search returns the caller's own items and household-shared items, never another person's private ones, and keeps unknown nutrition null.</summary>
@@ -85,7 +85,6 @@ public sealed class McpCatalogToolsTests(DatabaseFixture db) : IDisposable, ICla
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private async Task<Guid> CreateProductAsync(string subject, string name, decimal? calories, string visibility)
     {

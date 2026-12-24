@@ -11,7 +11,7 @@ using ModelContextProtocol;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>#666 — balance write tools: same results as REST, repeats change nothing, other adults' private wallets stay out of reach, scope enforced.</summary>
-public sealed class InvestmentsWriteToolsTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class InvestmentsWriteToolsTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private const string Scopes = $"{InvestmentsMcp.ReadScope} {InvestmentsMcp.WriteScope}";
 
@@ -25,13 +25,7 @@ public sealed class InvestmentsWriteToolsTests : IClassFixture<InvestmentsDataba
     {
         _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
-        _mcp = new InvestmentsMcpHost(_factory);
-    }
-
-    /// <summary>Disposes the hosts created for this test instance.</summary>
-    public void Dispose()
-    {
-        _mcp.Dispose();
+        _mcp = fixture.Mcp;
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

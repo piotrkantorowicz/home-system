@@ -29,6 +29,11 @@ public sealed class InvestmentsDatabaseFixture : IAsyncLifetime
     /// </summary>
     public InvestmentsApiFactory Factory => _factory ??= new InvestmentsApiFactory(this);
 
+    private InvestmentsMcpHost? _mcp;
+
+    /// <summary>The MCP-enabled host shared by the class's tests, built on <see cref="Factory"/> on first use.</summary>
+    internal InvestmentsMcpHost Mcp => _mcp ??= new InvestmentsMcpHost(Factory);
+
     /// <summary>Starts both containers and applies both modules' EF migrations; runs once per test class.</summary>
     public async ValueTask InitializeAsync()
     {
@@ -46,6 +51,7 @@ public sealed class InvestmentsDatabaseFixture : IAsyncLifetime
     /// <summary>Disposes the shared host, then stops and removes both containers.</summary>
     public async ValueTask DisposeAsync()
     {
+        _mcp?.Dispose();
         if (_factory is not null)
             await _factory.DisposeAsync();
         await _investments.DisposeAsync();

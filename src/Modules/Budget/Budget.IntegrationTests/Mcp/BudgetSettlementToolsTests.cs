@@ -11,7 +11,7 @@ using ModelContextProtocol;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>#663 — settlement and repayment tools over MCP: same figures as REST, replay, void, adults only, scope enforced.</summary>
-public sealed class BudgetSettlementToolsTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetSettlementToolsTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
@@ -23,13 +23,7 @@ public sealed class BudgetSettlementToolsTests : IClassFixture<BudgetDatabaseFix
     {
         _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
-        _mcp = new BudgetMcpHost(_factory);
-    }
-
-    /// <summary>Disposes the hosts created for this test instance.</summary>
-    public void Dispose()
-    {
-        _mcp.Dispose();
+        _mcp = fixture.Mcp;
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

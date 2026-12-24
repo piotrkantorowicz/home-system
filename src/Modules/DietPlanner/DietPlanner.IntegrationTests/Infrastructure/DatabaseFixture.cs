@@ -1,6 +1,7 @@
 namespace DietPlanner.IntegrationTests.Infrastructure;
 
 using DietPlanner.Infrastructure.Persistence;
+using DietPlanner.IntegrationTests.Mcp;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
@@ -37,6 +38,14 @@ public sealed class DatabaseFixture : IAsyncLifetime
         return client;
     }
 
+    private McpTestHost? _mcp;
+
+    /// <summary>
+    /// An MCP-enabled host shared by the fixture's tests, booted on first use. Tests isolate through
+    /// unique subjects; one that needs different MCP settings or services builds its own.
+    /// </summary>
+    internal McpTestHost Mcp => _mcp ??= new McpTestHost(ConnectionString, disposeAfterTest: false);
+
     /// <summary>Connection string of the running container, handed to the application factory.</summary>
     public string ConnectionString => _container.GetConnectionString();
 
@@ -64,6 +73,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     /// <summary>Disposes the shared host, then stops and removes the container.</summary>
     public async ValueTask DisposeAsync()
     {
+        _mcp?.Dispose();
         if (_host is not null)
             await _host.DisposeAsync();
         await _container.DisposeAsync();

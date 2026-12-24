@@ -17,11 +17,11 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>update_product</c> and <c>delete_product</c>: REST-equivalent results and
 /// ownership rules through real dispatchers and PostgreSQL.
 /// </summary>
-public sealed class McpProductEditToolsTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
+public sealed class McpProductEditToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>An update over MCP leaves the product exactly as REST reads it back, unknown nutrition staying null.</summary>
@@ -207,7 +207,6 @@ public sealed class McpProductEditToolsTests(DatabaseFixture db) : IDisposable, 
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static Dictionary<string, object?> Args(Guid id, string name, string? visibility = null)
     {

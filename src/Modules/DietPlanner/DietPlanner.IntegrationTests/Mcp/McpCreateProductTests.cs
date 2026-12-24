@@ -5,11 +5,11 @@ using DietPlanner.Mcp;
 using ModelContextProtocol;
 
 /// <summary>Integration tests for <c>create_product</c>: REST-equivalent creation plus durable operation replay on PostgreSQL.</summary>
-public sealed class McpCreateProductTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
+public sealed class McpCreateProductTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>A created product keeps unknown nutrition unknown and defaults to household visibility.</summary>
@@ -112,7 +112,6 @@ public sealed class McpCreateProductTests(DatabaseFixture db) : IDisposable, ICl
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static string Key() => Guid.CreateVersion7().ToString();
 
