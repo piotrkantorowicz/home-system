@@ -18,8 +18,10 @@ export interface RangeDay {
 
 export interface NutritionRange {
   days: RangeDay[];
-  /** Days with a logged row; the denominator for every average below. */
+  /** Days with a logged row, today included. */
   loggedCount: number;
+  /** Logged days before today, which is still in progress; the averages and over days use only these. */
+  fullDays: number;
   avgCalories: number | null;
   avgProtein: number | null;
   avgCarbs: number | null;
@@ -32,18 +34,24 @@ export interface NutritionRange {
 export function buildNutritionRange(
   nutrition: DailyNutrition[],
   dates: string[],
+  today: string,
   target: number | null,
 ): NutritionRange {
   const byDate = new Map(nutrition.map((n) => [n.date.slice(0, 10), n]));
   const days = dates.map((date) => ({ date, row: byDate.get(date) ?? null }));
   const logged = days.flatMap((d) => (d.row ? [d.row] : []));
+  // Calories are rounded per day, as in `buildWeekHistory`, so that both show the same average.
+  const full = days.flatMap((d) =>
+    d.row && d.date !== today ? [{ ...d.row, calories: Math.round(d.row.calories) }] : [],
+  );
   const avg = (pick: (r: DailyNutrition) => number) =>
-    logged.length === 0 ? null : logged.reduce((s, r) => s + pick(r), 0) / logged.length;
+    full.length === 0 ? null : full.reduce((s, r) => s + pick(r), 0) / full.length;
 
-  const over = logged.filter((r) => goalStatus(r.calories, target, 'limit').state === 'over');
+  const over = full.filter((r) => goalStatus(r.calories, target, 'limit').state === 'over');
   return {
     days,
     loggedCount: logged.length,
+    fullDays: full.length,
     avgCalories: avg((r) => r.calories),
     avgProtein: avg((r) => r.protein),
     avgCarbs: avg((r) => r.carbs),
