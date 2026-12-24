@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { RecipeForm, type RecipeFormData } from '../../components/recipes/RecipeForm';
+import { sharesPrivateProduct } from '../../utils/sharesPrivateProduct';
 
 async function resolveIngredient(ing: RecipeFormData['ingredients'][number]) {
   if (ing.productId) {
@@ -42,8 +43,14 @@ export default function RecipeCreate() {
       const id = await createMutation.mutateAsync({ ...request, ingredients });
       toast.success(t('recipe_form.create_success'));
       void navigate(`/diet-planner/recipes/${id}`);
-    } catch {
-      toast.error(t('recipe_form.create_error'));
+    } catch (error) {
+      toast.error(
+        t(
+          sharesPrivateProduct(error)
+            ? 'recipe_form.private_product_error'
+            : 'recipe_form.create_error',
+        ),
+      );
       return;
     }
   };

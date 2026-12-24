@@ -23,7 +23,8 @@ internal sealed class CreateRecipeCommandHandler(
         LibraryAccess library = await households.GetLibraryAccessAsync(command.UserId, ct);
         library.DemandWrite();
         var productIds = command.Ingredients.Select(i => ProductId.From(i.ProductId)).Distinct().ToList();
-        library.DemandReadable(await productRepository.GetByIdsAsync(productIds, ct), productIds);
+        var products = await productRepository.GetByIdsAsync(productIds, ct);
+        library.DemandReadable(products, productIds);
 
         var now = clock.GetUtcNow().UtcDateTime;
         var id = RecipeId.New();
@@ -45,6 +46,8 @@ internal sealed class CreateRecipeCommandHandler(
             if (await replay.ClaimOrReplayAsync(command.UserId, Operation, key, canonical, id.Value, now, ct) is { } original)
                 return original;
         }
+
+        RecipeSharing.DemandNoPrivateProducts(nameof(CreateRecipeCommand), visibility, products);
 
         var existing = await repository.GetByNameAsync(command.Name, command.UserId, ct);
         if (existing is not null)

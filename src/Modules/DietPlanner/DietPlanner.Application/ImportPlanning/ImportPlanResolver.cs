@@ -86,6 +86,9 @@ internal sealed class ImportPlanResolver(
                 [.. productDefs.Keys.Concat(referencedProducts).Distinct(StringComparer.OrdinalIgnoreCase)], userId, ct),
             p => p.Name);
 
+        var privateProductIds = existingProducts.Values.SelectMany(p => p)
+            .Where(p => p.Visibility == Visibility.Private).Select(p => p.Id).ToHashSet();
+
         var productIds = new Dictionary<string, ProductId>(StringComparer.OrdinalIgnoreCase);
         var resolvedProducts = new List<ResolvedProduct>();
 
@@ -134,7 +137,10 @@ internal sealed class ImportPlanResolver(
             if (existing is null)
             {
                 var id = RecipeId.New();
-                resolvedRecipes.Add(new ResolvedRecipe(id, definition, IsNew: true, ingredients, [.. ingredients.Select(i => i.ProductId)]));
+                var usesPrivate = ingredients.Any(i => privateProductIds.Contains(i.ProductId));
+                if (usesPrivate)
+                    Add(Info, "visibility", path, name, $"Recipe '{name}' contains a private product, so it will be private too.");
+                resolvedRecipes.Add(new ResolvedRecipe(id, definition, IsNew: true, ingredients, [.. ingredients.Select(i => i.ProductId)], usesPrivate));
                 recipeIds[name] = id;
                 continue;
             }

@@ -38,12 +38,7 @@ vi.mock('../../components/recipes/RecipeForm', () => ({
   ),
 }));
 
-it('opens the saved recipe detail after creation so a photo can be added', async () => {
-  server.use(
-    http.post('http://localhost:5050/api/v1/recipes', () =>
-      HttpResponse.json('saved-id', { status: 201 }),
-    ),
-  );
+function renderPage() {
   const Wrapper = createWrapper();
   render(
     <Wrapper>
@@ -57,6 +52,29 @@ it('opens the saved recipe detail after creation so a photo can be added', async
       </ToastProvider>
     </Wrapper>,
   );
+}
+
+it('opens the saved recipe detail after creation so a photo can be added', async () => {
+  server.use(
+    http.post('http://localhost:5050/api/v1/recipes', () =>
+      HttpResponse.json('saved-id', { status: 201 }),
+    ),
+  );
+  renderPage();
   await userEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
   expect(await screen.findByText('Saved recipe detail')).toBeInTheDocument();
+});
+
+it.each([
+  ['a private product', { Visibility: ['private'] }, 'recipe_form.private_product_error'],
+  ['another field', { Name: ['required'] }, 'recipe_form.create_error'],
+])('says why the recipe was refused because of %s', async (_, errors, message) => {
+  server.use(
+    http.post('http://localhost:5050/api/v1/recipes', () =>
+      HttpResponse.json({ status: 400, errors }, { status: 400 }),
+    ),
+  );
+  renderPage();
+  await userEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+  expect(await screen.findByText(message)).toBeInTheDocument();
 });

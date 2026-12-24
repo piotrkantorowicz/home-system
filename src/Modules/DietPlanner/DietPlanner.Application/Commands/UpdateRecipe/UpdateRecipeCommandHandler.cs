@@ -29,12 +29,21 @@ internal sealed class UpdateRecipeCommandHandler(
         if (addedProductIds.Count > 0)
             access.DemandReadable(await productRepository.GetByIdsAsync(addedProductIds, ct), addedProductIds);
 
+        var wasPrivate = recipe.Visibility == Visibility.Private;
+
         if (VisibilityInput.Parse(command.Visibility) is { } visibility && visibility != recipe.Visibility)
         {
             if (recipe.CreatedByUserId != command.UserId)
                 throw new ForbiddenException("Only the creator can change who sees this recipe.");
             recipe.ChangeVisibility(visibility);
         }
+
+        // Sharing a private recipe checks every line; one that is shared already checks only new lines, so a
+        // product that went private later does not block others from editing it.
+        var toCheck = wasPrivate ? command.Ingredients.Select(i => ProductId.From(i.ProductId)).Distinct().ToList() : addedProductIds;
+        if (recipe.Visibility != Visibility.Private && toCheck.Count > 0)
+            RecipeSharing.DemandNoPrivateProducts(
+                nameof(UpdateRecipeCommand), recipe.Visibility, await productRepository.GetByIdsAsync(toCheck, ct));
 
         recipe.Update(command.Name, command.Description, command.Instructions,
             command.Servings, command.PrepTimeMinutes, now);

@@ -11,7 +11,7 @@ internal static class RecipeDtoMapper
 {
     /// <summary>Maps a recipe loaded with its ingredients.</summary>
     /// <param name="recipe">The recipe, with ingredients.</param>
-    /// <param name="products">The ingredients' products by id; a missing one is named "Unknown" and adds no nutrition.</param>
+    /// <param name="products">The ingredients' products by id; a missing one is named "Unknown" and adds no nutrition, another person's private one is named "Private product".</param>
     /// <param name="access">The caller's library access, for ownership and edit rights.</param>
     public static RecipeDto ToDto(Recipe recipe, Dictionary<ProductId, Product> products, LibraryAccess access)
     {
@@ -36,9 +36,17 @@ internal static class RecipeDtoMapper
             recipe.Visibility.ToString(), access.CanEdit(recipe.CreatedByUserId, recipe.Visibility),
             recipe.Ingredients.Select(i => new RecipeIngredientDto(
                 i.Id.Value, i.ProductId.Value,
-                products.GetValueOrDefault(i.ProductId)?.Name ?? "Unknown", i.Amount, i.Unit)).ToList(),
+                NameOf(products.GetValueOrDefault(i.ProductId), access), i.Amount, i.Unit)).ToList(),
             new NutritionDto(calories / servings, protein / servings, carbs / servings, fat / servings, fiber / servings),
             new NutritionDto(calories, protein, carbs, fat, fiber),
             RecipeImageDto.From(recipe.Image));
     }
+
+    private static string NameOf(Product? product, LibraryAccess access)
+        => product switch
+        {
+            null => "Unknown",
+            { Visibility: Visibility.Private } when product.CreatedByUserId != access.CallerSubject => "Private product",
+            _ => product.Name,
+        };
 }

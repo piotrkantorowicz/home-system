@@ -107,7 +107,9 @@ export function useCreateRecipe() {
 
       if (!response.response.ok || !response.data) {
         const detail = (response.error as { detail?: string } | undefined)?.detail ?? '';
-        throw new Error(`Failed to create recipe${detail ? `: ${detail}` : ''}`);
+        throw new Error(`Failed to create recipe${detail ? `: ${detail}` : ''}`, {
+          cause: response.error,
+        });
       }
 
       return response.data;
@@ -131,7 +133,7 @@ export function useUpdateRecipe(id: string) {
       });
 
       if (!response.response.ok) {
-        throw new Error('Failed to update recipe');
+        throw new Error('Failed to update recipe', { cause: response.error });
       }
 
       return response.data;
