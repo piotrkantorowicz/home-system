@@ -3,6 +3,7 @@ namespace DietPlanner.IntegrationTests.Api;
 using System.Net;
 using System.Net.Http.Json;
 using DietPlanner.Api;
+using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
@@ -203,6 +204,29 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         var outsider = await NewHouseholdAsync(_fx.ClientFor($"lib-outsider-{tag}"));
         return new Home(owner, adult, child, guest, outsider);
     }
+
+    /// <summary>Importing a plan follows the role: a Guest gets 403 and nothing is stored, a Child and an Adult may import.</summary>
+    [Fact]
+    public async Task POST_Import_FollowsTheHouseholdRole()
+    {
+        var hh = await SetUpAsync();
+
+        var asGuest = await hh.Guest.PostAsJsonAsync("/api/v1/meals/import", ImportOf("guest"), Ct);
+        var asChild = await hh.Child.PostAsJsonAsync("/api/v1/meals/import", ImportOf("child"), Ct);
+        var asAdult = await hh.Adult.PostAsJsonAsync("/api/v1/meals/import", ImportOf("adult"), Ct);
+
+        asGuest.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        asChild.StatusCode.ShouldBe(HttpStatusCode.Created);
+        asAdult.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await hh.Guest.GetStringAsync("/api/v1/products?search=import-guest", Ct)).ShouldNotContain("import-guest rice");
+        (await hh.Guest.GetStringAsync("/api/v1/recipes?search=import-guest", Ct)).ShouldNotContain("import-guest bowl");
+    }
+
+    private static ImportDto ImportOf(string who)
+        => new(
+            [new ImportProductDto($"import-{who} rice", 130m, 2.7m, 28m, 0.3m, null, "g", null, null)],
+            [new ImportRecipeDto($"import-{who} bowl", null, null, 1, null, [new ImportIngredientDto($"import-{who} rice", 80m, "g")])],
+            [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", $"import-{who} bowl", 1m, null)])]);
 
     private static async Task<HttpClient> NewHouseholdAsync(HttpClient client)
     {

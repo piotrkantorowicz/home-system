@@ -1,20 +1,24 @@
 namespace DietPlanner.Application.ImportPlanning;
 
 using DietPlanner.Application.Commands.ValidateImport;
+using DietPlanner.Application.Households;
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
+using Shared.Abstractions.Core.Domain;
 
 /// <summary>
 /// Stages everything an error-free <see cref="ResolvedImport"/> describes: new products, new recipes,
 /// the schedule changes legacy mode asked for, and planned meals. The caller commits once, so the
-/// whole import lands in one transaction. The only write path for imports.
+/// whole import lands in one transaction. The only write path for imports, so the household role
+/// is checked here, by the same rule as planning a single meal.
 /// </summary>
 internal sealed class ImportPlanWriter(
     IProductRepository productRepository,
     IRecipeRepository recipeRepository,
     IMealEntryRepository mealEntryRepository,
-    IMealScheduleConfigRepository scheduleRepository)
+    IMealScheduleConfigRepository scheduleRepository,
+    HouseholdRosterProvider households)
 {
     /// <summary>What writing <paramref name="resolved"/> creates and reuses, known before any write.</summary>
     public static ImportStatsDto StatsOf(ResolvedImport resolved)
@@ -29,6 +33,11 @@ internal sealed class ImportPlanWriter(
     {
         if (resolved.HasErrors)
             throw new InvalidOperationException("Only an error-free resolution can be written.");
+
+        // One rule covers the library too: for the caller themselves both refuse only a Guest.
+        HouseholdRoster roster = await households.GetAsync(personId, userId, ct);
+        if (!roster.CanPlanFor(personId))
+            throw new ForbiddenException("Your household role does not allow importing a plan.");
 
         foreach (var p in resolved.Products.Where(p => p.IsNew))
         {
