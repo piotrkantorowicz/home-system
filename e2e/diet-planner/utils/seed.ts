@@ -368,6 +368,14 @@ export async function seedKnownNutritionDays(
           `seedKnownNutritionDays: planning the meal on ${day.date} returned ${meal.status()}`,
         );
       }
+      // Only eaten meals count in the nutrition summary.
+      const mealId = (await meal.json()) as string;
+      const eaten = await api.patch(`/api/v1/meals/${mealId}/complete`);
+      if (!eaten.ok()) {
+        throw new Error(
+          `seedKnownNutritionDays: completing the meal on ${day.date} returned ${eaten.status()}`,
+        );
+      }
     }
 
     return perServing;

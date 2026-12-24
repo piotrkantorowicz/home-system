@@ -148,4 +148,40 @@ public sealed class NetWorthCalculatorTests
     public void MonthEnds_EndingOnMonthEnd_NoDuplicate()
         => NetWorthCalculator.MonthEnds(new DateOnly(2026, 1, 1), new DateOnly(2026, 2, 28)).ShouldBe(
             [new DateOnly(2026, 1, 31), new DateOnly(2026, 2, 28)]);
+
+    private static NetWorthBalance On(int day, decimal amount) => new(Pln.Id, new DateOnly(2026, 4, day), amount);
+
+    private static NetWorthContribution Flow(int day, decimal amount) => new(Pln.Id, new DateOnly(2026, 4, day), amount);
+
+    /// <summary>1100, deposit 200, then 1320: the wallet grew by 20 (about 2 % of 1100), not by 220.</summary>
+    [Fact]
+    public void ChangeExcludingFlows_TakesDepositsAndWithdrawalsOut()
+    {
+        NetWorthCalculator.ChangeExcludingFlows(On(1, 1100m), On(30, 1320m), [Flow(10, 200m)]).ShouldBe(20m);
+        NetWorthCalculator.ChangeExcludingFlows(On(1, 1100m), On(30, 820m), [Flow(10, -300m)]).ShouldBe(20m);
+        NetWorthCalculator.ChangeExcludingFlows(On(1, 0m), On(30, 105.10m), [Flow(10, 100m)]).ShouldBe(5.10m);
+    }
+
+    /// <summary>A balance is the end of its day; flows newer than the later balance are not part of the change.</summary>
+    [Fact]
+    public void ChangeExcludingFlows_CountsFlowsAfterPreviousUpToAndIncludingLatestDay()
+        => NetWorthCalculator.ChangeExcludingFlows(On(1, 1000m), On(20, 1500m), [Flow(1, 1m), Flow(20, 200m), Flow(21, 4000m)])
+            .ShouldBe(300m);
+
+    /// <summary>Money moved after the balance leaves the current figure without a gain; the history keeps invested.</summary>
+    [Fact]
+    public void ValueAtLatestRates_FlowNewerThanBalance_IsOutdatedAndHasNoGain()
+    {
+        var calculator = new NetWorthCalculator([Pln], [On(1, 1000m)], new FxRateBook([]), [Flow(1, 900m), Flow(2, 200m)]);
+
+        var point = calculator.ValueAtLatestRates(new DateOnly(2026, 4, 30));
+
+        var wallet = point.Wallets.ShouldHaveSingleItem();
+        wallet.BalanceOutdated.ShouldBeTrue();
+        wallet.GainPln.ShouldBeNull();
+        point.Gain.ShouldBeNull();
+        point.Invested.ShouldBeNull();
+        calculator.ValueAt(new DateOnly(2026, 4, 30)).Invested.ShouldBe(1100m);
+        calculator.ValueAtLatestRates(new DateOnly(2026, 4, 1)).Gain.ShouldBe(100m);
+    }
 }

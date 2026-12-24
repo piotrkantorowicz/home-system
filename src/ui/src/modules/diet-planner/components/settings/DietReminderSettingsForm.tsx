@@ -107,7 +107,8 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
       const inOptions = <T extends number>(opts: readonly T[], v: number, fallback: T): T =>
         (opts as readonly number[]).includes(v) ? (v as T) : fallback;
 
-      reset({
+      // keepDirtyValues: a background refetch must not wipe an edit in progress.
+      const next: FormInput = {
         mealRemindersEnabled: settings.mealRemindersEnabled,
         mealReminderLeadTimeMinutes: inOptions<MealLeadTime>(
           MEAL_LEAD_TIME_OPTIONS,
@@ -131,7 +132,8 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
         weeklySummaryDayOfWeekLocal: settings.weeklySummaryDayOfWeek,
         weeklySummaryTimeOfDayLocal: toHHmm(settings.weeklySummaryTimeOfDay),
         goalAlertsEnabled: settings.goalAlertsEnabled,
-      });
+      };
+      reset(next, { keepDirtyValues: true });
     }
   }, [settings, reset]);
 
@@ -154,6 +156,8 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
       toast.error(t('dietReminderSettings.save_error'));
       return;
     }
+    // What was saved is the new clean state.
+    reset(data);
     toast.success(t('dietReminderSettings.save_success'));
     onSuccess?.();
   };

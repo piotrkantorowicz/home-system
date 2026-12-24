@@ -10,8 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shared.Infrastructure.Messaging.Ef.Outbox;
 
 /// <summary>Integration tests for <c>MealReminderJob</c> against a real PostgreSQL container.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class MealReminderJobIntegrationTests
+public sealed class MealReminderJobIntegrationTests : IClassFixture<DatabaseFixture>
 {
     private readonly DatabaseFixture _db;
 

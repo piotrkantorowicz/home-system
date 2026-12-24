@@ -24,6 +24,17 @@ public sealed class RecipeTests
         recipe.IsDeleted.ShouldBeFalse();
     }
 
+    /// <summary>With an alias: <c>AddIngredient</c> stores the canonical unit.</summary>
+    [Fact]
+    public void AddIngredient_WithUnitAlias_StoresCanonicalUnit()
+    {
+        var recipe = Recipe.Create(RecipeId.New(), "Pasta", null, null, 2, 20, "user-1", TestClock.UtcNow);
+
+        recipe.AddIngredient(RecipeIngredientId.New(), ProductId.New(), 1m, "sztuka");
+
+        recipe.Ingredients.Single().Unit.ShouldBe("piece");
+    }
+
     /// <summary>Without a visibility: <c>Create</c> shares the recipe with the household; <c>ChangeVisibility</c> changes it.</summary>
     [Fact]
     public void Create_WithoutVisibility_DefaultsToHousehold()

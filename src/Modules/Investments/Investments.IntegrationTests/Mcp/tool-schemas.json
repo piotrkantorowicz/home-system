@@ -386,7 +386,7 @@
           "format": "date"
         },
         "entries": {
-          "description": "One entry per wallet, at most 100: walletId from list_wallets, amount as a decimal string such as \"12450.10\", optional note.",
+          "description": "One entry per wallet, at most 100: walletId from list_wallets, amount as a decimal string such as \"12450.10\", optional note (omit it to keep the saved one, empty string to clear it).",
           "type": "array",
           "items": {
             "type": "object",
@@ -503,7 +503,7 @@
           "type": "string"
         },
         "note": {
-          "description": "Optional note, at most 200 characters.",
+          "description": "Note, at most 200 characters; omit it to keep the saved one, send an empty string to clear it.",
           "type": [
             "string",
             "null"

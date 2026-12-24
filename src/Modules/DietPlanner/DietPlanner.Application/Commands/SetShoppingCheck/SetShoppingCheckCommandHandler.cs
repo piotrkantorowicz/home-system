@@ -23,7 +23,8 @@ internal sealed class SetShoppingCheckCommandHandler(
 
         if (command.IsChecked)
             await repository.CheckAsync(
-                ShoppingCheck.Create(roster.ScopeId, command.From, command.To, productId, unit, command.PersonId, clock.GetUtcNow().UtcDateTime), ct);
+                ShoppingCheck.Create(roster.ScopeId, command.From, command.To, productId, unit, command.PersonId, clock.GetUtcNow().UtcDateTime,
+                    command.Amount is { } amount ? Math.Round(amount, 2) : null), ct);
         else
             await repository.UncheckAsync(roster.ScopeId, command.From, command.To, productId, unit, ct);
     }

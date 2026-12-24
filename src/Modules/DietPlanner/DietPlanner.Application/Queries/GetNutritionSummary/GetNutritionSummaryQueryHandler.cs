@@ -20,6 +20,7 @@ internal sealed class GetNutritionSummaryQueryHandler
         var entries = await _dbContext.MealEntries
             .AsNoTracking()
             .Where(me => me.PersonId == query.PersonId
+                && (me.Status == MealEntryStatus.Done || me.Status == MealEntryStatus.Modified)
                 && (query.From == null || me.Date >= query.From)
                 && (query.To == null || me.Date <= query.To))
             .Select(me => new EntryProjection

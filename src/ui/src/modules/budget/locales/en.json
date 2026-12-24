@@ -173,6 +173,7 @@
   "limit_clear": "Clear limit",
   "limit_error": "Could not save the limit. Try again.",
   "limit_conflict": "Someone else changed this limit. Reload to see the latest.",
+  "settlement_tab": "Settle up",
   "settlement_nav": "Settle up",
   "settlement_title": "Settle up",
   "settlement_unavailable_title": "Settle up is for adults",

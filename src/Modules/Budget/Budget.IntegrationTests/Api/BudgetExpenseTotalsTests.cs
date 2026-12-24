@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using Budget.IntegrationTests.Infrastructure;
 
 /// <summary>#489 — list aggregates cover the whole filter, never just the loaded page; monthly counts in the summary.</summary>
-public sealed class BudgetExpenseTotalsTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetExpenseTotalsTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
@@ -14,12 +14,9 @@ public sealed class BudgetExpenseTotalsTests : IClassFixture<BudgetDatabaseFixtu
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetExpenseTotalsTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

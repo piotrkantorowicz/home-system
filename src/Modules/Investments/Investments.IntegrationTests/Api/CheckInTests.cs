@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using Investments.IntegrationTests.Infrastructure;
 
 /// <summary>#578 — monthly check-in: all or nothing, idempotent, errors by wallet id without leaking hidden wallets.</summary>
-public sealed class CheckInTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class CheckInTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private readonly InvestmentsApiFactory _factory;
     private readonly InvestmentsScenario _scenario;
@@ -14,12 +14,9 @@ public sealed class CheckInTests : IClassFixture<InvestmentsDatabaseFixture>, ID
     /// <param name="fixture">The shared databases for this class.</param>
     public CheckInTests(InvestmentsDatabaseFixture fixture)
     {
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -29,7 +26,7 @@ public sealed class CheckInTests : IClassFixture<InvestmentsDatabaseFixture>, ID
 
     private sealed record HistoryPage(int TotalCount, List<HistoryRow> Items);
 
-    private sealed record HistoryRow(string Amount);
+    private sealed record HistoryRow(string Amount, string? Note);
 
     private static Task<HttpResponseMessage> CheckInAsync(HttpClient client, string asOf, params object[] entries)
         => client.PutAsJsonAsync("/api/investments/snapshots", new { asOf, entries }, Ct);
@@ -115,6 +112,37 @@ public sealed class CheckInTests : IClassFixture<InvestmentsDatabaseFixture>, ID
 
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await HistoryAsync(h.Owner, wallet.Id)).TotalCount.ShouldBe(0);
+    }
+
+    /// <summary>A check-in without a note keeps the saved one; an empty note clears it.</summary>
+    [Fact]
+    public async Task CheckIn_WithoutNote_KeepsIt_AndEmptyNoteClearsIt()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Wallet");
+        await CheckInAsync(h.Owner, "2026-09-01", new { walletId = wallet.Id, amount = "1", note = "bonus" });
+
+        await CheckInAsync(h.Owner, "2026-09-01", new { walletId = wallet.Id, amount = "2" });
+        (await HistoryAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().ShouldBe(new HistoryRow("2.00", "bonus"));
+
+        await CheckInAsync(h.Owner, "2026-09-01", new { walletId = wallet.Id, amount = "2", note = "" });
+        (await HistoryAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().ShouldBe(new HistoryRow("2.00", null));
+    }
+
+    /// <summary><c>to</c> leaves out later balances, so the first two rows are that date's and the one before it.</summary>
+    [Fact]
+    public async Task ListSnapshots_WithTo_LeavesOutLaterBalances()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Wallet");
+        foreach (var (date, amount) in new[] { ("2026-07-01", "1"), ("2026-08-01", "2"), ("2026-09-01", "3") })
+            await CheckInAsync(h.Owner, date, new { walletId = wallet.Id, amount });
+
+        var page = (await h.Owner.GetFromJsonAsync<HistoryPage>(
+            $"/api/investments/wallets/{wallet.Id}/snapshots?to=2026-08-01&pageSize=2", Ct))!;
+
+        page.TotalCount.ShouldBe(2);
+        page.Items.Select(i => i.Amount).ShouldBe(["2.00", "1.00"]);
     }
 
     /// <summary>An empty batch or the same wallet twice is a malformed request.</summary>

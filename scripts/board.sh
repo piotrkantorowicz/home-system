@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project-board helper for the delivery-loop skills (plan-issue, start-issue, ship, …).
+# Project-board helper for the delivery-loop skills (common:plan-issue, common:start-issue, common:ship-pr, …).
 #
 #   scripts/board.sh add <issue-number> [<Status>]   add the issue to the board; Status applies only when newly added
 #   scripts/board.sh status <issue-number> <Status>  move an item already on the board (always applies)

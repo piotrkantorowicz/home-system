@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.OverrideMealEntry;
 
+using DietPlanner.Domain.Services;
 using Shared.Abstractions.Cqrs;
 
 internal sealed class OverrideMealEntryCommandValidator : ICommandValidator<OverrideMealEntryCommand>
@@ -36,6 +37,9 @@ internal sealed class OverrideMealEntryCommandValidator : ICommandValidator<Over
             if (string.IsNullOrWhiteSpace(product.Unit))
                 yield return new ValidationError(
                     $"ActualProducts[{i}].Unit", "Unit is required.");
+            else if (!UnitConverter.IsValidUnit(product.Unit))
+                yield return new ValidationError(
+                    $"ActualProducts[{i}].Unit", $"Unit must be one of: {string.Join(", ", UnitConverter.GetSupportedUnits())}.");
         }
     }
 }

@@ -43,7 +43,15 @@
       "Bash(npx prettier:*)",
       "Bash(npx tsc:*)",
       "Bash(npx vitest:*)",
+      "Bash(scripts/stack.sh down:*)",
+      "Bash(scripts/stack.sh status)",
+      "Bash(scripts/stack.sh up:*)",
       "Bash(scripts/verify.sh:*)"
+    ],
+    "ask": [
+      "Bash(scripts/stack.sh reset:*)",
+      "Bash(./scripts/stack.sh reset:*)",
+      "Bash(bash scripts/stack.sh reset:*)"
     ],
     "deny": [
       "Bash(git reset --hard:*)",
@@ -95,6 +103,10 @@
     }
   },
   "enabledPlugins": {
-    "dev-loop@pk": true
+    "common@pk": true,
+    "backend@pk": true,
+    "frontend@pk": true,
+    "devops@pk": true,
+    "home-wiki@pk": true
   }
 }

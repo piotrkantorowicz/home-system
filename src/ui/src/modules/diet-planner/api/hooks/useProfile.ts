@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../client';
@@ -19,7 +20,7 @@ export function profileOptions() {
       }
 
       if (!response.response.ok) {
-        throw new Error('Failed to fetch profile');
+        throw httpError('Failed to fetch profile', response.response);
       }
 
       return response.data ?? null;

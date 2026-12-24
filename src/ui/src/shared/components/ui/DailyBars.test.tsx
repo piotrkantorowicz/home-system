@@ -39,6 +39,13 @@ describe('DailyBars', () => {
     expect(screen.queryByTestId('target-line')).toBeNull();
   });
 
+  it('renders a unit apart from the figure so that narrow charts can drop it', () => {
+    render(<DailyBars {...props} days={[bar('a', 1800, { unit: 'kcal' })]} />);
+
+    expect(screen.getByText('kcal')).toBeInTheDocument();
+    expect(screen.getByText('a: 1800')).toBeInTheDocument();
+  });
+
   it('compact mode hides the figure above each bar', () => {
     render(<DailyBars {...props} compact days={[bar('a', 1800)]} />);
     expect(screen.getByText('1800').className).toContain('hidden');

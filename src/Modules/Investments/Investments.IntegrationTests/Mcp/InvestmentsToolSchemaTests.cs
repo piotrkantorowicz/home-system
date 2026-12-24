@@ -14,19 +14,17 @@ using ModelContextProtocol.Server;
 /// input/output schemas against the checked-in <c>tool-schemas.json</c>.
 /// Run with <c>MCP_SCHEMA_UPDATE=1</c> to rewrite the file after an intended change.
 /// </summary>
-public sealed class InvestmentsToolSchemaTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class InvestmentsToolSchemaTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private readonly InvestmentsApiFactory _factory;
     private readonly InvestmentsMcpHost _mcp;
 
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="fixture">The shared databases for this class.</param>
     public InvestmentsToolSchemaTests(InvestmentsDatabaseFixture fixture)
     {
-        _factory = new InvestmentsApiFactory(fixture);
-        _mcp = new InvestmentsMcpHost(_factory);
+        _mcp = fixture.Mcp;
     }
 
     /// <summary>The listed tools match the checked-in snapshot exactly.</summary>
@@ -47,11 +45,6 @@ public sealed class InvestmentsToolSchemaTests : IClassFixture<InvestmentsDataba
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        _mcp.Dispose();
-        _factory.Dispose();
-    }
 
     // Derived from the assembly so a new Investments tool cannot be listed to agents without being pinned.
     private static readonly HashSet<string> InvestmentsToolNames = [.. typeof(InvestmentsMcp).Assembly.GetTypes()

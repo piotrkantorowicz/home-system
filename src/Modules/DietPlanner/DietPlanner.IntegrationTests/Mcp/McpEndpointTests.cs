@@ -16,12 +16,11 @@ using ModelContextProtocol.Client;
 /// Integration tests for the MCP transport: SDK client → <c>/mcp</c> → JWT bearer (locally signed) →
 /// household claims → scope policies → dispatcher → PostgreSQL (Testcontainers).
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpEndpointTests(DatabaseFixture db) : IDisposable
+public sealed class McpEndpointTests(DatabaseFixture db) : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static readonly string[] AllMealSlotsMissing = ["profile", "goal", "meal_schedule"];
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly List<IDisposable> _disposables = [];
 
     /// <summary>With the read scope, <c>get_diet_context</c> returns the caller's own profile, goal and slots.</summary>
@@ -141,7 +140,6 @@ public sealed class McpEndpointTests(DatabaseFixture db) : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        _mcp.Dispose();
         foreach (var disposable in _disposables)
             disposable.Dispose();
     }
