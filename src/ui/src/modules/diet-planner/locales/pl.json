@@ -847,7 +847,15 @@
     "units": {
       "g": "Gramy (g)",
       "ml": "Mililitry (ml)",
-      "piece": "Sztuka"
+      "piece": "Sztuka",
+      "kg": "Kilogramy (kg)",
+      "oz": "Uncje (oz)",
+      "lb": "Funty (lb)",
+      "l": "Litry (l)",
+      "cup": "Kubki amerykańskie (cup)",
+      "tbsp": "Łyżki",
+      "tsp": "Łyżeczki",
+      "fl oz": "Uncje płynu (fl oz)"
     },
     "nutrition_header": "Wartości Odżywcze (na 100g)",
     "calories_label": "Kalorie (kcal) *",
