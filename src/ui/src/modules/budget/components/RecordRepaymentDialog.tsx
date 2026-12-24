@@ -76,7 +76,7 @@ export function RecordRepaymentDialog({
 
   const normalized = normalizeAmount(amount);
   const errors = {
-    to: to === from ? t('repayment_same_person') : undefined,
+    to: !to ? t('repayment_to_missing') : to === from ? t('repayment_same_person') : undefined,
     amount: normalized ? undefined : t('amount_invalid'),
     paidOn: isIsoDate(paidOn) ? undefined : t('date_invalid'),
   };
@@ -201,6 +201,8 @@ export function RecordRepaymentDialog({
                     setTo(event.target.value);
                   }}
                 >
+                  {/* Without it the list would show a person who is not actually chosen. */}
+                  {!to && <option value="">—</option>}
                   {options}
                 </Select>
               </Field>
