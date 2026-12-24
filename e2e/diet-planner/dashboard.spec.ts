@@ -2,7 +2,7 @@ import { format, subDays } from 'date-fns';
 
 import { test, expect } from './fixtures';
 import { DashboardPage, GoalsSettingsPage } from './pages';
-import { seedGoals } from './utils/seed';
+import { ensureDailyGoal, seedGoals } from './utils/seed';
 
 const daysAgo = (days: number) => format(subDays(new Date(), days), 'yyyy-MM-dd');
 
@@ -26,6 +26,7 @@ test.describe('Dashboard', () => {
   });
 
   test('water summary and week review card are visible', async ({ page }) => {
+    await ensureDailyGoal(page);
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
 

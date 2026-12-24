@@ -38,7 +38,9 @@ const day = (date: string, grams: number) => ({
 });
 const [yesterday = today] = lastDates(today, 2);
 
-function mockWater(totalMl: number, config: object | null = null) {
+const waterConfig = { dailyWaterTargetMl: 2500, glassSizeMl: 250, trackWaterIntake: true };
+
+function mockWater(totalMl: number, config: object | null = waterConfig) {
   server.use(
     http.get(`${BASE}/api/v1/hydration/config`, () => HttpResponse.json(config)),
     http.get(`${BASE}/api/v1/hydration/intake`, () =>
@@ -108,7 +110,18 @@ describe('TodayKpis', () => {
     vi.useRealTimers();
   });
 
-  it('uses the defaults for a user who never saved hydration settings', async () => {
+  it('shows the intake without a target when no goal is saved', async () => {
+    mockWater(800, null);
+    renderKpis();
+
+    expect(await water().findByText('hydration.no_goal')).toBeInTheDocument();
+    expect(water().getByText('800')).toBeInTheDocument();
+    expect(water().getByText('ml')).toBeInTheDocument();
+    expect(water().queryByText('/ 2.5 L')).not.toBeInTheDocument();
+    expect(water().queryByText('dashboard.kpi_glasses')).not.toBeInTheDocument();
+  });
+
+  it('shows the intake against the saved goal', async () => {
     mockWater(800);
     renderKpis();
 

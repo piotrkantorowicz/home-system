@@ -2,7 +2,6 @@ import { cn } from '@shared/lib/utils';
 import { Minus, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export const DEFAULT_TARGET_ML = 2500;
 export const DEFAULT_GLASS_ML = 250;
 export const MAX_GLASSES = 12;
 
