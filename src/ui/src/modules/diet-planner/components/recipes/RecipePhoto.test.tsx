@@ -181,6 +181,29 @@ it('reads through bearer-authenticated requests and releases its object URL on u
   });
 });
 
+it('announces loading over the placeholder and never calls a loading photo unavailable', async () => {
+  const texts: string[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const { target, oldValue, addedNodes } of records) {
+      texts.push(oldValue ?? '', target.textContent ?? '');
+      addedNodes.forEach((node) => texts.push(node.textContent ?? ''));
+    }
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    characterDataOldValue: true,
+  });
+  renderPhoto();
+  expect(await screen.findByRole('status')).toHaveTextContent('Loading photo…');
+  expect(screen.getByTestId('recipe-image').querySelector('svg')).toBeInTheDocument();
+  await screen.findByRole('img', { name: 'Photo of Oats' });
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  observer.disconnect();
+  expect(texts.join()).not.toContain('Photo unavailable');
+});
+
 it('previews without uploading, then cancel restores the saved photo and file-input focus', async () => {
   renderPhoto();
   const photo = await screen.findByRole('img', { name: 'Photo of Oats' });

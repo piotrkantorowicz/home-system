@@ -42,7 +42,8 @@ export function RecipePhotoContent({ recipe, scope }: RecipePhotoContentProps) {
   const imageUrl = useObjectUrl(image.isError || denied ? null : image.data);
   const previewUrl = useObjectUrl(denied ? null : file);
   const visibleUrl = imageUrl && imageUrl !== brokenUrl ? imageUrl : undefined;
-  const loading = image.isPending && !denied;
+  // The object URL follows the bytes one render later: still loading, not unavailable.
+  const loading = !denied && (image.isPending || (!image.isError && !!image.data && !imageUrl));
   const busy = change.isPending;
   useEffect(() => {
     if (!busy && focusAfterSave.current) {

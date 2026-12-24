@@ -35,7 +35,11 @@ export function RecipePicker({ id, listLabel, placeholder, value, onChange }: Re
         id: recipe.id,
         name: recipe.name,
         media: (
-          <RecipeThumbnail id={recipe.id} image={recipe.image} className="size-10 rounded-lg" />
+          <RecipeThumbnail
+            id={recipe.id}
+            image={recipe.image}
+            className="border-border size-10 rounded-lg border"
+          />
         ),
         detail: recipe.nutritionPerServing
           ? fmt.energy(Number(recipe.nutritionPerServing.calories))
