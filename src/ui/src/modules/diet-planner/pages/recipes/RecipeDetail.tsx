@@ -4,6 +4,7 @@ import { productOptions } from '@modules/diet-planner/api/hooks/useProducts';
 import { recipeOptions, useDeleteRecipe } from '@modules/diet-planner/api/hooks/useRecipes';
 import { MealForm } from '@modules/diet-planner/components/diet-plans/MealForm';
 import { RecipePhoto } from '@modules/diet-planner/components/recipes/RecipePhoto';
+import { deleteErrorMessage } from '@modules/diet-planner/utils/deleteError';
 import { mealAccess } from '@modules/diet-planner/utils/householdAccess';
 import { macroEnergyShares } from '@modules/diet-planner/utils/macroEnergyShares';
 import { toVisibility } from '@modules/diet-planner/utils/visibility';
@@ -53,7 +54,7 @@ function toSteps(instructions: string): string[] {
 const MACROS = ['protein', 'carbs', 'fat', 'fiber'] as const;
 
 export default function RecipeDetail() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const fmt = useFormat();
   const { prefs } = usePreferences();
   const { id } = useParams<{ id: string }>();
@@ -136,8 +137,12 @@ export default function RecipeDetail() {
 
   const handleDelete = async () => {
     if (!id) return;
-    await deleteMutation.mutateAsync({ id });
-    void navigate('/diet-planner/recipes');
+    try {
+      await deleteMutation.mutateAsync({ id });
+      void navigate('/diet-planner/recipes');
+    } catch (error) {
+      toast.error(deleteErrorMessage(error, t, i18n.language));
+    }
   };
 
   return (
