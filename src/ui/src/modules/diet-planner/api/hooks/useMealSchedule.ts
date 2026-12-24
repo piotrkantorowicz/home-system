@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../client';
@@ -20,7 +21,7 @@ export function mealScheduleOptions(personId?: string) {
       });
 
       if (response.error) {
-        throw new Error('Failed to fetch meal schedule');
+        throw httpError('Failed to fetch meal schedule', response.response);
       }
 
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- REASON: the server answers 200 with a JSON null body when no schedule exists; the schema declares the body required

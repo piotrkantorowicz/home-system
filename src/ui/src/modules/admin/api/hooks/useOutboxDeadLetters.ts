@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { useToast } from '@shared/context/ToastContext';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -25,8 +26,8 @@ export function outboxBacklogOptions() {
   return queryOptions({
     queryKey: adminQueryKeys.outbox.backlog(),
     queryFn: async (): Promise<ModuleBacklog[]> => {
-      const { data, error } = await api.GET('/api/admin/outbox/summary');
-      if (error) throw new Error('Failed to load outbox backlog');
+      const { data, error, response } = await api.GET('/api/admin/outbox/summary');
+      if (error) throw httpError('Failed to load outbox backlog', response);
       return data.map((m) => ({
         module: m.module,
         deadLettered: Number(m.deadLettered),
@@ -44,10 +45,10 @@ export function outboxDeadLettersOptions(
   return queryOptions({
     queryKey: adminQueryKeys.outbox.deadLetters(module, params),
     queryFn: async (): Promise<Page<OutboxDeadLetter>> => {
-      const { data, error } = await api.GET('/api/admin/outbox/{module}/dead-letters', {
+      const { data, error, response } = await api.GET('/api/admin/outbox/{module}/dead-letters', {
         params: { path: { module }, query: params },
       });
-      if (error) throw new Error('Failed to load dead-lettered events');
+      if (error) throw httpError('Failed to load dead-lettered events', response);
       return {
         items: data.items.map((m) => ({
           id: m.id,
@@ -113,13 +114,13 @@ export function outboxPayloadOptions(module: string, id: string) {
   return queryOptions({
     queryKey: adminQueryKeys.outbox.payload(module, id),
     queryFn: async (): Promise<PayloadView> => {
-      const { data, error } = await api.GET(
+      const { data, error, response } = await api.GET(
         '/api/admin/outbox/{module}/dead-letters/{id}/payload',
         {
           params: { path: { module, id } },
         },
       );
-      if (error) throw new Error('Failed to load payload');
+      if (error) throw httpError('Failed to load payload', response);
       return { heading: data.eventType, text: null, json: data.payload };
     },
     gcTime: 0,

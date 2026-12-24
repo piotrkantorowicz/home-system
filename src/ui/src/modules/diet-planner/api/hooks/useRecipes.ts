@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import {
   keepPreviousData,
   queryOptions,
@@ -56,7 +57,7 @@ export function recipeListOptions(params: RecipesQueryParams = {}) {
       });
 
       if (!response.data) {
-        throw new Error('Failed to fetch recipes');
+        throw httpError('Failed to fetch recipes', response.response);
       }
 
       return response.data;
@@ -84,7 +85,7 @@ export function recipeOptions(id: string) {
       }
 
       if (!response.data) {
-        throw new Error('Failed to fetch recipe');
+        throw httpError('Failed to fetch recipe', response.response);
       }
 
       return response.data;

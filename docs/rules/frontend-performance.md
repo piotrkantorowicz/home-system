@@ -40,8 +40,11 @@ const queryClient = useQueryClient();
 const [goals, schedule] = useQueries({ queries: [goalsOptions(), mealScheduleOptions()] });
 ```
 
-- `staleTime` defaults to 5 min (`shared/api/queryClient.ts`); `refetchOnWindowFocus` is off.
-  Override per query only for data that must be fresh (notifications: 30 s + SignalR push).
+- Data is shared by a household, so `staleTime` and `refetchOnWindowFocus` are TanStack's
+  defaults: refetch on page open and on return to the foreground. Raise `staleTime` per query
+  only for data nobody else changes.
+- A failed background refetch keeps the content (`shared/api/queryClient.ts`); 403 and 404 do
+  not. Query functions throw `httpError` so the status is known.
 - `placeholderData: keepPreviousData` on paginated lists — no flash of empty table.
 - Mutations invalidate by key prefix (`queryKeys.products.all()`), never `queryClient.clear()`.
 - Lists are paged server-side (`PagedList<T>`); never fetch "all" and filter in the client.
