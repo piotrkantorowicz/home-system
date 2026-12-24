@@ -57,12 +57,24 @@ export const budgetModule: AppModule = {
     {
       Component: BudgetLayout,
       children: [
-        { index: true, Component: BudgetPage },
-        { path: 'expenses', Component: ExpensesPage },
-        { path: 'expenses/:id', Component: ExpenseDetailPage },
-        { path: 'import', Component: ImportPage },
-        { path: 'settlement', Component: SettlementPage },
-        { path: 'envelopes', Component: EnvelopesPage },
+        { index: true, Component: BudgetPage, handle: { titleKey: 'budget:overview_nav' } },
+        { path: 'expenses', Component: ExpensesPage, handle: { titleKey: 'budget:expenses_nav' } },
+        {
+          path: 'expenses/:id',
+          Component: ExpenseDetailPage,
+          handle: { titleKey: 'budget:expenses_nav' },
+        },
+        { path: 'import', Component: ImportPage, handle: { titleKey: 'budget:import_title' } },
+        {
+          path: 'settlement',
+          Component: SettlementPage,
+          handle: { titleKey: 'budget:settlement_nav' },
+        },
+        {
+          path: 'envelopes',
+          Component: EnvelopesPage,
+          handle: { titleKey: 'budget:envelopes_nav' },
+        },
       ],
     },
   ],

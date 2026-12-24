@@ -31,8 +31,16 @@ export const investmentsModule: AppModule = {
     },
   ],
   routes: [
-    { index: true, Component: InvestmentsPage },
-    { path: 'wallets/:id', Component: WalletDetailPage },
-    { path: 'check-in', Component: CheckInPage },
+    { index: true, Component: InvestmentsPage, handle: { titleKey: 'investments:net_worth_nav' } },
+    {
+      path: 'wallets/:id',
+      Component: WalletDetailPage,
+      handle: { titleKey: 'investments:wallet' },
+    },
+    {
+      path: 'check-in',
+      Component: CheckInPage,
+      handle: { titleKey: 'investments:check_in_title' },
+    },
   ],
 };

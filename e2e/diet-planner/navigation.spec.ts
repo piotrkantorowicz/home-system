@@ -77,8 +77,13 @@ test('keyboard alone opens and closes navigation controls and reaches a destinat
 
   await page.keyboard.press('Control+k');
   await expect(nav.palette).toBeVisible();
+  const highlighted = nav.palette.getByRole('option', { selected: true });
+  const first = await highlighted.textContent();
+  await page.keyboard.press('ArrowDown');
+  await expect(highlighted).not.toHaveText(first ?? '');
   await page.keyboard.press('Escape');
   await expect(nav.palette).toBeHidden();
+  await expect(nav.moduleSwitcherTrigger).toBeFocused();
 
   await page.keyboard.press('Control+k');
   await nav.paletteSearch.fill('Products');
