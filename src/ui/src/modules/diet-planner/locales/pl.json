@@ -871,6 +871,7 @@
     "density_help": "Do przeliczania między gramami a mililitrami",
     "piece_label": "Waga Sztuki (g)",
     "piece_placeholder": "np. 150 dla średniego jabłka",
+    "piece_required": "Podaj wagę jednej sztuki w gramach",
     "piece_help": "Średnia waga jednej sztuki w gramach",
     "create_btn": "Utwórz Produkt",
     "update_btn": "Aktualizuj Produkt",

@@ -20,6 +20,13 @@ internal sealed class CreateProductCommandValidator : ICommandValidator<CreatePr
             yield return new ValidationError(
                 nameof(command.DefaultUnit), $"DefaultUnit must be one of: {string.Join(", ", UnitConverter.GetSupportedUnits())}.");
 
+        if (command.DefaultUnit is not null && UnitConverter.Canonical(command.DefaultUnit) == "piece"
+            && command.GramPerPiece is not > 0)
+        {
+            yield return new ValidationError(
+                nameof(command.GramPerPiece), "GramPerPiece is required for a product measured in pieces.");
+        }
+
         if (string.IsNullOrWhiteSpace(command.UserId))
             yield return new ValidationError(nameof(command.UserId), "UserId is required.");
 

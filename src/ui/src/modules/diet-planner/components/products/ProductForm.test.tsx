@@ -52,3 +52,45 @@ describe('ProductForm visibility', () => {
     expect(screen.queryByLabelText('visibility.label')).not.toBeInTheDocument();
   });
 });
+
+describe('ProductForm units', () => {
+  it('requires a weight per piece for a product measured in pieces', async () => {
+    const onSubmit = vi.fn();
+    render(<ProductForm onSubmit={onSubmit} submitLabel="save" />);
+
+    await fillRequired();
+    await userEvent.selectOptions(screen.getByLabelText('product_form.unit_label'), 'piece');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(await screen.findByText('product_form.piece_required')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByLabelText('product_form.piece_label'), '50');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ defaultUnit: 'piece', gramPerPiece: 50 });
+  });
+
+  it('shows a stored tbsp unit of an existing product and keeps it on save', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <ProductForm
+        onSubmit={onSubmit}
+        submitLabel="save"
+        defaultValues={{
+          name: 'Honey',
+          caloriesPer100g: 304,
+          proteinPer100g: 0,
+          carbsPer100g: 82,
+          fatPer100g: 0,
+          defaultUnit: 'tbsp',
+        }}
+      />,
+    );
+
+    expect(screen.getByLabelText('product_form.unit_label')).toHaveValue('tbsp');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ defaultUnit: 'tbsp' });
+  });
+});
