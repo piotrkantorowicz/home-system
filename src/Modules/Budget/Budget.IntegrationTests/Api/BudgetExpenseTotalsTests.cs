@@ -77,6 +77,18 @@ public sealed class BudgetExpenseTotalsTests : IClassFixture<BudgetDatabaseFixtu
         (await h.Owner.GetAsync("/api/budget/expenses?scope=all", Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    /// <summary>A child sees neither the shared scope nor another person's spending in the list.</summary>
+    [Fact]
+    public async Task ExpenseList_ChildAskingForSharedOrAnotherOwner_IsForbidden()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var child = await _scenario.MemberAsync(h, "Child");
+
+        (await child.Client.GetAsync("/api/budget/expenses?scope=shared", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await child.Client.GetAsync($"/api/budget/expenses?scope=personal&ownerPersonId={h.OwnerPersonId}", Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
     private sealed record SummaryTotals(string TotalSpent, int ExpenseCount);
 
     private static async Task<Guid> PersonalAsync(HttpClient client)

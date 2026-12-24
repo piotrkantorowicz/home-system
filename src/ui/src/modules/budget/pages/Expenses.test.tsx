@@ -170,6 +170,13 @@ async function openAddForm() {
 }
 
 describe('Add expense', () => {
+  it('starts in a personal envelope while Just mine is shown', async () => {
+    renderAt('/budget/expenses?scope=personal');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+
+    expect(within(screen.getByRole('dialog')).getByLabelText('Envelope')).toHaveValue('a2');
+  });
+
   it('opens the form from ?add=1 (the phone tab bar action) and drops the flag on close', async () => {
     renderAt('/budget/expenses?add=1');
     const dialog = await screen.findByRole('dialog');
@@ -583,6 +590,42 @@ describe('Expense list state in the address', () => {
     return router;
   }
 
+  it('goes back to the last page that has rows', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, ({ request }) => {
+        const asked = new URL(request.url).searchParams.get('page');
+        return HttpResponse.json({
+          ...page(asked === '1' ? [expense] : []),
+          totalCount: 25,
+        });
+      }),
+    );
+    const router = renderRouter('/budget/expenses?page=2');
+
+    expect(await screen.findByRole('link', { name: /Groceries/ })).toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('keeps the caret in place while typing in the middle of the search', async () => {
+    renderRouter('/budget/expenses?search=milk');
+    const box = await screen.findByRole<HTMLInputElement>('searchbox', {
+      name: 'Search expenses',
+    });
+    // Outside act, as in a browser: act would apply a deferred address change at once.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    try {
+      // Past React's own value tracker, as a keystroke would.
+      Reflect.set(HTMLInputElement.prototype, 'value', 'mixlk', box);
+      box.setSelectionRange(3, 3);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(box.value).toBe('mixlk');
+      expect(box.selectionStart).toBe(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps month and filters when going back from an expense, by Back or breadcrumb', async () => {
     listItems = [expense];
     const router = renderRouter('/budget/expenses');
@@ -630,6 +673,13 @@ describe('Expense list state in the address', () => {
   });
 
   it('restores month, filters and page from the address', async () => {
+    // Enough rows for a second page: an empty page past the end would be left for the last one.
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, ({ request }) => {
+        listParams.push(new URL(request.url).searchParams);
+        return HttpResponse.json({ ...page([]), totalCount: 100 });
+      }),
+    );
     renderAt(
       '/budget/expenses?month=2025-11&page=2&pageSize=50&category=Health&envelope=' +
         'a1&voided=1&search=milk',
