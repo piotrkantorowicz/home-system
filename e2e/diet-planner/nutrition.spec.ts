@@ -59,6 +59,16 @@ test.describe('Nutrition Summary — with meal data', () => {
     await importPage.goto();
     await importPage.runImportWizard(planData);
     await expect(page).toHaveURL(/\/diet-planner\/calendar/);
+
+    // Only eaten meals count in the summary, so mark today's plan as eaten.
+    const api = await createApiContext(page);
+    const eaten = await api.post('/api/v1/meals/bulk-complete', {
+      data: { date: format(new Date(), 'yyyy-MM-dd'), personId: null },
+    });
+    expect(eaten.ok()).toBe(true);
+    const { completed } = (await eaten.json()) as { completed: number };
+    await api.dispose();
+    expect(completed).toBeGreaterThan(0);
   });
 
   test('metric tiles and the intake chart appear for the default 7-day range', async ({ page }) => {
