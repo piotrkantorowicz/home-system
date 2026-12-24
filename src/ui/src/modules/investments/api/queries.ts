@@ -129,17 +129,20 @@ export function snapshotsUpToOptions(
 }
 
 /**
- * For wallets that already have a balance on or after `asOf`: the balances around that date. Other
- * wallets need no request — their latest balance is the one before it.
+ * The balances around `asOf` for the wallets that `needed` picks: those that may already have one on
+ * that date.
  */
-export function useCheckInHistoryQueries(wallets: readonly Wallet[], asOf: string) {
+export function useCheckInHistoryQueries(
+  wallets: readonly Wallet[],
+  asOf: string,
+  needed: (wallet: Wallet) => boolean,
+) {
   const auth = useAuth();
   const { household } = useHousehold();
   return useQueries({
     queries: wallets.map((wallet) => ({
       ...snapshotsUpToOptions(auth.user?.profile.sub, household?.id, wallet.id, asOf),
-      enabled:
-        auth.isAuthenticated && !!household && !!wallet.latestAsOf && wallet.latestAsOf >= asOf,
+      enabled: auth.isAuthenticated && !!household && needed(wallet),
     })),
   });
 }
