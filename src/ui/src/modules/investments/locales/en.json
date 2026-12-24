@@ -63,6 +63,7 @@
   "wallet_load_error": "Couldn't load this wallet.",
   "latest_balance": "Latest balance",
   "as_of": "As of {{date}}",
+  "no_earlier_balance": "No earlier balance",
   "no_balance_yet": "No balance yet",
   "change_previous": "Change since the previous balance:",
   "record_balance": "Record balance",
