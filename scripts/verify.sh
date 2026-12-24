@@ -68,7 +68,10 @@ bg_step() {                    # bg_step <name> <command...>
   local name=$1 log; shift
   log=$(mktemp)
   echo "▶ $name (in parallel)"
-  "$@" >"$log" 2>&1 &
+  # Its own process group (set -m), so that bg_stop reaches the children of npm too.
+  set -m
+  "$@" >"$log" 2>&1 </dev/null &
+  set +m
   BG_NAMES+=("$name"); BG_PIDS+=("$!"); BG_LOGS+=("$log")
 }
 bg_wait() {
@@ -83,8 +86,29 @@ bg_wait() {
   done
   BG_NAMES=(); BG_PIDS=(); BG_LOGS=()
 }
-# Bash starts background jobs with Ctrl-C ignored, so they would outlive the script.
-trap 'trap - INT; rm -f "${BG_LOGS[@]}"; kill 0' INT
+# The steps are in other process groups: Ctrl-C does not reach them, so stop them here.
+bg_stop() {                    # bg_stop <exit code>
+  local pid
+  trap - INT TERM HUP
+  for pid in "${BG_PIDS[@]}"; do kill -- "-$pid" 2>/dev/null; done
+  rm -f "${BG_LOGS[@]}"
+  exit "$1"
+}
+trap 'bg_stop 130' INT
+trap 'bg_stop 143' TERM
+trap 'bg_stop 129' HUP
+
+# The cache is keyed by file content, so it keeps a type-aware error whose cause was fixed in another
+# file. A failure therefore counts only when a run with an empty cache repeats it.
+ESLINT_CACHE=node_modules/.cache/eslint/
+lint_cached() {
+  local lint=(npm run -s lint -- --cache --cache-strategy content --cache-location "$ESLINT_CACHE")
+  local output
+  if output=$("${lint[@]}" 2>&1); then printf '%s\n' "$output"; return; fi
+  echo "Lint failed with the cache; linting again with an empty one."
+  rm -rf "$ESLINT_CACHE"
+  "${lint[@]}"
+}
 
 # WebApplicationFactory-based integration tests each open inotify watchers; a dev box with an
 # IDE + Vite running hits the 128-instance user limit fast. Polling avoids it entirely.
@@ -169,9 +193,7 @@ if matches "$FRONTEND_RE"; then
   LINT=(npm run -s lint)
   # The hook lints with a cache (minutes → seconds). It can miss a type-aware finding in a file that did
   # not change itself, so --branch, --all and CI lint without it.
-  if [[ "$MODE" == staged ]]; then
-    LINT+=(-- --cache --cache-strategy content --cache-location node_modules/.cache/eslint/)
-  fi
+  if [[ "$MODE" == staged ]]; then LINT=(lint_cached); fi
   echo
   bg_step "ui format:check" npm run -s format:check
   bg_step "ui lint" "${LINT[@]}"
