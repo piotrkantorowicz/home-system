@@ -18,6 +18,7 @@ import { cn } from '@shared/lib/utils';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import { errorStatus } from '../api/client';
@@ -28,6 +29,7 @@ import {
   useExpensesQuery,
 } from '../api/queries';
 import { useRequestId } from '../hooks/useRequestId';
+import { useSpendingScope } from '../hooks/useSpendingScope';
 import { isIsoDate, shiftDays, todayLocal } from '../lib/dates';
 import { minorToDecimal, normalizeAmount, splitEqual, toMinor } from '../lib/money';
 import { EXPENSE_CATEGORIES } from '../types';
@@ -64,8 +66,15 @@ function ExpenseFormDialogContent({ expense, onClose, onReload }: ExpenseFormDia
   const accountsQuery = useAccountsQuery();
   const editing = expense !== undefined;
 
+  // A correction can only move between envelopes the same people see; the server enforces it.
+  const current = accountsQuery.data?.find((a) => a.id === expense?.accountId);
   const accounts = (accountsQuery.data ?? []).filter((a) =>
-    editing ? a.id === expense.accountId : !a.isArchived,
+    editing
+      ? a.id === expense.accountId ||
+        (!a.isArchived &&
+          a.visibility === current?.visibility &&
+          a.ownerPersonId === current.ownerPersonId)
+      : !a.isArchived,
   );
 
   // Current adults, plus anyone already on the expense who has since left or been demoted.
@@ -83,8 +92,17 @@ function ExpenseFormDialogContent({ expense, onClose, onReload }: ExpenseFormDia
   }
   const adultIds = people.filter((p) => !p.former).map((p) => p.id);
 
+  // A new expense starts in an envelope of the scope on screen, so it does not vanish from the list.
+  const [params] = useSearchParams();
+  const view = useSpendingScope(params);
+  const inView = accounts.find((a) =>
+    view.scope === 'shared'
+      ? a.visibility === 'Household'
+      : a.visibility === 'Personal' && a.ownerPersonId === (view.owner ?? myPersonId),
+  );
   const initialAccount =
     expense?.accountId ??
+    inView?.id ??
     accounts.find((a) => a.visibility === 'Household')?.id ??
     accounts[0]?.id ??
     '';
@@ -330,8 +348,13 @@ function ExpenseFormDialogContent({ expense, onClose, onReload }: ExpenseFormDia
             </fieldset>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="expense-envelope" label={t('envelope')} error={errors.accountId?.message}>
-                <Select id="expense-envelope" disabled={editing} {...register('accountId')}>
+              <Field
+                id="expense-envelope"
+                label={t('envelope')}
+                error={errors.accountId?.message}
+                hint={editing ? t('envelope_move_hint') : undefined}
+              >
+                <Select id="expense-envelope" {...register('accountId')}>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
                       {t(a.visibility === 'Personal' ? 'envelope_personal' : 'envelope_shared', {

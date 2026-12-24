@@ -31,6 +31,8 @@ export interface ExpenseFilters {
   excludeId?: string;
   includeVoided?: boolean;
   search?: string;
+  scope?: 'shared' | 'personal';
+  ownerPersonId?: string;
 }
 
 export interface ExpenseInput {

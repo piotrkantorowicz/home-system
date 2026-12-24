@@ -143,7 +143,7 @@ test.describe('Nutrition Summary — with meal data', () => {
     const tile = page.getByText('Avg intake', { exact: true }).locator('xpath=..');
     await expect(tile).toBeVisible({ timeout: 10000 });
     // The hint states the goal status in words and repeats the 2 000 kcal target.
-    await expect(tile.locator('> div').nth(2)).toHaveText(/2\s?000 kcal/);
+    await expect(tile.locator('> div').nth(2)).toHaveText(/2\s?000\skcal/);
   });
 
   test('a 7-day range lists daily totals without pagination', async ({ page }) => {

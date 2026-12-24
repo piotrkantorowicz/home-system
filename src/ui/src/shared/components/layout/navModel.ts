@@ -220,10 +220,10 @@ export function getMobileNav(
   householdRole: string | null = null,
 ): MobileNav {
   const groups = getSectionGroups(t, mod, householdRole);
-  const flagged = new Set(
+  const flagged = new Map(
     mod.navItems
       .filter((n) => n.mobileTab && isNavItemVisible(n, householdRole))
-      .map((n) => n.href),
+      .map((n) => [n.href, n.tabTranslationKey]),
   );
   const maxTabs = MAX_MOBILE_SLOTS - 1 - (mod.mobileAction ? 1 : 0);
   const tabs = groups
@@ -231,12 +231,16 @@ export function getMobileNav(
     .filter((i) => flagged.has(i.href))
     .slice(0, maxTabs);
   const inBar = new Set(tabs.map((i) => i.href));
+  const shortened = tabs.map((item) => {
+    const key = flagged.get(item.href);
+    return key ? { ...item, label: t(key) } : item;
+  });
   const moreGroups = groups
     .map((g) => ({ ...g, items: g.items.filter((i) => !inBar.has(i.href)) }))
     .filter((g) => g.items.length > 0);
 
   return {
-    tabs,
+    tabs: shortened,
     moreGroups,
     ...(mod.mobileAction
       ? {

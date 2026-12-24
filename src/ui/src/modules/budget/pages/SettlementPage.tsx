@@ -33,7 +33,7 @@ export default function SettlementPage() {
   const { t } = useTranslation('budget');
   const toast = useToast();
   const { level } = useBudgetAccess();
-  const { myPersonId } = useHousehold();
+  const { members, myPersonId } = useHousehold();
   const query = useSettlementQuery(level === 'adult');
   const undoMutation = useRepaymentMutation();
   const [recording, setRecording] = useState<Recording | null>(null);
@@ -77,6 +77,14 @@ export default function SettlementPage() {
     </Button>
   );
 
+  // The people the dialog can offer: current adults, plus anyone who left but still has a balance.
+  const tooFewPeople =
+    query.isSuccess &&
+    new Set([
+      ...members.filter((m) => m.role === 'Owner' || m.role === 'Adult').map((m) => m.personId),
+      ...query.data.balances.map((b) => b.personId),
+    ]).size < 2;
+
   return (
     <PageContainer width="narrow">
       <PageHeader
@@ -88,6 +96,8 @@ export default function SettlementPage() {
           query.isSuccess ? (
             <Button
               variant="outline"
+              disabled={tooFewPeople}
+              aria-describedby={tooFewPeople ? 'record-needs-two' : undefined}
               onClick={() => {
                 setRecording({});
               }}
@@ -98,6 +108,11 @@ export default function SettlementPage() {
         }
       />
       <div className="space-y-8">
+        {tooFewPeople && (
+          <p id="record-needs-two" className="text-text-2 text-sm">
+            {t('repayment_needs_two')}
+          </p>
+        )}
         {query.isPending && <Skeleton className="h-40 w-full" />}
         {query.isError && (
           <Banner

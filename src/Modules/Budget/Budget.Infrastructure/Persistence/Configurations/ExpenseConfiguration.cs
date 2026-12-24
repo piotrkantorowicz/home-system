@@ -51,9 +51,9 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
             .HasDatabaseName("ix_expenses_budget_date_id");
         builder.HasIndex(x => new { x.BudgetId, x.Category, x.Amount, x.OccurredOn }).HasDatabaseName("ix_expenses_duplicate_lookup");
 
-        // bank-import.md §4.2: a statement row is imported at most once per budget and privacy scope.
+        // bank-import.md §4.2: a statement row has at most one live expense per budget and privacy scope.
         builder.HasIndex(x => new { x.BudgetId, x.ImportScope, x.ImportSourceKey }).IsUnique()
-            .HasFilter("import_source_key IS NOT NULL").HasDatabaseName("ux_expenses_import_source");
+            .HasFilter("import_source_key IS NOT NULL AND NOT is_voided").HasDatabaseName("ux_expenses_import_source");
 
         builder.OwnsMany(x => x.Shares, share =>
         {

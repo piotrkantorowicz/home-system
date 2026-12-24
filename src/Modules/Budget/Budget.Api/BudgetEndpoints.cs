@@ -128,9 +128,9 @@ internal static class BudgetEndpoints
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? accountId = null,
         [FromQuery] string? category = null, [FromQuery] string? amount = null,
         [FromQuery] DateOnly? from = null, [FromQuery] DateOnly? to = null, [FromQuery] Guid? excludeId = null, [FromQuery] bool includeVoided = false,
-        [FromQuery] string? search = null)
+        [FromQuery] string? search = null, [FromQuery] string? scope = null, [FromQuery] Guid? ownerPersonId = null)
         => TypedResults.Ok(await dispatcher.SendAsync<ListExpensesQuery, ExpenseListDto>(
-            new ListExpensesQuery(Sub(user), page, pageSize, accountId, category, amount, from, to, excludeId, includeVoided, search), ct));
+            new ListExpensesQuery(Sub(user), page, pageSize, accountId, category, amount, from, to, excludeId, includeVoided, search, scope, ownerPersonId), ct));
 
     private static async Task<Ok<StatementPreviewDto>> PreviewImport(
         IFormFile file, [FromForm] Guid budgetAccountId, ClaimsPrincipal user, IQueryDispatcher dispatcher, CancellationToken ct)
@@ -201,7 +201,7 @@ internal static class BudgetEndpoints
         => TypedResults.Ok(await dispatcher.SendAsync<UpdateExpenseCommand, ExpenseMutationResult>(
             new UpdateExpenseCommand(
                 Sub(user), id, request.ClientRequestId, request.ExpectedRevision, request.Reason, request.Amount, request.OccurredOn,
-                request.Category, request.FundingSource, request.PaidByPersonId, request.ParticipantIds, request.Description), ct));
+                request.Category, request.FundingSource, request.PaidByPersonId, request.ParticipantIds, request.Description, request.AccountId), ct));
 
     private static async Task<Ok<ExpenseMutationResult>> VoidExpense(
         Guid id, VoidExpenseRequest request, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
@@ -216,7 +216,7 @@ internal static class BudgetEndpoints
                 Sub(user), request.ClientRequestId, request.AccountId,
                 [.. (request.Rows ?? []).Select(r => new ImportExpenseRow(
                     r.SourceKey, r.Amount, r.OccurredOn, r.Category, r.FundingSource, r.PaidByPersonId, r.ParticipantIds, r.Description,
-                    r.MerchantKey))]), ct);
+                    r.MerchantKey, r.AccountId))]), ct);
 
         return result.Created ? TypedResults.Created((string?)null, result) : TypedResults.Ok(result);
     }
@@ -347,6 +347,7 @@ internal sealed record ImportExpensesRequest(Guid ClientRequestId, Guid AccountI
 /// <param name="ParticipantIds">Adults sharing the cost equally.</param>
 /// <param name="Description">Optional short note, at most 80 characters.</param>
 /// <param name="MerchantKey">The preview's <c>merchantKey</c>; the chosen category is remembered for it.</param>
+/// <param name="AccountId">Envelope for this row only; omitted uses the import's envelope.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record ImportExpenseRowRequest(
     string SourceKey,
@@ -357,7 +358,8 @@ internal sealed record ImportExpenseRowRequest(
     Guid? PaidByPersonId,
     IReadOnlyList<Guid>? ParticipantIds,
     string? Description = null,
-    string? MerchantKey = null);
+    string? MerchantKey = null,
+    Guid? AccountId = null);
 
 /// <summary>Body of <c>PUT /api/budget/expenses/{id}</c>; the envelope and recorder cannot be changed.</summary>
 /// <param name="ClientRequestId">Idempotency key; reuse it when retrying the same submission.</param>
@@ -370,6 +372,7 @@ internal sealed record ImportExpenseRowRequest(
 /// <param name="PaidByPersonId">Payer of an individually funded shared expense.</param>
 /// <param name="ParticipantIds">Adults sharing the cost equally.</param>
 /// <param name="Description">Optional short note, at most 80 characters after whitespace is collapsed.</param>
+/// <param name="AccountId">Envelope to move the expense to, seen by the same people; omitted keeps the current one.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record UpdateExpenseRequest(
     Guid ClientRequestId,
@@ -381,7 +384,8 @@ internal sealed record UpdateExpenseRequest(
     string? FundingSource,
     Guid? PaidByPersonId,
     IReadOnlyList<Guid>? ParticipantIds,
-    string? Description = null);
+    string? Description = null,
+    Guid? AccountId = null);
 
 /// <summary>Body of <c>POST /api/budget/expenses/{id}/void</c>.</summary>
 /// <param name="ClientRequestId">Idempotency key; reuse it when retrying.</param>

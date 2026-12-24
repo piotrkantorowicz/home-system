@@ -62,6 +62,9 @@ export const oidcConfig: UserManagerSettings = {
   // Token storage
   userStore: new WebStorageStateStore({ store: window.localStorage }),
 
+  // Bounds discovery, token and userinfo requests; a hung one would block renewal in every tab.
+  requestTimeoutInSeconds: 10,
+
   // Silent renewal via refresh token (no iframe needed)
   automaticSilentRenew: true,
 

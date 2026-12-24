@@ -325,6 +325,10 @@
     "daily_avg": "Daily Average",
     "vs_goal": "Goal Progress ({{days}}-day target)",
     "daily_breakdown": "Daily Breakdown",
+    "abbr_protein": "P",
+    "abbr_carbs": "C",
+    "abbr_fat": "F",
+    "abbr_fiber": "Fib",
     "date": "Date",
     "range_label": "Range",
     "range_7": "7 days",
@@ -362,6 +366,7 @@
     "macro_sentence_none": "Nothing logged to compare yet."
   },
   "shopping_list": {
+    "more_needed": "{{more}} more to buy, {{bought}} already bought",
     "title": "Shopping List",
     "subtitle": "From meals planned {{range}}",
     "shared_with": "Shared with {{household}}",
@@ -792,6 +797,11 @@
     "profile": "Profile",
     "profile_settings": "Profile & Settings",
     "settings": "Settings"
+  },
+  "mobile_tabs": {
+    "dashboard": "Today",
+    "meal_plan": "Plan",
+    "shopping_list": "Shopping"
   },
   "diet_plan_form": {
     "title": "Create New Diet Plan",

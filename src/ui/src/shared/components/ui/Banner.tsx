@@ -1,3 +1,4 @@
+import { rearmSessionLost } from '@shared/auth/sessionLost';
 import { cn } from '@shared/lib/utils';
 import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 
@@ -57,7 +58,16 @@ export function Banner({
         ) : null}
         {children ? <div className={cn(title && 'mt-1', 'text-text-2')}>{children}</div> : null}
         {onRetry ? (
-          <Button size="xs" variant="ghost" className="mt-2 -ml-2" onClick={onRetry}>
+          <Button
+            size="xs"
+            variant="ghost"
+            className="mt-2 -ml-2"
+            onClick={() => {
+              // Retrying is the user asking: a refused session may be shown again.
+              rearmSessionLost();
+              onRetry();
+            }}
+          >
             {retryLabel}
           </Button>
         ) : null}

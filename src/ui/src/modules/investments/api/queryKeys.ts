@@ -13,6 +13,12 @@ export const investmentsQueryKeys = {
     page: number,
     pageSize: number,
   ) => ['investments', 'snapshots', subject, householdId, id, page, pageSize] as const,
+  snapshotsUpTo: (
+    subject: string | undefined,
+    householdId: string | undefined,
+    id: string,
+    to: string,
+  ) => ['investments', 'snapshots', subject, householdId, id, 'to', to] as const,
   contributions: (
     subject: string | undefined,
     householdId: string | undefined,

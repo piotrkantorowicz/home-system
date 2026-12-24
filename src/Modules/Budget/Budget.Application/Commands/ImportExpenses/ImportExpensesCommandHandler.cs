@@ -27,8 +27,14 @@ internal sealed class ImportExpensesCommandHandler(
         var caller = await access.RequireAccessAsync(command.AuthSubject, ct);
         var account = await accounts.LoadManageableAsync(budgets, caller, command.AccountId, ct);
 
+        // Every row's envelope is authorised like the import's own, before anything is revealed about it.
+        Dictionary<Guid, BudgetAccount> envelopes = new() { [command.AccountId] = account };
+        foreach (var id in command.Rows.Select(r => r.AccountId).OfType<Guid>().Distinct().Where(id => id != command.AccountId))
+            envelopes[id] = await accounts.LoadManageableAsync(budgets, caller, id, ct);
+
         // Shape was checked by ImportExpensesCommandValidator before the handler runs.
-        var rows = command.Rows.Select(row => Normalize(account, row, StatementRowRequestId.For(command.ClientRequestId, row.SourceKey))).ToList();
+        var rows = command.Rows.Select(row => Normalize(
+            envelopes[row.AccountId ?? command.AccountId], row, StatementRowRequestId.For(command.ClientRequestId, row.SourceKey))).ToList();
 
         // Authorised above; now recognise a retry before any current-roster, archive or duplicate validation.
         await expenses.LockRequestAsync(account.BudgetId, caller.PersonId, command.ClientRequestId, ct);
@@ -42,25 +48,22 @@ internal sealed class ImportExpensesCommandHandler(
         }
 
         // An envelope problem, not a row one: checked here so the per-row catch below never labels it Rows[0].
-        if (account.IsArchived)
+        if (account.IsArchived && command.Rows.Any(r => (r.AccountId ?? command.AccountId) == command.AccountId))
             throw new BudgetDomainException(Expense.ArchivedEnvelopeMessage);
 
-        var scope = Expense.ImportScopeOf(account.Visibility, account.OwnerPersonId);
-        await expenses.LockImportScopeAsync(account.BudgetId, scope, ct);
-        if (await expenses.AnyImportedAsync(account.BudgetId, scope, [.. rows.Select(r => r.Row.SourceKey)], ct))
-            throw new ConflictException("Some of these rows were imported since the preview. Preview the statement again.");
+        await EnsureNotImportedAsync(account, rows, ct);
 
         var now = clock.GetUtcNow().UtcDateTime;
         List<Guid> ids = new(rows.Count);
         for (var i = 0; i < rows.Count; i++)
         {
-            var (row, amount, requestId, request) = rows[i];
+            var (row, target, amount, requestId, request) = rows[i];
             Expense expense;
             try
             {
-                var (paidBy, participants) = ExpenseParties.Resolve(caller, account, request.FundingSource, row.PaidByPersonId, row.ParticipantIds);
+                var (paidBy, participants) = ExpenseParties.Resolve(caller, target, request.FundingSource, row.PaidByPersonId, row.ParticipantIds);
                 expense = Expense.Create(
-                    ExpenseId.New(), account, amount,
+                    ExpenseId.New(), target, amount,
                     request.Category, row.OccurredOn, request.FundingSource, paidBy, caller.Self, participants,
                     requestId, now, request.Description, row.SourceKey);
             }
@@ -74,21 +77,49 @@ internal sealed class ImportExpensesCommandHandler(
             ids.Add(expense.Id.Value);
         }
 
-        await LearnCategoriesAsync(account.BudgetId, scope, rows, now, ct);
+        foreach (var scope in rows.GroupBy(r => ScopeOf(r.Account)))
+            await LearnCategoriesAsync(account.BudgetId, scope.Key, scope, now, ct);
         await unitOfWork.CommitAsync(ct);
         return new ImportExpensesResult(ids, Created: true);
     }
+
+    /// <summary>
+    /// Locks each privacy scope the rows go to, in a fixed order, and rejects rows already imported there.
+    /// The preview answered for the import's envelope only, so a hit in another scope names its row.
+    /// </summary>
+    private async Task EnsureNotImportedAsync(BudgetAccount account, List<PendingRow> rows, CancellationToken ct)
+    {
+        foreach (var scope in rows.GroupBy(r => ScopeOf(r.Account)).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            await expenses.LockImportScopeAsync(account.BudgetId, scope.Key, ct);
+            if (!await expenses.AnyImportedAsync(account.BudgetId, scope.Key, [.. scope.Select(r => r.Row.SourceKey)], ct))
+                continue;
+
+            if (scope.Key != ScopeOf(account))
+            {
+                foreach (var pending in scope)
+                {
+                    if (await expenses.AnyImportedAsync(account.BudgetId, scope.Key, [pending.Row.SourceKey], ct))
+                        throw new BudgetDomainException($"Rows[{rows.IndexOf(pending)}]: This row is already imported into that envelope.");
+                }
+            }
+
+            throw new ConflictException("Some of these rows were imported since the preview. Preview the statement again.");
+        }
+    }
+
+    private static string ScopeOf(BudgetAccount account) => Expense.ImportScopeOf(account.Visibility, account.OwnerPersonId);
 
     /// <summary>
     /// Upserts the merchant → category rule for every row that names a merchant (§5.1); within one import
     /// the last row wins. Safe without its own lock: the caller holds the import-scope lock.
     /// </summary>
     private async Task LearnCategoriesAsync(
-        BudgetId budgetId, string scope, List<(ImportExpenseRow Row, Money Amount, Guid RequestId, ExpenseRequest Request)> rows,
+        BudgetId budgetId, string scope, IEnumerable<PendingRow> rows,
         DateTime now, CancellationToken ct)
     {
         Dictionary<string, ExpenseCategory> chosen = [];
-        foreach (var (row, _, _, request) in rows)
+        foreach (var (row, _, _, _, request) in rows)
         {
             if (row.MerchantKey is not null && StatementText.MerchantKey(row.MerchantKey) is { } merchant)
                 chosen[merchant] = request.Category;
@@ -108,7 +139,7 @@ internal sealed class ImportExpensesCommandHandler(
     }
 
     /// <summary>The row's normalised request, as stored on its revision and compared on replay.</summary>
-    private static (ImportExpenseRow Row, Money Amount, Guid RequestId, ExpenseRequest Request) Normalize(BudgetAccount account, ImportExpenseRow row, Guid requestId)
+    private static PendingRow Normalize(BudgetAccount account, ImportExpenseRow row, Guid requestId)
     {
         if (!Money.TryParsePositive(row.Amount, out var amount))
             throw new InvalidOperationException("Unvalidated amount.");
@@ -117,8 +148,12 @@ internal sealed class ImportExpensesCommandHandler(
             : Enum.Parse<FundingSource>(row.FundingSource.Trim(), ignoreCase: true);
         var payerId = account.Visibility == AccountVisibility.Personal ? account.OwnerPersonId : row.PaidByPersonId;
 
-        return (row, amount, requestId, new ExpenseRequest(
+        return new PendingRow(row, account, amount, requestId, new ExpenseRequest(
             "Import", account.Id.Value, amount.ToString(), Enum.Parse<ExpenseCategory>(row.Category.Trim(), ignoreCase: true),
             row.OccurredOn, funding, payerId, [.. (row.ParticipantIds ?? []).Order()], Description: Expense.NormalizeDescription(row.Description)));
     }
+
+    /// <summary>A row with its envelope and normalised request.</summary>
+    private sealed record PendingRow(
+        ImportExpenseRow Row, BudgetAccount Account, Money Amount, Guid RequestId, ExpenseRequest Request);
 }

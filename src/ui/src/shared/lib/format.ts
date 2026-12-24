@@ -235,6 +235,8 @@ export function formatQuantity(
   amount: number | null | undefined,
   rawUnit: ProductUnit,
   prefs: FormatPrefs,
+  /** Overrides how many decimals a unit below the kg / L switch keeps. */
+  decimals?: number,
 ): string {
   if (!finite(amount)) return NO_VALUE;
   const unit = canonicalUnit(rawUnit);
@@ -242,7 +244,7 @@ export function formatQuantity(
     return `${grouped(amount / 1000, prefs, 0, 2)} kg`;
   if (unit === 'Milliliter' && Math.abs(amount) >= 1000)
     return `${grouped(amount / 1000, prefs, 0, 2)} L`;
-  return `${grouped(amount, prefs, 0, unit === 'Piece' ? 2 : 1)} ${unitLabel(unit, amount, prefs.lang)}`;
+  return `${grouped(amount, prefs, 0, decimals ?? (unit === 'Piece' ? 2 : 1))} ${unitLabel(unit, amount, prefs.lang)}`;
 }
 
 // ---- Dates ----

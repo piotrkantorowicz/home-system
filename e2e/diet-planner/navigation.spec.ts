@@ -44,7 +44,7 @@ test('mobile More sheet reaches the remaining destinations, traps focus and clos
   const nav = new NavigationPage(page);
   await nav.goto();
 
-  for (const name of ['Dashboard', 'Meal plan', 'Recipes', 'Shopping list'])
+  for (const name of ['Today', 'Plan', 'Recipes', 'Shopping'])
     await expect(nav.mobileNav.getByRole('link', { name })).toBeVisible();
   await expect(nav.mobileNav.getByRole('link', { name: 'Products' })).toHaveCount(0);
 

@@ -1,6 +1,13 @@
 import { useState } from 'react';
 
-type LocalChecks = Record<string, boolean>;
+/** A number is a tick covering that amount; `true` is a tick saved before amounts were kept. */
+type LocalCheck = boolean | number;
+type LocalChecks = Record<string, LocalCheck>;
+
+export const toCheck = (kept: LocalCheck) => ({
+  isChecked: kept !== false,
+  amount: typeof kept === 'number' ? kept : undefined,
+});
 
 /** Check-offs the shared API refused, kept on this device per household and date range. */
 export const localChecksKey = (householdId: string, from: string, to: string) =>
@@ -41,8 +48,8 @@ export function useLocalShoppingChecks(householdId: string, from: string, to: st
 
   return {
     checks,
-    set: (productId: string, unit: string, isChecked: boolean) => {
-      update((c) => ({ ...c, [rowKey(productId, unit)]: isChecked }));
+    set: (productId: string, unit: string, kept: LocalCheck) => {
+      update((c) => ({ ...c, [rowKey(productId, unit)]: kept }));
     },
     clear: (productId: string, unit: string) => {
       update((c) =>

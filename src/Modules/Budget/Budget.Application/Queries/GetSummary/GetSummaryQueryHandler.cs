@@ -24,19 +24,6 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
 
         var caller = await access.RequireAccessAsync(query.AuthSubject, ct);
         var shared = scope == "shared";
-        Guid? owner = null;
-        if (shared)
-        {
-            if (!caller.IsAdult)
-                throw new ForbiddenException("Only an owner or adult can see shared spending.");
-        }
-        else
-        {
-            owner = query.OwnerPersonId ?? caller.PersonId;
-            if (!caller.PersonalOwnerIds.Contains(owner))
-                throw new ForbiddenException("You can only see your own spending or a member you manage.");
-        }
-
         var currency = await db.Budgets.AsNoTracking()
             .Where(b => b.HouseholdId == caller.HouseholdId)
             .Select(b => b.Currency)
@@ -48,9 +35,7 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
         var inScope = db.BudgetAccounts.AsNoTracking()
             .Where(a => db.Budgets.Any(b => b.Id == a.BudgetId && b.HouseholdId == caller.HouseholdId))
             .VisibleTo(caller)
-            .Where(a => shared
-                ? a.Visibility == AccountVisibility.Household
-                : a.Visibility == AccountVisibility.Personal && a.OwnerPersonId == owner);
+            .InScope(caller, shared, query.OwnerPersonId);
         var accounts = await inScope
             .Select(a => new { a.Id, a.Name, a.Visibility, a.OwnerPersonId, a.IsArchived })
             .ToListAsync(ct);

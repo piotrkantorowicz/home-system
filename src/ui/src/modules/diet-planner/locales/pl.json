@@ -331,6 +331,10 @@
     "daily_avg": "Średnia Dzienna",
     "vs_goal": "Realizacja Celu (cel na {{days}} dni)",
     "daily_breakdown": "Podział Dzienny",
+    "abbr_protein": "B",
+    "abbr_carbs": "W",
+    "abbr_fat": "T",
+    "abbr_fiber": "Bł",
     "date": "Data",
     "range_label": "Zakres",
     "range_7": "7 dni",
@@ -370,6 +374,7 @@
     "macro_sentence_none": "Brak zapisanych danych do porównania."
   },
   "shopping_list": {
+    "more_needed": "Dokup jeszcze {{more}}, kupione: {{bought}}",
     "title": "Lista Zakupów",
     "subtitle": "Z posiłków zaplanowanych {{range}}",
     "shared_with": "Udostępniona: {{household}}",
@@ -816,6 +821,11 @@
     "profile": "Profil",
     "profile_settings": "Profil i Ustawienia",
     "settings": "Ustawienia"
+  },
+  "mobile_tabs": {
+    "dashboard": "Dziś",
+    "meal_plan": "Plan",
+    "shopping_list": "Zakupy"
   },
   "diet_plan_form": {
     "title": "Utwórz Nowy Plan Diety",

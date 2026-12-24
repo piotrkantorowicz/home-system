@@ -1,5 +1,11 @@
 import { useHousehold } from '@modules/household';
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useAuth } from 'react-oidc-context';
 
 import { todayInWarsaw } from '../lib/dates';
@@ -9,7 +15,13 @@ import { api, checkResponse, errorStatus } from './client';
 import { investmentsQueryKeys } from './queryKeys';
 
 import type { HistoryRange } from '../lib/netWorth';
-import type { ContributionDirection, NetWorthScope, NewWallet, WalletVisibility } from '../types';
+import type {
+  ContributionDirection,
+  NetWorthScope,
+  NewWallet,
+  Wallet,
+  WalletVisibility,
+} from '../types';
 
 export function walletsOptions(subject: string | undefined, householdId: string | undefined) {
   return queryOptions({
@@ -26,11 +38,12 @@ export function walletsOptions(subject: string | undefined, householdId: string 
   });
 }
 
-export function useWalletsQuery() {
+export function useWalletsQuery(options?: { refetchOnMount: 'always' }) {
   const auth = useAuth();
   const { household } = useHousehold();
   return useQuery({
     ...walletsOptions(auth.user?.profile.sub, household?.id),
+    ...options,
     enabled: auth.isAuthenticated && !!household,
   });
 }
@@ -92,6 +105,47 @@ export function useSnapshotsQuery(id: string, page: number, pageSize: number) {
   return useQuery({
     ...snapshotsOptions(auth.user?.profile.sub, household?.id, id, page, pageSize),
     enabled: auth.isAuthenticated && !!household,
+  });
+}
+
+/** A wallet's balance on `to` and the one before it (or just the last two before it). */
+export function snapshotsUpToOptions(
+  subject: string | undefined,
+  householdId: string | undefined,
+  id: string,
+  to: string,
+) {
+  return queryOptions({
+    queryKey: investmentsQueryKeys.snapshotsUpTo(subject, householdId, id, to),
+    queryFn: async ({ signal }) => {
+      const result = await api.GET('/api/investments/wallets/{id}/snapshots', {
+        params: { path: { id }, query: { page: 1, pageSize: 2, to } },
+        signal,
+      });
+      checkResponse(result);
+      if (!result.data) throw new Error('Missing snapshots response');
+      return result.data.items;
+    },
+  });
+}
+
+/**
+ * The balances around `asOf` for the wallets that `needed` picks: those that may already have one on
+ * that date.
+ */
+export function useCheckInHistoryQueries(
+  wallets: readonly Wallet[],
+  asOf: string,
+  needed: (wallet: Wallet) => boolean,
+) {
+  const auth = useAuth();
+  const { household } = useHousehold();
+  return useQueries({
+    queries: wallets.map((wallet) => ({
+      ...snapshotsUpToOptions(auth.user?.profile.sub, household?.id, wallet.id, asOf),
+      refetchOnMount: 'always' as const,
+      enabled: auth.isAuthenticated && !!household && needed(wallet),
+    })),
   });
 }
 
@@ -293,7 +347,8 @@ export function useNetWorthHistoryQuery(scope: NetWorthScope, range: HistoryRang
 
 export interface CheckInInput {
   asOf: string;
-  entries: { walletId: string; amount: string }[];
+  /** `note: null` keeps the saved one; an empty string clears it. */
+  entries: { walletId: string; amount: string; note: string | null }[];
 }
 
 /** Why the server rejected a check-in, per wallet id (from the 422 `errors`), if it said. */
@@ -312,7 +367,7 @@ export function useCheckInMutation() {
   return useMutation({
     mutationFn: async (input: CheckInInput) => {
       const result = await api.PUT('/api/investments/snapshots', {
-        body: { asOf: input.asOf, entries: input.entries.map((e) => ({ ...e, note: null })) },
+        body: { asOf: input.asOf, entries: input.entries },
       });
       if (!result.response.ok) {
         const problem = result.error as { errors?: Record<string, string[]> } | undefined;

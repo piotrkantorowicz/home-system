@@ -1,15 +1,15 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
-import { currentMonth, shiftMonth, todayLocal } from '../lib/dates';
+import { currentMonth, monthEnd, shiftMonth, todayLocal } from '../lib/dates';
 
 import ExpenseDetailPage from './ExpenseDetailPage';
 import ExpensesPage from './ExpensesPage';
@@ -170,6 +170,13 @@ async function openAddForm() {
 }
 
 describe('Add expense', () => {
+  it('starts in a personal envelope while Just mine is shown', async () => {
+    renderAt('/budget/expenses?scope=personal');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+
+    expect(within(screen.getByRole('dialog')).getByLabelText('Envelope')).toHaveValue('a2');
+  });
+
   it('opens the form from ?add=1 (the phone tab bar action) and drops the flag on close', async () => {
     renderAt('/budget/expenses?add=1');
     const dialog = await screen.findByRole('dialog');
@@ -555,6 +562,157 @@ describe('Expense list', () => {
   });
 });
 
+describe('Expense list state in the address', () => {
+  function renderRouter(path: string) {
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/budget',
+          Component: BudgetLayout,
+          children: [
+            { path: 'expenses', Component: ExpensesPage },
+            { path: 'expenses/:id', Component: ExpenseDetailPage },
+          ],
+        },
+      ],
+      { initialEntries: [path] },
+    );
+    const Wrapper = createWrapper(client);
+    render(
+      <Wrapper>
+        <HouseholdStateContext value={{ ...household }}>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </HouseholdStateContext>
+      </Wrapper>,
+    );
+    return router;
+  }
+
+  it('goes back to the last page that has rows', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, ({ request }) => {
+        const asked = new URL(request.url).searchParams.get('page');
+        return HttpResponse.json({
+          ...page(asked === '1' ? [expense] : []),
+          totalCount: 25,
+        });
+      }),
+    );
+    const router = renderRouter('/budget/expenses?page=2');
+
+    expect(await screen.findByRole('link', { name: /Groceries/ })).toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('keeps the caret in place while typing in the middle of the search', async () => {
+    renderRouter('/budget/expenses?search=milk');
+    const box = await screen.findByRole<HTMLInputElement>('searchbox', {
+      name: 'Search expenses',
+    });
+    // Outside act, as in a browser: act would apply a deferred address change at once.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    try {
+      // Past React's own value tracker, as a keystroke would.
+      Reflect.set(HTMLInputElement.prototype, 'value', 'mixlk', box);
+      box.setSelectionRange(3, 3);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(box.value).toBe('mixlk');
+      expect(box.selectionStart).toBe(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps month and filters when going back from an expense, by Back or breadcrumb', async () => {
+    listItems = [expense];
+    const router = renderRouter('/budget/expenses');
+    await userEvent.click(await screen.findByRole('button', { name: 'Previous month' }));
+    await userEvent.selectOptions(screen.getByLabelText('Category'), 'Health');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search expenses' }), 'milk');
+    const search = router.state.location.search;
+    expect(new URLSearchParams(search).get('month')).toBe(shiftMonth(currentMonth(), -1));
+
+    await userEvent.click(await screen.findByRole('link', { name: /Groceries/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Groceries' });
+    await act(() => router.navigate(-1));
+    expect(await screen.findByLabelText('Category')).toHaveValue('Health');
+    expect(screen.getByRole('searchbox', { name: 'Search expenses' })).toHaveValue('milk');
+
+    await userEvent.click(await screen.findByRole('link', { name: /Groceries/ }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Expenses' }));
+    expect(router.state.location.search).toBe(search);
+  });
+
+  it("has the same shared/mine choice as the overview, with only that side's envelopes", async () => {
+    renderAt('/budget/expenses');
+    await screen.findByRole('option', { name: shared.name });
+    expect(listParams.at(-1)?.get('scope')).toBe('shared');
+    expect(screen.queryByRole('option', { name: mine.name })).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Envelope'), shared.name);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Just mine' }));
+    await waitFor(() => {
+      expect(listParams.at(-1)?.get('scope')).toBe('personal');
+    });
+    // The shared envelope does not carry over to the other side.
+    expect(listParams.at(-1)?.has('accountId')).toBe(false);
+    expect(screen.getByRole('option', { name: mine.name })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: shared.name })).not.toBeInTheDocument();
+  });
+
+  it('shows a child their own expenses, whatever the address says', async () => {
+    household.myRole = 'Child';
+    renderAt('/budget/expenses?scope=shared&owner=kid');
+    await screen.findByText('No expenses yet');
+    expect(listParams.at(-1)?.get('scope')).toBe('personal');
+    expect(listParams.at(-1)?.has('ownerPersonId')).toBe(false);
+    expect(screen.queryByRole('radio', { name: 'Shared' })).not.toBeInTheDocument();
+  });
+
+  it('restores month, filters and page from the address', async () => {
+    // Enough rows for a second page: an empty page past the end would be left for the last one.
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, ({ request }) => {
+        listParams.push(new URL(request.url).searchParams);
+        return HttpResponse.json({ ...page([]), totalCount: 100 });
+      }),
+    );
+    renderAt(
+      '/budget/expenses?month=2025-11&page=2&pageSize=50&category=Health&envelope=' +
+        'a1&voided=1&search=milk',
+    );
+    await screen.findByText('No matching expenses');
+    expect(Object.fromEntries(listParams.at(-1) ?? [])).toEqual({
+      from: '2025-11-01',
+      to: '2025-11-30',
+      page: '2',
+      pageSize: '50',
+      scope: 'shared',
+      category: 'Health',
+      accountId: 'a1',
+      includeVoided: 'true',
+      search: 'milk',
+    });
+  });
+
+  it('falls back to the defaults for values it cannot read', async () => {
+    renderAt(
+      '/budget/expenses?month=2025-13&page=-1&pageSize=7&category=Nope&envelope=x&voided=yes',
+    );
+    await screen.findByText('No expenses yet');
+    expect(Object.fromEntries(listParams.at(-1) ?? [])).toEqual({
+      from: `${currentMonth()}-01`,
+      to: monthEnd(currentMonth()),
+      page: '1',
+      pageSize: '25',
+      scope: 'shared',
+    });
+  });
+});
+
 describe('Expense detail', () => {
   it('shows who pays what, details and the revision timeline', async () => {
     renderAt('/budget/expenses/e1');
@@ -605,6 +763,66 @@ describe('Expense detail', () => {
     expect(within(history).getByText(/Each share/)).toBeInTheDocument();
   });
 
+  it('moves a corrected expense between shared envelopes and offers no personal one', async () => {
+    const update = vi.fn();
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, () =>
+        HttpResponse.json({
+          items: [shared, mine, account('a3', 'Holidays', 'Household')],
+          totalCount: 3,
+          page: 1,
+          pageSize: 100,
+        }),
+      ),
+      http.put(`${BASE}/api/budget/expenses/e1`, async ({ request }) => {
+        update(await request.json());
+        return HttpResponse.json({ expenseId: 'e1', revision: 2, created: false });
+      }),
+    );
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = await screen.findByRole('dialog');
+    const envelope = within(dialog).getByRole('combobox', { name: /Envelope/ });
+    expect(
+      within(envelope)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Everyday · shared', 'Holidays · shared']);
+    await userEvent.selectOptions(envelope, 'a3');
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'wrong envelope');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: SAVE })).toBeEnabled();
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ accountId: 'a3' });
+  });
+
+  it('names both envelopes when a correction moved the expense', async () => {
+    const [first] = expense.history;
+    const moved = {
+      ...expense,
+      history: [
+        { ...first, snapshot: { ...first?.snapshot, accountId: 'a2' } },
+        {
+          ...first,
+          revisionNumber: 2,
+          operation: 'Update',
+          reason: 'moved',
+          snapshot: { ...first?.snapshot, accountId: 'a1' },
+        },
+      ],
+    };
+    server.use(http.get(`${BASE}/api/budget/expenses/e1`, () => HttpResponse.json(moved)));
+    renderAt('/budget/expenses/e1');
+    const history = await screen.findByRole('region', { name: 'History' });
+    await waitFor(() => {
+      expect(history).toHaveTextContent('Envelope Mine → Everyday');
+    });
+  });
+
   it('keeps Void in its own row, away from Correct', async () => {
     renderAt('/budget/expenses/e1');
     const row = await screen.findByRole('region', { name: 'Void this expense' });
@@ -630,7 +848,6 @@ describe('Expense detail', () => {
     renderAt('/budget/expenses/e1');
     await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByLabelText('Envelope')).toBeDisabled();
     const amount = within(dialog).getByLabelText('Amount (PLN)');
     await userEvent.clear(amount);
     await userEvent.type(amount, '60');

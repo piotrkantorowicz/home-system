@@ -89,7 +89,9 @@ export class WalletDetailPage extends BasePage {
     await saved;
   }
 
-  async recordBalance(amount: string) {
+  /** Records a balance for `date` (`YYYY-MM-DD`), or for today, the form's default. */
+  async recordBalance(amount: string, date?: string) {
+    if (date) await this.page.locator('#balance-date').fill(date);
     await this.amountInput.fill(amount);
     const saved = this.page.waitForResponse(
       (r) => r.request().method() === 'PUT' && r.url().includes('/snapshots/'),

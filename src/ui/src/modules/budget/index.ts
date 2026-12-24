@@ -46,6 +46,7 @@ export const budgetModule: AppModule = {
       href: '/budget/settlement',
       icon: Scale,
       translationKey: 'settlement_nav',
+      tabTranslationKey: 'settlement_tab',
       mobileTab: true,
       // Shared debt is adult-only; children never see it.
       householdRoles: ['Owner', 'Adult'],

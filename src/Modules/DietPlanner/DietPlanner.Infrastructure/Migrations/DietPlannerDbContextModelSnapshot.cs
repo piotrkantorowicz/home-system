@@ -779,6 +779,10 @@ namespace DietPlanner.Infrastructure.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("unit");
 
+                    b.Property<decimal?>("CheckedAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("checked_amount");
+
                     b.Property<DateTime>("CheckedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("checked_at");

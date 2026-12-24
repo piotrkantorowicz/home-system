@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useNavigate } from 'react-router-dom';
 
+import { takeReturnUrl } from './returnUrl';
+
 export function AuthCallback() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -9,11 +11,7 @@ export function AuthCallback() {
   useEffect(() => {
     if (!auth.isLoading) {
       if (auth.isAuthenticated) {
-        const returnUrl = sessionStorage.getItem('returnUrl') ?? '/';
-        sessionStorage.removeItem('returnUrl');
-        // Validate returnUrl is an internal path to prevent open redirects
-        const safeUrl = returnUrl.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : '/';
-        void navigate(safeUrl, { replace: true });
+        void navigate(takeReturnUrl(), { replace: true });
       }
     }
   }, [auth.isLoading, auth.isAuthenticated, auth.error, navigate]);

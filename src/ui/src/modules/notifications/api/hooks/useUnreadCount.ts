@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { api } from '../client';
@@ -15,7 +16,7 @@ export function unreadCountOptions() {
 
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime errors are not reflected in the typed shape
       if (response.error || !response.data) {
-        throw new Error('Failed to fetch unread count');
+        throw httpError('Failed to fetch unread count', response.response);
       }
 
       return response.data;
