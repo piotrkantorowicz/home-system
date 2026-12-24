@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Header } from './Header';
 
+import type * as Registry from '@shared/lib/module-registry';
+
 const icon = () => <svg />;
 const modules = [
   {
@@ -18,8 +20,7 @@ const modules = [
 ];
 
 vi.mock('@shared/lib/module-registry', async (orig) => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
-  const actual = await orig<typeof import('@shared/lib/module-registry')>();
+  const actual = await orig<typeof Registry>();
   return { ...actual, getModules: () => modules };
 });
 
