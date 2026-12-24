@@ -80,8 +80,12 @@ jobs:
             [[ "$selected" != all ]] && target=$selected
           fi
           echo "target=$target" >> "$GITHUB_OUTPUT"
-          [[ "$target" == HomeSystem.slnx ]] && echo "Running every test project" \
-            || { echo "Running:"; grep -oP '"src/[^"]+' "$target" | tr -d '"'; }
+          if [[ "$target" == HomeSystem.slnx ]]; then
+            echo "Running every test project"
+          else
+            echo "Running:"
+            grep -oP '"src/[^"]+' "$target" | tr -d '"'
+          fi
 
       # Integration tests use Testcontainers — Docker is available on ubuntu-latest.
       - name: Run tests
