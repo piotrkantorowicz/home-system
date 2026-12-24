@@ -49,6 +49,14 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<Datab
         var me = $"diary-sum-{_tag}";
         var rest = _mcp.Rest(me);
         await PlanMonthAsync(rest, $"Stew {_tag}");
+        for (var day = 1; day <= 31; day++)
+        {
+            (await rest.PostAsJsonAsync(
+                "/api/v1/meals/bulk-complete",
+                new BulkCompleteMealsRequest(new DateOnly(2026, 10, day)),
+                TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        }
+
         var expected = await rest.GetFromJsonAsync<IReadOnlyList<DailyNutritionDto>>(
             "/api/v1/meals/nutrition-summary?from=2026-10-01&to=2026-10-31", TestContext.Current.CancellationToken);
 

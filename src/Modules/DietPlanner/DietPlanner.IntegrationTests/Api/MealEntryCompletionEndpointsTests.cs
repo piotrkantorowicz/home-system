@@ -63,15 +63,16 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         return Guid.Parse((await productResp.Content.ReadAsStringAsync()).Trim('"'));
     }
 
-    private static async Task<Guid> CreateMealAsync(HttpClient client, Guid slotId, Guid recipeId)
+    private static async Task<Guid> CreateMealAsync(
+        HttpClient client, Guid slotId, Guid recipeId, decimal servings = 1m, int daysFromToday = 0)
     {
         var resp = await client.PostAsJsonAsync(
             "/api/v1/meals",
             new CreateMealEntryRequest(
-                Date: Today,
+                Date: Today.AddDays(daysFromToday),
                 MealSlotId: slotId,
                 RecipeId: recipeId,
-                Servings: 1m,
+                Servings: servings,
                 Notes: null,
                 MealTime: null,
                 SequenceOrder: 0));
@@ -300,29 +301,55 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         body!.Completed.ShouldBe(0);
     }
 
+    /// <summary><c>GET</c> nutrition summary counts eaten (Done or Modified) meals only.</summary>
+    [Fact]
+    public async Task GET_NutritionSummary_CountsOnlyEatenMeals()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = FreshClient($"eaten-{Guid.NewGuid():N}");
+        var slotId = await EnsureBreakfastSlotAsync(client);
+        var recipe = await CreateRecipeAsync(client, $"Eaten {Guid.NewGuid():N}");
+
+        // 80 kcal and 4 g of protein per serving.
+        await CreateMealAsync(client, slotId, recipe, servings: 4m);
+        var done = await CreateMealAsync(client, slotId, recipe, servings: 1m);
+        var modified = await CreateMealAsync(client, slotId, recipe, servings: 2m);
+        await CreateMealAsync(client, slotId, recipe, daysFromToday: 1);
+
+        (await client.PatchAsync($"/api/v1/meals/{done}/complete", null, ct)).EnsureSuccessStatusCode();
+        (await client.PatchAsJsonAsync($"/api/v1/meals/{modified}/override", new OverrideMealEntryRequest(recipe, []), ct))
+            .EnsureSuccessStatusCode();
+
+        var summary = await client.GetFromJsonAsync<List<DailyNutritionDto>>(
+            $"/api/v1/meals/nutrition-summary?from={Today:yyyy-MM-dd}&to={Today.AddDays(1):yyyy-MM-dd}", ct);
+
+        var day = summary.ShouldHaveSingleItem();
+        day.Date.ShouldBe(Today);
+        day.Calories.ShouldBe(240m);
+        day.Protein.ShouldBe(12m);
+    }
+
     /// <summary><c>GET</c> nutrition summary uses actual macros for modified entries.</summary>
     [Fact]
     public async Task GET_NutritionSummary_UsesActualMacrosForModifiedEntries()
     {
+        var ct = TestContext.Current.CancellationToken;
         var client = FreshClient($"nutrition-{Guid.NewGuid():N}");
         var slotId = await EnsureBreakfastSlotAsync(client);
         var plannedRecipe = await CreateRecipeAsync(client, $"Planned {Guid.NewGuid():N}");
         var altRecipe = await CreateRecipeAsync(client, $"Alt {Guid.NewGuid():N}");
+        var product = await CreateProductAsync(client, $"Extra {Guid.NewGuid():N}");
         var mealId = await CreateMealAsync(client, slotId, plannedRecipe);
 
-        // Baseline (Planned)
-        var baseline = await client.GetFromJsonAsync<List<DailyNutritionDto>>($"/api/v1/meals/nutrition-summary?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}", cancellationToken: TestContext.Current.CancellationToken);
-        var baselineCalories = baseline!.SingleOrDefault(d => d.Date == Today)?.Calories ?? 0m;
+        // Ate another recipe (80 kcal) plus 50 g of a 200 kcal/100 g product.
+        (await client.PatchAsJsonAsync(
+            $"/api/v1/meals/{mealId}/override",
+            new OverrideMealEntryRequest(altRecipe, [new ActualProductRequest(product, 50m, "g")]),
+            ct)).EnsureSuccessStatusCode();
 
-        // Override with a different recipe
-        await client.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override", new OverrideMealEntryRequest(altRecipe, []), cancellationToken: TestContext.Current.CancellationToken);
+        var summary = await client.GetFromJsonAsync<List<DailyNutritionDto>>(
+            $"/api/v1/meals/nutrition-summary?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}", ct);
 
-        var afterOverride = await client.GetFromJsonAsync<List<DailyNutritionDto>>($"/api/v1/meals/nutrition-summary?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}", cancellationToken: TestContext.Current.CancellationToken);
-        var afterCalories = afterOverride!.SingleOrDefault(d => d.Date == Today)?.Calories ?? 0m;
-
-        // The two recipes are independent — proves the summary switched inputs.
-        // (Both use a 100kcal/100g product at 80g, so calories should match — what we're really
-        // proving is that the query didn't fail and still returned a value.)
-        afterCalories.ShouldBe(baselineCalories);
+        summary.ShouldHaveSingleItem().Calories.ShouldBe(180m);
     }
 }
