@@ -335,6 +335,104 @@ class VerifyTests(unittest.TestCase):
                 with self.subTest(args=args):
                     self.assertEqual(64, self.run_branch(root, *args).returncode)
 
+    def ui_repo(self, temp, stub):
+        """A repo with one staged UI file, and `stub` as the body of npm, npx and dotnet."""
+        root = Path(temp)
+        def git(*args):
+            result = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stderr)
+        git("init", "-b", "feat/1-example")
+        (root / "scripts").mkdir()
+        shutil.copy(SCRIPT, root / "scripts/verify.sh")
+        (root / "src/ui").mkdir(parents=True)
+        (root / "src/ui/changed.ts").write_text("changed\n")
+        git("add", ".")
+        stubs = root / "stubs"
+        stubs.mkdir()
+        for name in ("npm", "npx", "dotnet"):
+            tool = stubs / name
+            tool.write_text(f'#!/bin/sh\necho "{name} $*" >> "{root}/calls.log"\n{stub}')
+            tool.chmod(0o755)
+        return root, {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"}
+
+    def run_ui_checks(self, mode, failing="none"):
+        """Run the UI checks with stubs; returns the result and the calls of the stubs."""
+        with tempfile.TemporaryDirectory() as temp:
+            # Two lines with a pause: they mix with those of other steps unless output is kept apart.
+            root, env = self.ui_repo(
+                temp, 'echo "first $*"; sleep 0.2; echo "last $*"\n'
+                f'case "$*" in *"{failing}"*) exit 1 ;; esac\n')
+            result = subprocess.run(["bash", "scripts/verify.sh", mode], cwd=root, env=env,
+                                    capture_output=True, text=True)
+            return result, (root / "calls.log").read_text().splitlines()
+
+    def test_every_ui_check_runs_and_any_failure_fails_the_script(self):
+        checks = {"ui format:check": "format:check", "ui lint": "lint", "ui type-check": "type-check",
+                  "ui vitest": "vitest", "ui build": "build"}
+        for failing in (None, *checks):
+            with self.subTest(failing=failing):
+                result, _ = self.run_ui_checks("--staged", checks.get(failing, "none"))
+                self.assertEqual(1 if failing else 0, result.returncode, result.stdout + result.stderr)
+                summary = result.stdout.split("verify (staged)")[1]
+                for name in checks:
+                    self.assertRegex(summary, rf"{name} +{'❌ FAIL' if name == failing else '✅ pass'}")
+
+    def test_output_of_parallel_checks_is_not_mixed(self):
+        result, calls = self.run_ui_checks("--staged")
+        lines = result.stdout.splitlines()
+        firsts = [i for i, line in enumerate(lines) if line.startswith("first ")]
+        self.assertEqual(5, len(firsts))
+        for i in firsts:
+            self.assertEqual(lines[i].replace("first", "last", 1), lines[i + 1])
+        self.assertIn("build", calls[-1])
+
+    def test_only_staged_lints_with_the_cache(self):
+        _, staged = self.run_ui_checks("--staged")
+        self.assertTrue(any("lint -- --cache" in call for call in staged), staged)
+        _, everything = self.run_ui_checks("--all")
+        self.assertIn("npm run -s lint", everything)
+
+    def test_stale_lint_cache_does_not_fail_the_hook(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root, env = self.ui_repo(
+                temp, 'case "$*" in *"lint -- --cache"*) [ ! -e node_modules/.cache/eslint/stale ] ;; esac\n')
+            stale = root / "src/ui/node_modules/.cache/eslint/stale"
+            stale.parent.mkdir(parents=True)
+            stale.touch()
+            result = subprocess.run(["bash", "scripts/verify.sh", "--staged"], cwd=root, env=env,
+                                    capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertFalse(stale.exists())
+
+    def test_a_signal_to_the_script_stops_the_steps_and_removes_their_logs(self):
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(sig=sig), tempfile.TemporaryDirectory() as temp:
+                # Like npm: the work is done by a child of the step.
+                root, env = self.ui_repo(temp, 'sleep 30 & echo $! >> "$PIDS"; wait\n')
+                logs, pids = root / "tmp", root / "pids"
+                logs.mkdir()
+                process = subprocess.Popen(
+                    ["bash", "scripts/verify.sh", "--staged"], cwd=root,
+                    env={**env, "TMPDIR": str(logs), "PIDS": str(pids)},
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+                self.wait_until(lambda: pids.exists() and len(pids.read_text().split()) == 4)
+                process.send_signal(sig)
+                self.assertEqual(128 + sig, process.wait(timeout=10))
+                self.assertEqual([], list(logs.iterdir()))
+                self.wait_until(lambda: not any(self.is_running(p) for p in pids.read_text().split()))
+
+    @staticmethod
+    def is_running(pid):
+        state = subprocess.run(["ps", "-o", "stat=", "-p", pid], capture_output=True, text=True).stdout
+        return bool(state.strip()) and not state.startswith("Z")
+
+    def wait_until(self, condition):
+        deadline = time.monotonic() + 10
+        while not condition():
+            self.assertLess(time.monotonic(), deadline, "timed out")
+            time.sleep(0.05)
+
 
 if __name__ == "__main__":
     unittest.main()
