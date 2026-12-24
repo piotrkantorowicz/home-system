@@ -56,12 +56,13 @@ const xtb: Wallet = {
   latestAsOf: '2026-09-01',
   latestBalancePln: '300.00',
   previousBalance: null,
+  changeSincePrevious: null,
   rate: null,
   rateMissing: false,
 };
 const history = [
-  { asOf: '2026-09-01', amount: '300.00', previousAmount: '350.50', note: 'dip' },
-  { asOf: '2026-08-31', amount: '350.50', previousAmount: null, note: null },
+  { asOf: '2026-09-01', amount: '300.00', previousAmount: '350.50', change: '-50.50', note: 'dip' },
+  { asOf: '2026-08-31', amount: '350.50', previousAmount: null, change: null, note: null },
 ].map((s) => ({
   ...s,
   recordedByName: 'Alex',
@@ -161,6 +162,7 @@ beforeEach(() => {
                 invested: invested(),
                 investedPln: invested(),
                 gainPln: null,
+                balanceOutdated: contributions.some((c) => c.date > '2026-09-01'),
               },
             ],
       }),
@@ -388,6 +390,9 @@ describe('WalletDetailPage', () => {
     renderPage();
 
     expect(await screen.findByText(/latest balance is older/)).toBeInTheDocument();
+    expect(screen.getByText('Gain').parentElement).toHaveTextContent(
+      'Update the balance to see the gain',
+    );
   });
 
   it('hides the contribution form on an archived wallet but keeps the list and delete', async () => {

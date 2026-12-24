@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { formatDate, todayInWarsaw } from '../lib/dates';
-import { balanceChangePercent, daysBetween, isStale } from '../lib/netWorth';
+import { daysBetween, gainPercent, isStale } from '../lib/netWorth';
 
 import { Gain } from './Gain';
 
@@ -26,6 +26,8 @@ export interface WalletRowProps {
   ownerLabel: string | null;
   /** Gain in PLN from net worth; `null` when the wallet has no contributions or is out of scope. */
   gainPln: string | null;
+  /** Money moved after the latest balance, so there is no gain to show until a new one. */
+  balanceOutdated: boolean;
   busy: boolean;
   onEdit: () => void;
   onToggleArchive: () => void;
@@ -36,6 +38,7 @@ export function WalletRow({
   wallet,
   ownerLabel,
   gainPln,
+  balanceOutdated,
   busy,
   onEdit,
   onToggleArchive,
@@ -45,7 +48,11 @@ export function WalletRow({
   const meta = [t(`institution_${wallet.institution}`), wallet.currency, ownerLabel].filter(
     Boolean,
   );
-  const change = balanceChangePercent(wallet.latestBalance, wallet.previousBalance);
+  // Deposits and withdrawals are already taken out by the server; `null` from a zero balance.
+  const change =
+    wallet.changeSincePrevious === null || wallet.previousBalance === null
+      ? null
+      : gainPercent(wallet.changeSincePrevious, wallet.previousBalance);
   const percent = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 1,
     signDisplay: 'exceptZero',
@@ -80,6 +87,9 @@ export function WalletRow({
               <span className="text-muted-foreground">{t('gain')} </span>
               <Gain amount={gainPln} currency="PLN" />
             </p>
+          )}
+          {balanceOutdated && (
+            <p className="text-warning text-meta">{t('update_balance_for_gain')}</p>
           )}
           {wallet.rateMissing && (
             <p className="text-warning text-meta">{t('rate_missing_short')}</p>

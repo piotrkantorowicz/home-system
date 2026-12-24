@@ -17,4 +17,5 @@ internal sealed record WalletRow(
     DateTimeOffset CreatedAt,
     decimal? LatestBalance,
     DateOnly? LatestAsOf,
-    decimal? PreviousBalance);
+    decimal? PreviousBalance,
+    DateOnly? PreviousAsOf);

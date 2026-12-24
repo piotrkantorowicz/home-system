@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next';
 
 import { useSnapshotMutation, useSnapshotsQuery } from '../api/queries';
 import { formatDate } from '../lib/dates';
-import { change } from '../lib/money';
 
 import type { Wallet } from '../types';
 
@@ -25,7 +24,7 @@ export interface SnapshotHistoryProps {
   wallet: Wallet;
 }
 
-/** The wallet's balances, newest first, with the change from the previous one. */
+/** The wallet's balances, newest first, with the change from the previous one, deposits taken out. */
 export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
   const { t, i18n } = useTranslation('investments');
   const { money } = useFormat();
@@ -84,7 +83,7 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
             </thead>
             <tbody>
               {items.map((s) => {
-                const delta = change(s.amount, s.previousAmount);
+                const delta = s.change;
                 const date = formatDate(s.asOf, i18n.language);
                 return (
                   <tr key={s.asOf} className="border-border border-t">
