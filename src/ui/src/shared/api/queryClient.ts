@@ -1,9 +1,19 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryCache, QueryClient } from '@tanstack/react-query';
 
 export const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    // A failed background refetch keeps what is on screen: an error state would replace open
+    // forms. 403 and 404 stay errors, because what the person may no longer see has to go.
+    onError: (error, query) => {
+      const { status } = error as { status?: number };
+      if (query.state.data === undefined || status === 403 || status === 404) return;
+      query.setState({ status: 'success', error: null });
+    },
+  }),
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60 * 5, // 5 minutes
+      // Data is shared by a household: no staleTime or focus opt-out, so TanStack's defaults
+      // refetch it when a page opens and when the app returns to the foreground.
       retry: (failureCount, error) => {
         // Don't retry on 4xx errors
         if (typeof error === 'object' && 'status' in error) {
@@ -12,7 +22,6 @@ export const queryClient = new QueryClient({
         }
         return failureCount < 3;
       },
-      refetchOnWindowFocus: false,
     },
     mutations: {
       // Per-mutation onError handlers render user-facing toasts via the
