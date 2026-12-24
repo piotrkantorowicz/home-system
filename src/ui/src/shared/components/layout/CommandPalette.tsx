@@ -11,7 +11,7 @@ import { useNavigationAccess } from '@shared/context/NavigationAccessContext';
 import { isSubmitEnter } from '@shared/lib/keyboard';
 import { getModules } from '@shared/lib/module-registry';
 import { Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -19,6 +19,7 @@ import { isModuleVisible, isNavItemVisible } from './navModel';
 
 import type { TFunction } from 'i18next';
 import type { LucideIcon } from 'lucide-react';
+import type * as React from 'react';
 
 /** Fired by any trigger (module switcher, ⌘K) to open the palette without prop-drilling. */
 export const OPEN_COMMAND_PALETTE_EVENT = 'home-system:open-command-palette';
@@ -68,6 +69,8 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [highlight, setHighlight] = useState(0);
+  const listId = useId();
 
   useEffect(() => {
     function onOpenEvent() {
@@ -89,16 +92,43 @@ export function CommandPalette() {
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
-    if (!next) setQuery('');
+    if (!next) {
+      setQuery('');
+      setHighlight(0);
+    }
   }
 
   const destinations = collectDestinations(labels, t, roles, householdRole);
   const filtered = filterDestinations(destinations, query);
+  // The list can shrink under the highlight when access changes.
+  const active = Math.min(highlight, filtered.length - 1);
+  const optionId = (index: number) => `${listId}-${String(index)}`;
 
   function go(href: string) {
     if (!access.canNavigate(href)) return;
-    setOpen(false);
+    handleOpenChange(false);
     void navigate(href);
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (isSubmitEnter(event.nativeEvent)) {
+      const destination = filtered[active];
+      if (destination) go(destination.href);
+      return;
+    }
+    // The dialog leaves Escape to an open combobox. Here the list is the dialog itself.
+    if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      handleOpenChange(false);
+      return;
+    }
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (step === 0 || filtered.length === 0) return;
+    event.preventDefault();
+    const next = (active + step + filtered.length) % filtered.length;
+    setHighlight(next);
+    // REASON: jsdom has no scrollIntoView, which the DOM types do not say.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    document.getElementById(optionId(next))?.scrollIntoView?.({ block: 'nearest' });
   }
 
   return (
@@ -107,16 +137,21 @@ export function CommandPalette() {
         <DialogTitle className="sr-only">{t('common.search_everything')}</DialogTitle>
         <DialogDescription className="sr-only">{t('common.search_everything')}</DialogDescription>
 
-        <div className="border-border flex items-center gap-2.5 border-b px-4">
+        {/* The ring is inset: the dialog clips everything outside it. */}
+        <div className="border-border focus-within:ring-ring flex items-center gap-2.5 rounded-t-lg border-b px-4 focus-within:ring-2 focus-within:ring-inset">
           <Search className="text-muted-foreground size-15px shrink-0" strokeWidth={2} />
           <input
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={filtered.length > 0 ? optionId(active) : undefined}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
+              setHighlight(0);
             }}
-            onKeyDown={(e) => {
-              if (isSubmitEnter(e.nativeEvent) && filtered[0]) go(filtered[0].href);
-            }}
+            onKeyDown={handleKeyDown}
             placeholder={t('common.search_everything')}
             aria-label={t('common.search_everything')}
             className="text-foreground placeholder:text-muted-foreground h-52px text-14px w-full bg-transparent outline-none"
@@ -126,35 +161,45 @@ export function CommandPalette() {
         {access.reason && (
           <p className="text-muted-foreground px-4 pt-3 text-sm">{access.reason}</p>
         )}
-        <ul role="listbox" className="max-h-[360px] overflow-y-auto p-2">
-          {filtered.length === 0 ? (
-            <li className="text-muted-foreground text-13px px-3 py-6 text-center">
-              {t('common.no_matches')}
+        {filtered.length === 0 && (
+          <p role="status" className="text-muted-foreground text-13px px-3 py-6 text-center">
+            {t('common.no_matches')}
+          </p>
+        )}
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={t('common.search_everything')}
+          className="max-h-[360px] overflow-y-auto p-2"
+        >
+          {filtered.map((d, index) => (
+            <li key={d.href} role="presentation">
+              {/* Focus stays in the input, which names the highlighted option. */}
+              <button
+                type="button"
+                role="option"
+                id={optionId(index)}
+                tabIndex={-1}
+                disabled={!access.canNavigate(d.href)}
+                aria-selected={index === active}
+                onClick={() => {
+                  go(d.href);
+                }}
+                onMouseMove={() => {
+                  setHighlight(index);
+                }}
+                className="aria-selected:bg-secondary text-14px flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left font-medium disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <span className="bg-tint size-30px grid shrink-0 place-items-center rounded-sm">
+                  <d.Icon className="size-4" strokeWidth={1.9} />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{d.label}</span>
+                <span className="text-muted-foreground text-11px shrink-0 font-medium">
+                  {d.moduleLabel}
+                </span>
+              </button>
             </li>
-          ) : (
-            filtered.map((d) => (
-              <li key={d.href}>
-                <button
-                  type="button"
-                  role="option"
-                  disabled={!access.canNavigate(d.href)}
-                  aria-selected={false}
-                  onClick={() => {
-                    go(d.href);
-                  }}
-                  className="hover:bg-secondary focus-visible:bg-secondary text-14px flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left font-medium outline-none disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <span className="bg-tint size-30px grid shrink-0 place-items-center rounded-sm">
-                    <d.Icon className="size-4" strokeWidth={1.9} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{d.label}</span>
-                  <span className="text-muted-foreground text-11px shrink-0 font-medium">
-                    {d.moduleLabel}
-                  </span>
-                </button>
-              </li>
-            ))
-          )}
+          ))}
         </ul>
       </DialogContent>
     </Dialog>
