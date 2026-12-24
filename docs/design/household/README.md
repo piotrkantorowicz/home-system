@@ -48,7 +48,9 @@ concerns grow, `Person` can be extracted into its own `Identity` module. Not now
 
 | Capability | Owner | Adult | Child | Guest |
 |---|---|---|---|---|
-| Manage members / roles / rename / delete household | ✅ | — | — | — |
+| Invite / remove members, change roles, convert to account, rename / delete household | ✅ | — | — | — |
+| Add a managed member | ✅ | ✅ | — | — |
+| Set an email for a new managed member (prepares account linking) | ✅ | — | — | — |
 | Read shared resources (list, plan, calendar) | ✅ | ✅ | ✅ | ✅ |
 | Write shared resources | ✅ | ✅ | — | — |
 | Write own personal resources | ✅ | ✅ | ✅ | — |
@@ -262,8 +264,9 @@ Follows the module-registry pattern (`shared/lib/module-registry.ts`).
 - **Pages**
   - `HouseholdPage` — member list with role, rename household, add member,
     pending invitations, remove member, leave household.
-  - `AddMemberDialog` — tabbed: invite by email · create managed member. An invite
-    always creates a pending invitation (#251) — never immediate membership.
+  - `AddMemberDialog` — for an owner tabbed: invite by email · create managed
+    member; for an adult only the managed member form. An invite always creates a
+    pending invitation (#251) — never immediate membership.
   - `MyInvitations` — shown on `HouseholdPage` when the caller has no household
     yet; lists invitations addressed to them with accept / decline actions. The
     "You've joined" toast fires from a successful accept, not globally.
