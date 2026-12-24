@@ -8,10 +8,12 @@ import {
   DialogDescription,
   Field,
   Input,
+  SegmentedControl,
   Select,
+  tabPanelProps,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -30,6 +32,7 @@ interface AddMemberDialogProps {
 export function AddMemberDialog({ id, canInvite, onClose }: AddMemberDialogProps) {
   const { t } = useTranslation('household');
   const [mode, setMode] = useState<AddMode>(canInvite ? 'invite' : 'managed');
+  const tabsId = useId();
   return (
     <Dialog
       open
@@ -44,44 +47,18 @@ export function AddMemberDialog({ id, canInvite, onClose }: AddMemberDialogProps
         </DialogDescription>
         {canInvite ? (
           <>
-            <div role="tablist" aria-label={t('add_method')} className="flex flex-wrap gap-2">
-              {(['invite', 'managed'] as const).map((value, index, modes) => (
-                <Button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  id={`tab-${value}`}
-                  aria-controls={`panel-${value}`}
-                  aria-selected={mode === value}
-                  tabIndex={mode === value ? 0 : -1}
-                  variant={mode === value ? 'secondary' : 'ghost'}
-                  size="sm"
-                  onClick={() => {
-                    setMode(value);
-                  }}
-                  onKeyDown={(event) => {
-                    const next =
-                      event.key === 'ArrowRight'
-                        ? modes[(index + 1) % modes.length]
-                        : event.key === 'ArrowLeft'
-                          ? modes[(index + modes.length - 1) % modes.length]
-                          : event.key === 'Home'
-                            ? modes[0]
-                            : event.key === 'End'
-                              ? modes[1]
-                              : undefined;
-                    if (next) {
-                      event.preventDefault();
-                      setMode(next);
-                      document.getElementById(`tab-${next}`)?.focus();
-                    }
-                  }}
-                >
-                  {t(value)}
-                </Button>
-              ))}
-            </div>
-            <div role="tabpanel" id={`panel-${mode}`} aria-labelledby={`tab-${mode}`}>
+            <SegmentedControl<AddMode>
+              tabsId={tabsId}
+              label={t('add_method')}
+              className="justify-self-start"
+              options={(['invite', 'managed'] as const).map((value) => ({
+                value,
+                label: t(value),
+              }))}
+              value={mode}
+              onChange={setMode}
+            />
+            <div {...tabPanelProps(tabsId, mode)}>
               <AddMemberForm key={mode} mode={mode} id={id} onClose={onClose} />
             </div>
           </>
