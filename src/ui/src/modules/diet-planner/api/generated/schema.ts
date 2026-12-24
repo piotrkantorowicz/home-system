@@ -2372,6 +2372,8 @@ export interface components {
             productId: string;
             unit: string;
             isChecked: boolean;
+            /** Format: double */
+            amount?: null | number | string;
         };
         SettlementBalanceDto: {
             /** Format: uuid */
@@ -2404,6 +2406,8 @@ export interface components {
             unit: string;
             /** @default false */
             isChecked: boolean;
+            /** Format: double */
+            checkedAmount?: null | number | string;
         };
         SummaryCategoryDto: {
             category: string;

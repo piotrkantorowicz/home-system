@@ -43,6 +43,19 @@ interface CheckVariables {
   productId: string;
   unit: string;
   isChecked: boolean;
+  /** What the row showed when it was ticked; the tick covers no more than this. */
+  amount?: number | undefined;
+}
+
+/** A row as the server will report it after this tick, so optimistic and unsaved ticks agree with it. */
+export function applyCheck(
+  item: ShoppingListItemDto,
+  check: Pick<CheckVariables, 'isChecked' | 'amount'> | undefined,
+): ShoppingListItemDto {
+  if (!check?.isChecked) return { ...item, isChecked: false, checkedAmount: null };
+  if (check.amount === undefined) return { ...item, isChecked: true, checkedAmount: null };
+  const bought = Math.max(check.amount, Number(item.checkedAmount ?? 0));
+  return { ...item, isChecked: Number(item.totalAmount) <= bought, checkedAmount: bought };
 }
 
 export function useShoppingList(params: ShoppingListParams) {
@@ -60,10 +73,8 @@ export function useShoppingList(params: ShoppingListParams) {
   const data = pending.reduce(
     (items, v) =>
       items?.map((i) => {
-        if (!v) return { ...i, isChecked: false };
-        return i.productId === v.productId && i.unit === v.unit
-          ? { ...i, isChecked: v.isChecked }
-          : i;
+        if (!v) return applyCheck(i, undefined);
+        return i.productId === v.productId && i.unit === v.unit ? applyCheck(i, v) : i;
       }),
     query.data,
   );
@@ -78,7 +89,7 @@ export function useSetShoppingCheck(params: ShoppingListParams) {
     mutationKey: checksKey(params),
     mutationFn: async (v: CheckVariables) => {
       const { response } = await api.PUT('/api/v1/meals/shopping-list/checks', {
-        body: { from: params.from, to: params.to, ...v },
+        body: { from: params.from, to: params.to, ...v, amount: v.amount ?? null },
       });
       if (!response.ok) throw new Error('Failed to save shopping check');
     },
@@ -87,7 +98,7 @@ export function useSetShoppingCheck(params: ShoppingListParams) {
       const previous = queryClient.getQueryData<ShoppingListItemDto[]>(key);
       queryClient.setQueryData<ShoppingListItemDto[]>(key, (items) =>
         items?.map((i) =>
-          i.productId === v.productId && i.unit === v.unit ? { ...i, isChecked: v.isChecked } : i,
+          i.productId === v.productId && i.unit === v.unit ? applyCheck(i, v) : i,
         ),
       );
       return { previous };
@@ -114,7 +125,7 @@ export function useClearShoppingChecks(params: ShoppingListParams) {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<ShoppingListItemDto[]>(key);
       queryClient.setQueryData<ShoppingListItemDto[]>(key, (items) =>
-        items?.map((i) => ({ ...i, isChecked: false })),
+        items?.map((i) => applyCheck(i, undefined)),
       );
       return { previous };
     },

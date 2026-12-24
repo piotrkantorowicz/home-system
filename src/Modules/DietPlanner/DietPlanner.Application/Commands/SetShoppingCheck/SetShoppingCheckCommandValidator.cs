@@ -12,6 +12,9 @@ internal sealed class SetShoppingCheckCommandValidator : ICommandValidator<SetSh
         if (string.IsNullOrWhiteSpace(command.Unit) || command.Unit.Length > 50)
             yield return new ValidationError(nameof(command.Unit), "Unit is required and at most 50 characters.");
 
+        if (command.Amount <= 0)
+            yield return new ValidationError(nameof(command.Amount), "Amount must be positive.");
+
         if (command.From > command.To)
             yield return new ValidationError(nameof(command.From), "From must not be after To.");
     }

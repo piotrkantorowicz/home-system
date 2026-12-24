@@ -154,7 +154,7 @@ public static class MealEndpoints
         await dispatcher.SendAsync(
             new SetShoppingCheckCommand(
                 GetPersonId(user), PersonalDataClaims.GetAuthSubject(user),
-                request.From, request.To, request.ProductId, request.Unit, request.IsChecked), ct);
+                request.From, request.To, request.ProductId, request.Unit, request.IsChecked, request.Amount), ct);
         return TypedResults.NoContent();
     }
 
@@ -307,7 +307,8 @@ public sealed record MealDateRangeParams(
 /// <param name="ProductId">The product of the row.</param>
 /// <param name="Unit">The unit of the row.</param>
 /// <param name="IsChecked"><see langword="true"/> to mark bought, <see langword="false"/> to clear it.</param>
-public sealed record SetShoppingCheckRequest(DateOnly? From, DateOnly? To, Guid ProductId, string Unit, bool IsChecked);
+/// <param name="Amount">The row's total amount when ticking; the row returns once more is needed. Omitted, the tick covers any amount.</param>
+public sealed record SetShoppingCheckRequest(DateOnly? From, DateOnly? To, Guid ProductId, string Unit, bool IsChecked, decimal? Amount = null);
 
 /// <summary>
 /// Body of meal entry creation.
