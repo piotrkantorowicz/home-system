@@ -32,6 +32,8 @@ intake-vs-target chart, the macro split, and the paginated daily breakdown.
 - `rangeGroup` — `getByRole('radiogroup', { name: /range/i })`
 - `rangeOption('7'|'30'|'90')` — `rangeGroup.getByRole('radio', { name: '<n> days' })`
 - `selectRange(n)` — clicks the option, awaits the `/nutrition-summary` GET
+- The daily breakdown is a table where seven columns fit and a two-line list
+  on narrower screens; the desktop project sees the table.
 - `tableRows` — `getByRole('table').getByRole('row')`
 - `getTableRowCount()` — row count minus the header row
 - `pageSizeSelect` / `previousButton` / `nextButton` — the shared `Pagination`
