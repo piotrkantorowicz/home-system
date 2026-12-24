@@ -97,6 +97,93 @@ class VerifyTests(unittest.TestCase):
             self.assertNotIn("Other", slnf)
             self.assertIn("--include src/Modules/Demo/Demo.Domain/Required.cs", " ".join(calls))
 
+    def make_epic_repo(self, root):
+        """main <- epic/1-lane (adds e2e work), as remote-tracking refs, with a checked-out epic."""
+        def git(*args):
+            result = subprocess.run(
+                ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                 "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
+                cwd=root, capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stderr)
+
+        def commit(path):
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("content\n")
+            git("add", path)
+            git("commit", "-m", f"test: add {target.name}")
+
+        git("init", "-b", "main")
+        (root / "scripts").mkdir()
+        shutil.copy(SCRIPT, root / "scripts/verify.sh")
+        (root / "e2e").mkdir()
+        (root / "src/ui").mkdir(parents=True)
+        commit("README.md")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        git("switch", "-c", "epic/1-lane")
+        commit("e2e/epic.spec.ts")
+        git("update-ref", "refs/remotes/origin/epic/1-lane", "HEAD")
+        return git, commit
+
+    def run_branch(self, root, *args):
+        stubs = root / "stubs"
+        stubs.mkdir(exist_ok=True)
+        for name in ("dotnet", "npm", "npx"):
+            tool = stubs / name
+            tool.write_text("#!/bin/sh\nexit 0\n")
+            tool.chmod(0o755)
+        return subprocess.run(
+            ["bash", "scripts/verify.sh", *args], cwd=root,
+            env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"},
+            capture_output=True, text=True)
+
+    def test_epic_child_is_compared_with_its_epic(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/2-child")
+            commit("src/ui/child.ts")
+            result = self.run_branch(root, "--branch")
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertIn("Comparing with origin/epic/1-lane", result.stdout)
+            self.assertIn("ui build", result.stdout)
+            self.assertNotIn("e2e tsc", result.stdout)
+
+    def test_branch_from_main_is_compared_with_main(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/3-other", "main")
+            commit("src/ui/other.ts")
+            result = self.run_branch(root, "--branch")
+            self.assertIn("Comparing with origin/main", result.stdout)
+            self.assertIn("ui build", result.stdout)
+
+    def test_epic_branch_is_compared_with_main(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, _ = self.make_epic_repo(root)
+            for detached in (False, True):
+                with self.subTest(detached=detached):
+                    if detached:
+                        git("switch", "--detach")
+                    result = self.run_branch(root, "--branch")
+                    self.assertIn("Comparing with origin/main", result.stdout)
+                    self.assertIn("e2e tsc", result.stdout)
+
+    def test_base_argument(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git, commit = self.make_epic_repo(root)
+            git("switch", "-c", "fix/2-child")
+            commit("src/ui/child.ts")
+            result = self.run_branch(root, "--branch", "--base", "origin/main")
+            self.assertIn("Comparing with origin/main", result.stdout)
+            self.assertIn("e2e tsc", result.stdout)
+            for args in (["--base", "origin/missing"], ["--base"], ["--staged", "--base", "origin/main"]):
+                with self.subTest(args=args):
+                    self.assertEqual(64, self.run_branch(root, *args).returncode)
+
 
 if __name__ == "__main__":
     unittest.main()

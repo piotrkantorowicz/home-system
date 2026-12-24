@@ -2,10 +2,12 @@
 # Path-aware verification runner. Single source of truth for "is this change green?"
 # Used by: .husky/pre-commit (--staged), the skill `common:verify` (--branch), CI parity (--all).
 #
-#   scripts/verify.sh [--staged | --branch | --all] [--no-integration] [--no-build]
+#   scripts/verify.sh [--staged | --branch | --all] [--base <ref>] [--no-integration] [--no-build]
 #
 #   --staged          files in the git index (pre-commit)
-#   --branch          files changed vs origin/main + working tree (default)
+#   --branch          files changed vs the base + working tree (default). The base is the epic branch
+#                     that the branch was cut from, otherwise origin/main
+#   --base <ref>      compare --branch with this ref instead
 #   --all             ignore paths, run everything
 #   --no-integration  skip *.IntegrationTests (no Docker / fast loop)
 #   --no-build        skip `dotnet build`, assume it is fresh
@@ -24,23 +26,53 @@ cd "$ROOT" || exit 1
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE 2>/dev/null || true
 
 MODE=branch
+BASE_REF=""
 RUN_INTEGRATION=1
 RUN_BUILD=1
-for arg in "$@"; do
-  case "$arg" in
+while (( $# )); do
+  case "$1" in
     --staged) MODE=staged ;;
     --branch) MODE=branch ;;
     --all) MODE=all ;;
     --no-integration) RUN_INTEGRATION=0 ;;
     --no-build) RUN_BUILD=0 ;;
-    *) echo "unknown arg: $arg" >&2; exit 64 ;;
+    --base)
+      BASE_REF=${2:-}
+      [[ -n "$BASE_REF" ]] || { echo "--base needs a ref" >&2; exit 64; }
+      shift ;;
+    *) echo "unknown arg: $1" >&2; exit 64 ;;
   esac
+  shift
 done
+
+if [[ -n "$BASE_REF" ]]; then
+  [[ "$MODE" == branch ]] || { echo "--base only works with --branch" >&2; exit 64; }
+  git rev-parse --verify --quiet "$BASE_REF^{commit}" >/dev/null || { echo "unknown base: $BASE_REF" >&2; exit 64; }
+fi
+
+# The ref this branch was cut from: the epic branch that leaves fewer own commits than main does.
+# An epic branch is itself compared with main, so the run before its PR covers the whole epic.
+detect_base() {
+  local main=origin/main branch best fewest own ref
+  git rev-parse --verify --quiet "$main^{commit}" >/dev/null || main=main
+  best=$main
+  branch=$(git symbolic-ref --short --quiet HEAD)
+  if [[ -n "$branch" && "$branch" != epic/* ]] && fewest=$(git rev-list --count "$main..HEAD" 2>/dev/null); then
+    while read -r ref; do
+      [[ -n "$ref" ]] || continue
+      own=$(git rev-list --count "$ref..HEAD")
+      if (( own < fewest )); then best=$ref; fewest=$own; fi
+    done <<< "$(git for-each-ref --format='%(refname:short)' refs/remotes/origin/epic/)"
+  fi
+  echo "$best"
+}
 
 case "$MODE" in
   staged) FILES=$(git diff --cached --name-only --diff-filter=ACDMR) ;;
   branch)
-    BASE=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main)
+    BASE_REF=${BASE_REF:-$(detect_base)}
+    BASE=$(git merge-base HEAD "$BASE_REF") || { echo "no common commit with $BASE_REF" >&2; exit 1; }
+    echo "Comparing with $BASE_REF (${BASE:0:8})"
     FILES=$( { git diff --name-only "$BASE"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u ) ;;
   all) FILES="" ;;
 esac
