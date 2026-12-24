@@ -245,6 +245,14 @@ describe('Household UI', () => {
     expect(screen.queryByText(/You're the only owner/)).not.toBeInTheDocument();
   });
 
+  it('says that deleting loses the plans of managed profiles, before and in the dialog', async () => {
+    renderPage();
+    const lost = /plans and logs of managed profiles will no longer be available to anyone/;
+    expect(await screen.findByText(lost)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete household' }));
+    expect(within(screen.getByRole('dialog')).getByText(lost)).toBeInTheDocument();
+  });
+
   it.each([
     { isManaged: true, warning: /meal plan, logs and personal budget will no longer be available/ },
     { isManaged: false, warning: /will lose access to the household's shared resources/ },

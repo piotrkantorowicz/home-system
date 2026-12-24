@@ -75,7 +75,7 @@
   "leave": "Leave household",
   "delete": "Delete household",
   "leave_warning": "You will lose access to this household's shared resources. An owner will need to add you again to rejoin.",
-  "delete_warning": "This will delete the household and end every membership. Everyone keeps their own recipes, products and meal plans, but loses access to what others shared with the household. Nobody can open the household's budget again. This cannot be undone.",
+  "delete_warning": "This will delete the household and end every membership. Everyone keeps their own recipes, products and meal plans, but loses access to what others shared with the household. The plans and logs of managed profiles will no longer be available to anyone. Nobody can open the household's budget again. This cannot be undone.",
   "subtitle_household_one": "{{name}} · {{count}} person shares recipes, plans and the shopping list",
   "subtitle_household_other": "{{name}} · {{count}} people share recipes, plans and the shopping list",
   "add_person": "Add person",
@@ -83,6 +83,6 @@
   "you": "(you)",
   "person_actions": "Actions for {{name}}",
   "leave_hint": "You will lose access to this household's shared recipes, plans and shopping list.",
-  "delete_hint": "Ends every membership. Everyone keeps their own recipes, products and meal plans, but nobody can open the budget again. Can't be undone.",
+  "delete_hint": "Ends every membership. Everyone keeps their own recipes, products and meal plans, but nobody can open the budget again. The plans and logs of managed profiles will no longer be available to anyone. Can't be undone.",
   "invitations_hint": "Invited people see the invitation when they sign in with that email — no email is sent."
 }
