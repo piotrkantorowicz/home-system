@@ -63,14 +63,14 @@ public sealed class BalanceSnapshot : AggregateRoot<BalanceSnapshotId>
         };
     }
 
-    /// <summary>Replaces the amount and note. Allowed on archived wallets too.</summary>
+    /// <summary>Replaces the amount, and the note when one is given. Allowed on archived wallets too.</summary>
     /// <param name="amount">The corrected balance.</param>
-    /// <param name="note">The corrected note.</param>
+    /// <param name="note"><c>null</c> keeps the saved note; an empty or blank one clears it.</param>
     /// <param name="now">Current time, UTC.</param>
     /// <exception cref="InvestmentsDomainException">The note is too long.</exception>
     public void Correct(Money amount, string? note, DateTimeOffset now)
     {
-        var normalized = NormalizeNote(note);
+        var normalized = note is null ? Note : NormalizeNote(note);
         if (Amount == amount.Amount && Note == normalized)
             return;
 

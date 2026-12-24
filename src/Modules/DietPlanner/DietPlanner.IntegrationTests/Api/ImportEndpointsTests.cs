@@ -11,8 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shared.Abstractions.Cqrs;
 
 /// <summary>Integration tests for bulk import: HTTP (legacy SPA path) and dispatcher (strict path) → resolver → PostgreSQL (Testcontainers).</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class ImportEndpointsTests(DatabaseFixture db)
+public sealed class ImportEndpointsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string[] SixSlots = ["Breakfast", "Second breakfast", "Lunch", "Snack", "Dinner", "Supper"];
 

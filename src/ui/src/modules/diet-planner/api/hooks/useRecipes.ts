@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import {
   keepPreviousData,
   queryOptions,
@@ -56,7 +57,7 @@ export function recipeListOptions(params: RecipesQueryParams = {}) {
       });
 
       if (!response.data) {
-        throw new Error('Failed to fetch recipes');
+        throw httpError('Failed to fetch recipes', response.response);
       }
 
       return response.data;
@@ -84,7 +85,7 @@ export function recipeOptions(id: string) {
       }
 
       if (!response.data) {
-        throw new Error('Failed to fetch recipe');
+        throw httpError('Failed to fetch recipe', response.response);
       }
 
       return response.data;
@@ -153,6 +154,11 @@ export function useDeleteRecipe() {
           path: { id },
         },
       });
+
+      // The problem body says where the item is still used.
+      // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages render.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      if (response.error) throw response.error;
 
       return response.data;
     },

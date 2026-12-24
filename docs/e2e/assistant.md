@@ -12,7 +12,7 @@ marked eaten.
 Assistant__Enabled=true Assistant__Provider=Fake Mcp__ImportsEnabled=true
 ```
 
-(already in `$run-project` and `.github/workflows/e2e-nightly.yml`). `Fake` is a scripted
+(already in `scripts/stack.sh up` and `.github/workflows/e2e-nightly.yml`). `Fake` is a scripted
 `IChatClient` (`src/Modules/Assistant/Assistant.Api/FakeChatClient.cs`), refused in
 Production. For every user message it:
 

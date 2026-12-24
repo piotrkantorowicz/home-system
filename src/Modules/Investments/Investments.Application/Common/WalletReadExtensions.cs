@@ -5,6 +5,7 @@ using Investments.Application.Persistence;
 using Investments.Application.Queries.GetWallet;
 using Investments.Domain.Aggregates;
 using Investments.Domain.Fx;
+using Investments.Domain.NetWorth;
 using Investments.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Shared.Abstractions.Core.Domain;
@@ -34,7 +35,20 @@ internal static class WalletReadExtensions
             w.Id.Value, w.Name, w.Institution, w.Kind, w.Currency, w.Visibility, w.OwnerPersonId, w.OwnerName, w.IsArchived, w.Version, w.CreatedAt,
             snapshots.Where(s => s.WalletId == w.Id).OrderByDescending(s => s.AsOf).Select(s => (decimal?)s.Amount).FirstOrDefault(),
             snapshots.Where(s => s.WalletId == w.Id).OrderByDescending(s => s.AsOf).Select(s => (DateOnly?)s.AsOf).FirstOrDefault(),
-            snapshots.Where(s => s.WalletId == w.Id).OrderByDescending(s => s.AsOf).Skip(1).Select(s => (decimal?)s.Amount).FirstOrDefault()));
+            snapshots.Where(s => s.WalletId == w.Id).OrderByDescending(s => s.AsOf).Skip(1).Select(s => (decimal?)s.Amount).FirstOrDefault(),
+            snapshots.Where(s => s.WalletId == w.Id).OrderByDescending(s => s.AsOf).Skip(1).Select(s => (DateOnly?)s.AsOf).FirstOrDefault()));
+
+    /// <summary>The signed deposits and withdrawals of the given wallets, keyed by wallet.</summary>
+    public static async Task<ILookup<WalletId, NetWorthContribution>> LoadFlowsAsync(
+        this IInvestmentsReadDbContext db, IReadOnlyList<WalletId> walletIds, CancellationToken ct)
+    {
+        var flows = await db.Contributions.AsNoTracking()
+            .Where(c => walletIds.Contains(c.WalletId))
+            .Select(c => new NetWorthContribution(c.WalletId, c.Date, c.Direction == ContributionDirection.Deposit ? c.Amount : -c.Amount))
+            .ToListAsync(ct);
+
+        return flows.ToLookup(f => f.WalletId);
+    }
 
     /// <summary>Reads one visible wallet as a DTO; not-found when it is missing or invisible.</summary>
     public static async Task<WalletDto> ReadWalletAsync(
@@ -48,20 +62,26 @@ internal static class WalletReadExtensions
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Wallet", id);
 
-        return row.ToDto(caller, await db.LoadLatestRatesAsync([row.Currency], ct));
+        return row.ToDto(
+            caller, await db.LoadLatestRatesAsync([row.Currency], ct), await db.LoadFlowsAsync([walletId], ct));
     }
 
     /// <summary>Maps a row; its PLN value uses today's rate from <paramref name="rates"/> (see <see cref="FxRateBookLoader.LoadLatestRatesAsync"/>).</summary>
-    public static WalletDto ToDto(this WalletRow r, InvestmentsCaller caller, FxRateBook rates)
+    public static WalletDto ToDto(
+        this WalletRow r, InvestmentsCaller caller, FxRateBook rates, ILookup<WalletId, NetWorthContribution> flows)
     {
         var pln = r.LatestBalance is { } balance ? rates.ToPlnAtLatest(balance, r.Currency) : null;
+        var id = WalletId.From(r.Id);
+        decimal? change = r is { LatestBalance: { } latest, LatestAsOf: { } latestAsOf, PreviousBalance: { } previous, PreviousAsOf: { } previousAsOf }
+            ? NetWorthCalculator.ChangeExcludingFlows(new(id, previousAsOf, previous), new(id, latestAsOf, latest), flows[id])
+            : null;
 
         return new(
             r.Id, r.Name, r.Institution.ToString(), r.Kind.ToString(), r.Currency.ToString(), r.Visibility.ToString(),
             r.OwnerPersonId, caller.NameOf(r.OwnerPersonId) ?? r.OwnerName, r.IsArchived, r.Version, r.CreatedAt,
             caller.CanChangeVisibility(r.OwnerPersonId),
             Format(r.LatestBalance), r.LatestAsOf, Format(pln?.Amount), FxRateDto.From(pln?.Rate), pln?.RateMissing ?? false,
-            Format(r.PreviousBalance));
+            Format(r.PreviousBalance), Format(change));
     }
 
     public static string Format(decimal amount) => amount.ToString("F2", CultureInfo.InvariantCulture);

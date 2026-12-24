@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { useToast } from '@shared/context/ToastContext';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -57,8 +58,10 @@ export function deliveryBacklogOptions() {
   return queryOptions({
     queryKey: adminQueryKeys.deliveries.backlog(),
     queryFn: async (): Promise<Backlog> => {
-      const { data, error } = await api.GET('/api/admin/notifications/deliveries/summary');
-      if (error) throw new Error('Failed to load delivery backlog');
+      const { data, error, response } = await api.GET(
+        '/api/admin/notifications/deliveries/summary',
+      );
+      if (error) throw httpError('Failed to load delivery backlog', response);
       return { deadLettered: Number(data.deadLettered), retrying: Number(data.retrying) };
     },
     staleTime: 30_000,
@@ -69,10 +72,13 @@ export function deliveryDeadLettersOptions(params: { page: number; pageSize: num
   return queryOptions({
     queryKey: adminQueryKeys.deliveries.deadLetters(params),
     queryFn: async (): Promise<Page<DeadLetterDelivery>> => {
-      const { data, error } = await api.GET('/api/admin/notifications/deliveries/dead-letters', {
-        params: { query: params },
-      });
-      if (error) throw new Error('Failed to load dead-lettered deliveries');
+      const { data, error, response } = await api.GET(
+        '/api/admin/notifications/deliveries/dead-letters',
+        {
+          params: { query: params },
+        },
+      );
+      if (error) throw httpError('Failed to load dead-lettered deliveries', response);
       return { items: data.items.map(toDelivery), totalCount: Number(data.totalCount) };
     },
   });
@@ -126,10 +132,13 @@ export function deliveryContentOptions(id: string) {
   return queryOptions({
     queryKey: adminQueryKeys.deliveries.content(id),
     queryFn: async (): Promise<PayloadView> => {
-      const { data, error } = await api.GET('/api/admin/notifications/deliveries/{id}/content', {
-        params: { path: { id } },
-      });
-      if (error || !data) throw new Error('Failed to load delivery content');
+      const { data, error, response } = await api.GET(
+        '/api/admin/notifications/deliveries/{id}/content',
+        {
+          params: { path: { id } },
+        },
+      );
+      if (error || !data) throw httpError('Failed to load delivery content', response);
       return { heading: data.title, text: data.body, json: data.payload };
     },
     gcTime: 0,

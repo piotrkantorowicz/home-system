@@ -53,4 +53,4 @@ Add to endpoints class:
 
 ### After generating:
 - Ensure the handler is registered (assembly scanning handles this automatically via `AddCqrs`)
-- Add OpenAPI metadata (`.WithName()`, `.WithSummary()`, `.Produces<>()`)
+- Add OpenAPI metadata (`.WithName()`, `.WithSummary()`). The result types come from the typed return value, so no `.Produces<>()`

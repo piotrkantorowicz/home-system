@@ -6,8 +6,6 @@ using DietPlanner.Api;
 using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.GetShoppingList;
 using DietPlanner.IntegrationTests.Infrastructure;
-using global::Household.Infrastructure;
-using Microsoft.Extensions.Logging.Abstractions;
 
 /// <summary>#488 — shopping-list check-offs are shared by the household, keyed by range + product + unit, and idempotent.</summary>
 public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFixture>
@@ -20,17 +18,10 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
     /// <param name="fx">The shared fixture.</param>
     public ShoppingChecksTests(HouseholdShoppingListFixture fx) => _fx = fx;
 
-    private DietPlannerWebApplicationFactory FactoryFor(string subject)
-        => new(
-            _fx.DietPlannerConnectionString,
-            subject,
-            new Dictionary<string, string?> { ["ConnectionStrings:Household"] = _fx.HouseholdConnectionString });
 
     private async Task<(HttpClient Owner, HttpClient Member, HttpClient Guest)> HouseholdAsync()
     {
-        var ownerFactory = FactoryFor($"chk-owner-{Guid.NewGuid():N}");
-        await ownerFactory.Services.MigrateHouseholdDatabaseAsync(NullLogger.Instance, TestContext.Current.CancellationToken);
-        var owner = ownerFactory.CreateClient();
+        var owner = _fx.ClientFor($"chk-owner-{Guid.NewGuid():N}");
         (await owner.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
         (await owner.PostAsJsonAsync("/api/households", new { name = "Checks" }, Ct)).EnsureSuccessStatusCode();
         var householdId = (await owner.GetFromJsonAsync<IdBody>("/api/households/me", Ct))!.Id;
@@ -42,7 +33,7 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
 
     private async Task<HttpClient> JoinAsync(HttpClient owner, Guid householdId, string role)
     {
-        var client = FactoryFor($"chk-{role}-{Guid.NewGuid():N}").CreateClient();
+        var client = _fx.ClientFor($"chk-{role}-{Guid.NewGuid():N}");
         (await client.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
         var email = (await client.GetFromJsonAsync<IdBody>("/api/persons/me", Ct))!.Email;
         var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email, role }, Ct);

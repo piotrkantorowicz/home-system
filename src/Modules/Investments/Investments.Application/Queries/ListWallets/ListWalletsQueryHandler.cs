@@ -3,6 +3,7 @@ namespace Investments.Application.Queries.ListWallets;
 using Investments.Application.Common;
 using Investments.Application.Persistence;
 using Investments.Application.Queries.GetWallet;
+using Investments.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Shared.Abstractions.Core.Pagination;
 using Shared.Abstractions.Cqrs;
@@ -31,6 +32,7 @@ internal sealed class ListWalletsQueryHandler(InvestmentsAccessService access, I
             .ToListAsync(ct);
 
         var rates = await db.LoadLatestRatesAsync(rows.Select(r => r.Currency), ct);
-        return new PagedList<WalletDto>([.. rows.Select(r => r.ToDto(caller, rates))], total, page, pageSize);
+        var flows = await db.LoadFlowsAsync([.. rows.Select(r => WalletId.From(r.Id))], ct);
+        return new PagedList<WalletDto>([.. rows.Select(r => r.ToDto(caller, rates, flows))], total, page, pageSize);
     }
 }

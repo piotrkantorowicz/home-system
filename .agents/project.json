@@ -1,0 +1,13 @@
+{
+  "verify": { "run": "scripts/verify.sh --branch", "format": "dotnet format HomeSystem.slnx" },
+  "branch": { "pattern": "<type>/<n>-<slug>", "types": ["feat", "fix", "hotfix", "chore", "refactor", "docs", "test"] },
+  "commit": { "headerMax": 72, "subjectCase": "lower" },
+  "pr": { "template": ".github/pull_request_template.md", "labels": ".github/labels.json" },
+  "epic": { "pattern": "epic/<n>-<slug>" },
+  "board": "scripts/board.sh",
+  "docs": { "rules": "docs/rules", "done": "docs/rules/definition-of-done.md", "review": "docs/rules/review-checklist.md" },
+  "stack": "scripts/stack.sh",
+  "e2e": { "dir": "e2e", "run": "npm test", "docs": "docs/rules/frontend-playwright.md" },
+  "worktrees": { "dir": ".worktrees", "setup": ["npm --prefix src/ui ci"] },
+  "wiki": "home-wiki"
+}

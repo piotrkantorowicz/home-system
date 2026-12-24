@@ -96,7 +96,7 @@ Running the backend in `Production` or `Staging` without the override returns **
 
 - **One POM per page**, named `<page>.page.ts`, exporting a class with locators in the constructor and methods for high-level actions.
 - **Profile hub navigation** uses `gotoProfileSection(page, section)` from `pages/profile-hub.helper.ts`. All settings POMs (`profile`, `notification-preferences`, `meal-schedule`, `hydration-settings`) navigate via this helper.
-- **Locators** prefer `getByRole + name` over `getByText`, and `#id` selectors on form fields when the React component renders a stable id.
+- **Locators** prefer `getByRole` with a name, then `getByLabel` for form fields. No CSS or XPath selectors in new code.
 - **Web-first assertions** (`expect(locator).toHaveX(...)`) — no manual polling, no `waitForTimeout`.
 - **Test naming** is sentence case ("user can save their biometrics profile"), not Method_State_Expected.
 - **Per-test seeding** — when a test needs a specific backend state (profile exists, notification preferences set, meal schedule configured), use the helpers in `e2e/diet-planner/utils/seed.ts` (`seedProfile`, `seedNotificationPreferences`, `seedMealSchedule`) rather than driving the UI. Each call hits the API directly with the current user's token and is idempotent. Tests must not rely on state leftover from earlier runs — the teardown purge wipes everything.
@@ -135,17 +135,16 @@ user-level data). `weight-prediction.spec.ts`'s empty-state test route-mocks
 ### Prerequisites
 
 ```bash
-# 1. Backend infra (Authentik + module databases)
-cd infrastructure && docker compose --profile diet-planner --profile household --profile notifications --profile budget --profile investments up -d
-
-# 2. Recipe image storage (needed by the recipe-photo specs): start the override service and
+# 1. Recipe image storage (needed by the recipe-photo specs): start the override service and
 #    create the bucket — infrastructure/README.md § Optional private recipe image storage
-cd infrastructure && docker compose -f docker-compose.yml -f docker-compose.image-storage.yml \
-  up -d --wait recipe-image-storage
+(cd infrastructure && docker compose -f docker-compose.yml -f docker-compose.image-storage.yml \
+  up -d --wait recipe-image-storage)
 
-# 3. Backend API (inject DB passwords from infrastructure/.env, plus the
-#    DietPlanner__ImageStorage__* and AWS_* variables from that same README section)
-# Follow $run-project --no-frontend, step 3
+# 2. Export the DietPlanner__ImageStorage__* and AWS_* variables from that same README
+#    section in this shell. The stack script passes them on to the API.
+
+# 3. Backend infra (Authentik + module databases) and API
+scripts/stack.sh up infra api
 
 # 4. (Optional — Playwright auto-starts it) Vite frontend
 cd src/ui && npm run dev

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>#487 — optional expense description across create, correct, detail, history and search.</summary>
-public sealed class BudgetExpenseDescriptionTests : IClassFixture<BudgetDatabaseFixture>, IDisposable
+public sealed class BudgetExpenseDescriptionTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
@@ -17,12 +17,9 @@ public sealed class BudgetExpenseDescriptionTests : IClassFixture<BudgetDatabase
     /// <param name="fixture">The shared databases for this class.</param>
     public BudgetExpenseDescriptionTests(BudgetDatabaseFixture fixture)
     {
-        _factory = new BudgetApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new BudgetScenario(_factory);
     }
-
-    /// <summary>Disposes the application factory created for this test instance.</summary>
-    public void Dispose() => _factory.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

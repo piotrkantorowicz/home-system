@@ -2,36 +2,46 @@
 
 ## Setup that exists
 
-Tailwind v4 via `@tailwindcss/postcss` (`postcss.config.js`). **No `tailwind.config.js`** —
-v4 is CSS-first; the theme lives in `src/ui/src/index.css` under `@theme`. Classes are sorted
-by `prettier-plugin-tailwindcss`.
+Tailwind v4 via `@tailwindcss/postcss` (`postcss.config.js`). **No `tailwind.config.js`**:
+v4 is CSS-first. The tokens live in [`index.css`](../../src/ui/src/index.css). Read the names
+there.
 
-```css
-/* src/index.css */
-@import 'tailwindcss';
+- Consume a token as `bg-primary`, `text-muted-foreground`, or in custom CSS as
+  `var(--color-primary)`. Values are full colours (hex or `hsl(...)`), so **never**
+  `hsl(var(--color-primary))`.
+- Light values are in `@theme` and `:root`, dark values in `.dark`. `ThemeContext` sets the
+  `dark` class on `<html>` and resolves the `system` preference.
+- Palettes are `lime` (the default), `lilac`, `peach` and `ocean`, set as `data-palette` on
+  `<html>`. A palette has a light block `[data-palette='x']:not(.dark)` and a dark block
+  `.dark[data-palette='x']`. A token change goes into every block that defines it.
 
-@theme {
-  --color-background: hsl(260 20% 97%);
-  --color-foreground: hsl(264 12% 15%);
-  --color-card: …;  --color-popover: …;
-  --color-primary: hsl(261 75% 54%);   --color-primary-foreground: …;
-  --color-secondary / --color-muted / --color-accent (+ -foreground)
-  --color-destructive, --color-border, --color-input, --color-ring
-  --color-success, --color-warning
-  /* redesign additions */
-  --color-text-2, --color-border-strong, --color-primary-soft, --color-primary-ink
-  --color-protein, --color-carbs, --color-fat, --color-fiber, --color-water, --color-good
-  --radius-xl: 1.375rem;  --radius-lg: 0.8125rem;  --radius-md: 0.6875rem;  --radius-sm: 0.5rem;
-}
-[data-theme='dark'] { /* same tokens, dark values */ }
-```
+## Token map
 
-- Tokens are declared as full `hsl(...)` values. Consume them as `bg-primary`,
-  `text-muted-foreground`, or in custom CSS as `var(--color-primary)` — **never**
-  `hsl(var(--color-primary))` (double-wrapping breaks the colour).
-- Dark mode is the `data-theme` attribute on `<html>` (`ThemeContext`), plus a
-  `prefers-color-scheme` fallback for the `system` preference. Use the `dark:` variant only
-  when a token cannot express the difference.
+| Use | Classes |
+|---|---|
+| Accent surface | `bg-tint text-foreground` |
+| Track behind a bar or a meter | `bg-track` |
+| Chart and share fills | `bg-series-1` to `bg-series-4` |
+| Soft error box, its retry hover | `bg-destructive/7`, `hover:bg-destructive/12` |
+| Over the goal | `bg-over`, on every screen (not the macro colour) |
+| Small warning badge | `text-warning bg-warning-soft` |
+
+Do not put `bg-series-1` on `bg-track` in the light theme: it is nearly invisible. Leave it
+out of the fill cycle, or give each row a legend swatch.
+
+## Fill-only tokens
+
+`protein`, `carbs`, `fat`, `fiber` and `water` are fills, never text. Show the colour as a
+`bg-<macro>` dot beside normal text, or as an icon stroke (`stroke-water`).
+
+## Contrast
+
+[`theme-contrast.test.ts`](../../src/ui/src/theme-contrast.test.ts) checks the listed text and
+surface pairs at 4.5:1 in every theme and palette, and fails on a macro token used as text.
+
+- A new text colour on a new surface gets its pair in `PAIRS`.
+- A translucent fill is blended over what is behind it before it is measured. The test blends
+  `water/45` over `card`.
 
 ## Component variants — `cva`
 
@@ -73,11 +83,9 @@ export interface ButtonProps
 - `!important` utilities (`!text-…`). Fix specificity or the variant.
 - String-built class names (`text-${color}-500`) — Tailwind cannot see them. Map to full
   class strings.
-- New arbitrary values (`rounded-[13px]`, `text-[13.5px]`). The redesign introduced ~300 of
-  them; promoting that scale into `@theme` (`--text-*`, `--radius-*`, `--spacing-*`) is
-  tracked in #269. Until then: reuse an existing arbitrary value from a
-  neighbouring component rather than inventing a new one, and never add one where a token
-  already fits.
+- New arbitrary values (`rounded-[13px]`, `text-[13.5px]`). Use a token from `@theme` in `index.css`. For
+  text these are `text-label`, `text-meta`, `text-body`, `text-section`, `text-title` and `text-display`; the `--text-<n>px`
+  keys are legacy.
 - CSS modules or styled-components. Global CSS is `index.css` only.
 
 ## Animation

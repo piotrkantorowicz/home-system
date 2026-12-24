@@ -22,7 +22,8 @@ intake-vs-target chart, the macro split, and the paginated daily breakdown.
   /api/v1/meals/nutrition-summary` → `[]` to force the empty state (there is no
   longer a guaranteed-empty past range to pick).
 - **With-meal-data describe**: the `setup:` test imports a weekly plan via the
-  import wizard. The "average-intake tile reflects the configured calorie goal"
+  import wizard and marks today's meals as eaten (the summary ignores planned
+  meals). The "average-intake tile reflects the configured calorie goal"
   test configures goals via `/diet-planner/profile?section=goals` (raw
   `#dailyCalorieTarget` etc.).
 
@@ -31,6 +32,8 @@ intake-vs-target chart, the macro split, and the paginated daily breakdown.
 - `rangeGroup` — `getByRole('radiogroup', { name: /range/i })`
 - `rangeOption('7'|'30'|'90')` — `rangeGroup.getByRole('radio', { name: '<n> days' })`
 - `selectRange(n)` — clicks the option, awaits the `/nutrition-summary` GET
+- The daily breakdown is a table where seven columns fit and a two-line list
+  on narrower screens; the desktop project sees the table.
 - `tableRows` — `getByRole('table').getByRole('row')`
 - `getTableRowCount()` — row count minus the header row
 - `pageSizeSelect` / `previousButton` / `nextButton` — the shared `Pagination`
