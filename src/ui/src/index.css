@@ -650,9 +650,10 @@ input.outline-none:focus-visible {
   outline: none;
 }
 
-/* The skip link focuses `main`, whose parent clips an outline drawn outside it. */
+/* `main` takes focus from the skip link, and from any click inside it. It is no control, and a
+   key pressed after such a click would draw a ring around the whole page. */
 main:focus-visible {
-  outline-offset: -2px;
+  outline: none;
 }
 
 /* ── Reduced motion ── render final state, no transitions/animations ── */

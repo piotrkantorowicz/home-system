@@ -14,4 +14,11 @@ describe('focus ring', () => {
     expect(global).toBeGreaterThan(-1);
     expect(exception).toBeGreaterThan(global);
   });
+
+  it('draws no ring around the main area, after the global rule', () => {
+    const css = read('index.css');
+    const exception = css.search(/main:focus-visible \{\s*outline: none;\s*\}/);
+
+    expect(exception).toBeGreaterThan(css.indexOf('*:focus-visible {'));
+  });
 });
