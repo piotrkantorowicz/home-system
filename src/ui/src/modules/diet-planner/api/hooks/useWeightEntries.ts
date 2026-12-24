@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../client';
@@ -24,7 +25,7 @@ export function weightEntriesOptions(range: WeightEntriesRange = {}) {
       const response = await api.GET('/api/v1/weight-entries', { params: { query } });
 
       if (!response.response.ok) {
-        throw new Error('Failed to fetch weight entries');
+        throw httpError('Failed to fetch weight entries', response.response);
       }
 
       return response.data ?? [];

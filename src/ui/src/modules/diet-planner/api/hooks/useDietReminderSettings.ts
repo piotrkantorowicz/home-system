@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../client';
@@ -14,9 +15,8 @@ export function dietReminderSettingsOptions() {
     queryFn: async (): Promise<DietReminderSettingsDto | null> => {
       const response = await api.GET('/api/v1/diet-reminder-settings');
 
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- openapi-typescript types 401 content as never; error is set at runtime for non-200 responses
       if (response.error) {
-        throw new Error('Failed to fetch diet reminder settings');
+        throw httpError('Failed to fetch diet reminder settings', response.response);
       }
 
       return response.data ?? null;

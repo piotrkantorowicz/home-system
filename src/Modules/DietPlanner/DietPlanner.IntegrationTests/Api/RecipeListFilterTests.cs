@@ -7,8 +7,7 @@ using DietPlanner.IntegrationTests.Infrastructure;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>#486 — recipe list: high-protein and under-15-minute filters apply before paging.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class RecipeListFilterTests : IDisposable
+public sealed class RecipeListFilterTests : IDisposable, IClassFixture<DatabaseFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

@@ -12,8 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shared.Infrastructure.Messaging.Ef.Outbox;
 
 /// <summary>Integration tests for <c>GoalMilestoneEvaluator</c> against a real PostgreSQL container.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class GoalMilestoneEvaluatorTests
+public sealed class GoalMilestoneEvaluatorTests : IClassFixture<DatabaseFixture>
 {
     private static readonly DateOnly Today = TestClock.Today;
 

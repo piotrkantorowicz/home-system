@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -29,7 +30,7 @@ export function notificationListOptions(
 
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime errors are not reflected in the typed shape; data is undefined when the request fails
       if (response.error || !response.data) {
-        throw new Error('Failed to fetch notifications');
+        throw httpError('Failed to fetch notifications', response.response);
       }
 
       return response.data;

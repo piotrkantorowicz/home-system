@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { useHouseholdQuery } from '../api/queries';
 import { AddMemberDialog } from '../components/AddMemberDialog';
 import { ConfirmHouseholdAction } from '../components/ConfirmHouseholdAction';
 import { HouseholdMembers } from '../components/HouseholdMembers';
@@ -15,6 +16,8 @@ import { useHousehold } from '../hooks/useHousehold';
 export default function HouseholdPage() {
   const { t } = useTranslation('household');
   const { household, isLoading, isError, refetch } = useHousehold();
+  // A second observer: opening the page refetches, so another member's changes show.
+  useHouseholdQuery();
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<'leave' | 'delete' | null>(null);
   const owner = household?.myRole === 'Owner';

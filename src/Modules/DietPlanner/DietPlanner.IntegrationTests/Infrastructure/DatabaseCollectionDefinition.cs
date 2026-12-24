@@ -1,6 +1,6 @@
 namespace DietPlanner.IntegrationTests.Infrastructure;
 
-/// <summary>xUnit collection that shares one <see cref="DatabaseFixture"/> across every DietPlanner integration test class.</summary>
+/// <summary>xUnit collection that shares one <see cref="DatabaseFixture"/> across its classes; most classes use a per-class fixture instead.</summary>
 [CollectionDefinition(Name)]
 public sealed class DatabaseCollectionDefinition : ICollectionFixture<DatabaseFixture>
 {

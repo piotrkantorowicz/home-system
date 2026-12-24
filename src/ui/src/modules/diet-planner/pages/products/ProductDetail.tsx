@@ -1,6 +1,7 @@
 import { productOptions, useDeleteProduct } from '@modules/diet-planner/api/hooks/useProducts';
 import { VisibilityBadge } from '@modules/diet-planner/components/VisibilityBadge';
 import { unitLabel } from '@modules/diet-planner/unitLabel';
+import { deleteErrorMessage } from '@modules/diet-planner/utils/deleteError';
 import {
   Button,
   Card,
@@ -13,6 +14,7 @@ import {
   PageContainer,
   StatusPill,
 } from '@shared/components/ui';
+import { useToast } from '@shared/context/ToastContext';
 import { cn, formatNumber } from '@shared/lib/utils';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { ChevronRight, Pencil, Trash2 } from 'lucide-react';
@@ -21,7 +23,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 
 export default function ProductDetail() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: product } = useSuspenseQuery(productOptions(id ?? ''));
@@ -29,9 +32,12 @@ export default function ProductDetail() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   const handleDelete = async () => {
-    if (id) {
+    if (!id) return;
+    try {
       await deleteMutation.mutateAsync({ id });
       void navigate('/diet-planner/products');
+    } catch (error) {
+      toast.error(deleteErrorMessage(error, t, i18n.language));
     }
   };
 

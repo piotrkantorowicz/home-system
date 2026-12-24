@@ -7,12 +7,11 @@ using DietPlanner.Mcp;
 using ModelContextProtocol.Client;
 
 /// <summary>Integration tests for <c>create_recipe</c>: authorized product references, quantity rules, replay and reuse by import.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpCreateRecipeTests(DatabaseFixture db) : IDisposable
+public sealed class McpCreateRecipeTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>A recipe built from the caller's own and household-shared products can be read and searched afterwards.</summary>
@@ -103,7 +102,6 @@ public sealed class McpCreateRecipeTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static string Key() => Guid.CreateVersion7().ToString();
 

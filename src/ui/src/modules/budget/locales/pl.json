@@ -176,6 +176,7 @@
   "limit_clear": "Wyczyść limit",
   "limit_error": "Nie udało się zapisać limitu. Spróbuj ponownie.",
   "limit_conflict": "Ktoś inny zmienił ten limit. Wczytaj ponownie, aby zobaczyć najnowszy.",
+  "settlement_tab": "Rozlicz",
   "settlement_nav": "Rozliczenia",
   "settlement_title": "Rozlicz się",
   "settlement_unavailable_title": "Rozliczenia są dla dorosłych",

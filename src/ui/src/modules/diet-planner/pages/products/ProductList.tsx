@@ -7,6 +7,7 @@ import {
 import { VisibilityBadge } from '@modules/diet-planner/components/VisibilityBadge';
 import { useListLocation } from '@modules/diet-planner/hooks/useListLocation';
 import { unitLabel } from '@modules/diet-planner/unitLabel';
+import { deleteErrorMessage } from '@modules/diet-planner/utils/deleteError';
 import { canWriteLibrary } from '@modules/diet-planner/utils/householdAccess';
 import { useHousehold } from '@modules/household';
 import {
@@ -84,7 +85,7 @@ const COLUMN_LABEL: Record<ProductSortKey, string> = {
 const SORT_KEYS: ProductSortKey[] = ['name', 'calories', 'protein', 'carbs', 'fat', 'fiber'];
 
 export default function ProductList() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const canCreate = canWriteLibrary(useHousehold().myRole);
   const {
@@ -142,8 +143,8 @@ export default function ProductList() {
     try {
       await deleteMutation.mutateAsync({ id: deleteId });
       setDeleteId(null);
-    } catch {
-      toast.error(t('common.error'));
+    } catch (error) {
+      toast.error(deleteErrorMessage(error, t, i18n.language));
     }
   };
 

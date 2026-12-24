@@ -8,5 +8,6 @@
   "docs": { "rules": "docs/rules", "done": "docs/rules/definition-of-done.md", "review": "docs/rules/review-checklist.md" },
   "stack": "scripts/stack.sh",
   "e2e": { "dir": "e2e", "run": "npm test", "docs": "docs/rules/frontend-playwright.md" },
-  "worktrees": { "dir": ".worktrees", "setup": ["npm --prefix src/ui ci"] }
+  "worktrees": { "dir": ".worktrees", "setup": ["npm --prefix src/ui ci"] },
+  "wiki": "home-wiki"
 }

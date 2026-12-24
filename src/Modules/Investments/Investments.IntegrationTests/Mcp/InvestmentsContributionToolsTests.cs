@@ -9,7 +9,7 @@ using ModelContextProtocol;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>#798 — contribution tools: same results as REST, other adults' private wallets stay out of reach, scope enforced.</summary>
-public sealed class InvestmentsContributionToolsTests : IClassFixture<InvestmentsDatabaseFixture>, IDisposable
+public sealed class InvestmentsContributionToolsTests : IClassFixture<InvestmentsDatabaseFixture>
 {
     private const string Scopes = $"{InvestmentsMcp.ReadScope} {InvestmentsMcp.WriteScope}";
 
@@ -21,16 +21,9 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
     /// <param name="fixture">The shared databases for this class.</param>
     public InvestmentsContributionToolsTests(InvestmentsDatabaseFixture fixture)
     {
-        _factory = new InvestmentsApiFactory(fixture);
+        _factory = fixture.Factory;
         _scenario = new InvestmentsScenario(_factory);
-        _mcp = new InvestmentsMcpHost(_factory);
-    }
-
-    /// <summary>Disposes the hosts created for this test instance.</summary>
-    public void Dispose()
-    {
-        _mcp.Dispose();
-        _factory.Dispose();
+        _mcp = fixture.Mcp;
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

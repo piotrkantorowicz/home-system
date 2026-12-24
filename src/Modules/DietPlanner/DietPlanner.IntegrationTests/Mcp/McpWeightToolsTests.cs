@@ -16,12 +16,11 @@ using Shared.Infrastructure.Web;
 /// Integration tests for <c>log_weight</c>, <c>get_weight_entries</c> and <c>delete_weight_entry</c>:
 /// one weigh-in per day, the same log and current weight as REST, scoped to the caller.
 /// </summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class McpWeightToolsTests(DatabaseFixture db) : IDisposable
+public sealed class McpWeightToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
-    private readonly McpTestHost _mcp = new(db.ConnectionString);
+    private readonly McpTestHost _mcp = db.Mcp;
     private readonly string _tag = Guid.CreateVersion7().ToString("N")[^8..];
 
     /// <summary>Logging a day twice corrects it; the log and the profile's current weight match REST.</summary>
@@ -173,7 +172,6 @@ public sealed class McpWeightToolsTests(DatabaseFixture db) : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _mcp.Dispose();
 
     private static Dictionary<string, object?> Weigh(string date, decimal kg) => new() { ["date"] = date, ["weightKg"] = kg };
 

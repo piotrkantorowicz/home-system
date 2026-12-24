@@ -59,6 +59,16 @@ test.describe('Nutrition Summary — with meal data', () => {
     await importPage.goto();
     await importPage.runImportWizard(planData);
     await expect(page).toHaveURL(/\/diet-planner\/calendar/);
+
+    // Only eaten meals count in the summary, so mark today's plan as eaten.
+    const api = await createApiContext(page);
+    const eaten = await api.post('/api/v1/meals/bulk-complete', {
+      data: { date: format(new Date(), 'yyyy-MM-dd'), personId: null },
+    });
+    expect(eaten.ok()).toBe(true);
+    const { completed } = (await eaten.json()) as { completed: number };
+    await api.dispose();
+    expect(completed).toBeGreaterThan(0);
   });
 
   test('metric tiles and the intake chart appear for the default 7-day range', async ({ page }) => {
@@ -133,7 +143,7 @@ test.describe('Nutrition Summary — with meal data', () => {
     const tile = page.getByText('Avg intake', { exact: true }).locator('xpath=..');
     await expect(tile).toBeVisible({ timeout: 10000 });
     // The hint states the goal status in words and repeats the 2 000 kcal target.
-    await expect(tile.locator('> div').nth(2)).toHaveText(/2\s?000 kcal/);
+    await expect(tile.locator('> div').nth(2)).toHaveText(/2\s?000\skcal/);
   });
 
   test('a 7-day range lists daily totals without pagination', async ({ page }) => {

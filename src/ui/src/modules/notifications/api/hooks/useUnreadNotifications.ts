@@ -1,3 +1,4 @@
+import { httpError } from '@shared/api/httpError';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -16,7 +17,7 @@ const PAGE_SIZE = 100; // backend maximum
 export async function fetchAllUnread(locale = 'en'): Promise<NotificationDto[]> {
   const count = await api.GET('/api/notifications/unread-count');
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime errors are not reflected in the typed shape
-  if (count.error || !count.data) throw new Error('Failed to fetch unread count');
+  if (count.error || !count.data) throw httpError('Failed to fetch unread count', count.response);
   const total = Number(count.data.total);
 
   const unread: NotificationDto[] = [];
@@ -26,7 +27,7 @@ export async function fetchAllUnread(locale = 'en'): Promise<NotificationDto[]> 
       headers: { 'Accept-Language': locale },
     });
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime errors are not reflected in the typed shape
-    if (res.error || !res.data) throw new Error('Failed to fetch notifications');
+    if (res.error || !res.data) throw httpError('Failed to fetch notifications', res.response);
     unread.push(...res.data.items.filter((n) => !n.readAt));
     if (!res.data.hasNextPage) break;
   }

@@ -117,7 +117,7 @@ export function HouseholdMembers({ household }: { household: Household }) {
       {removing && (
         <ConfirmHouseholdAction
           title={t('remove_person', { name: removing.displayName })}
-          description={t('remove_warning')}
+          description={t(removing.isManaged ? 'remove_managed_warning' : 'remove_warning')}
           action={{ kind: 'remove', id: household.id, personId: removing.personId }}
           onClose={() => {
             setRemoving(null);

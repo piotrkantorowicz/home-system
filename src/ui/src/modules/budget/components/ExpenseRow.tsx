@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import type { Expense } from '../types';
 
@@ -34,6 +34,8 @@ export interface ExpenseRowProps {
 /** One expense, description first (category when there is none), linking to its detail page. */
 export function ExpenseRow({ expense: e, envelopeName, myPersonId }: ExpenseRowProps) {
   const { t } = useTranslation('budget');
+  // The detail page's breadcrumb returns to the list as it was.
+  const { search } = useLocation();
   const Icon = CATEGORY_ICONS[e.category] ?? Receipt;
   const category = t(`categories.${e.category}`);
   const myShare = e.shares.find((s) => s.personId === myPersonId);
@@ -53,6 +55,7 @@ export function ExpenseRow({ expense: e, envelopeName, myPersonId }: ExpenseRowP
   return (
     <Link
       to={`/budget/expenses/${e.id}`}
+      state={{ from: search }}
       className="hover:bg-accent focus-visible:ring-ring flex min-h-16 items-center gap-3 rounded-lg px-2 py-2 focus-visible:ring-2 focus-visible:outline-none"
     >
       <span

@@ -7,6 +7,9 @@ import ProductDetail from './ProductDetail';
 
 import { createWrapper } from '@/test/utils/queryWrapper';
 
+vi.mock('@shared/context/ToastContext', () => ({
+  useToast: () => ({ success: vi.fn(), error: vi.fn() }),
+}));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) =>
