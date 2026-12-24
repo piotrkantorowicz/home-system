@@ -78,6 +78,15 @@ export default function ExpensesPage() {
   const query = useExpensesQuery(filters);
   const currency = budget.data?.currency ?? '';
   const accountName = (id: string) => accounts.data?.find((a) => a.id === id)?.name ?? '';
+  // Voiding the last row of the last page leaves a page past the end, with no pager to leave it.
+  const lastPage =
+    query.isSuccess && query.data.items.length === 0 && page > 1
+      ? Math.max(1, Math.ceil(Number(query.data.totalCount) / pageSize))
+      : null;
+  useEffect(() => {
+    if (lastPage !== null && lastPage < page)
+      set({ page: lastPage === 1 ? null : String(lastPage) });
+  }, [lastPage, page, set]);
   const filtered = category !== '' || accountId !== '' || search !== '' || includeVoided;
   // Changing what is listed starts again from the first page.
   const filterBy = (values: Record<string, string | null>) => {

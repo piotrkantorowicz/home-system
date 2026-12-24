@@ -583,6 +583,42 @@ describe('Expense list state in the address', () => {
     return router;
   }
 
+  it('goes back to the last page that has rows', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, ({ request }) => {
+        const asked = new URL(request.url).searchParams.get('page');
+        return HttpResponse.json({
+          ...page(asked === '1' ? [expense] : []),
+          totalCount: 25,
+        });
+      }),
+    );
+    const router = renderRouter('/budget/expenses?page=2');
+
+    expect(await screen.findByRole('link', { name: /Groceries/ })).toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('keeps the caret in place while typing in the middle of the search', async () => {
+    renderRouter('/budget/expenses?search=milk');
+    const box = await screen.findByRole<HTMLInputElement>('searchbox', {
+      name: 'Search expenses',
+    });
+    // Outside act, as in a browser: act would apply a deferred address change at once.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    try {
+      // Past React's own value tracker, as a keystroke would.
+      Reflect.set(HTMLInputElement.prototype, 'value', 'mixlk', box);
+      box.setSelectionRange(3, 3);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(box.value).toBe('mixlk');
+      expect(box.selectionStart).toBe(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps month and filters when going back from an expense, by Back or breadcrumb', async () => {
     listItems = [expense];
     const router = renderRouter('/budget/expenses');
@@ -609,7 +645,7 @@ describe('Expense list state in the address', () => {
         '0199a1b2-0000-7000-8000-000000000001&voided=1&search=milk',
     );
     await screen.findByText('No matching expenses');
-    expect(Object.fromEntries(listParams.at(-1) ?? [])).toEqual({
+    expect(Object.fromEntries(listParams[0] ?? [])).toEqual({
       from: '2025-11-01',
       to: '2025-11-30',
       page: '2',
