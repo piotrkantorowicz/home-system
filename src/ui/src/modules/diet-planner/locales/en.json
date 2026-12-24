@@ -823,7 +823,15 @@
     "units": {
       "g": "Grams (g)",
       "ml": "Milliliters (ml)",
-      "piece": "Piece"
+      "piece": "Piece",
+      "kg": "Kilograms (kg)",
+      "oz": "Ounces (oz)",
+      "lb": "Pounds (lb)",
+      "l": "Liters (l)",
+      "cup": "Cups",
+      "tbsp": "Tablespoons (tbsp)",
+      "tsp": "Teaspoons (tsp)",
+      "fl oz": "Fluid ounces (fl oz)"
     },
     "nutrition_header": "Nutrition (per 100g)",
     "calories_label": "Calories (kcal) *",

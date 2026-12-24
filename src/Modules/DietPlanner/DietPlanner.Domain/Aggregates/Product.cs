@@ -1,6 +1,7 @@
 namespace DietPlanner.Domain.Aggregates;
 
 using DietPlanner.Domain.Exceptions;
+using DietPlanner.Domain.Services;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
 
@@ -43,7 +44,7 @@ public sealed class Product : AggregateRoot<ProductId>
             Id = id,
             Name = name,
             Nutrition = nutrition,
-            DefaultUnit = defaultUnit,
+            DefaultUnit = UnitConverter.Canonical(defaultUnit),
             DensityGramsPerMl = densityGramsPerMl,
             GramPerPiece = gramPerPiece,
             CreatedByUserId = createdByUserId,
@@ -96,7 +97,7 @@ public sealed class Product : AggregateRoot<ProductId>
 
         Name = name;
         Nutrition = nutrition;
-        DefaultUnit = defaultUnit;
+        DefaultUnit = UnitConverter.Canonical(defaultUnit);
         DensityGramsPerMl = densityGramsPerMl;
         GramPerPiece = gramPerPiece;
         UpdatedAt = now;
