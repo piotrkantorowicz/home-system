@@ -33,7 +33,7 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         return schedule!.Slots[0].Id;
     }
 
-    private static async Task<Guid> CreateRecipeAsync(HttpClient client, string name)
+    private static async Task<Guid> CreateRecipeAsync(HttpClient client, string name, decimal grams = 80m)
     {
         var productResp = await client.PostAsJsonAsync(
             "/api/v1/products",
@@ -49,7 +49,7 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
                 Instructions: null,
                 Servings: 1,
                 PrepTimeMinutes: 5,
-                Ingredients: [new RecipeIngredientRequest(productId, 80m, "g")]));
+                Ingredients: [new RecipeIngredientRequest(productId, grams, "g")]));
         recipeResp.EnsureSuccessStatusCode();
         return Guid.Parse((await recipeResp.Content.ReadAsStringAsync()).Trim('"'));
     }
@@ -337,11 +337,11 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         var client = FreshClient($"nutrition-{Guid.NewGuid():N}");
         var slotId = await EnsureBreakfastSlotAsync(client);
         var plannedRecipe = await CreateRecipeAsync(client, $"Planned {Guid.NewGuid():N}");
-        var altRecipe = await CreateRecipeAsync(client, $"Alt {Guid.NewGuid():N}");
+        var altRecipe = await CreateRecipeAsync(client, $"Alt {Guid.NewGuid():N}", grams: 150m);
         var product = await CreateProductAsync(client, $"Extra {Guid.NewGuid():N}");
         var mealId = await CreateMealAsync(client, slotId, plannedRecipe);
 
-        // Ate another recipe (80 kcal) plus 50 g of a 200 kcal/100 g product.
+        // Ate another recipe (150 kcal, the planned one has 80) plus 50 g of a 200 kcal/100 g product.
         (await client.PatchAsJsonAsync(
             $"/api/v1/meals/{mealId}/override",
             new OverrideMealEntryRequest(altRecipe, [new ActualProductRequest(product, 50m, "g")]),
@@ -350,6 +350,6 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         var summary = await client.GetFromJsonAsync<List<DailyNutritionDto>>(
             $"/api/v1/meals/nutrition-summary?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}", ct);
 
-        summary.ShouldHaveSingleItem().Calories.ShouldBe(180m);
+        summary.ShouldHaveSingleItem().Calories.ShouldBe(250m);
     }
 }
