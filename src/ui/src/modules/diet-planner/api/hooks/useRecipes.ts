@@ -157,6 +157,11 @@ export function useDeleteRecipe() {
         },
       });
 
+      // The problem body says where the item is still used.
+      // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages render.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      if (response.error) throw response.error;
+
       return response.data;
     },
     onSuccess: () => {
