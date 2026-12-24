@@ -1,4 +1,4 @@
-import { request } from '@playwright/test';
+import { expect, request } from '@playwright/test';
 
 import type { APIRequestContext, Page } from '@playwright/test';
 
@@ -416,4 +416,15 @@ export async function seedProducts(page: Page, names: ReadonlyArray<string>): Pr
   } finally {
     await api.dispose();
   }
+}
+
+/** The progress bar only renders once a daily goal is saved (the form merely pre-fills 2500). */
+export async function ensureDailyGoal(page: Page) {
+  await page.goto('/diet-planner/hydration');
+  const api = await createApiContext(page);
+  const res = await api.put('/api/v1/hydration/config', {
+    data: { dailyWaterTargetMl: 2500, glassSizeMl: 250, trackWaterIntake: true },
+  });
+  expect(res.ok()).toBe(true);
+  await api.dispose();
 }
