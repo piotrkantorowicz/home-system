@@ -86,7 +86,7 @@ export default function ImportPage() {
       const query = new URLSearchParams();
       if (owner) query.set('scope', 'personal');
       if (owner && !mine) query.set('owner', owner);
-      if (months.size === 1) query.set('month', [...months].join());
+      query.set('month', [...months].sort().at(-1) ?? '');
       const name = members.find((x) => x.personId === owner)?.displayName ?? '';
       const label = !owner
         ? t('import_view_shared')

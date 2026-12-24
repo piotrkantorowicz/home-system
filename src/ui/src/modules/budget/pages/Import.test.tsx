@@ -332,6 +332,27 @@ describe('Import statement', () => {
     expect(screen.queryByRole('link', { name: 'View expenses' })).not.toBeInTheDocument();
   });
 
+  it('opens the latest imported month when the rows span several', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          candidates: [
+            candidate('a', 'Pharmacy', 'New', { occurredOn: '2026-09-30' }),
+            candidate('b', 'Bakery', 'New', { occurredOn: '2026-08-02' }),
+          ],
+        }),
+      ),
+    );
+    await previewStatement();
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+
+    expect(await screen.findByRole('link', { name: 'View expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?month=2026-09',
+    );
+  });
+
   it('asks who paid once a row of a personal import goes to a shared envelope', async () => {
     const review = await previewStatement('Mine');
     await userEvent.selectOptions(

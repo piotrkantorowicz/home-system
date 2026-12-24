@@ -106,7 +106,7 @@ Enforcement: a unique index on `(budget_id, scope, source_key)`, where `scope` i
 |---|---|---|
 | `New` | No match | Selected |
 | `AlreadyImported` | A non-void expense with the source key exists in the caller's visible scope for the chosen envelope | Not selectable |
-| `VoidedEarlier` | Every expense with the source key in that scope is void (#964) | Not selected; the user can tick it |
+| `VoidedEarlier` | No live expense with the source key in the chosen envelope's scope, and a void one in any scope the caller sees: the household (adults), their own or a managed member's. Never another adult's (#964) | Not selected; the user can tick it |
 | `PossibleDuplicate` | No source-key match, but a visible non-void expense has the exact amount and an `OccurredOn` within two calendar days. This is the parent §6 rule **without the category term**. A candidate's category is only a suggestion (often `Other` on a first import) and can change per row, so matching on it would miss the manual entries this status exists to catch. For the same reason, changing a row's category never re-runs the check. Up to five matches are returned. | Not selected; the user can tick it ("Keep both") |
 
 A duplicate check uses only the expenses the caller can see, as `GET /expenses` does.
