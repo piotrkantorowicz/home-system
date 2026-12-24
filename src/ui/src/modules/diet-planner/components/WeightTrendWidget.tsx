@@ -4,6 +4,7 @@ import {
   type WeightEntryDto,
 } from '@modules/diet-planner/api/hooks/useWeightEntries';
 import { WeightLogForm } from '@modules/diet-planner/components/settings/WeightLogForm';
+import { lastDaysRange } from '@modules/diet-planner/utils/lastDaysRange';
 import { normalizeWeight } from '@modules/diet-planner/utils/normalizeWeight';
 import {
   Button,
@@ -26,13 +27,6 @@ import { Line, LineChart, ResponsiveContainer } from 'recharts';
 
 const DAYS = 30;
 
-function getRange(): { from: string; to: string } {
-  const to = new Date();
-  const from = new Date(to);
-  from.setDate(from.getDate() - DAYS);
-  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
-}
-
 function computeDelta(entries: WeightEntryDto[]): { current: number; delta: number } | null {
   if (entries.length === 0) return null;
   const sorted = entries.toSorted((a, b) => a.date.localeCompare(b.date));
@@ -47,7 +41,7 @@ function computeDelta(entries: WeightEntryDto[]): { current: number; delta: numb
 export function WeightTrendWidget() {
   const { t } = useTranslation();
   const { data: profile } = useProfile();
-  const range = getRange();
+  const range = lastDaysRange(DAYS);
   const { data: entries } = useWeightEntries(range);
   const [logOpen, setLogOpen] = useState(false);
 

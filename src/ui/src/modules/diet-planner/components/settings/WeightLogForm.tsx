@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLogWeightEntry } from '@modules/diet-planner/api/hooks/useWeightEntries';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
+import { iso } from '@modules/diet-planner/utils/weekHistory';
 import { Button, DatePicker, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Plus } from 'lucide-react';
@@ -8,7 +9,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => iso(new Date());
 
 const weightSchema = (rangeMessage: string) =>
   z.object({

@@ -162,11 +162,22 @@ public sealed class LogWeightEntryCommandValidatorTests
         errors.ShouldContain(e => e.PropertyName == nameof(command.WeightKg));
     }
 
+    /// <summary>The day after the UTC day is today east of UTC: <c>Validate</c> returns no errors.</summary>
+    [Fact]
+    public void Validate_WithDayAfterUtcDay_ReturnsNoErrors()
+    {
+        var command = new LogWeightEntryCommand(Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"), Today.AddDays(1), 80m);
+
+        var errors = _sut.Validate(command).ToList();
+
+        errors.ShouldBeEmpty();
+    }
+
     /// <summary>With future date: <c>Validate</c> returns validation error.</summary>
     [Fact]
     public void Validate_WithFutureDate_ReturnsValidationError()
     {
-        var command = new LogWeightEntryCommand(Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"), Today.AddDays(1), 80m);
+        var command = new LogWeightEntryCommand(Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"), Today.AddDays(2), 80m);
 
         var errors = _sut.Validate(command).ToList();
 

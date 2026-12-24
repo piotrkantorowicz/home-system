@@ -34,6 +34,8 @@ export function WeightEntryList({ entries, limit = 10 }: WeightEntryListProps) {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    // A date without a time is read as UTC midnight, so it is formatted in UTC too.
+    timeZone: 'UTC',
   });
 
   const confirmDelete = async () => {
