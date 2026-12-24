@@ -243,7 +243,11 @@ describe('session', () => {
     // jsdom has no Web Locks; this one only takes turns, which is all the renewal needs.
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
-      value: { request: (_: string, run: () => Promise<unknown>) => (queue = queue.then(run)) },
+      value: {
+        // The callback is the last argument, with or without options.
+        request: (...args: unknown[]) =>
+          (queue = queue.then(args.at(-1) as () => Promise<unknown>)),
+      },
     });
     const calls = authentik(() =>
       HttpResponse.json({ access_token: 'a2', refresh_token: 'r2', expires_in: 300 }),
@@ -301,5 +305,73 @@ describe('session', () => {
 
     expect(await screen.findByText(/action_failed|did not work/i)).toBeInTheDocument();
     expect(screen.getByDisplayValue('typed')).toBeInTheDocument();
+  });
+
+  describe('with a renewal that hangs', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      Reflect.deleteProperty(navigator, 'locks');
+    });
+
+    function stubLocks(request: unknown) {
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+    }
+
+    /** Lets a minute pass, then reports how the renewal ended. */
+    async function renewForAMinute() {
+      let outcome = 'pending';
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      void userManager.signinSilent().then(
+        (user) => (outcome = user?.access_token ?? 'no user'),
+        (error: unknown) => (outcome = (error as Error).name),
+      );
+      for (let second = 0; second < 60; second++) {
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+      }
+      return outcome;
+    }
+
+    it('gives up on a token request that never answers and releases the lock', async () => {
+      let held = false;
+      stubLocks(async (...args: unknown[]) => {
+        const run = args.at(-1) as () => Promise<unknown>;
+        held = true;
+        try {
+          return await run();
+        } finally {
+          held = false;
+        }
+      });
+      authentik(() => new Promise<never>(() => undefined) as unknown as Response);
+      renderSignedIn();
+      await screen.findByLabelText('note');
+
+      // ErrorTimeout in a browser; under jsdom fetch throws another realm's DOMException, which
+      // oidc-client-ts passes on as is. Neither is a refusal.
+      await expect(renewForAMinute()).resolves.toMatch(/^(ErrorTimeout|AbortError)$/);
+
+      expect(held).toBe(false);
+      expect(screen.queryByText(/lost_title|session has ended/i)).not.toBeInTheDocument();
+    });
+
+    it('renews without a lock that another tab never releases', async () => {
+      stubLocks(
+        (_: string, options: LockOptions) =>
+          new Promise((_resolve, reject) => {
+            (options as Partial<LockOptions>).signal?.addEventListener('abort', () => {
+              reject(new DOMException('aborted', 'AbortError'));
+            });
+          }),
+      );
+      authentik(() =>
+        HttpResponse.json({ access_token: 'a2', refresh_token: 'r2', expires_in: 300 }),
+      );
+      renderSignedIn();
+      await screen.findByLabelText('note');
+
+      await expect(renewForAMinute()).resolves.toBe('a2');
+
+      expect(screen.queryByText(/lost_title|session has ended/i)).not.toBeInTheDocument();
+    });
   });
 });

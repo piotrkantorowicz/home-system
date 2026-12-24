@@ -13,6 +13,8 @@ export function isRefusal(error: unknown): boolean {
 // How long to wait for another tab to store the token it got in place of the one we lost.
 const WINNER_CHECKS = 5;
 const WINNER_WAIT_MS = 200;
+// A suspended tab can hold the lock for good. After this, renew without it: newerUser covers that.
+const LOCK_WAIT_MS = 15_000;
 
 /**
  * Tabs share the user store and renew at the same moment, while Authentik rotates refresh
@@ -27,7 +29,9 @@ class SharedStoreUserManager extends UserManager {
       const renewed = await this.newerUser(spent);
       if (renewed) return renewed;
       try {
-        return await super.signinSilent(args);
+        // oidc-client-ts drops its 10 s default unless it is passed: without it the token
+        // request never times out. A timeout is a temporary failure, not a refusal.
+        return await super.signinSilent({ silentRequestTimeoutInSeconds: 10, ...args });
       } catch (error) {
         if (!isRefusal(error)) throw error;
         // Without locks (or across an old tab) the winner may still be storing its token.
@@ -39,9 +43,31 @@ class SharedStoreUserManager extends UserManager {
         throw error;
       }
     };
-    return 'locks' in navigator
-      ? navigator.locks.request(`oidc-renew:${this.settings.client_id}`, renew)
-      : renew();
+    return 'locks' in navigator ? this.inTurn(renew) : renew();
+  }
+
+  /** Runs under the cross-tab lock, or without it if it does not come free in time. */
+  private async inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const limit = new AbortController();
+    const timer = setTimeout(() => {
+      limit.abort();
+    }, LOCK_WAIT_MS);
+    const lock = { granted: false };
+    try {
+      return await navigator.locks.request(
+        `oidc-renew:${this.settings.client_id}`,
+        { signal: limit.signal },
+        () => {
+          lock.granted = true;
+          return run();
+        },
+      );
+    } catch (error) {
+      if (lock.granted || !limit.signal.aborted) throw error;
+      return await run();
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** The stored user, if its refresh token is not the one we started with. */
