@@ -34,7 +34,11 @@ const ImportWizard = lazy(() => import('./pages/diet-plans/ImportWizard'));
 const NutritionSummary = lazy(() => import('./pages/NutritionSummary'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Hydration = lazy(() => import('./pages/Hydration'));
-const ControlKit = lazy(() => import('./pages/ControlKit'));
+
+// The control kit is a developer gallery. The import stays inside the check, so that a production build emits no chunk for it.
+const devRoutes = import.meta.env.DEV
+  ? [{ path: 'control-kit', Component: lazy(() => import('./pages/ControlKit')) }]
+  : [];
 
 export const dietPlannerModule: AppModule = {
   name: 'diet-planner',
@@ -146,6 +150,6 @@ export const dietPlannerModule: AppModule = {
     { path: 'hydration', Component: Hydration },
     { path: 'settings/app', element: <Navigate to="/settings/app" replace /> },
     { path: 'preferences', element: <Navigate to="/settings/app" replace /> },
-    { path: 'control-kit', Component: ControlKit },
+    ...devRoutes,
   ],
 };
