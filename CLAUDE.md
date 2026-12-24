@@ -203,6 +203,9 @@ Claude Code through symlinks in `.claude/skills/`. Invoke with `/<name>`.
 **No `common:conventions` in the skill list?** Then the shared skills did not load, and nothing else reports it. Say so, and stop before you
 branch, commit or open a PR. To install them: `claude plugin install <plugin>@pk --scope project` in the main checkout, for each of the four.
 
+A fifth plugin, `home-wiki`, is private to the owner. A session without it works the same, except that
+`ship-pr` cannot change the wiki and says so. Nothing the plugin says goes into this repo, its issues or its PRs.
+
 **Browser support:** Baseline *Widely available* features are used without fallbacks; *Newly available* ones only with a
 fallback (`@supports` / feature detection).
 
