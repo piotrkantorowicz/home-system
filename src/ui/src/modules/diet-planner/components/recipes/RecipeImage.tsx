@@ -9,15 +9,16 @@ export interface RecipeImageProps {
   onError?: () => void;
   /** Size, ratio and corners of the box. */
   className?: string | undefined;
-  ref?: React.Ref<HTMLDivElement>;
+  ref?: React.Ref<HTMLSpanElement>;
 }
 
 export function RecipeImage({ src, alt = '', onError, className, ref }: RecipeImageProps) {
   return (
-    <div
+    // A span, because the box also stands inside buttons.
+    <span
       ref={ref}
       data-testid="recipe-image"
-      className={cn('bg-tint relative shrink-0 overflow-hidden', className)}
+      className={cn('bg-tint relative block shrink-0 overflow-hidden', className)}
     >
       {src ? (
         <img
@@ -35,6 +36,6 @@ export function RecipeImage({ src, alt = '', onError, className, ref }: RecipeIm
           className="text-muted-foreground absolute inset-0 m-auto size-2/5 max-h-10 max-w-10"
         />
       )}
-    </div>
+    </span>
   );
 }

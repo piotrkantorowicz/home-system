@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 /** Latches to `true` once the element comes within 200px of the viewport, and stays there. */
 export function useNearViewport() {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLSpanElement>(null);
   // Without IntersectionObserver there is nothing to wait for — treat every element as near.
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
   useEffect(() => {
