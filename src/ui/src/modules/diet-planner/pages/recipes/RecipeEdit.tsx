@@ -1,23 +1,60 @@
+import { useChangeRecipeImage } from '@modules/diet-planner/api/hooks/useRecipeImage';
 import { recipeOptions, useUpdateRecipe } from '@modules/diet-planner/api/hooks/useRecipes';
 import { PageContainer } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from 'react-oidc-context';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { RecipeForm, type RecipeFormData } from '../../components/recipes/RecipeForm';
+import {
+  RecipePhotoField,
+  type RecipePhotoChange,
+} from '../../components/recipes/RecipePhotoField';
+import { useRecipeImageScope } from '../../hooks/useRecipeImageScope';
+import { useStillOnPage } from '../../hooks/useStillOnPage';
+import { recipePhotoErrorKey } from '../../utils/recipePhotoError';
 import { sharesPrivateProduct } from '../../utils/sharesPrivateProduct';
 import { toVisibility } from '../../utils/visibility';
 
+/** Set by the create page when the recipe was saved but its photo was not. */
+function photoErrorFrom(state: unknown): string | null {
+  return typeof state === 'object' &&
+    state !== null &&
+    'photoError' in state &&
+    typeof state.photoError === 'string'
+    ? state.photoError
+    : null;
+}
+
 export default function RecipeEdit() {
+  const auth = useAuth();
+  const { id } = useParams<{ id: string }>();
+  // Another user or another recipe starts with a fresh form.
+  return <RecipeEditContent key={`${auth.user?.profile.sub ?? ''}:${id ?? ''}`} />;
+}
+
+function RecipeEditContent() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const toast = useToast();
   const { data: recipe } = useSuspenseQuery(recipeOptions(id ?? ''));
   const updateMutation = useUpdateRecipe(id ?? '');
+  const changePhoto = useChangeRecipeImage(useRecipeImageScope());
+  const watchPage = useStillOnPage();
+  const location = useLocation();
+  const [photo, setPhoto] = useState<RecipePhotoChange>();
+  // The history entry keeps its state, so a photo added since then makes the message outdated.
+  const [photoError, setPhotoError] = useState(() =>
+    recipe?.image ? null : photoErrorFrom(location.state),
+  );
+  const saving = updateMutation.isPending || changePhoto.isPending;
 
   const handleSubmit = async (data: RecipeFormData) => {
+    const isStillOnPage = watchPage();
     const request = {
       name: data.name,
       description: data.description ?? null,
@@ -44,8 +81,22 @@ export default function RecipeEdit() {
       );
       return;
     }
+    if (photo || (photo === null && recipe?.image)) {
+      try {
+        await changePhoto.mutateAsync({ id: id ?? '', file: photo });
+      } catch (error) {
+        const message = `${t('recipe_photo.saved_without_change')} ${t(recipePhotoErrorKey(error, photo))}`;
+        setPhotoError(message);
+        toast.error(message);
+        return;
+      }
+    }
     toast.success(t('recipe_form.update_success'));
-    void navigate(`/diet-planner/recipes/${id ?? ''}`);
+    // The user may come back to this form: the change is no longer pending.
+    setPhoto(undefined);
+    if (!isStillOnPage()) return;
+    // Not a transition: that would keep this form on screen while the next page loads.
+    void navigate(`/diet-planner/recipes/${id ?? ''}`, { flushSync: true });
   };
 
   if (!recipe) {
@@ -81,9 +132,20 @@ export default function RecipeEdit() {
           })),
         }}
         onSubmit={handleSubmit}
-        isSubmitting={updateMutation.isPending}
+        isSubmitting={saving}
         submitLabel={t('recipe_form.update_btn')}
         canChangeVisibility={recipe.isOwner}
+        photoField={
+          recipe.canEdit ? (
+            <RecipePhotoField
+              recipe={recipe}
+              value={photo}
+              onChange={setPhoto}
+              error={photoError}
+              onError={setPhotoError}
+            />
+          ) : null
+        }
       />
     </PageContainer>
   );

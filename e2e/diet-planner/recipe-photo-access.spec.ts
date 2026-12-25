@@ -69,7 +69,9 @@ test.describe('Recipe photo access', () => {
 
       // A Guest gets no controls, and the API refuses the mutations outright.
       await expect(guest.photoInput()).toHaveCount(0);
-      await expect(invitee.page.getByRole('button', { name: /remove photo/i })).toHaveCount(0);
+      await expect(
+        invitee.page.getByRole('button', { name: /^(remove|remove photo)$/i }),
+      ).toHaveCount(0);
       expect(await putPhoto(invitee.page, recipe.id, PHOTO_B)).toBe(403);
       expect(await removePhotoStatus(invitee.page, recipe.id)).toBe(403);
       expect(await photoStatus(page, recipe.id)).toBe(200);
