@@ -2,9 +2,11 @@ import { useHydrationConfig, useWaterIntake } from '@modules/diet-planner/api/ho
 import { useWeightEntries } from '@modules/diet-planner/api/hooks/useWeightEntries';
 import { DEFAULT_GLASS_ML } from '@modules/diet-planner/components/GlassRow';
 import { isWaterBehind, proteinDelta, weightSummary } from '@modules/diet-planner/utils/todayKpis';
-import { Card, StatusPill } from '@shared/components/ui';
+import { isForbidden, loadFailed } from '@shared/api/httpError';
+import { Button, Card, StatusPill } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences } from '@shared/hooks/usePreferences';
+import { focusHeadingWhenGone } from '@shared/lib/focusHeadingWhenGone';
 import { cn } from '@shared/lib/utils';
 import { ArrowDownRight, ArrowUpRight, Beef, Clock, Droplet, Flame, Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -117,7 +119,7 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
       >
         {!tracking ? (
           t('dashboard.kpi_water_off')
-        ) : configQuery.isError || intakeQuery.isError ? (
+        ) : loadFailed(configQuery) || loadFailed(intakeQuery) ? (
           t('dashboard.kpi_load_error')
         ) : water === null ? null : waterTarget === null ? (
           t('hydration.no_goal')
@@ -142,8 +144,25 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
         value={kg}
         unit={kgUnit}
       >
-        {weightQuery.isError ? (
-          t('dashboard.kpi_load_error')
+        {loadFailed(weightQuery) ? (
+          <>
+            <span role="alert">{t('dashboard.kpi_load_error')}</span>
+            {!isForbidden(weightQuery.error) && (
+              <Button
+                ref={focusHeadingWhenGone}
+                size="xs"
+                variant="outline"
+                aria-label={`${t('common.load_error.retry')}: ${t('dashboard.kpi_weight')}`}
+                aria-disabled={weightQuery.isFetching || undefined}
+                className="aria-disabled:opacity-50"
+                onClick={() => {
+                  if (!weightQuery.isFetching) void weightQuery.refetch();
+                }}
+              >
+                {t('common.load_error.retry')}
+              </Button>
+            )}
+          </>
         ) : weight === null ? null : weightChange === null ? (
           t('dashboard.kpi_weighed_on', { date: fmt.dayShort(weight.latestDate) })
         ) : (

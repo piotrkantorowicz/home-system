@@ -84,10 +84,8 @@
     "week_over_marker": "powyżej celu",
     "nutrition_title": "Dzisiejsze odżywianie",
     "nothing_logged": "Brak zapisanych posiłków",
-    "data_error": "Nie udało się wczytać danych. Spróbuj ponownie.",
     "water_settings": "Ustawienia śledzenia wody",
     "week_partial": "Dzisiejszy dzień jeszcze trwa i nie wlicza się do średnich; „—” oznacza brak wpisów.",
-    "retry": "Spróbuj ponownie",
     "hero_left_unit": "zostało",
     "hero_over_unit": "ponad",
     "hero_eaten_amount": "zjedzono {{amount}}",
@@ -406,7 +404,6 @@
     "uncheck_all": "Odznacz wszystko",
     "check_failed": "Nie udało się zapisać zmiany. Nie została zapisana.",
     "load_failed": "Nie udało się wczytać listy zakupów.",
-    "retry": "Spróbuj ponownie",
     "saved_locally": "Zapisano na tym urządzeniu",
     "saved_locally_toast": "Nie udało się połączyć ze wspólną listą. Zapisano tylko na tym urządzeniu."
   },

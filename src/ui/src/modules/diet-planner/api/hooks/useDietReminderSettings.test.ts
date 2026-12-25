@@ -34,7 +34,7 @@ const mockSettings = {
 };
 
 describe('useDietReminderSettings', () => {
-  it('enters error state when API returns 404 (no settings configured yet)', async () => {
+  it('reads a 404 as settings that were never saved, not as an error', async () => {
     server.use(
       http.get(`${BASE}/api/v1/diet-reminder-settings`, () =>
         HttpResponse.json({ title: 'Not found' }, { status: 404 }),
@@ -51,9 +51,8 @@ describe('useDietReminderSettings', () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    // openapi-fetch treats non-2xx as errors → hook throws → query enters error state
-    expect(result.current.isError).toBe(true);
-    expect(result.current.data).toBeUndefined();
+    expect(result.current.isError).toBe(false);
+    expect(result.current.data).toBeNull();
   });
 
   it('returns settings on success', async () => {

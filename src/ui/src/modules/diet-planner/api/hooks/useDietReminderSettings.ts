@@ -15,7 +15,10 @@ export function dietReminderSettingsOptions() {
     queryFn: async (): Promise<DietReminderSettingsDto | null> => {
       const response = await api.GET('/api/v1/diet-reminder-settings');
 
-      if (response.error) {
+      // Never saved: a suggestion to accept, not an error.
+      if (response.response.status === 404) return null;
+
+      if (!response.response.ok) {
         throw httpError('Failed to fetch diet reminder settings', response.response);
       }
 

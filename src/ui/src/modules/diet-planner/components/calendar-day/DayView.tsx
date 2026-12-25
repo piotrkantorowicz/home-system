@@ -1,4 +1,6 @@
 import { useGoals } from '@modules/diet-planner/api/hooks/useGoals';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 
 import { DayMealList } from './DayMealList';
 import { DaySummaryCard } from './DaySummaryCard';
@@ -43,7 +45,7 @@ export function DayView({
   canLog = true,
   otherPerson = false,
 }: DayViewProps) {
-  const { data: goals } = useGoals();
+  const goalsQuery = useGoals();
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -62,7 +64,11 @@ export function DayView({
           showPerson={otherPerson}
         />
       </div>
-      {!otherPerson && <DaySummaryCard date={date} meals={meals} goals={goals ?? null} />}
+      {otherPerson ? null : loadFailed(goalsQuery) ? (
+        <LoadError queries={[goalsQuery]} />
+      ) : (
+        <DaySummaryCard date={date} meals={meals} goals={goalsQuery.data ?? null} />
+      )}
     </div>
   );
 }

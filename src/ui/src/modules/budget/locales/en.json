@@ -5,7 +5,6 @@
   "envelopes_nav": "Envelopes",
   "loading": "Loading…",
   "retry": "Retry",
-  "load_error": "Could not load Budget. Check your connection and try again.",
   "unavailable_title": "Budget is not available",
   "unavailable_body": "Your household role does not include Budget.",
   "ask_adult_title": "Ask an adult to set up Budget",

@@ -6,8 +6,9 @@ import { TodaySummary } from '@modules/diet-planner/components/dashboard/TodaySu
 import { WeekReviewCard } from '@modules/diet-planner/components/dashboard/WeekReviewCard';
 import { MealForm } from '@modules/diet-planner/components/diet-plans/MealForm';
 import { GoalsForm } from '@modules/diet-planner/components/settings';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
-  Banner,
   Button,
   PageContainer,
   Sheet,
@@ -48,6 +49,7 @@ export default function Dashboard() {
   const goalsData = goalsQuery.data ?? null;
   const mealsQuery = useMeals({ from: weekAgo, to: today });
   const mealsLoading = mealsQuery.isPending || mealsQuery.isPlaceholderData;
+  const mealsFailed = loadFailed(mealsQuery);
   const todayMeals = (mealsQuery.data ?? []).filter((meal) => meal.date.slice(0, 10) === today);
   const createMeal = useCreateMeal();
 
@@ -109,17 +111,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {goalsQuery.isError || mealsQuery.isError ? (
-        <Banner
-          variant="error"
-          onRetry={() => {
-            void goalsQuery.refetch();
-            void mealsQuery.refetch();
-          }}
-          retryLabel={t('dashboard.retry')}
-        >
-          {t('dashboard.data_error')}
-        </Banner>
+      {loadFailed(goalsQuery) || mealsFailed ? (
+        <LoadError queries={[goalsQuery, mealsQuery]} />
       ) : goalsQuery.isPending || mealsLoading ? (
         <Skeleton className="h-52 w-full" />
       ) : (
@@ -137,7 +130,7 @@ export default function Dashboard() {
       )}
 
       <div className="gap-18px grid grid-cols-1 items-start xl:grid-cols-2">
-        {!mealsQuery.isError && (
+        {!mealsFailed && (
           <TodayMeals
             meals={todayMeals}
             target={goalsData?.dailyCalorieTarget ?? null}
@@ -147,7 +140,7 @@ export default function Dashboard() {
             }}
           />
         )}
-        {!mealsQuery.isError && !mealsLoading && (
+        {!mealsFailed && !mealsLoading && (
           <WeekReviewCard
             week={week}
             target={goalsData?.dailyCalorieTarget ?? null}

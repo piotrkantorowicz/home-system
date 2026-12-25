@@ -1,5 +1,6 @@
 import { useMealSchedule } from '@modules/diet-planner/api/hooks/useMealSchedule';
-import { Banner } from '@shared/components/ui';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import { Button } from '@shared/components/ui/Button';
 import { DatePicker } from '@shared/components/ui/DatePicker';
 import {
@@ -158,20 +159,12 @@ export function MealForm({
               </select>
             </div>
           )}
-          {scheduleQuery.isPending ? (
+          {loadFailed(scheduleQuery) ? (
+            <LoadError queries={[scheduleQuery]} title={t('meal_form.schedule_error')} />
+          ) : scheduleQuery.isPending ? (
             <p role="status" className="text-muted-foreground text-sm">
               {t('common.loading')}
             </p>
-          ) : scheduleQuery.isError ? (
-            <Banner
-              variant="error"
-              onRetry={() => {
-                void scheduleQuery.refetch();
-              }}
-              retryLabel={t('dashboard.retry')}
-            >
-              {t('meal_form.schedule_error')}
-            </Banner>
           ) : slots.length === 0 ? (
             (missingSchedule?.(form.personId) ?? (
               <p className="text-muted-foreground text-sm">

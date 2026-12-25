@@ -200,12 +200,34 @@ describe('Budget gate', () => {
   it('offers retry when the lookup fails, not an empty or setup state', async () => {
     server.use(http.get(`${BASE}/api/budget`, () => new HttpResponse(null, { status: 500 })));
     renderAt();
-    await screen.findByText(/Could not load Budget/);
+    await screen.findByText(/The server could not load this data/);
     expect(screen.queryByRole('heading', { name: 'Set up Budget' })).not.toBeInTheDocument();
 
     server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await screen.findByRole('heading', { name: 'Envelopes' });
+  });
+
+  it('keeps the title and the month switch while the lookup fails', async () => {
+    server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.error()));
+    renderAt();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Check your connection/);
+    expect(screen.getByRole('heading', { level: 1, name: 'Budget' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+
+    server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByRole('heading', { name: 'Envelopes' });
+    // The month chosen beside the error is the one that opens.
+    expect(summaryParams[0]?.get('month')).toBe(shiftMonth(currentMonth(), -1));
+  });
+
+  it("shows the page's own title, without a month switch where the page has none", async () => {
+    server.use(http.get(`${BASE}/api/budget`, () => new HttpResponse(null, { status: 500 })));
+    renderAt('/budget/envelopes');
+    await screen.findByRole('alert');
+    expect(screen.getByRole('heading', { level: 1, name: 'Envelopes' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument();
   });
 
   it('drops cached Budget data when the household changes', async () => {
@@ -414,7 +436,7 @@ describe('Envelopes', () => {
       http.get(`${BASE}/api/budget/accounts`, () => new HttpResponse(null, { status: 500 })),
     );
     renderAt('/budget/envelopes');
-    await screen.findByText(/Could not load Budget/);
+    await screen.findByText(/The server could not load this data/);
     expect(screen.queryByText('No envelopes yet')).not.toBeInTheDocument();
   });
 

@@ -9,6 +9,7 @@ import { mealAccess } from '@modules/diet-planner/utils/householdAccess';
 import { macroEnergyShares } from '@modules/diet-planner/utils/macroEnergyShares';
 import { toVisibility } from '@modules/diet-planner/utils/visibility';
 import { useHousehold } from '@modules/household';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Button,
   Card,
@@ -73,8 +74,8 @@ export default function RecipeDetail() {
   const today = new Date();
   const weekFrom = format(startOfWeek(today, weekOpts), 'yyyy-MM-dd');
   const weekTo = format(endOfWeek(today, weekOpts), 'yyyy-MM-dd');
-  const { data: weekMeals } = useMeals({ from: weekFrom, to: weekTo });
-  const { data: goals } = useQuery(goalsOptions());
+  const weekQuery = useMeals({ from: weekFrom, to: weekTo });
+  const goalsQuery = useQuery(goalsOptions());
 
   // A product link is offered only when the caller can actually open the product (404 = not visible).
   const productChecks = useQueries({
@@ -97,8 +98,8 @@ export default function RecipeDetail() {
 
   const per = recipe.nutritionPerServing;
   const shares = macroEnergyShares(per);
-  const kcalTarget = goals?.dailyCalorieTarget ?? null;
-  const planned = (weekMeals ?? [])
+  const kcalTarget = goalsQuery.data?.dailyCalorieTarget ?? null;
+  const planned = (weekQuery.data ?? [])
     .filter((m) => m.recipeId === recipe.id)
     .sort(
       (a, b) => a.date.localeCompare(b.date) || n(a.mealSlotSortOrder) - n(b.mealSlotSortOrder),
@@ -331,6 +332,8 @@ export default function RecipeDetail() {
             </Card>
           ) : null}
 
+          {/* Both only add to the recipe, so nothing on screen says that they are missing. */}
+          <LoadError queries={[weekQuery, goalsQuery]} />
           {planned.length > 0 ? (
             <Card className="flex flex-col gap-2 p-5" data-testid="recipe-plan-context">
               <h2 className="text-15px font-bold">{t('recipe_detail.in_your_plan')}</h2>

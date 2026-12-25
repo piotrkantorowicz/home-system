@@ -82,10 +82,8 @@
     "week_over_marker": "over target",
     "nutrition_title": "Today's nutrition",
     "nothing_logged": "Nothing logged",
-    "data_error": "Could not load your data. Try again.",
     "water_settings": "Water tracking settings",
     "week_partial": "Today is still in progress and is left out of the averages; \"—\" means nothing logged.",
-    "retry": "Retry",
     "hero_left_unit": "left",
     "hero_over_unit": "over",
     "hero_eaten_amount": "{{amount}} eaten",
@@ -398,7 +396,6 @@
     "uncheck_all": "Uncheck all",
     "check_failed": "Could not save that change. It was not saved.",
     "load_failed": "Could not load the shopping list.",
-    "retry": "Try again",
     "saved_locally": "Saved on this device",
     "saved_locally_toast": "Could not reach the shared list. Saved on this device only."
   },
