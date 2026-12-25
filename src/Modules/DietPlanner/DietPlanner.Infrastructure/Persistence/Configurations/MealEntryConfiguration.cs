@@ -32,7 +32,7 @@ internal sealed class MealEntryConfiguration : IEntityTypeConfiguration<MealEntr
             .HasColumnName("recipe_id");
 
         builder.Property(x => x.Servings)
-            .HasPrecision(5, 2)
+            .HasPrecision(5, MealEntry.ServingsDecimals)
             .HasColumnName("servings")
             .HasDefaultValue(1m);
 
@@ -53,6 +53,16 @@ internal sealed class MealEntryConfiguration : IEntityTypeConfiguration<MealEntr
                 id => id == null ? (Guid?)null : id.Value,
                 value => value == null ? null : RecipeId.From(value.Value))
             .HasColumnName("actual_recipe_id");
+
+        // No precision: the figures are unrounded, and a rounded copy could show another last digit.
+        builder.OwnsOne(x => x.EatenNutrition, n =>
+        {
+            n.Property(x => x.Calories).HasColumnName("eaten_calories");
+            n.Property(x => x.Protein).HasColumnName("eaten_protein");
+            n.Property(x => x.Carbs).HasColumnName("eaten_carbs");
+            n.Property(x => x.Fat).HasColumnName("eaten_fat");
+            n.Property(x => x.Fiber).HasColumnName("eaten_fiber");
+        });
 
         // FK relationship to Recipe — MealEntry has no navigation, Recipe has no back-collection
         builder.HasOne<Recipe>()

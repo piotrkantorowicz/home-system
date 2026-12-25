@@ -1,6 +1,8 @@
 namespace DietPlanner.Application.Commands.BulkCompleteMealEntries;
 
 using DietPlanner.Application.Households;
+using DietPlanner.Application.Nutrition;
+using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
@@ -8,6 +10,7 @@ using Shared.Abstractions.Cqrs;
 
 internal sealed class BulkCompleteMealEntriesCommandHandler(
     IMealEntryRepository repository,
+    IMealNutritionService nutrition,
     IUnitOfWork unitOfWork,
     HouseholdRosterProvider households) : ICommandHandler<BulkCompleteMealEntriesCommand, BulkCompleteResult>
 {
@@ -21,17 +24,15 @@ internal sealed class BulkCompleteMealEntriesCommandHandler(
 
         var entries = await repository.GetByPersonAndDateRangeAsync(personId, command.Date, command.Date, ct);
 
-        var completed = 0;
-        foreach (var entry in entries.Where(e => e.Status == MealEntryStatus.Planned))
-        {
-            entry.MarkDone();
-            repository.Update(entry);
-            completed++;
-        }
+        List<MealEntry> planned = entries.Where(e => e.Status == MealEntryStatus.Planned).ToList();
+        if (planned.Count == 0)
+            return new BulkCompleteResult(0);
 
-        if (completed > 0)
-            await unitOfWork.CommitAsync(ct);
+        planned.ForEach(e => e.MarkDone());
+        await nutrition.KeepEatenFiguresAsync(planned, ct);
+        planned.ForEach(repository.Update);
+        await unitOfWork.CommitAsync(ct);
 
-        return new BulkCompleteResult(completed);
+        return new BulkCompleteResult(planned.Count);
     }
 }

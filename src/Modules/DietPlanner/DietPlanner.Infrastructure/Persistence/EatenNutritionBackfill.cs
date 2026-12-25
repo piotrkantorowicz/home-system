@@ -1,0 +1,55 @@
+namespace DietPlanner.Infrastructure.Persistence;
+
+using DietPlanner.Application.Nutrition;
+using DietPlanner.Domain.Aggregates;
+using DietPlanner.Domain.ValueObjects;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+/// <summary>
+/// Gives eaten meals that have no kept figures today's figures. Runs in code right after the migrations, not as SQL
+/// in one: units, densities and decimal rounding then match what the app shows exactly. Safe to repeat, and the
+/// run is safe while the previous app version serves; a later run also picks up meals that version marked as eaten,
+/// but not filled meals that it changed afterwards.
+/// </summary>
+internal sealed class EatenNutritionBackfill(DietPlannerDbContext dbContext, IMealNutritionService nutrition)
+{
+    /// <summary>Meals locked and saved in one transaction.</summary>
+    internal int BatchSize { get; init; } = 500;
+
+    /// <summary>Fills every eaten meal without figures, in batches.</summary>
+    /// <param name="ct">Cancellation; the batches already saved stay.</param>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        IExecutionStrategy strategy = dbContext.Database.CreateExecutionStrategy();
+        int filled;
+        do
+        {
+            filled = await strategy.ExecuteAsync(FillBatchAsync, ct);
+        }
+        while (filled > 0);
+    }
+
+    private async Task<int> FillBatchAsync(CancellationToken ct)
+    {
+        dbContext.ChangeTracker.Clear();
+        await using IDbContextTransaction transaction = await dbContext.Database.BeginTransactionAsync(ct);
+
+        // Lock first, read after: a meal deleted or edited meanwhile is then skipped or read as it is now.
+        List<Guid> locked = await dbContext.Database.SqlQuery<Guid>($"""
+            SELECT id AS "Value" FROM meal_entries
+            WHERE status <> 'Planned' AND eaten_calories IS NULL
+            ORDER BY id LIMIT {BatchSize} FOR UPDATE
+            """).ToListAsync(ct);
+        List<MealEntryId> ids = locked.ConvertAll(MealEntryId.From);
+        List<MealEntry> entries = await dbContext.MealEntries
+            .Include(e => e.ActualProducts)
+            .Where(e => ids.Contains(e.Id))
+            .ToListAsync(ct);
+
+        await nutrition.KeepEatenFiguresAsync(entries, ct);
+        await dbContext.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return entries.Count;
+    }
+}
