@@ -289,7 +289,7 @@ export default function ProductList() {
                     className="border-border hover:bg-secondary focus-within:ring-primary relative h-11 border-t focus-within:ring-2 focus-within:ring-inset"
                   >
                     <td className="px-4 py-2">
-                      <span className="flex min-w-32 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="min-w-100px flex flex-wrap items-center gap-x-2 gap-y-1">
                         <ProductName
                           product={p}
                           onIntent={() => {
