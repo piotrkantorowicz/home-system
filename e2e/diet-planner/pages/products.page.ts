@@ -94,9 +94,8 @@ export class ProductsPage extends BasePage {
 
   // ── Read ────────────────────────────────────────────────────────────────────
 
-  // The table view is a CSS-grid list, not a native <table> — each row div
-  // carries an explicit role="row" + aria-label={name} (see ProductList.tsx)
-  // so it's still reachable by role + name.
+  // Wide screens show a native <table>, narrow ones a list of rows. Both are in the DOM and CSS
+  // hides one; role locators skip the hidden one. `rowFor` matches the table only.
   rowFor(name: string): Locator {
     return this.page.getByRole('row', { name });
   }

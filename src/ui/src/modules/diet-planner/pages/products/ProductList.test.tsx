@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
@@ -94,6 +94,10 @@ function renderList(myRole = 'Owner', route = '/') {
   return { ...view, queryClient };
 }
 
+// jsdom applies no container queries, so both layouts are in the DOM: scope every row query.
+const table = () => within(screen.getByRole('table'));
+const list = () => within(screen.getByRole('list', { name: 'products.title' }));
+
 describe('ProductList', () => {
   beforeEach(() => {
     productFetch.mockClear();
@@ -102,7 +106,7 @@ describe('ProductList', () => {
   it('prefetches the product detail when a row link is hovered', async () => {
     const { queryClient } = renderList();
 
-    await userEvent.hover(screen.getByRole('link', { name: 'Chicken breast' }));
+    await userEvent.hover(table().getByRole('link', { name: 'Chicken breast' }));
 
     expect(productFetch).toHaveBeenCalledOnce();
     expect(queryClient.getQueryState(['products', 'a'])).toBeDefined();
@@ -110,8 +114,8 @@ describe('ProductList', () => {
 
   it('flags a product with missing macros as incomplete', () => {
     renderList();
-    expect(screen.getByText('products.incomplete_badge')).toBeInTheDocument();
-    expect(screen.getByText('Chicken breast')).toBeInTheDocument();
+    expect(table().getByText('products.incomplete_badge')).toBeInTheDocument();
+    expect(table().getByText('Chicken breast')).toBeInTheDocument();
   });
 
   it('requests server-side incomplete filtering and resets paging', async () => {
@@ -148,25 +152,25 @@ describe('ProductList', () => {
 
   it('shows dashes for null nutrition, never zero', () => {
     renderList();
-    const row = screen.getByRole('row', { name: /Mystery powder/ });
+    const row = table().getByRole('row', { name: /Mystery powder/ });
     expect(row.textContent).toContain('–');
   });
 
   it('flags ml products without density instead of relabelling per 100 ml', () => {
     renderList();
-    expect(screen.getByText('products.no_density')).toBeInTheDocument();
+    expect(table().getByText('products.no_density')).toBeInTheDocument();
   });
 
   it('shows Private and Public badges but not the Household default', () => {
     renderList();
-    expect(screen.getByText('visibility.Public')).toBeInTheDocument();
-    expect(screen.getByText('visibility.Private')).toBeInTheDocument();
-    expect(screen.queryByText('visibility.Household')).not.toBeInTheDocument();
+    expect(table().getByText('visibility.Public')).toBeInTheDocument();
+    expect(table().getByText('visibility.Private')).toBeInTheDocument();
+    expect(table().queryByText('visibility.Household')).not.toBeInTheDocument();
   });
 
   it('offers edit and delete only on products the caller can edit', async () => {
     renderList();
-    const [editable, readOnly] = screen.getAllByRole('button', { name: 'common.actions' });
+    const [editable, readOnly] = table().getAllByRole('button', { name: 'common.actions' });
     if (!editable || !readOnly) throw new Error('expected an actions menu per item');
 
     await userEvent.click(readOnly);
@@ -180,5 +184,49 @@ describe('ProductList', () => {
   it('hides the add-product button from a guest', () => {
     renderList('Guest');
     expect(screen.queryByText('products.add_product')).not.toBeInTheDocument();
+  });
+
+  it('shows name, kcal, macros, unit and badges in the narrow-screen rows', () => {
+    renderList();
+    const [chicken, powder, oil] = list().getAllByRole('listitem');
+    if (!chicken || !powder || !oil) throw new Error('expected a row per product');
+
+    expect(within(chicken).getByRole('link', { name: 'Chicken breast' })).toBeInTheDocument();
+    expect(chicken).toHaveTextContent('165 kcal');
+    expect(chicken).toHaveTextContent('products.table.protein 31');
+    expect(within(chicken).getByText('visibility.Public')).toBeInTheDocument();
+    expect(within(powder).getByText('products.incomplete_badge')).toBeInTheDocument();
+    expect(within(oil).getByText('products.no_density')).toBeInTheDocument();
+  });
+
+  it('sorts from the narrow-screen controls', async () => {
+    renderList('Owner', '/?page=2');
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'products.sort_label' }),
+      'protein',
+    );
+    expect(useProductsSpy.mock.calls.at(-1)?.[0]).toMatchObject({
+      sortBy: 'protein',
+      sortDescending: false,
+      page: 1,
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'products.sort_descending' }));
+    expect(useProductsSpy.mock.calls.at(-1)?.[0]).toMatchObject({
+      sortBy: 'protein',
+      sortDescending: true,
+    });
+  });
+
+  it('deletes through the narrow-screen row menu', async () => {
+    renderList();
+    const [menu] = list().getAllByRole('button', { name: 'common.actions' });
+    if (!menu) throw new Error('expected a row menu');
+
+    await userEvent.click(menu);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'common.delete' }));
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('products.delete_dialog.title');
   });
 });
