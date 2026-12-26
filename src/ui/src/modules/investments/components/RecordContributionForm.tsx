@@ -34,7 +34,8 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
   const [outdated, setOutdated] = useState<number>();
   if (wasArchived !== wallet.isArchived) {
     setWasArchived(wallet.isArchived);
-    if (!wallet.isArchived) setOutdated(mutation.submittedAt);
+    // A save still in flight keeps its say.
+    if (!wallet.isArchived && mutation.isError) setOutdated(mutation.submittedAt);
   }
 
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {

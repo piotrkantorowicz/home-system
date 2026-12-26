@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errorStatus } from '../api/client';
-import { isCurrent, useCheckInHistoryQueries, useSnapshotMutation } from '../api/queries';
+import { useCheckInHistoryQueries, useSnapshotMutation } from '../api/queries';
 import { EARLIEST_AS_OF, todayInWarsaw } from '../lib/dates';
 import { normalizeAmount } from '../lib/money';
 
@@ -32,6 +32,7 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
   const [note, setNote] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
+  const [datePicked, setDatePicked] = useState(false);
   const [wasArchived, setWasArchived] = useState(wallet.isArchived);
   // The submission whose error a restore made out of date.
   const [outdated, setOutdated] = useState<number>();
@@ -39,8 +40,9 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
   if (wasArchived !== wallet.isArchived) {
     setWasArchived(wallet.isArchived);
     if (!wallet.isArchived) {
-      setOutdated(mutation.submittedAt);
-      if (amount === '' && note === '') setAsOf(today);
+      // A save still in flight keeps its say.
+      if (mutation.isError) setOutdated(mutation.submittedAt);
+      if (!datePicked && amount === '' && note === '') setAsOf(today);
     }
   }
   const nothingToCorrect = wallet.isArchived && wallet.latestAsOf === null;
@@ -51,8 +53,12 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
     asOf,
     () => wallet.isArchived && !nothingToCorrect && dateOk,
   );
-  // Only a current answer counts: after a failed refetch the query client keeps the old data.
-  const current = onDate !== undefined && isCurrent(onDate);
+  // After a failed refetch the query client keeps the old data, which no longer counts. A refetch in
+  // flight does not take back an answer this form has had, or Save would flicker.
+  const current =
+    onDate !== undefined &&
+    onDate.isFetchedAfterMount &&
+    onDate.errorUpdatedAt <= onDate.dataUpdatedAt;
   const saved = current ? onDate.data?.some((s) => s.asOf === asOf) : undefined;
   // `LoadError` covers a query in error; this is the one the client has put back to success.
   const stale =
@@ -111,6 +117,7 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
             aria-invalid={dateError !== null}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
               setAsOf(e.target.value);
+              setDatePicked(true);
               // Only an old error: resetting a save in flight would offer Save again.
               if (mutation.isError) mutation.reset();
             }}
