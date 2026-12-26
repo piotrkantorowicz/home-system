@@ -127,6 +127,7 @@ const pages = {
   'the list of wallets': {
     element: <InvestmentsPage />,
     url: '/investments',
+    opener: 'Actions for XTB main',
     async openEdit() {
       await userEvent.click(await screen.findByRole('button', { name: 'Actions for XTB main' }));
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
@@ -135,6 +136,7 @@ const pages = {
   'the wallet page': {
     element: <WalletDetailPage />,
     url: '/investments/wallets/w1',
+    opener: 'Edit',
     async openEdit() {
       await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     },
@@ -490,6 +492,32 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
     const form = within(screen.getByRole('dialog'));
     expect(form.getByText('Your unsaved name: “Mine”.')).toBeInTheDocument();
     expect(saveButton(form)).toBeDisabled();
+  });
+
+  it('gives the focus back to what opened the form', async () => {
+    const dialog = await openDialog();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: page.opener })).toHaveFocus();
+    });
+  });
+
+  it('moves the focus to the heading when the wallet and what opened the form are gone', async () => {
+    const dialog = await openDialog();
+    stored = null;
+    await userEvent.click(saveButton(dialog));
+    await screen.findByText(/no longer available to you/);
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: page.opener, hidden: true })).toBeNull();
+    });
+
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    });
   });
 
   it('locks the visibility when the right to change it is gone', async () => {

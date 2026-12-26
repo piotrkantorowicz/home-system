@@ -39,6 +39,15 @@ export interface WalletFormDialogProps {
 
 const NAME_MAX = 80;
 
+/** When what opened the form is gone with the wallet, the focus has nowhere to go back to. */
+function focusHeadingIfFocusIsLost() {
+  if (document.activeElement !== document.body) return;
+  const heading = document.querySelector<HTMLElement>('h1');
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus();
+}
+
 /** Add or edit a wallet. Owner, institution, kind and currency are fixed once the wallet exists. */
 export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
@@ -198,7 +207,13 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
         if (!open && !mutation.isPending) onClose();
       }}
     >
-      <DialogContent aria-describedby="wallet-description">
+      <DialogContent
+        aria-describedby="wallet-description"
+        // In a microtask: after the dialog has tried to give the focus back.
+        onCloseAutoFocus={() => {
+          queueMicrotask(focusHeadingIfFocusIsLost);
+        }}
+      >
         <DialogTitle>{editing ? t('edit_wallet') : t('add_wallet')}</DialogTitle>
         <DialogDescription id="wallet-description">
           {editing ? t('edit_wallet_description') : t('add_wallet_description')}
