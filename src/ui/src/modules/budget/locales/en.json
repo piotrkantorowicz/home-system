@@ -225,6 +225,7 @@
   "what_for_limit": "Use at most 80 characters.",
   "envelope_shared": "{{name}} · shared",
   "envelope_personal": "{{name}} · only you",
+  "envelope_managed": "{{name}} · {{owner}}, visible to adults",
   "who_paid": "Who paid?",
   "household_account": "Household account",
   "household_account_initial": "H",
