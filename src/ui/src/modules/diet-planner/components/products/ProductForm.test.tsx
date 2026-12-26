@@ -139,3 +139,115 @@ describe('ProductForm limits', () => {
     expect(screen.getByLabelText('product_form.name_label')).toHaveAttribute('maxlength', '200');
   });
 });
+
+describe('ProductForm macro summary', () => {
+  const type = (field: string, value: string) =>
+    userEvent.type(screen.getByLabelText(`product_form.${field}_label`), value);
+  const expectNoCheck = () => {
+    expect(screen.queryByText('product_form.macros_reconcile')).not.toBeInTheDocument();
+    expect(screen.queryByText('product_form.macros_mismatch_title')).not.toBeInTheDocument();
+  };
+
+  it('shows no check on an empty form', () => {
+    render(<ProductForm onSubmit={vi.fn()} />);
+
+    expectNoCheck();
+  });
+
+  it('shows no check with calories and no macros', async () => {
+    render(<ProductForm onSubmit={vi.fn()} />);
+
+    await type('calories', '100');
+
+    expectNoCheck();
+  });
+
+  it('shows no check with macros and no calories', async () => {
+    render(<ProductForm onSubmit={vi.fn()} />);
+
+    await type('protein', '10');
+
+    expectNoCheck();
+  });
+
+  it('shows no check for a stored product with zero macros', () => {
+    render(
+      <ProductForm
+        onSubmit={vi.fn()}
+        defaultValues={{
+          caloriesPer100g: 100,
+          proteinPer100g: 0,
+          carbsPer100g: 0,
+          fatPer100g: 0,
+        }}
+      />,
+    );
+
+    expectNoCheck();
+  });
+
+  it('confirms macros that match the calories, with shares by energy', async () => {
+    render(<ProductForm onSubmit={vi.fn()} />);
+
+    await type('calories', '445');
+    await type('protein', '17');
+    await type('carbs', '74');
+    await type('fat', '9');
+
+    expect(screen.getByText('product_form.macros_reconcile')).toBeInTheDocument();
+    expect(screen.getByText('17.0 g · 15%')).toBeInTheDocument();
+    expect(screen.getByText('74.0 g · 67%')).toBeInTheDocument();
+    expect(screen.getByText('9.0 g · 18%')).toBeInTheDocument();
+  });
+
+  it('warns about macros that do not match the calories', async () => {
+    render(<ProductForm onSubmit={vi.fn()} />);
+
+    await type('calories', '900');
+    await type('protein', '10');
+
+    expect(screen.getByText('product_form.macros_mismatch_title')).toBeInTheDocument();
+  });
+
+  it('warns about more than 100 g of macros before there are calories', async () => {
+    render(<ProductForm onSubmit={vi.fn()} />);
+
+    await type('protein', '60');
+    await type('carbs', '60');
+
+    expect(screen.getByText(/^product_form.macro_warning/)).toBeInTheDocument();
+  });
+
+  const barWidths = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>('div[style*="width"]'), (segment) =>
+      Number.parseFloat(segment.style.width),
+    );
+
+  it('fills the whole bar when the rounded shares add up to 99', async () => {
+    const { container } = render(<ProductForm onSubmit={vi.fn()} />);
+
+    await type('protein', '9');
+    await type('carbs', '9');
+    await type('fat', '4');
+
+    expect(barWidths(container).reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 2);
+    expect(screen.getByText('4.0 g · 33%')).toBeInTheDocument();
+  });
+
+  it('drops the check and empties the summary when the fields are cleared again', async () => {
+    const { container } = render(<ProductForm onSubmit={vi.fn()} />);
+    await type('calories', '445');
+    await type('protein', '17');
+    await type('carbs', '74');
+    await type('fat', '9');
+    expect(screen.getByText('product_form.macros_reconcile')).toBeInTheDocument();
+
+    for (const field of ['calories', 'protein', 'carbs', 'fat']) {
+      await userEvent.clear(screen.getByLabelText(`product_form.${field}_label`));
+    }
+
+    expectNoCheck();
+    expect(barWidths(container)).toEqual([0, 0, 0]);
+    expect(screen.getAllByText('0.0 g · 0%')).toHaveLength(3);
+  });
+});
