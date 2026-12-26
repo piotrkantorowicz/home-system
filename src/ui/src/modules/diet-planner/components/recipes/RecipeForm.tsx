@@ -48,6 +48,8 @@ interface RecipeFormProps {
   submitLabel?: string;
   /** Only the creator may change who sees the recipe; others keep it as is. */
   canChangeVisibility?: boolean;
+  /** Shown at the top of the basic information. */
+  photoField?: React.ReactNode;
 }
 
 interface ProductPickerProps {
@@ -203,6 +205,7 @@ export function RecipeForm({
   isSubmitting,
   submitLabel,
   canChangeVisibility = true,
+  photoField,
 }: RecipeFormProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
@@ -224,6 +227,16 @@ export function RecipeForm({
     },
   });
 
+  const submitButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!isSubmitting) return;
+    const button = submitButton.current;
+    return () => {
+      // The browser drops the focus of a disabled button: give it back when the save has failed.
+      if (document.activeElement === document.body) button?.focus();
+    };
+  }, [isSubmitting]);
+
   const { fields, append, remove } = useFieldArray({
     control,
     name: 'ingredients',
@@ -238,206 +251,93 @@ export function RecipeForm({
       onSubmit={(e) => {
         void handleSubmit(onSubmit)(e);
       }}
-      className="gap-18px flex flex-col"
     >
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('recipe_form.basic_info')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label htmlFor="name">{t('recipe_form.name_label')}</Label>
-            <Input
-              id="name"
-              {...register('name')}
-              maxLength={INPUT_LIMITS.nameLength}
-              placeholder={t('recipe_form.name_placeholder')}
-            />
-            {errors.name && (
-              <p className="text-destructive mt-1.5 text-sm">{errors.name.message}</p>
-            )}
-          </div>
-
-          <div>
-            <Label htmlFor="description">{t('recipe_form.description_label')}</Label>
-            <Textarea
-              id="description"
-              {...register('description')}
-              placeholder={t('recipe_form.description_placeholder')}
-              rows={3}
-            />
-            {errors.description && (
-              <p className="text-destructive mt-1.5 text-sm">{errors.description.message}</p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+      {/* Closed while saving: a change made now would be lost, and Cancel would not stop the save. */}
+      <fieldset disabled={isSubmitting} className="gap-18px flex min-w-0 flex-col">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('recipe_form.basic_info')}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {photoField}
             <div>
-              <Label htmlFor="servings">{t('recipe_form.servings_label')}</Label>
+              <Label htmlFor="name">{t('recipe_form.name_label')}</Label>
               <Input
-                id="servings"
-                type="number"
-                {...register('servings', { valueAsNumber: true })}
-                placeholder="1"
+                id="name"
+                {...register('name')}
+                maxLength={INPUT_LIMITS.nameLength}
+                placeholder={t('recipe_form.name_placeholder')}
               />
-              {errors.servings && (
-                <p className="text-destructive mt-1.5 text-sm">{errors.servings.message}</p>
+              {errors.name && (
+                <p className="text-destructive mt-1.5 text-sm">{errors.name.message}</p>
               )}
             </div>
 
             <div>
-              <Label htmlFor="prepTimeMinutes">{t('recipe_form.prep_time_label')}</Label>
-              <Input
-                id="prepTimeMinutes"
-                type="number"
-                {...register('prepTimeMinutes', {
-                  setValueAs: (v: string) => (v === '' ? undefined : Number(v)),
-                })}
-                placeholder="30"
+              <Label htmlFor="description">{t('recipe_form.description_label')}</Label>
+              <Textarea
+                id="description"
+                {...register('description')}
+                placeholder={t('recipe_form.description_placeholder')}
+                rows={3}
               />
-              {errors.prepTimeMinutes && (
-                <p className="text-destructive mt-1.5 text-sm">{errors.prepTimeMinutes.message}</p>
+              {errors.description && (
+                <p className="text-destructive mt-1.5 text-sm">{errors.description.message}</p>
               )}
             </div>
-          </div>
 
-          {canChangeVisibility ? (
-            <div>
-              <Label htmlFor="visibility">{t('visibility.label')}</Label>
-              <Select id="visibility" {...register('visibility')}>
-                {VISIBILITIES.map((v) => (
-                  <option key={v} value={v}>
-                    {t(`visibility.${v}`)}
-                  </option>
-                ))}
-              </Select>
-              <p className="text-muted-foreground mt-1.5 text-xs">{t('visibility.hint')}</p>
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>{t('recipe_form.ingredients_header')}</CardTitle>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                append({ productId: '', productName: '', amount: 0, unit: 'g' });
-              }}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('recipe_form.add_ingredient')}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {fields.map((field, index) => {
-            const idx = index;
-            const idxStr = String(index);
-            const row = watchedIngredients[idx];
-            return (
-              <div key={field.id} className="flex items-start gap-3">
-                <div className="grid flex-1 gap-3 sm:grid-cols-[2fr_0.8fr_0.8fr]">
-                  <div>
-                    <Label htmlFor={`ingredients.${idxStr}.productName`}>
-                      {t('recipe_form.product_label')}
-                    </Label>
-                    <ProductPicker
-                      inputId={`ingredients.${idxStr}.productName`}
-                      placeholder={t('recipe_form.product_placeholder')}
-                      invalid={!!errors.ingredients?.[index]?.productId}
-                      value={{
-                        productId: row?.productId ?? '',
-                        productName: row?.productName ?? '',
-                      }}
-                      onChange={(next) => {
-                        // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
-                        setValue(`ingredients.${idx}.productName`, next.productName, {
-                          shouldValidate: true,
-                        });
-                        // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
-                        setValue(`ingredients.${idx}.productId`, next.productId, {
-                          shouldValidate: true,
-                        });
-                        // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
-                        setValue(`ingredients.${idx}.unit`, next.defaultUnit);
-                      }}
-                    />
-                    {errors.ingredients?.[index]?.productId && (
-                      <p className="text-destructive mt-1.5 text-sm">
-                        {/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- false positive: checked above */}
-                        {errors.ingredients[index]?.productId.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <Label htmlFor={`ingredients.${idxStr}.amount`}>
-                      {t('recipe_form.amount_label')}
-                    </Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
-                      {...register(`ingredients.${idx}.amount`, { valueAsNumber: true })}
-                      placeholder="100"
-                    />
-                    {errors.ingredients?.[index]?.amount && (
-                      <p className="text-destructive mt-1.5 text-sm">
-                        {/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- false positive: checked above */}
-                        {errors.ingredients[index]?.amount.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <Label htmlFor={`ingredients.${idxStr}.unit`}>
-                      {t('recipe_form.unit_label')}
-                    </Label>
-                    <Select
-                      id={`ingredients.${idxStr}.unit`}
-                      // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
-                      {...register(`ingredients.${idx}.unit`)}
-                    >
-                      <UnitOptions current={row?.unit} />
-                    </Select>
-                    {errors.ingredients?.[index]?.unit && (
-                      <p className="text-destructive mt-1.5 text-sm">
-                        {/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- false positive: checked above */}
-                        {errors.ingredients[index]?.unit.message}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {fields.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => {
-                      remove(index);
-                    }}
-                    className="hover:text-destructive mt-8"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="servings">{t('recipe_form.servings_label')}</Label>
+                <Input
+                  id="servings"
+                  type="number"
+                  {...register('servings', { valueAsNumber: true })}
+                  placeholder="1"
+                />
+                {errors.servings && (
+                  <p className="text-destructive mt-1.5 text-sm">{errors.servings.message}</p>
                 )}
               </div>
-            );
-          })}
 
-          {errors.ingredients && typeof errors.ingredients.message === 'string' && (
-            <p className="text-destructive text-sm">{errors.ingredients.message}</p>
-          )}
+              <div>
+                <Label htmlFor="prepTimeMinutes">{t('recipe_form.prep_time_label')}</Label>
+                <Input
+                  id="prepTimeMinutes"
+                  type="number"
+                  {...register('prepTimeMinutes', {
+                    setValueAs: (v: string) => (v === '' ? undefined : Number(v)),
+                  })}
+                  placeholder="30"
+                />
+                {errors.prepTimeMinutes && (
+                  <p className="text-destructive mt-1.5 text-sm">
+                    {errors.prepTimeMinutes.message}
+                  </p>
+                )}
+              </div>
+            </div>
 
-          {fields.length === 0 && (
-            <div className="text-muted-foreground py-10 text-center">
-              <p className="mb-3">{t('recipe_form.no_ingredients')}</p>
+            {canChangeVisibility ? (
+              <div>
+                <Label htmlFor="visibility">{t('visibility.label')}</Label>
+                <Select id="visibility" {...register('visibility')}>
+                  {VISIBILITIES.map((v) => (
+                    <option key={v} value={v}>
+                      {t(`visibility.${v}`)}
+                    </option>
+                  ))}
+                </Select>
+                <p className="text-muted-foreground mt-1.5 text-xs">{t('visibility.hint')}</p>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>{t('recipe_form.ingredients_header')}</CardTitle>
               <Button
                 type="button"
                 variant="outline"
@@ -447,72 +347,192 @@ export function RecipeForm({
                 }}
               >
                 <Plus className="mr-2 h-4 w-4" />
-                {t('recipe_form.add_first_ingredient')}
+                {t('recipe_form.add_ingredient')}
               </Button>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {fields.map((field, index) => {
+              const idx = index;
+              const idxStr = String(index);
+              const row = watchedIngredients[idx];
+              return (
+                <div key={field.id} className="flex items-start gap-3">
+                  <div className="grid flex-1 gap-3 sm:grid-cols-[2fr_0.8fr_0.8fr]">
+                    <div>
+                      <Label htmlFor={`ingredients.${idxStr}.productName`}>
+                        {t('recipe_form.product_label')}
+                      </Label>
+                      <ProductPicker
+                        inputId={`ingredients.${idxStr}.productName`}
+                        placeholder={t('recipe_form.product_placeholder')}
+                        invalid={!!errors.ingredients?.[index]?.productId}
+                        value={{
+                          productId: row?.productId ?? '',
+                          productName: row?.productName ?? '',
+                        }}
+                        onChange={(next) => {
+                          // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                          setValue(`ingredients.${idx}.productName`, next.productName, {
+                            shouldValidate: true,
+                          });
+                          // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                          setValue(`ingredients.${idx}.productId`, next.productId, {
+                            shouldValidate: true,
+                          });
+                          // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                          setValue(`ingredients.${idx}.unit`, next.defaultUnit);
+                        }}
+                      />
+                      {errors.ingredients?.[index]?.productId && (
+                        <p className="text-destructive mt-1.5 text-sm">
+                          {/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- false positive: checked above */}
+                          {errors.ingredients[index]?.productId.message}
+                        </p>
+                      )}
+                    </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('recipe_form.instructions_header')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Label htmlFor="instructions">{t('recipe_form.instructions_label')}</Label>
-          <Textarea
-            id="instructions"
-            {...register('instructions')}
-            placeholder={t('recipe_form.instructions_placeholder')}
-            rows={6}
-          />
-          {errors.instructions && (
-            <p className="text-destructive mt-1.5 text-sm">{errors.instructions.message}</p>
-          )}
-        </CardContent>
-      </Card>
+                    <div>
+                      <Label htmlFor={`ingredients.${idxStr}.amount`}>
+                        {t('recipe_form.amount_label')}
+                      </Label>
+                      <Input
+                        type="number"
+                        step="0.1"
+                        // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                        {...register(`ingredients.${idx}.amount`, { valueAsNumber: true })}
+                        placeholder="100"
+                      />
+                      {errors.ingredients?.[index]?.amount && (
+                        <p className="text-destructive mt-1.5 text-sm">
+                          {/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- false positive: checked above */}
+                          {errors.ingredients[index]?.amount.message}
+                        </p>
+                      )}
+                    </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('recipe_form.summary_header')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-13px space-y-3">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t('recipe_form.total_ingredients')}</span>
-              <span className="tnum font-semibold">{fields.length}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t('recipe_form.servings_summary')}</span>
-              <span className="tnum font-semibold">{watchedServings}</span>
-            </div>
-            {watchedPrepTime !== undefined && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t('recipe_form.prep_time_summary')}</span>
-                <span className="tnum font-semibold">
-                  {watchedPrepTime} {t('recipes.prep_time')}
-                </span>
+                    <div>
+                      <Label htmlFor={`ingredients.${idxStr}.unit`}>
+                        {t('recipe_form.unit_label')}
+                      </Label>
+                      <Select
+                        id={`ingredients.${idxStr}.unit`}
+                        // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                        {...register(`ingredients.${idx}.unit`)}
+                      >
+                        <UnitOptions current={row?.unit} />
+                      </Select>
+                      {errors.ingredients?.[index]?.unit && (
+                        <p className="text-destructive mt-1.5 text-sm">
+                          {/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- false positive: checked above */}
+                          {errors.ingredients[index]?.unit.message}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {fields.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        remove(index);
+                      }}
+                      className="hover:text-destructive mt-8"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+
+            {errors.ingredients && typeof errors.ingredients.message === 'string' && (
+              <p className="text-destructive text-sm">{errors.ingredients.message}</p>
+            )}
+
+            {fields.length === 0 && (
+              <div className="text-muted-foreground py-10 text-center">
+                <p className="mb-3">{t('recipe_form.no_ingredients')}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    append({ productId: '', productName: '', amount: 0, unit: 'g' });
+                  }}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t('recipe_form.add_first_ingredient')}
+                </Button>
               </div>
             )}
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
 
-      <div className="flex justify-end gap-3 pt-2">
-        <Button
-          type="button"
-          size="xl"
-          variant="outline"
-          onClick={() => {
-            window.history.back();
-          }}
-        >
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" size="xl" disabled={isSubmitting}>
-          {isSubmitting ? t('product_form.saving') : (submitLabel ?? t('common.save'))}
-        </Button>
-      </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('recipe_form.instructions_header')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Label htmlFor="instructions">{t('recipe_form.instructions_label')}</Label>
+            <Textarea
+              id="instructions"
+              {...register('instructions')}
+              placeholder={t('recipe_form.instructions_placeholder')}
+              rows={6}
+            />
+            {errors.instructions && (
+              <p className="text-destructive mt-1.5 text-sm">{errors.instructions.message}</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('recipe_form.summary_header')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-13px space-y-3">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">{t('recipe_form.total_ingredients')}</span>
+                <span className="tnum font-semibold">{fields.length}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">{t('recipe_form.servings_summary')}</span>
+                <span className="tnum font-semibold">{watchedServings}</span>
+              </div>
+              {watchedPrepTime !== undefined && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    {t('recipe_form.prep_time_summary')}
+                  </span>
+                  <span className="tnum font-semibold">
+                    {watchedPrepTime} {t('recipes.prep_time')}
+                  </span>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <Button
+            type="button"
+            size="xl"
+            variant="outline"
+            onClick={() => {
+              window.history.back();
+            }}
+          >
+            {t('common.cancel')}
+          </Button>
+          <Button ref={submitButton} type="submit" size="xl">
+            {isSubmitting ? t('product_form.saving') : (submitLabel ?? t('common.save'))}
+          </Button>
+        </div>
+      </fieldset>
     </form>
   );
 }
