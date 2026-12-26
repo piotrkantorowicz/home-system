@@ -1,6 +1,7 @@
 namespace DietPlanner.Application.Commands.CreateMealEntry;
 
 using DietPlanner.Application.OperationReceipts;
+using DietPlanner.Domain;
 using Shared.Abstractions.Cqrs;
 
 internal sealed class CreateMealEntryCommandValidator : ICommandValidator<CreateMealEntryCommand>
@@ -18,6 +19,8 @@ internal sealed class CreateMealEntryCommandValidator : ICommandValidator<Create
 
         if (command.Servings <= 0)
             yield return new ValidationError(nameof(command.Servings), "Servings must be positive.");
+        else if (command.Servings > InputLimits.MaxMealServings)
+            yield return new ValidationError(nameof(command.Servings), $"Servings must not exceed {InputLimits.MaxMealServings}.");
 
         if (command.OperationKey is not null && !OperationKeyInput.IsValid(command.OperationKey))
             yield return new ValidationError(nameof(command.OperationKey), OperationKeyInput.Error);

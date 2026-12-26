@@ -91,7 +91,9 @@ export function ContributionList({ wallet }: ContributionListProps) {
       )}
       {mutation.isError && <Banner variant="error">{t('contribution_delete_error')}</Banner>}
       {query.isSuccess && items.length === 0 && (
-        <p className="text-muted-foreground">{t('no_contributions')}</p>
+        <p className="text-muted-foreground">
+          {t(wallet.isArchived ? 'no_contributions_archived' : 'no_contributions')}
+        </p>
       )}
       {items.length > 0 && (
         <ul className="bg-card divide-border divide-y rounded-lg border">
@@ -162,6 +164,9 @@ export function ContributionList({ wallet }: ContributionListProps) {
           <DialogHeader>
             <DialogTitle>{t('delete_contribution_confirm_title')}</DialogTitle>
             <DialogDescription>{pendingDelete?.label}</DialogDescription>
+            {wallet.isArchived && (
+              <p className="text-warning text-body">{t('delete_contribution_confirm_archived')}</p>
+            )}
           </DialogHeader>
           <DialogFooter>
             <Button

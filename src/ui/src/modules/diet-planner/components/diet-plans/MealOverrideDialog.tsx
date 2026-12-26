@@ -3,6 +3,7 @@ import {
   useOverrideMeal,
 } from '@modules/diet-planner/api/hooks/useMeals';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
+import { maxAmount } from '@modules/diet-planner/units';
 import { Button } from '@shared/components/ui/Button';
 import {
   Dialog,
@@ -64,7 +65,8 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
     productRows.some(
       (r) => !products.includes(r) && (r.productName.trim() !== '' || r.amount !== ''),
     );
-  const isValid = !isIncomplete && (recipe.id !== '' || products.length > 0);
+  const tooLarge = products.find((r) => Number(r.amount) > maxAmount(r.unit));
+  const isValid = !isIncomplete && !tooLarge && (recipe.id !== '' || products.length > 0);
 
   const reset = () => {
     setRecipe(NO_RECIPE);
@@ -164,6 +166,7 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
                   step="0.1"
                   min="0"
                   className="w-20"
+                  aria-invalid={Number(row.amount) > maxAmount(row.unit)}
                   placeholder={t('override_dialog.amount')}
                   value={row.amount}
                   onChange={(e) => {
@@ -203,11 +206,11 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
           <p role="status" className="text-muted-foreground text-xs">
             {isValid
               ? null
-              : t(
-                  isIncomplete
-                    ? 'override_dialog.validation.incomplete'
-                    : 'override_dialog.validation.empty',
-                )}
+              : isIncomplete
+                ? t('override_dialog.validation.incomplete')
+                : tooLarge
+                  ? `${tooLarge.productName}: ${t('form_errors.max_value', { max: maxAmount(tooLarge.unit) })}`
+                  : t('override_dialog.validation.empty')}
           </p>
         </div>
 

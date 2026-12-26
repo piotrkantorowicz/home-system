@@ -1,9 +1,10 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
-import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryCache, QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import i18next from 'i18next';
+import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -259,6 +260,32 @@ describe('WalletDetailPage', () => {
     });
   });
 
+  it('keeps Save off while a save is in flight, also after the date changes', async () => {
+    let answer: (() => void) | undefined;
+    server.use(
+      http.put(`${BASE}/api/investments/wallets/w1/snapshots/:asOf`, async ({ params }) => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({ asOf: params.asOf, amount: '5', note: null, created: true });
+      }),
+    );
+    renderPage();
+
+    await userEvent.type(await screen.findByLabelText('Balance (PLN)'), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save balance' }));
+    fireEvent.change(screen.getByLabelText('Date', { selector: '#balance-date' }), {
+      target: { value: '2026-08-31' },
+    });
+
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await waitFor(() => {
+      expect(answer).toBeDefined();
+    });
+    answer?.();
+    expect(await screen.findByText('Balance saved.')).toBeInTheDocument();
+  });
+
   it('rejects an amount with more than two decimals before sending', async () => {
     const put = vi.fn();
     server.use(
@@ -500,5 +527,415 @@ describe('WalletDetailPage', () => {
     renderPage();
 
     expect(await screen.findByText('Wallet not found')).toBeInTheDocument();
+  });
+});
+
+describe('WalletDetailPage archived', () => {
+  const archived: Wallet = { ...xtb, isArchived: true };
+  const saveButton = () => screen.getByRole('button', { name: 'Save balance' });
+
+  function chooseDate(date: string) {
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: date } });
+  }
+
+  function serveSave(put: (asOf: string) => void, status = 200) {
+    server.use(
+      http.put(`${BASE}/api/investments/wallets/w1/snapshots/:asOf`, ({ params }) => {
+        put(String(params.asOf));
+        return status === 200
+          ? HttpResponse.json({ asOf: params.asOf, amount: '1.00', note: null, created: false })
+          : new HttpResponse(null, { status });
+      }),
+    );
+  }
+
+  it('explains what can still be changed', async () => {
+    wallet = archived;
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        /You can still rename it, change who sees it, correct or delete saved balances/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('does not promise a visibility change to someone who may not make it', async () => {
+    wallet = { ...archived, canChangeVisibility: false };
+    renderPage();
+
+    expect(await screen.findByText(/You can still rename it, correct/)).toBeInTheDocument();
+    expect(screen.queryByText(/who sees it/)).not.toBeInTheDocument();
+  });
+
+  it('corrects a date that already has a balance', async () => {
+    wallet = archived;
+    const put = vi.fn();
+    serveSave(put);
+    renderPage();
+
+    expect(await screen.findByText(/This date has a balance/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Date')).toHaveValue('2026-09-01');
+    await userEvent.type(screen.getByLabelText('Balance (PLN)'), '1');
+    await userEvent.click(saveButton());
+
+    expect(await screen.findByText('Balance saved.')).toBeInTheDocument();
+    expect(put).toHaveBeenCalledExactlyOnceWith('2026-09-01');
+  });
+
+  it('does not offer to save a date without a balance, today included', async () => {
+    wallet = archived;
+    renderPage();
+    await screen.findByText(/This date has a balance/);
+
+    chooseDate(todayInWarsaw());
+
+    expect(await screen.findByText(/No balance is saved for this date/)).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it('offers to try again when the saved balances cannot be checked', async () => {
+    wallet = archived;
+    server.use(
+      http.get(
+        `${BASE}/api/investments/wallets/w1/snapshots`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    renderPage();
+
+    expect(
+      await screen.findByText("Couldn't check the saved balances for this date."),
+    ).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it('has no balance form when there is nothing to correct', async () => {
+    wallet = { ...archived, latestBalance: null, latestAsOf: null };
+    renderPage();
+
+    await screen.findByText(/This wallet is archived/);
+    expect(screen.queryByRole('heading', { name: 'Record balance' })).not.toBeInTheDocument();
+  });
+
+  /** The server refuses because someone archived the wallet while this page was open. */
+  function archivedMeanwhile(changes: Partial<Wallet> = {}) {
+    const refuse = () => {
+      wallet = { ...archived, ...changes };
+      return new HttpResponse(null, { status: 422 });
+    };
+    server.use(
+      http.put(`${BASE}/api/investments/wallets/w1/snapshots/:asOf`, refuse),
+      http.post(`${BASE}/api/investments/wallets/w1/contributions`, refuse),
+    );
+  }
+
+  it('keeps the reason and what was typed when the wallet was archived in the meantime', async () => {
+    archivedMeanwhile();
+    renderPage();
+
+    await userEvent.type(await screen.findByLabelText('Balance (PLN)'), '5');
+    await userEvent.type(
+      screen.getByLabelText('Note (optional)', { selector: '#balance-note' }),
+      'payday',
+    );
+    await userEvent.click(saveButton());
+
+    expect(await screen.findByText(/No balance is saved for this date/)).toBeInTheDocument();
+    // Once, on the page: not in a toast that goes away as well.
+    const message = screen.getByText(/Nothing was saved. The server refused this balance/);
+    expect(message).not.toHaveTextContent('Try again');
+    expect(screen.getByLabelText('Balance (PLN)')).toHaveValue('5');
+    expect(screen.getByDisplayValue('payday')).toBeInTheDocument();
+    expect(screen.getByLabelText('Date', { selector: '#balance-date' })).toHaveValue(
+      todayInWarsaw(),
+    );
+  });
+
+  it('keeps the reason when there is nothing left to correct', async () => {
+    archivedMeanwhile({ latestBalance: null, latestAsOf: null });
+    // Toasts are portalled outside the page's container: the reason has to be on the page.
+    const { container } = renderPage();
+
+    await userEvent.type(await screen.findByLabelText('Balance (PLN)'), '5');
+    await userEvent.click(saveButton());
+
+    expect(
+      await within(container).findByText(/Nothing was saved. The server refused this balance/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Record balance' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the reason a deposit was not saved after its form is gone', async () => {
+    archivedMeanwhile();
+    const { container } = renderPage();
+
+    await userEvent.type(await screen.findByLabelText('Amount (PLN)'), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await screen.findByText(/This wallet is archived: it/);
+    expect(
+      within(container).getByText(/Nothing was saved. The server refused this entry/),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Amount (PLN)')).not.toBeInTheDocument();
+  });
+
+  it('shows a refusal once while the wallet is still active', async () => {
+    server.use(
+      http.post(
+        `${BASE}/api/investments/wallets/w1/contributions`,
+        () => new HttpResponse(null, { status: 422 }),
+      ),
+    );
+    renderPage();
+
+    await userEvent.type(await screen.findByLabelText('Amount (PLN)'), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findAllByText(/The server refused this entry/)).toHaveLength(1);
+  });
+
+  it('drops the refusal and goes back to today after a restore', async () => {
+    wallet = archived;
+    server.use(
+      http.put(
+        `${BASE}/api/investments/wallets/w1/snapshots/:asOf`,
+        () => new HttpResponse(null, { status: 422 }),
+      ),
+      http.post(`${BASE}/api/investments/wallets/w1/restore`, () => {
+        wallet = xtb;
+        return HttpResponse.json(wallet);
+      }),
+    );
+    renderPage();
+    await screen.findByText(/This date has a balance/);
+    await userEvent.type(screen.getByLabelText('Balance (PLN)'), '5');
+    await userEvent.click(saveButton());
+    await screen.findByText(/The server refused this balance/);
+    await userEvent.clear(screen.getByLabelText('Balance (PLN)'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    expect(await screen.findByText(/Recording a date that already has/)).toBeInTheDocument();
+    expect(screen.queryByText(/The server refused this balance/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Date', { selector: '#balance-date' })).toHaveValue(
+      todayInWarsaw(),
+    );
+  });
+
+  /** A save the test answers, with a failure, once it has done something else. */
+  function heldSave(method: 'put' | 'post', path: string) {
+    let answer: (() => void) | undefined;
+    server.use(
+      http[method](`${BASE}/api/investments/wallets/w1/${path}`, async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    return async () => {
+      await waitFor(() => {
+        expect(answer).toBeDefined();
+      });
+      answer?.();
+    };
+  }
+
+  function serveArchiveAndRestore() {
+    server.use(
+      http.post(`${BASE}/api/investments/wallets/w1/archive`, () => {
+        wallet = archived;
+        return HttpResponse.json(wallet);
+      }),
+      http.post(`${BASE}/api/investments/wallets/w1/restore`, () => {
+        wallet = xtb;
+        return HttpResponse.json(wallet);
+      }),
+    );
+  }
+
+  it('reports a balance save that fails after a restore', async () => {
+    wallet = archived;
+    serveArchiveAndRestore();
+    const fail = heldSave('put', 'snapshots/:asOf');
+    renderPage();
+    await screen.findByText(/This date has a balance/);
+    await userEvent.type(screen.getByLabelText('Balance (PLN)'), '5');
+    await userEvent.click(saveButton());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    await screen.findByText(/Recording a date that already has/);
+    await fail();
+
+    expect(await screen.findByText("Couldn't save the balance. Try again.")).toBeInTheDocument();
+  });
+
+  it('reports a deposit that fails after an archive and a restore', async () => {
+    serveArchiveAndRestore();
+    const fail = heldSave('post', 'contributions');
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('Amount (PLN)'), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive' }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    await screen.findByRole('heading', { name: 'Record a deposit or withdrawal' });
+    await fail();
+
+    expect(await screen.findByText("Couldn't save. Try again.")).toBeInTheDocument();
+  });
+
+  it('keeps a picked date through a restore', async () => {
+    wallet = archived;
+    serveArchiveAndRestore();
+    renderPage();
+    await screen.findByText(/This date has a balance/);
+    chooseDate('2026-08-31');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    await screen.findByText(/Recording a date that already has/);
+    expect(screen.getByLabelText('Date', { selector: '#balance-date' })).toHaveValue('2026-08-31');
+  });
+
+  it('keeps Save on while a checked date is being checked again', async () => {
+    wallet = archived;
+    renderPage();
+    await screen.findByText(/This date has a balance/);
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+
+    act(() => {
+      void client.refetchQueries();
+    });
+
+    await waitFor(() => {
+      expect(client.isFetching()).toBeGreaterThan(0);
+    });
+    expect(screen.getByText(/This date has a balance/)).toBeInTheDocument();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it('stops offering Save when the check of a shown balance fails, until it works again', async () => {
+    wallet = archived;
+    // As in the app: a failed background refetch keeps the old data and reads as a success.
+    client = new QueryClient({
+      queryCache: new QueryCache({
+        onError: (_error, query) => {
+          if (query.state.data !== undefined) query.setState({ status: 'success', error: null });
+        },
+      }),
+      defaultOptions: { queries: { retry: false } },
+    });
+    renderPage();
+    await screen.findByText(/This date has a balance/);
+    let failing = true;
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, () =>
+        failing
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ items: history, totalCount: 2, page: 1, pageSize: 2 }),
+      ),
+    );
+
+    await act(() => client.refetchQueries());
+
+    const alert = await screen.findByText("Couldn't check the saved balances for this date.");
+    expect(saveButton()).toBeDisabled();
+    failing = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText(/This date has a balance/)).toBeInTheDocument();
+    expect(alert).not.toBeInTheDocument();
+    expect(saveButton()).toBeEnabled();
+    expect(screen.getByLabelText('Balance (PLN)')).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('warns that a deleted balance cannot be recorded again', async () => {
+    wallet = archived;
+    renderPage();
+
+    const rows = within(await screen.findByRole('table')).getAllByRole('row');
+    await userEvent.click(within(rowAt(rows, 1)).getByRole('button', { name: /Delete balance/ }));
+
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      "you can't record a balance for this date again unless you restore it",
+    );
+  });
+
+  it('asks before archiving and keeps focus on the button, which then restores in one click', async () => {
+    const restore = vi.fn();
+    server.use(
+      http.post(`${BASE}/api/investments/wallets/w1/archive`, () => {
+        wallet = archived;
+        return HttpResponse.json(wallet);
+      }),
+      http.post(`${BASE}/api/investments/wallets/w1/restore`, () => {
+        restore();
+        wallet = xtb;
+        return HttpResponse.json(wallet);
+      }),
+    );
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Archive' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Archive XTB main?' })).getByRole('button', {
+        name: 'Archive',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Restore' })).toHaveFocus();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    expect(await screen.findByText('Wallet restored.')).toBeInTheDocument();
+    expect(restore).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says so when restoring fails', async () => {
+    wallet = archived;
+    server.use(
+      http.post(
+        `${BASE}/api/investments/wallets/w1/restore`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+
+    expect(await screen.findByText("Couldn't restore the wallet. Try again.")).toBeInTheDocument();
+  });
+
+  it('explains the archived wallet in Polish', async () => {
+    wallet = archived;
+    await i18next.changeLanguage('pl');
+    try {
+      renderPage();
+
+      expect(
+        await screen.findByText(/Ten portfel jest zarchiwizowany: od dnia/),
+      ).toBeInTheDocument();
+      expect(await screen.findByText(/Ta data ma saldo/)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Data', { selector: '#balance-date' }), {
+        target: { value: todayInWarsaw() },
+      });
+      expect(await screen.findByText(/Dla tej daty nie ma zapisanego salda/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Zapisz saldo' })).toBeDisabled();
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
   });
 });

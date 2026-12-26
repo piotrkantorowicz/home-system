@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useProducts } from '@modules/diet-planner/api/hooks/useProducts';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
+import { maxAmount } from '@modules/diet-planner/units';
 import {
   Button,
   Input,
@@ -26,17 +27,20 @@ import { translateError } from '../translateError';
 
 const REQUIRED = 'form_errors.required';
 const SELECT_PRODUCT = 'form_errors.select_product';
+const MAX_VALUE = 'form_errors.max_value';
 
 // Zod also reports a whole number that is too large to be exact here.
 const wholeNumberError = ({ code }: { code?: string }) =>
   code === 'too_big' ? 'form_errors.too_large' : 'form_errors.whole_number';
 
-const ingredientSchema = z.object({
-  productId: z.string().min(1, SELECT_PRODUCT),
-  productName: z.string().min(1, SELECT_PRODUCT),
-  amount: z.number({ error: REQUIRED }).positive('form_errors.positive'),
-  unit: z.string().min(1, REQUIRED),
-});
+const ingredientSchema = z
+  .object({
+    productId: z.string().min(1, SELECT_PRODUCT),
+    productName: z.string().min(1, SELECT_PRODUCT),
+    amount: z.number({ error: REQUIRED }).positive('form_errors.positive'),
+    unit: z.string().min(1, REQUIRED),
+  })
+  .refine((i) => i.amount <= maxAmount(i.unit), { error: MAX_VALUE, path: ['amount'] });
 
 const recipeSchema = z.object({
   name: z.string().trim().min(1, REQUIRED).max(INPUT_LIMITS.nameLength, 'form_errors.too_long'),
@@ -45,7 +49,8 @@ const recipeSchema = z.object({
   servings: z
     .number({ error: REQUIRED })
     .min(1, 'form_errors.min_value')
-    .int({ error: wholeNumberError }),
+    .int({ error: wholeNumberError })
+    .max(INPUT_LIMITS.maxRecipeServings, MAX_VALUE),
   prepTimeMinutes: z
     .number({ error: REQUIRED })
     .min(0, 'form_errors.non_negative')
@@ -232,6 +237,7 @@ export function RecipeForm({
     handleSubmit,
     control,
     setValue,
+    trigger,
     formState: { errors },
   } = useForm<RecipeFormData>({
     resolver: zodResolver(recipeSchema),
@@ -320,7 +326,10 @@ export function RecipeForm({
                 />
                 {errors.servings && (
                   <p id="servings-error" className="text-destructive mt-1.5 text-sm">
-                    {translateError(t, errors.servings, { min: 1 })}
+                    {translateError(t, errors.servings, {
+                      min: 1,
+                      max: INPUT_LIMITS.maxRecipeServings,
+                    })}
                   </p>
                 )}
               </div>
@@ -408,6 +417,9 @@ export function RecipeForm({
                           });
                           // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                           setValue(`ingredients.${idx}.unit`, next.defaultUnit);
+                          if (errors.ingredients?.[index]?.amount)
+                            // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                            void trigger(`ingredients.${idx}.amount`);
                         }}
                       />
                       {errors.ingredients?.[index]?.productId && (
@@ -442,7 +454,9 @@ export function RecipeForm({
                           id={`ingredients.${idxStr}.amount-error`}
                           className="text-destructive mt-1.5 text-sm"
                         >
-                          {translateError(t, errors.ingredients[index].amount)}
+                          {translateError(t, errors.ingredients[index].amount, {
+                            max: maxAmount(row?.unit ?? 'g'),
+                          })}
                         </p>
                       )}
                     </div>
@@ -458,7 +472,11 @@ export function RecipeForm({
                           errors.ingredients?.[index]?.unit,
                         )}
                         // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
-                        {...register(`ingredients.${idx}.unit`)}
+                        {...register(`ingredients.${idx}.unit`, {
+                          // The highest amount depends on the unit.
+                          // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                          deps: `ingredients.${idx}.amount`,
+                        })}
                       >
                         <UnitOptions current={row?.unit} />
                       </Select>

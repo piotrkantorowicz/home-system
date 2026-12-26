@@ -33,6 +33,9 @@ internal sealed class OverrideMealEntryCommandValidator : ICommandValidator<Over
             if (product.Amount <= 0)
                 yield return new ValidationError(
                     $"ActualProducts[{i}].Amount", "Amount must be positive.");
+            else if (product.Unit is not null && product.Amount > UnitConverter.MaxAmount(product.Unit))
+                yield return new ValidationError(
+                    $"ActualProducts[{i}].Amount", $"Amount must not exceed {UnitConverter.MaxAmount(product.Unit)} {product.Unit}.");
 
             if (string.IsNullOrWhiteSpace(product.Unit))
                 yield return new ValidationError(

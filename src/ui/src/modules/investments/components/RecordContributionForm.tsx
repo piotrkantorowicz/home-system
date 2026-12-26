@@ -3,6 +3,7 @@ import { useToast } from '@shared/context/ToastContext';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { errorStatus } from '../api/client';
 import { useContributionMutation } from '../api/queries';
 import { EARLIEST_AS_OF, todayInWarsaw } from '../lib/dates';
 import { amountErrorKey, normalizeAmount, toMinor } from '../lib/money';
@@ -28,6 +29,14 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
   const [note, setNote] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
+  const [wasArchived, setWasArchived] = useState(wallet.isArchived);
+  // The submission whose error a restore made out of date.
+  const [outdated, setOutdated] = useState<number>();
+  if (wasArchived !== wallet.isArchived) {
+    setWasArchived(wallet.isArchived);
+    // A save still in flight keeps its say.
+    if (!wallet.isArchived && mutation.isError) setOutdated(mutation.submittedAt);
+  }
 
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,6 +64,15 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
       },
     );
   };
+
+  const failure = mutation.isError && mutation.submittedAt !== outdated && (
+    <Banner variant="error">
+      {t(errorStatus(mutation.error) === 422 ? 'contribution_refused' : 'contribution_save_error')}
+    </Banner>
+  );
+
+  // An archived wallet takes none: only the answer to the last save is left.
+  if (wallet.isArchived) return failure;
 
   return (
     <form
@@ -122,7 +140,7 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
           }}
         />
       </Field>
-      {mutation.isError && <Banner variant="error">{t('contribution_save_error')}</Banner>}
+      {failure}
       <div className="flex justify-end">
         <Button type="submit" disabled={mutation.isPending}>
           {mutation.isPending ? t('saving') : t('save_contribution')}

@@ -30,7 +30,9 @@ export interface WalletRowProps {
   balanceOutdated: boolean;
   busy: boolean;
   onEdit: () => void;
-  onToggleArchive: () => void;
+  /** Asks before archiving. */
+  onArchive: () => void;
+  onRestore: () => void;
 }
 
 /** One wallet: name, institution and currency, owner and a private chip, and a ⋯ menu. */
@@ -41,7 +43,8 @@ export function WalletRow({
   balanceOutdated,
   busy,
   onEdit,
-  onToggleArchive,
+  onArchive,
+  onRestore,
 }: WalletRowProps) {
   const { t, i18n } = useTranslation('investments');
   const { money } = useFormat();
@@ -127,7 +130,7 @@ export function WalletRow({
           size="sm"
           disabled={busy}
           aria-label={t('restore_named', { name: wallet.name })}
-          onClick={onToggleArchive}
+          onClick={onRestore}
         >
           {t('restore')}
         </Button>
@@ -144,7 +147,7 @@ export function WalletRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={onEdit}>{t('edit')}</DropdownMenuItem>
-            <DropdownMenuItem disabled={busy} onSelect={onToggleArchive}>
+            <DropdownMenuItem disabled={busy} onSelect={onArchive}>
               {t('archive')}
             </DropdownMenuItem>
           </DropdownMenuContent>

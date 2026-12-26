@@ -2,7 +2,7 @@ import { ToastProvider } from '@shared/context/ToastContext';
 import i18n, { initI18n } from '@shared/lib/i18n';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { investmentsModule } from '../index';
 
@@ -12,6 +12,11 @@ import { RecordContributionForm } from './RecordContributionForm';
 import type { Wallet } from '../types';
 
 import { createWrapper } from '@/test/utils/queryWrapper';
+
+vi.mock('@modules/household', () => ({ useHousehold: () => ({ myPersonId: 'me' }) }));
+vi.mock('react-oidc-context', () => ({
+  useAuth: () => ({ isAuthenticated: true, user: { profile: { sub: 'alex' } } }),
+}));
 
 const wallet: Wallet = {
   id: 'w1',
