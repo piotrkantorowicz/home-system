@@ -35,6 +35,7 @@ import {
   useCompleteMeal,
   useResetMeal,
   useBulkCompleteMeals,
+  type MealEntryDto,
 } from '../api/hooks/useMeals';
 import { MissingSchedule } from '../components/calendar/MissingSchedule';
 import { WeekGrid } from '../components/calendar/WeekGrid';
@@ -170,6 +171,7 @@ export default function Calendar() {
   const [mealFormSlotId, setMealFormSlotId] = useState('');
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
   const [deletingMeal, setDeletingMeal] = useState<Meal | null>(null);
+  const [resettingMeal, setResettingMeal] = useState<MealEntryDto | null>(null);
 
   const scheduleQuery = useMealSchedule(personId);
   const schedule = scheduleQuery.data;
@@ -292,13 +294,21 @@ export default function Calendar() {
     }
   };
 
-  const handleReset = async (meal: Meal) => {
+  const handleReset = async (meal: MealEntryDto) => {
     try {
       await resetMeal.mutateAsync(meal.id);
       toast.success(t('calendar.meal_action_success.reset'));
+      // Another meal's question may have been opened while this one was on its way.
+      setResettingMeal((current) => (current?.id === meal.id ? null : current));
     } catch {
       toast.error(t('calendar.meal_action_error.reset'));
     }
+  };
+
+  // Reverting a modified meal deletes what was recorded as eaten, so that one is asked about.
+  const requestReset = (meal: MealEntryDto) => {
+    if (meal.status === 'Modified') setResettingMeal(meal);
+    else void handleReset(meal);
   };
 
   const handleBulkComplete = async (date: string) => {
@@ -537,7 +547,7 @@ export default function Calendar() {
                 setDeletingMeal(meal as unknown as Meal);
               }}
               onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
-              onResetMeal={(meal) => void handleReset(meal as unknown as Meal)}
+              onResetMeal={requestReset}
               onOverrideMeal={(mealId) => {
                 setOverrideMealId(mealId);
               }}
@@ -566,7 +576,7 @@ export default function Calendar() {
               openEditForm(meal as unknown as Meal);
             }}
             onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
-            onResetMeal={(meal) => void handleReset(meal as unknown as Meal)}
+            onResetMeal={requestReset}
             onOverrideMeal={(mealId) => {
               setOverrideMealId(mealId);
             }}
@@ -663,6 +673,44 @@ export default function Calendar() {
             mealEntryId={overrideMealId}
           />
         )}
+
+        <Dialog
+          open={resettingMeal !== null}
+          onOpenChange={(v) => {
+            if (!v) setResettingMeal(null);
+          }}
+        >
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>{t('calendar.reset_confirm.title')}</DialogTitle>
+            </DialogHeader>
+            <DialogDescription>
+              {t('calendar.reset_confirm.description', {
+                name: resettingMeal?.actualRecipe?.name ?? resettingMeal?.recipeName ?? '',
+              })}
+            </DialogDescription>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setResettingMeal(null);
+                }}
+                disabled={resetMeal.isPending}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  if (resettingMeal) void handleReset(resettingMeal);
+                }}
+                disabled={resetMeal.isPending}
+              >
+                {t('calendar.meal_actions.reset')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Delete confirmation dialog */}
         <Dialog
