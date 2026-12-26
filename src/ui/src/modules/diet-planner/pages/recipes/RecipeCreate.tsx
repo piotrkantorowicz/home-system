@@ -60,7 +60,7 @@ function RecipeCreateContent({ onSaved }: RecipeCreateContentProps) {
   const changePhoto = useChangeRecipeImage(useRecipeImageScope());
   const watchPage = useStillOnPage();
   const [photo, setPhoto] = useState<RecipePhotoChange>();
-  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<readonly string[] | null>(null);
   const saving = createMutation.isPending || changePhoto.isPending;
 
   const handleSubmit = async (data: RecipeFormData) => {
@@ -91,15 +91,15 @@ function RecipeCreateContent({ onSaved }: RecipeCreateContentProps) {
       try {
         await changePhoto.mutateAsync({ id, file: photo });
       } catch (error) {
-        const message = `${t('recipe_photo.created_without_photo')} ${t(recipePhotoErrorKey(error, photo))}`;
-        toast.error(message);
+        const keys = ['recipe_photo.created_without_photo', recipePhotoErrorKey(error, photo)];
+        toast.error(keys.map((key) => t(key)).join(' '));
         onSaved();
         if (!isStillOnPage()) return;
         // The recipe exists now: go on in its edit form, where saving again cannot create a second one.
         void navigate(`/diet-planner/recipes/${id}/edit`, {
           replace: true,
           flushSync: true,
-          state: { photoError: message },
+          state: { photoError: keys },
         });
         return;
       }

@@ -510,6 +510,7 @@
     "keep": "Zachowaj obecne zdjęcie",
     "preview": "Podgląd wybranego zdjęcia",
     "limits": "JPEG, PNG lub statyczny WebP. Maksymalnie 10 MiB i 25 megapikseli. Zdjęcie zostanie zapisane razem z przepisem.",
+    "selected": "Wybrane zdjęcie: {{name}}. Zostanie zapisane razem z przepisem.",
     "remove_pending": "Zdjęcie zostanie usunięte po zapisaniu przepisu.",
     "remove_dialog": {
       "title": "Usunąć zdjęcie?",

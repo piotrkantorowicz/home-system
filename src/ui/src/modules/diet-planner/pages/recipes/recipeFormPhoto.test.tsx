@@ -493,6 +493,33 @@ describe('editing a recipe', () => {
     },
   );
 
+  it('shows the photo error in the current language and drops it when saving again', async () => {
+    server.use(http.put(IMAGE_URL, () => HttpResponse.json({}, { status: 500 }), { once: true }));
+    renderEdit();
+    await choosePhoto('Replace photo');
+    await saveEdit();
+    const group = screen.getByRole('group', { name: 'Recipe photo' });
+    expect(await within(group).findByRole('alert')).toHaveTextContent('The upload failed.');
+
+    await act(() => i18n.changeLanguage('pl'));
+    expect(within(group).getByRole('alert')).toHaveTextContent('Przesyłanie nie powiodło się.');
+    await act(() => i18n.changeLanguage('en'));
+
+    const release = holdUpload();
+    await saveEdit();
+    await uploadStarted();
+    expect(within(group).queryByRole('alert')).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByText('Recipe detail page')).toBeInTheDocument();
+  });
+
+  it('announces the chosen photo', async () => {
+    renderEdit();
+    await choosePhoto('Replace photo');
+    const group = screen.getByRole('group', { name: 'Recipe photo' });
+    expect(within(group).getByRole('status')).toHaveTextContent('Selected photo: photo.png.');
+  });
+
   it('does not repeat a removal when the photo turns out to be gone already', async () => {
     server.use(
       http.delete(IMAGE_URL, () => {

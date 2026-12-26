@@ -29,8 +29,9 @@ export interface RecipePhotoFieldProps {
   recipe?: RecipeDto;
   value: RecipePhotoChange;
   onChange: (value: RecipePhotoChange) => void;
-  error: string | null;
-  onError: (message: string | null) => void;
+  /** Translation keys, shown one after the other; an error on screen follows the language. */
+  error: readonly string[] | null;
+  onError: (keys: readonly string[] | null) => void;
 }
 
 /** Collects a photo change. Nothing is sent before the form is saved. */
@@ -61,7 +62,7 @@ export function RecipePhotoField({
     event.target.value = '';
     if (!file) return;
     if (!ACCEPTED_TYPES.includes(file.type) || file.size > MAX_BYTES || file.size === 0) {
-      onError(t('recipe_photo.invalid_file'));
+      onError(['recipe_photo.invalid_file']);
       return;
     }
     change(file);
@@ -118,11 +119,15 @@ export function RecipePhotoField({
         {t('recipe_photo.limits')}
       </p>
       <p role="status" className="text-sm empty:hidden">
-        {removing ? t('recipe_photo.remove_pending') : null}
+        {value
+          ? t('recipe_photo.selected', { name: value.name })
+          : removing
+            ? t('recipe_photo.remove_pending')
+            : null}
       </p>
       {error ? (
         <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
-          {error}
+          {error.map((key) => t(key)).join(' ')}
         </p>
       ) : null}
 

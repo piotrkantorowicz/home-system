@@ -490,6 +490,7 @@
     "keep": "Keep current photo",
     "preview": "Selected photo preview",
     "limits": "JPEG, PNG or static WebP. Up to 10 MiB and 25 megapixels. The photo is saved together with the recipe.",
+    "selected": "Selected photo: {{name}}. It will be saved with the recipe.",
     "remove_pending": "The photo will be removed when you save the recipe.",
     "remove_dialog": {
       "title": "Remove the photo?",

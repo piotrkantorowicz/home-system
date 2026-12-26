@@ -20,11 +20,12 @@ import { sharesPrivateProduct } from '../../utils/sharesPrivateProduct';
 import { toVisibility } from '../../utils/visibility';
 
 /** Set by the create page when the recipe was saved but its photo was not. */
-function photoErrorFrom(state: unknown): string | null {
+function photoErrorFrom(state: unknown): readonly string[] | null {
   return typeof state === 'object' &&
     state !== null &&
     'photoError' in state &&
-    typeof state.photoError === 'string'
+    Array.isArray(state.photoError) &&
+    state.photoError.every((key) => typeof key === 'string')
     ? state.photoError
     : null;
 }
@@ -55,6 +56,7 @@ function RecipeEditContent() {
 
   const handleSubmit = async (data: RecipeFormData) => {
     const isStillOnPage = watchPage();
+    setPhotoError(null);
     const request = {
       name: data.name,
       description: data.description ?? null,
@@ -85,9 +87,9 @@ function RecipeEditContent() {
       try {
         await changePhoto.mutateAsync({ id: id ?? '', file: photo });
       } catch (error) {
-        const message = `${t('recipe_photo.saved_without_change')} ${t(recipePhotoErrorKey(error, photo))}`;
-        setPhotoError(message);
-        toast.error(message);
+        const keys = ['recipe_photo.saved_without_change', recipePhotoErrorKey(error, photo)];
+        setPhotoError(keys);
+        toast.error(keys.map((key) => t(key)).join(' '));
         return;
       }
     }
