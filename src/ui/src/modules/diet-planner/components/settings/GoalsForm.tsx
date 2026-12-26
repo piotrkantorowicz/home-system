@@ -19,6 +19,9 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
+
 import { optionalNumber } from './optionalNumber';
 
 // The server's range (PlanStartDateRule), in the user's local days.
@@ -31,15 +34,23 @@ function latestStart(): string {
 
 const CALORIES_REQUIRED = 'goals.calories_required';
 
+const RANGES = {
+  dailyCalorieTarget: { min: 0, max: 20000 },
+  proteinGrams: { min: 0, max: 1000 },
+  carbsGrams: { min: 0, max: 1000 },
+  fatGrams: { min: 0, max: 1000 },
+  fiberGrams: { min: 0, max: 200 },
+};
+
 const goalSchema = z.object({
-  dailyCalorieTarget: optionalNumber(0, 20000).refine(
+  dailyCalorieTarget: optionalNumber(RANGES.dailyCalorieTarget).refine(
     (v) => v !== null && v !== undefined,
     CALORIES_REQUIRED,
   ),
-  proteinGrams: optionalNumber(0, 1000),
-  carbsGrams: optionalNumber(0, 1000),
-  fatGrams: optionalNumber(0, 1000),
-  fiberGrams: optionalNumber(0, 200),
+  proteinGrams: optionalNumber(RANGES.proteinGrams),
+  carbsGrams: optionalNumber(RANGES.carbsGrams),
+  fatGrams: optionalNumber(RANGES.fatGrams),
+  fiberGrams: optionalNumber(RANGES.fiberGrams),
   planStartDate: z
     .string()
     .min(1, 'goals.plan_start_required')
@@ -173,12 +184,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
             id="dailyCalorieTarget"
             label={t('goals.calories_label')}
             hint={t('goals.direction_limit')}
-            // Only our own message is a key; zod's are shown as they are.
-            error={
-              errors.dailyCalorieTarget?.message === CALORIES_REQUIRED
-                ? t(CALORIES_REQUIRED)
-                : errors.dailyCalorieTarget?.message
-            }
+            error={translateError(t, errors.dailyCalorieTarget, RANGES.dailyCalorieTarget)}
             className="max-w-xs"
           >
             <Input
@@ -187,7 +193,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
               step="1"
               className="tnum"
               placeholder={t('goals.calories_placeholder')}
-              aria-invalid={!!errors.dailyCalorieTarget}
+              {...errorProps('dailyCalorieTarget', errors.dailyCalorieTarget)}
               {...register('dailyCalorieTarget')}
             />
           </Field>
@@ -199,7 +205,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
                 id={f.id}
                 label={t(f.labelKey)}
                 hint={t(f.kind === 'limit' ? 'goals.direction_limit' : 'goals.direction_min')}
-                error={errors[f.id]?.message}
+                error={translateError(t, errors[f.id], RANGES[f.id])}
               >
                 <Input
                   id={f.id}
@@ -207,7 +213,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
                   step="0.1"
                   className="tnum"
                   placeholder={t(f.phKey)}
-                  aria-invalid={!!errors[f.id]}
+                  {...errorProps(f.id, errors[f.id])}
                   {...register(f.id)}
                 />
               </Field>
@@ -218,7 +224,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
             id="planStartDate"
             label={t('goals.plan_start_label')}
             hint={t('goals.plan_start_hint')}
-            error={errors.planStartDate?.message && t(errors.planStartDate.message)}
+            error={translateError(t, errors.planStartDate)}
             className="max-w-xs"
           >
             <Input
@@ -227,7 +233,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
               className="tnum"
               // No min/max/required: native validation would pre-empt the translated messages.
               // It stays on for the number fields, where only the browser sees unparsable input.
-              aria-invalid={!!errors.planStartDate}
+              {...errorProps('planStartDate', errors.planStartDate)}
               {...register('planStartDate')}
             />
           </Field>

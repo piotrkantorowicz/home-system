@@ -40,7 +40,7 @@ test.describe('Products', () => {
 
     await page.getByRole('button', { name: /save|create/i }).click();
 
-    await expect(page.getByText(/product name is required/i)).toBeVisible();
+    await expect(page.getByText(/this field is required/i).first()).toBeVisible();
   });
 
   test('user can edit an existing product', async ({ page }) => {

@@ -66,7 +66,19 @@ describe('WeightLogForm dates', () => {
 
     await submitWeight();
 
-    expect(await screen.findByText('Date cannot be in the future')).toBeInTheDocument();
+    expect(await screen.findByText('form_errors.date_future')).toBeInTheDocument();
+    expect(posts).toEqual([]);
+  });
+
+  it('says that the date is required after the chosen day was picked again', async () => {
+    const posts = capturePosts();
+    render(<WeightLogForm />, { wrapper: createWrapper() });
+
+    await userEvent.click(screen.getByTestId('weight-date-picker'));
+    await userEvent.click(await screen.findByRole('button', { name: /July 15/ }));
+    await submitWeight();
+
+    expect(await screen.findByText('form_errors.required')).toBeInTheDocument();
     expect(posts).toEqual([]);
   });
 });
