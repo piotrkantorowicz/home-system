@@ -2,6 +2,7 @@ import { productOptions, useDeleteProduct } from '@modules/diet-planner/api/hook
 import { VisibilityBadge } from '@modules/diet-planner/components/VisibilityBadge';
 import { unitLabel } from '@modules/diet-planner/unitLabel';
 import { deleteErrorMessage } from '@modules/diet-planner/utils/deleteError';
+import { macroEnergyShares } from '@modules/diet-planner/utils/macroEnergyShares';
 import {
   Button,
   Card,
@@ -69,17 +70,17 @@ export default function ProductDetail() {
       colorClass: 'bg-fat',
     },
   ] as const;
-  const hasCompleteMacroData = macros.every((macro) => macro.grams !== null);
-  const totalMacroGrams = macros.reduce((total, macro) => total + (macro.grams ?? 0), 0);
-  const macroShare = (grams: number | null): number | null =>
-    hasCompleteMacroData && grams !== null
-      ? totalMacroGrams > 0
-        ? Math.round((grams / totalMacroGrams) * 100)
-        : 0
-      : null;
+  const shares = macroEnergyShares({
+    protein: product.proteinPer100g,
+    carbs: product.carbsPer100g,
+    fat: product.fatPer100g,
+  });
 
   const rows = [
-    ...macros.map((macro) => ({ ...macro, share: macroShare(macro.grams) })),
+    ...macros.map((macro) => ({
+      ...macro,
+      share: shares ? Math.round(shares[macro.key]) : null,
+    })),
     {
       key: 'fiber',
       label: t('product_detail.fiber'),
@@ -152,35 +153,33 @@ export default function ProductDetail() {
             </span>
           </div>
 
-          {hasCompleteMacroData ? (
+          {shares ? (
             <div className="flex flex-col gap-2.5">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-12-5px font-semibold">
                   {t('product_detail.macro_balance')}
                 </span>
                 <span className="text-muted-foreground text-11px">
-                  {t('product_detail.share_by_weight')}
+                  {t('product_detail.share_by_energy')}
                 </span>
               </div>
               <div
                 role="img"
                 aria-label={t('product_detail.macro_balance_description', {
-                  protein: macroShare(product.proteinPer100g),
-                  carbs: macroShare(product.carbsPer100g),
-                  fat: macroShare(product.fatPer100g),
+                  protein: Math.round(shares.protein),
+                  carbs: Math.round(shares.carbs),
+                  fat: Math.round(shares.fat),
                 })}
                 className="bg-track flex h-3 overflow-hidden rounded-full"
               >
-                {totalMacroGrams > 0
-                  ? macros.map((macro) => (
-                      <span
-                        key={macro.key}
-                        aria-hidden="true"
-                        className={macro.colorClass}
-                        style={{ flexGrow: macro.grams ?? 0 }}
-                      />
-                    ))
-                  : null}
+                {macros.map((macro) => (
+                  <span
+                    key={macro.key}
+                    aria-hidden="true"
+                    className={macro.colorClass}
+                    style={{ flexGrow: shares[macro.key] }}
+                  />
+                ))}
               </div>
             </div>
           ) : null}
@@ -206,7 +205,7 @@ export default function ProductDetail() {
             ))}
           </dl>
 
-          {hasCompleteMacroData ? (
+          {shares ? (
             <p className="text-muted-foreground text-11px leading-relaxed">
               {t('product_detail.macro_balance_note')}
             </p>

@@ -7,6 +7,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { macroEnergyShares } from '../../utils/macroEnergyShares';
 import { DEFAULT_VISIBILITY, VISIBILITIES } from '../../utils/visibility';
 import { errorProps } from '../errorProps';
 import { translateError } from '../translateError';
@@ -107,16 +108,14 @@ export function ProductForm({
   const carbs = useWatch({ control, name: 'carbsPer100g' }) || 0;
   const fat = useWatch({ control, name: 'fatPer100g' }) || 0;
 
-  const pCal = protein * 4;
-  const cCal = carbs * 4;
-  const fCal = fat * 9;
-  const macroCal = pCal + cCal + fCal;
-  const total = macroCal || 1;
-  const pct = (n: number): number => Math.round((n / total) * 100);
+  const shares = macroEnergyShares({ protein, carbs, fat });
+  const pct = (k: 'protein' | 'carbs' | 'fat'): number => Math.round(shares?.[k] ?? 0);
+  const macroCal = protein * 4 + carbs * 4 + fat * 9;
 
   const overWeight = protein + carbs + fat > 100;
-  const reconciles =
-    calories > 0 && macroCal > 0 ? Math.abs(macroCal - calories) / calories <= 0.15 : true;
+  // Nothing to compare until both the calories and at least one macro are there.
+  const comparable = calories > 0 && macroCal > 0;
+  const reconciles = comparable && Math.abs(macroCal - calories) / calories <= 0.15;
 
   return (
     <form
@@ -275,11 +274,11 @@ export function ProductForm({
         <Card className="p-22px flex flex-col gap-3">
           <div className="text-15px font-bold">{t('product_form.macro_summary')}</div>
           <div className="flex h-3 overflow-hidden rounded-full">
-            {(['protein', 'carbs', 'fat'] as const).map((k, i) => (
+            {(['protein', 'carbs', 'fat'] as const).map((k) => (
               <div
                 key={k}
                 style={{
-                  width: `${String(pct(i === 0 ? pCal : i === 1 ? cCal : fCal))}%`,
+                  width: `${String(shares?.[k] ?? 0)}%`,
                   background: `var(--color-${k})`,
                 }}
               />
@@ -288,11 +287,11 @@ export function ProductForm({
           <div className="flex flex-col">
             {(
               [
-                ['protein', t('products.table.protein'), protein, pCal],
-                ['carbs', t('products.table.carbs'), carbs, cCal],
-                ['fat', t('products.table.fat'), fat, fCal],
+                ['protein', t('products.table.protein'), protein],
+                ['carbs', t('products.table.carbs'), carbs],
+                ['fat', t('products.table.fat'), fat],
               ] as const
-            ).map(([k, label, grams, cal]) => (
+            ).map(([k, label, grams]) => (
               <div key={k} className="text-12-5px flex items-center justify-between py-1.5">
                 <span className="inline-flex items-center gap-2 font-semibold">
                   <span
@@ -302,7 +301,7 @@ export function ProductForm({
                   {label}
                 </span>
                 <span className="text-text-2 tnum">
-                  {grams.toFixed(1)} g · {pct(cal)}%
+                  {grams.toFixed(1)} g · {pct(k)}%
                 </span>
               </div>
             ))}
@@ -312,7 +311,7 @@ export function ProductForm({
             <Banner variant="warning">
               {t('product_form.macro_warning', { total: (protein + carbs + fat).toFixed(1) })}
             </Banner>
-          ) : reconciles ? (
+          ) : !comparable ? null : reconciles ? (
             <Banner variant="success">{t('product_form.macros_reconcile')}</Banner>
           ) : (
             <Banner variant="warning" title={t('product_form.macros_mismatch_title')}>
