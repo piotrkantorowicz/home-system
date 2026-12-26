@@ -240,7 +240,11 @@
   "days_left_one": "{{count}} day left",
   "days_left_other": "{{count}} days left",
   "envelope_filter": "Filter envelopes",
-  "envelope_filters": { "all": "All", "over": "Over limit", "near": "Near limit" },
+  "envelope_filters": {
+    "all": "All",
+    "over": "Over limit",
+    "near": "Near limit"
+  },
   "envelope_filter_empty": {
     "over": "No envelopes over the limit.",
     "near": "No envelopes near the limit."
@@ -381,5 +385,14 @@
   "import_another": "Import another statement",
   "import_duplicate_of": "Looks like {{description}} on {{day}}. Tick it to keep both.",
   "import_duplicate_of_more_one": "Looks like {{description}} on {{day}} and {{count}} more. Tick it to keep both.",
-  "import_duplicate_of_more_other": "Looks like {{description}} on {{day}} and {{count}} more. Tick it to keep both."
+  "import_duplicate_of_more_other": "Looks like {{description}} on {{day}} and {{count}} more. Tick it to keep both.",
+  "departure": {
+    "checking": "Checking the settlement for an open balance…",
+    "unknown": "The settlement balance cannot be shown here. Anything still open stays in the settlement.",
+    "owes": "Open balance: {{name}} still owes",
+    "owed": "Open balance: {{name}} is still owed",
+    "you_owes": "Open balance: you still owe",
+    "you_owed": "Open balance: you are still owed",
+    "stays": "It stays in the settlement, so those who stay can still settle it."
+  }
 }

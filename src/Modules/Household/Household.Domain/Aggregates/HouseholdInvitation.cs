@@ -45,7 +45,7 @@ public sealed class HouseholdInvitation : AggregateRoot<HouseholdInvitationId>
             throw new HouseholdDomainException("An invitation needs either an email address or a person to address.");
 
         if (role == HouseholdRole.Owner)
-            throw new HouseholdDomainException("An invitation cannot grant the owner role.");
+            throw new HouseholdDomainException("An invitation cannot grant the owner role.") { Code = HouseholdErrorCodes.OwnerRoleNotAllowed };
 
         var invitation = new HouseholdInvitation
         {
@@ -126,7 +126,7 @@ public sealed class HouseholdInvitation : AggregateRoot<HouseholdInvitationId>
         if (HasExpired(utcNow))
         {
             Expire(utcNow);
-            throw new HouseholdDomainException("This invitation has expired.");
+            throw new HouseholdDomainException("This invitation has expired.") { Code = HouseholdErrorCodes.InvitationExpired };
         }
 
         Status = InvitationStatus.Accepted;
@@ -167,6 +167,6 @@ public sealed class HouseholdInvitation : AggregateRoot<HouseholdInvitationId>
     private void EnsurePending()
     {
         if (!IsPending)
-            throw new HouseholdDomainException($"This invitation is already {Status.ToString().ToLowerInvariant()}.");
+            throw new HouseholdDomainException($"This invitation is already {Status.ToString().ToLowerInvariant()}.") { Code = HouseholdErrorCodes.InvitationResolved };
     }
 }

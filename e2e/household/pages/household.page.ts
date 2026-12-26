@@ -8,6 +8,7 @@ export class HouseholdPage extends BasePage {
   readonly myInvitationsHeading: Locator;
   readonly leaveButton: Locator;
   readonly confirmButton: Locator;
+  readonly cancelButton: Locator;
   readonly deleteButton: Locator;
   readonly settingsHeading: Locator;
   /** Per-member role selects — rendered for owners only; members see plain badges. */
@@ -22,6 +23,7 @@ export class HouseholdPage extends BasePage {
     });
     this.leaveButton = page.getByRole('button', { name: /leave household/i });
     this.confirmButton = page.getByRole('button', { name: /^confirm$/i });
+    this.cancelButton = page.getByRole('button', { name: /^cancel$/i });
     this.deleteButton = page.getByRole('button', { name: /delete household/i });
     this.settingsHeading = page.getByRole('heading', { name: 'Household name', exact: true });
     this.roleSelects = page.getByRole('combobox', { name: /^role for /i });
@@ -41,12 +43,20 @@ export class HouseholdPage extends BasePage {
     return this.page.getByRole('combobox', { name: `Role for ${name}` });
   }
 
+  /** Changes a role and answers the question the page asks first, when it asks one. */
   async changeRole(name: string, role: 'Owner' | 'Adult' | 'Child' | 'Guest') {
+    const select = this.roleSelectFor(name);
+    const current = await select.inputValue();
+    if (current === role) return;
+    // Only a change between Child and Guest applies at once.
+    const minor = ['Child', 'Guest'];
+    const asks = !(minor.includes(current) && minor.includes(role));
     const saved = this.page.waitForResponse(
       (response) =>
         response.url().endsWith('/role') && response.request().method() === 'PUT' && response.ok(),
     );
-    await this.roleSelectFor(name).selectOption(role);
+    await select.selectOption(role);
+    if (asks) await this.confirmButton.click();
     await saved;
   }
 
@@ -55,7 +65,7 @@ export class HouseholdPage extends BasePage {
     await this.heading.waitFor();
   }
 
-  async inviteByEmail(email: string, role: 'Owner' | 'Adult' | 'Child' | 'Guest' = 'Adult') {
+  async inviteByEmail(email: string, role: 'Adult' | 'Child' | 'Guest' = 'Adult') {
     await this.addMemberButton.click();
     await this.page.getByRole('tab', { name: /by email/i }).click();
     await this.page.getByLabel(/email address/i).fill(email);

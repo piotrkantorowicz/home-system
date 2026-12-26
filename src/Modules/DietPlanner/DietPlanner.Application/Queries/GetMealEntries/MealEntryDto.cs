@@ -14,7 +14,7 @@ using DietPlanner.Application.Images;
 /// <param name="MealSlotDefaultTime">The slot's default time of day.</param>
 /// <param name="MealSlotSortOrder">The slot's position in the schedule.</param>
 /// <param name="RecipeId">The planned recipe.</param>
-/// <param name="RecipeName">Display name of the planned recipe.</param>
+/// <param name="RecipeName">Display name of the planned recipe; "Private recipe" when <paramref name="RecipeHidden"/>.</param>
 /// <param name="Servings">Servings of the planned recipe.</param>
 /// <param name="Notes">Optional free-text note.</param>
 /// <param name="MealTime">Time overriding the slot default, if set.</param>
@@ -29,6 +29,7 @@ using DietPlanner.Application.Images;
 /// <param name="Fat">Fat this entry contributes, grams.</param>
 /// <param name="Fiber">Fibre this entry contributes, grams.</param>
 /// <param name="RecipeImage">Photo metadata of the planned recipe; <see langword="null"/> without a photo or when the caller may not see the recipe.</param>
+/// <param name="RecipeHidden">The planned recipe is another person's private one, so the caller gets no name and cannot open it.</param>
 public sealed record MealEntryDto(
     Guid Id,
     Guid PersonId,
@@ -53,15 +54,17 @@ public sealed record MealEntryDto(
     decimal Carbs,
     decimal Fat,
     decimal Fiber,
-    RecipeImageDto? RecipeImage);
+    RecipeImageDto? RecipeImage,
+    bool RecipeHidden);
 
 /// <summary>
 /// The recipe eaten instead of the planned one.
 /// </summary>
 /// <param name="Id">Identifier of the recipe.</param>
-/// <param name="Name">Display name.</param>
+/// <param name="Name">Display name; "Private recipe" when <paramref name="Hidden"/>.</param>
 /// <param name="Image">Photo metadata; <see langword="null"/> without a photo or when the caller may not see the recipe.</param>
-public sealed record ActualRecipeDto(Guid Id, string Name, RecipeImageDto? Image);
+/// <param name="Hidden">Another person's private recipe, so the caller gets no name and cannot open it.</param>
+public sealed record ActualRecipeDto(Guid Id, string Name, RecipeImageDto? Image, bool Hidden);
 
 /// <summary>
 /// A product actually eaten as part of a modified meal.

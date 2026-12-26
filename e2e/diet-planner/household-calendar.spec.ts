@@ -28,7 +28,7 @@ test.describe('Household calendar', () => {
     // The caller needs their own grid for the last step; the child starts without meal times.
     await seedMealSchedule(page);
     child = await addManagedChild(page, childName);
-    await seedRecipe(page, recipeName);
+    await seedRecipe(page, recipeName, 'Private');
 
     // The filter opens on the caller; switch to the child.
     await page.reload();
@@ -50,6 +50,8 @@ test.describe('Household calendar', () => {
     await calendar.clickAddMeal('Mon', slotName);
     await expect(calendar.assignToPicker).toHaveValue(child.personId);
     await calendar.fillMealForm(recipeName);
+    // The recipe is the caller's private one, so the form offers to share it first.
+    await calendar.sharePrivateRecipe();
     await calendar.submitMealForm();
     await calendar.expectMealInDay('Mon', recipeName);
 

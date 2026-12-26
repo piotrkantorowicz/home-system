@@ -22,8 +22,7 @@ internal static class InvitationConflictGuard
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new HouseholdDomainException(
-                "This invitation was already resolved by someone else. Refresh and try again.");
+            throw new HouseholdDomainException("This invitation was already resolved by someone else. Refresh and try again.") { Code = HouseholdErrorCodes.InvitationResolved };
         }
     }
 }

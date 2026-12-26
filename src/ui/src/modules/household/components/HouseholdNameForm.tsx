@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
 import { useHouseholdMutation } from '../api/queries';
+import { errorKey } from '../utils/errorKey';
 
 interface HouseholdNameFormProps {
   household?: { id: string; name: string };
@@ -65,7 +66,7 @@ export function HouseholdNameForm({ household }: HouseholdNameFormProps) {
       </Field>
       {mutation.isError && (
         <Banner variant="error" className="basis-full">
-          {t(household ? 'rename_error' : 'save_error')}
+          {t(errorKey(mutation.error, household ? 'rename_error' : 'save_error'))}
         </Banner>
       )}
       <Button

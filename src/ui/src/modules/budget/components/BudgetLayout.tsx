@@ -1,7 +1,9 @@
+import { useHousehold } from '@modules/household';
 import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { EmptyState, MonthStepper, PageContainer, PageHeader } from '@shared/components/ui';
 import { Lock, Wallet } from 'lucide-react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 
@@ -69,6 +71,12 @@ function useBudgetGateState() {
   const { t } = useTranslation('budget');
   const { level } = useBudgetAccess();
   const query = useBudgetQuery(level !== 'none');
+  const { refetch } = useHousehold();
+  // "No budget" is also the answer to somebody removed from the household while the app was open.
+  const noBudget = query.data === null;
+  useEffect(() => {
+    if (noBudget) refetch();
+  }, [noBudget, refetch]);
 
   if (level === 'none' || errorStatus(query.error) === 403)
     return (

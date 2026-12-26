@@ -19,7 +19,8 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
 import { useHouseholdMutation } from '../api/queries';
-import { HOUSEHOLD_ROLES } from '../types';
+import { NON_OWNER_ROLES } from '../types';
+import { errorKey } from '../utils/errorKey';
 
 type AddMode = 'invite' | 'managed';
 interface AddMemberDialogProps {
@@ -88,7 +89,7 @@ function AddMemberForm({ mode, id, hideHint = false, onClose }: AddMemberFormPro
       mode === 'invite'
         ? z.email(t('email_invalid'))
         : z.string().trim().min(1, t('required')).max(200, t('name_limit')),
-    role: z.enum(['Owner', 'Adult', 'Child', 'Guest']),
+    role: z.enum(NON_OWNER_ROLES),
   });
   const {
     register,
@@ -135,7 +136,7 @@ function AddMemberForm({ mode, id, hideHint = false, onClose }: AddMemberFormPro
       </Field>
       <Field id="member-role" label={t('role')}>
         <Select id="member-role" {...register('role')}>
-          {HOUSEHOLD_ROLES.map((role) => (
+          {NON_OWNER_ROLES.map((role) => (
             <option key={role} value={role}>
               {t(`roles.${role}`)}
             </option>
@@ -143,7 +144,7 @@ function AddMemberForm({ mode, id, hideHint = false, onClose }: AddMemberFormPro
         </Select>
       </Field>
       <p className="text-muted-foreground text-xs">{t('role_hint')}</p>
-      {mutation.isError && <Banner variant="error">{t('save_error')}</Banner>}
+      {mutation.isError && <Banner variant="error">{t(errorKey(mutation.error))}</Banner>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onClose}>
           {t('cancel')}

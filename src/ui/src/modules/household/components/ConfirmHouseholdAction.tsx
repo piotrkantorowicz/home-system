@@ -9,12 +9,19 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useHouseholdMutation } from '../api/queries';
+import { errorKey } from '../utils/errorKey';
+
+import type { ReactNode } from 'react';
 
 interface ConfirmHouseholdActionProps {
   title: string;
   description: string;
   action: Parameters<ReturnType<typeof useHouseholdMutation>['mutate']>[0];
   onClose: () => void;
+  /** Runs once the change is saved, before the dialog closes. */
+  onSuccess?: () => void;
+  /** Shown under the description. */
+  children?: ReactNode;
 }
 
 export function ConfirmHouseholdAction({
@@ -22,6 +29,8 @@ export function ConfirmHouseholdAction({
   description,
   action,
   onClose,
+  onSuccess,
+  children,
 }: ConfirmHouseholdActionProps) {
   const { t } = useTranslation('household');
   const mutation = useHouseholdMutation();
@@ -32,10 +41,14 @@ export function ConfirmHouseholdAction({
         if (!open && !mutation.isPending) onClose();
       }}
     >
-      <DialogContent aria-describedby="confirm-description">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto"
+        aria-describedby="confirm-description"
+      >
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription id="confirm-description">{description}</DialogDescription>
-        {mutation.isError && <Banner variant="error">{t('save_error')}</Banner>}
+        {children}
+        {mutation.isError && <Banner variant="error">{t(errorKey(mutation.error))}</Banner>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" disabled={mutation.isPending} onClick={onClose}>
             {t('cancel')}
@@ -46,7 +59,10 @@ export function ConfirmHouseholdAction({
             onClick={() => {
               // Not mutate's callback: leaving or deleting removes this dialog, which would drop it.
               mutation.mutateAsync(action).then(
-                onClose,
+                () => {
+                  onSuccess?.();
+                  onClose();
+                },
                 () => undefined, // shown through mutation.isError
               );
             }}

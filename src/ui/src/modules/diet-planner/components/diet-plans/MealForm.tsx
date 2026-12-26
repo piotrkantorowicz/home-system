@@ -18,6 +18,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { PrivateRecipeHint } from './PrivateRecipeHint';
 import { RecipePicker } from './RecipePicker';
 
 const MIN_SERVINGS = 0.5;
@@ -249,6 +250,19 @@ export function MealForm({
                 setForm((f) => ({ ...f, recipeId: recipe.id, recipeName: recipe.name }));
               }}
             />
+            {/* Always there: a live region that mounts together with its text may stay silent. */}
+            <div aria-live="polite">
+              {form.personId && form.recipeId && (
+                <PrivateRecipeHint
+                  key={form.recipeId}
+                  recipeId={form.recipeId}
+                  onFocusLost={() => {
+                    // The next field; focusing the recipe would open its list.
+                    document.getElementById('servings')?.focus();
+                  }}
+                />
+              )}
+            </div>
           </div>
 
           <div className="space-y-1.5">

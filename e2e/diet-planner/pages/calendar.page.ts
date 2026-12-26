@@ -122,6 +122,14 @@ export class CalendarPage extends BasePage {
     }
   }
 
+  /** Shares the picked private recipe from the hint, which then goes away. */
+  async sharePrivateRecipe() {
+    const hint = this.mealFormDialog.getByText(/this recipe is private/i);
+    await expect(hint).toBeVisible();
+    await this.mealFormDialog.getByRole('button', { name: 'Share with household' }).click();
+    await expect(hint).toBeHidden();
+  }
+
   async submitMealForm() {
     await this.mealFormDialog.getByRole('button', { name: /add meal|save changes/i }).click();
     await expect(this.mealFormDialog).not.toBeVisible({ timeout: 10000 });

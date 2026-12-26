@@ -46,8 +46,8 @@ afterEach(async () => {
 
 describe('HouseholdNameForm errors', () => {
   it.each([
-    ['en', 'Save', 'Could not rename the household. Check your permissions and try again.'],
-    ['pl', 'Zapisz', 'Nie udało się zmienić nazwy domu. Sprawdź uprawnienia i spróbuj ponownie.'],
+    ['en', 'Save', 'Could not rename the household. Try again.'],
+    ['pl', 'Zapisz', 'Nie udało się zmienić nazwy domu. Spróbuj ponownie.'],
   ])('says in %s that the rename failed', async (language, save, message) => {
     await i18n.changeLanguage(language);
     renderForm({ id: 'home-1', name: 'Our home' });
@@ -63,6 +63,29 @@ describe('HouseholdNameForm errors', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Get started' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/may already belong/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save this change. Try again.',
+    );
+  });
+
+  it.each([
+    ['en', 'Get started', 'You already belong to a household.'],
+    ['pl', 'Rozpocznij', 'Należysz już do domu.'],
+  ])('says in %s why a second household was refused', async (language, start, message) => {
+    await i18n.changeLanguage(language);
+    server.use(
+      http.post(`${BASE}/api/households`, () =>
+        HttpResponse.json(
+          { code: 'household.already_in_household', detail: 'Server text.' },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderForm();
+
+    await userEvent.click(screen.getByRole('button', { name: start }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByText('Server text.')).not.toBeInTheDocument();
   });
 });

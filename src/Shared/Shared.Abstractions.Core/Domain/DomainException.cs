@@ -18,6 +18,9 @@ public class DomainException : Exception
     public DomainException(string message, IReadOnlyDictionary<string, string[]> errors) : base(message)
         => Errors = errors;
 
+    /// <summary>Stable, machine-readable reason a client can translate; returned as <c>code</c> when set.</summary>
+    public string? Code { get; init; }
+
     /// <summary>Per-item reasons, same shape as validation <c>errors</c>; empty for a single-rule violation.</summary>
     public IReadOnlyDictionary<string, string[]> Errors { get; } = new Dictionary<string, string[]>();
 }

@@ -1,5 +1,6 @@
 import { httpError } from '@shared/api/httpError';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 import { api } from '../client';
 import { queryKeys } from '../queryKeys';
@@ -55,9 +56,20 @@ export function mealsOptions(params: MealsQueryParams = {}) {
   });
 }
 
+/** The server names another person's private recipe in English only; show it in the app's language. */
+function nameHiddenRecipes(meals: MealEntry[], name: string): MealEntry[] {
+  return meals.map((meal) => ({
+    ...meal,
+    recipeName: meal.recipeHidden ? name : meal.recipeName,
+    actualRecipe: meal.actualRecipe?.hidden ? { ...meal.actualRecipe, name } : meal.actualRecipe,
+  }));
+}
+
 export function useMeals(params: MealsQueryParams = {}) {
+  const { t } = useTranslation();
   return useQuery({
     ...mealsOptions(params),
+    select: (meals) => nameHiddenRecipes(meals, t('calendar.private_recipe')),
     // Keep the previous range on screen while paging, but never another person's meals:
     // the page's action controls already follow the newly selected person.
     placeholderData: (previous, previousQuery) =>
