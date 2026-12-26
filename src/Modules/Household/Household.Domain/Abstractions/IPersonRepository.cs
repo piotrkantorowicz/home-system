@@ -9,6 +9,14 @@ using Household.Domain.ValueObjects;
 /// </summary>
 public interface IPersonRepository
 {
+    /// <summary>
+    /// Serialises concurrent first sign-ins of one account until the ambient transaction ends
+    /// (a transaction-scoped advisory lock). Call it before the lookup that decides whether to add a person.
+    /// </summary>
+    /// <param name="authSubject">The subject claim.</param>
+    /// <param name="ct">Propagates cancellation to the storage call.</param>
+    Task LockAuthSubjectAsync(string authSubject, CancellationToken ct = default);
+
     /// <summary>Loads a person by identifier for mutation.</summary>
     /// <param name="id">The identifier.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>

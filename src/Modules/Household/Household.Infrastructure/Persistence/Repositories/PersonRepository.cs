@@ -11,6 +11,10 @@ internal sealed class PersonRepository : IPersonRepository
 
     public PersonRepository(HouseholdDbContext dbContext) => _dbContext = dbContext;
 
+    public async Task LockAuthSubjectAsync(string authSubject, CancellationToken ct = default)
+        => await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({authSubject}, 0))", ct);
+
     public Task<Person?> GetByIdAsync(PersonId id, CancellationToken ct = default)
         => _dbContext.Persons.FirstOrDefaultAsync(p => p.Id == id, ct);
 
