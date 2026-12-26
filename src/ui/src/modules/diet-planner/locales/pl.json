@@ -479,7 +479,7 @@
   "product_detail": {
     "back": "Powrót do Produktów",
     "loading": "Ładowanie produktu...",
-    "not_found": "Produkt nie znalezion",
+    "not_found": "Nie znaleziono produktu",
     "nutrition_facts": "Wartości odżywcze",
     "per_100g": "Na 100 g",
     "macro_balance": "Proporcje makro",
@@ -528,7 +528,7 @@
   "recipe_detail": {
     "back": "Powrót do Przepisów",
     "loading": "Ładowanie przepisu...",
-    "not_found": "Przepis nie znalezion",
+    "not_found": "Nie znaleziono przepisu",
     "nutrition_per_serving": "Wartości Odżywcze na Porcję",
     "total_nutrition": "Całkowite Wartości Odżywcze Przepisu",
     "macro_distribution": "Rozkład Makroskładników (Na Porcję)",
@@ -573,7 +573,7 @@
   "diet_plan_detail": {
     "back": "Powrót do Planów Diety",
     "loading": "Ładowanie planu diety...",
-    "not_found": "Plan diety nie znalezion",
+    "not_found": "Nie znaleziono planu diety",
     "days": "dni",
     "meals": "posiłków",
     "week_of": "Tydzień {{date}}",
@@ -1026,5 +1026,19 @@
     "Household": "Gospodarstwo",
     "Public": "Publiczny",
     "hint": "Prywatny: tylko ty. Gospodarstwo: członkowie twojego gospodarstwa. Publiczny: wszyscy."
+  },
+  "form_errors": {
+    "required": "To pole jest wymagane.",
+    "number_range": "Podaj liczbę od {{min}} do {{max}}.",
+    "non_negative": "Podaj 0 lub więcej.",
+    "positive": "Podaj liczbę większą od 0.",
+    "whole_number": "Podaj liczbę całkowitą.",
+    "too_large": "Ta liczba jest za duża.",
+    "min_value": "Podaj co najmniej {{min}}.",
+    "too_long": "Wpisz maksymalnie {{max}} znaków.",
+    "select_product": "Wybierz produkt z listy.",
+    "ingredient_required": "Dodaj co najmniej jeden składnik.",
+    "date_future": "Data nie może być z przyszłości.",
+    "invalid_option": "Wybierz opcję z listy."
   }
 }

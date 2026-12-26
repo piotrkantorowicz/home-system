@@ -9,22 +9,26 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
+
+import { requiredNumber } from './optionalNumber';
+
 const todayIso = () => iso(new Date());
 
-const weightSchema = (rangeMessage: string) =>
-  z.object({
-    date: z
-      .string()
-      .min(1, 'Date is required')
-      .refine((d) => d <= todayIso(), 'Date cannot be in the future'),
-    weightKg: z.coerce
-      .number({ error: 'Weight is required' })
-      .min(INPUT_LIMITS.minWeightKg, rangeMessage)
-      .max(INPUT_LIMITS.maxWeightKg, rangeMessage),
-  });
+const WEIGHT_RANGE = { min: INPUT_LIMITS.minWeightKg, max: INPUT_LIMITS.maxWeightKg };
 
-type FormInput = z.input<ReturnType<typeof weightSchema>>;
-type FormData = z.output<ReturnType<typeof weightSchema>>;
+const weightSchema = z.object({
+  // Picking the chosen day again clears the date to `null`.
+  date: z
+    .string({ error: 'form_errors.required' })
+    .min(1, 'form_errors.required')
+    .refine((d) => d <= todayIso(), 'form_errors.date_future'),
+  weightKg: requiredNumber(WEIGHT_RANGE, 'weightHistory.weight_range'),
+});
+
+type FormInput = z.input<typeof weightSchema>;
+type FormData = z.output<typeof weightSchema>;
 
 export interface WeightLogFormProps {
   onSuccess?: () => void;
@@ -46,14 +50,7 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
     control,
     formState: { errors },
   } = useForm<FormInput, unknown, FormData>({
-    resolver: zodResolver(
-      weightSchema(
-        t('weightHistory.weight_range', {
-          min: INPUT_LIMITS.minWeightKg,
-          max: INPUT_LIMITS.maxWeightKg,
-        }),
-      ),
-    ),
+    resolver: zodResolver(weightSchema),
     defaultValues: {
       date: defaultDate ?? todayIso(),
       weightKg: '' as unknown as number,
@@ -88,6 +85,7 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
             render={({ field }) => (
               <DatePicker
                 testId="weight-date-picker"
+                describedBy={errors.date && 'weight-date-error'}
                 value={field.value}
                 onChange={field.onChange}
                 placeholder={t('weightHistory.form.date_placeholder', 'Pick a date')}
@@ -96,7 +94,9 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
             )}
           />
           {errors.date && (
-            <p className="text-destructive text-11-5px mt-1">{errors.date.message}</p>
+            <p id="weight-date-error" role="alert" className="text-destructive text-11-5px mt-1">
+              {translateError(t, errors.date)}
+            </p>
           )}
         </div>
         <div>
@@ -106,12 +106,14 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
             type="number"
             step="0.1"
             placeholder="e.g., 75.5"
-            aria-invalid={!!errors.weightKg}
+            {...errorProps('weight-kg', errors.weightKg)}
             className="mt-1"
             {...register('weightKg')}
           />
           {errors.weightKg && (
-            <p className="text-destructive text-11-5px mt-1">{errors.weightKg.message}</p>
+            <p id="weight-kg-error" role="alert" className="text-destructive text-11-5px mt-1">
+              {translateError(t, errors.weightKg, WEIGHT_RANGE)}
+            </p>
           )}
         </div>
         <Button type="submit" size="xl" disabled={mutation.isPending}>

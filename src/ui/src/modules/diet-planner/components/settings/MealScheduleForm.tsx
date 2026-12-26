@@ -14,6 +14,9 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
+
 const MAX_SLOTS = 8;
 const MIN_SLOTS = 1;
 
@@ -23,8 +26,12 @@ const DEFAULT_SLOTS: { id: string | null; name: string; defaultTime: string }[] 
 
 const mealSlotSchema = z.object({
   id: z.string().nullable(),
-  name: z.string().min(1, 'Name is required').max(INPUT_LIMITS.slotNameLength),
-  defaultTime: z.string().min(1, 'Time is required'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'form_errors.required')
+    .max(INPUT_LIMITS.slotNameLength, 'form_errors.too_long'),
+  defaultTime: z.string().min(1, 'form_errors.required'),
 });
 
 const mealScheduleSchema = z.object({
@@ -144,11 +151,15 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
                     placeholder={t('meal_schedule.slot_name')}
                     // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                     {...register(`slots.${index}.name`)}
-                    aria-invalid={!!nameError}
+                    {...errorProps(`slot-${idxStr}-name`, nameError)}
                   />
                   {nameError && (
-                    <p role="alert" className="text-destructive mt-1 text-xs">
-                      {nameError.message}
+                    <p
+                      id={`slot-${idxStr}-name-error`}
+                      role="alert"
+                      className="text-destructive mt-1 text-xs"
+                    >
+                      {translateError(t, nameError, { max: INPUT_LIMITS.slotNameLength })}
                     </p>
                   )}
                 </div>
@@ -162,11 +173,15 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
                     type="time"
                     // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                     {...register(`slots.${index}.defaultTime`)}
-                    aria-invalid={!!timeError}
+                    {...errorProps(`slot-${idxStr}-time`, timeError)}
                   />
                   {timeError && (
-                    <p role="alert" className="text-destructive mt-1 text-xs">
-                      {timeError.message}
+                    <p
+                      id={`slot-${idxStr}-time-error`}
+                      role="alert"
+                      className="text-destructive mt-1 text-xs"
+                    >
+                      {translateError(t, timeError)}
                     </p>
                   )}
                 </div>
