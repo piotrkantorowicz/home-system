@@ -37,10 +37,10 @@ class GuardRulesTests(unittest.TestCase):
                  "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "test: fixture")
         return repo
 
-    def record_read(self, doc, agent=None, failed=False):
+    def record_read(self, doc, agent=None, failed=False, folder="."):
         path = self.transcript
         if agent:
-            path = self.temp / "session/subagents" / f"agent-{agent}.jsonl"
+            path = self.temp / "session/subagents" / folder / f"agent-{agent}.jsonl"
             path.parent.mkdir(parents=True, exist_ok=True)
         lines = [
             {"type": "assistant", "message": {"content": [
@@ -75,6 +75,10 @@ class GuardRulesTests(unittest.TestCase):
 
     def test_subagent_passes_with_its_own_read(self):
         self.record_read(self.repo / DOC, agent=AGENT)
+        self.assert_allowed(self.edit(self.repo / FILE, agent=AGENT))
+
+    def test_transcript_in_a_deeper_folder_is_found(self):
+        self.record_read(self.repo / DOC, agent=AGENT, folder="workflows/run-1")
         self.assert_allowed(self.edit(self.repo / FILE, agent=AGENT))
 
     def test_subagent_is_refused_when_only_others_read(self):

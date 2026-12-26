@@ -13,8 +13,8 @@ agent=$(jq -r '.agent_id // empty' <<< "$input" 2>/dev/null)
 [[ -z "$file" ]] && exit 0
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 
-# For a subagent, transcript_path is still the transcript of the main session. Its own is in a folder next to that one.
-[[ -n "$agent" ]] && transcript="${transcript%.jsonl}/subagents/agent-$agent.jsonl"
+# For a subagent, transcript_path is still the transcript of the main session. Its own is somewhere below the folder next to that one.
+[[ -n "$agent" ]] && transcript=$(find "${transcript%.jsonl}/subagents" -name "agent-$agent.jsonl" 2>/dev/null | head -n 1)
 
 # The file may be in another worktree of this repo than the one the hook runs in, and its folder may not exist yet.
 common_dir() { git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }
