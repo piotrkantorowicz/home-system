@@ -7,6 +7,16 @@ import { DayMealList, type DayMealListProps } from './DayMealList';
 
 import type { MealEntryDto } from '@modules/diet-planner/api/hooks/useMeals';
 
+import { createPhotoWrapper, recipeImage, serveRecipePhotos } from '@/test/utils/recipePhotos';
+
+vi.mock('react-oidc-context', () => ({
+  useAuth: () => ({ isAuthenticated: true, user: { profile: { sub: 'user-1' } } }),
+}));
+vi.mock('@shared/api/tokenInterceptor', () => ({
+  getValidToken: vi.fn().mockResolvedValue('token'),
+  tryRenewToken: vi.fn().mockResolvedValue(null),
+  redirectToLogin: vi.fn(),
+}));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { name?: string }) => (opts?.name ? `${key}|${opts.name}` : key),
@@ -45,6 +55,7 @@ function setup(over: Partial<DayMealListProps> = {}, m = meal()) {
     <MemoryRouter>
       <DayMealList slots={slots} meals={[m]} {...handlers} {...over} />
     </MemoryRouter>,
+    { wrapper: createPhotoWrapper() },
   );
   return handlers;
 }
@@ -114,5 +125,44 @@ describe('DayMealList meal time', () => {
   it('does not repeat a time equal to the slot time', () => {
     setup({}, meal({ mealTime: '08:00:00' }));
     expect(screen.getAllByText(/08:00/)).toHaveLength(1);
+  });
+});
+
+describe('DayMealList meal photo', () => {
+  it('shows the photo of the planned recipe without announcing it', async () => {
+    const requested = serveRecipePhotos();
+    setup({}, meal({ recipeId: 'planned', recipeImage }));
+    // Decorative: the recipe's name is next to it.
+    expect(await screen.findByRole('presentation', { hidden: true })).toHaveAttribute('alt', '');
+    expect(requested).toEqual(['planned']);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('shows the photo of the recipe actually eaten', async () => {
+    const requested = serveRecipePhotos();
+    setup(
+      {},
+      meal({
+        recipeId: 'planned',
+        recipeImage,
+        status: 'Modified',
+        actualRecipe: { id: 'eaten', name: 'Soup', image: recipeImage },
+      }),
+    );
+    expect(await screen.findByRole('presentation', { hidden: true })).toBeInTheDocument();
+    expect(requested).toEqual(['eaten']);
+  });
+
+  it('shows no photo, not the planned one, when the recipe eaten has none to show', async () => {
+    const requested = serveRecipePhotos();
+    const hidden = meal({
+      recipeId: 'planned',
+      recipeImage,
+      status: 'Modified',
+      actualRecipe: { id: 'eaten', name: 'Soup', image: null },
+    });
+    setup({ meals: [hidden, meal({ id: 'm2', recipeId: 'other', recipeImage })] });
+    expect(await screen.findAllByRole('presentation', { hidden: true })).toHaveLength(1);
+    expect(requested).toEqual(['other']);
   });
 });

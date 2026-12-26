@@ -1,5 +1,7 @@
 namespace DietPlanner.Application.Queries.GetMealEntries;
 
+using DietPlanner.Application.Images;
+
 /// <summary>
 /// A planned meal with its slot and recipe resolved, its completion state, and the macros it contributes — from the planned recipe, or from the override when the entry is modified.
 /// </summary>
@@ -26,6 +28,7 @@ namespace DietPlanner.Application.Queries.GetMealEntries;
 /// <param name="Carbs">Carbohydrates this entry contributes, grams.</param>
 /// <param name="Fat">Fat this entry contributes, grams.</param>
 /// <param name="Fiber">Fibre this entry contributes, grams.</param>
+/// <param name="RecipeImage">Photo metadata of the planned recipe; <see langword="null"/> without a photo or when the caller may not see the recipe.</param>
 public sealed record MealEntryDto(
     Guid Id,
     Guid PersonId,
@@ -49,14 +52,16 @@ public sealed record MealEntryDto(
     decimal Protein,
     decimal Carbs,
     decimal Fat,
-    decimal Fiber);
+    decimal Fiber,
+    RecipeImageDto? RecipeImage);
 
 /// <summary>
 /// The recipe eaten instead of the planned one.
 /// </summary>
 /// <param name="Id">Identifier of the recipe.</param>
 /// <param name="Name">Display name.</param>
-public sealed record ActualRecipeDto(Guid Id, string Name);
+/// <param name="Image">Photo metadata; <see langword="null"/> without a photo or when the caller may not see the recipe.</param>
+public sealed record ActualRecipeDto(Guid Id, string Name, RecipeImageDto? Image);
 
 /// <summary>
 /// A product actually eaten as part of a modified meal.
