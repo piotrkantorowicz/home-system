@@ -289,6 +289,27 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
     expect(saveButton(dialog)).toBeEnabled();
   });
 
+  it('keeps naming the lost text when the field is emptied before a new load', async () => {
+    const dialog = await openDialog();
+    changeElsewhere({ name: 'Second' });
+    await rename(dialog, 'Mine');
+    await userEvent.click(saveButton(dialog));
+    await dialog.findByText(/The fields now show/);
+
+    changeElsewhere({ name: 'Third' });
+    serveWallet(500);
+    await userEvent.click(saveButton(dialog));
+    const retry = await dialog.findByRole('button', { name: 'Try again' });
+    await userEvent.clear(nameField(dialog));
+    serveWallet();
+    await userEvent.click(retry);
+
+    await waitFor(() => {
+      expect(nameField(dialog)).toHaveValue('Third');
+    });
+    expect(dialog.getByText('Your unsaved name: “Mine”.')).toBeInTheDocument();
+  });
+
   it('keeps Save off while the current values are on their way', async () => {
     const dialog = await openDialog();
     changeElsewhere({ name: 'Theirs' });

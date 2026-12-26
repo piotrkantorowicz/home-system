@@ -104,7 +104,8 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
     const typed = getValues();
     const typedName = typed.name.trim();
     setUnsaved((previous) => {
-      const name = typedName !== before.name ? typedName : previous.name;
+      // An emptied field is not a name of the person's: what was named before stays.
+      const name = typedName && typedName !== before.name ? typedName : previous.name;
       const choice: WalletVisibility | undefined =
         typed.visibility !== before.visibility ? typed.visibility : previous.visibility;
       return {
