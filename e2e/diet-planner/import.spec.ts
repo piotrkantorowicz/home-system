@@ -11,8 +11,15 @@ test.describe('Diet Plan Import', () => {
     const importPage = new ImportPage(page);
     await importPage.goto();
 
+    const validation = page.waitForRequest(
+      (req) => req.url().includes('/meals/validate') && req.method() === 'POST',
+    );
     await importPage.loadSample();
 
+    const plan = (await validation).postDataJSON() as { schedule: { date: string }[] };
+    expect(plan.schedule.map((day) => day.date)).toEqual(
+      [1, 2].map((days) => format(addDays(new Date(), days), 'yyyy-MM-dd')),
+    );
     await expect(page.getByText('Sample plan', { exact: true })).toBeVisible();
     await expect(importPage.importButton).toBeEnabled();
   });
@@ -71,7 +78,7 @@ test.describe('Diet Plan Import', () => {
     await expect(importPage.reviewDetected).toBeVisible();
     await importPage.importButton.click();
     await importPage.openPlanLink.click();
-    await expect(page).toHaveURL(/\/diet-planner\/calendar/);
+    await expect(page).toHaveURL(`/diet-planner/calendar?date=${data.schedule[0].date}`);
     await expect(new CalendarPage(page).mealChips(recipe).first()).toBeVisible();
   });
 
