@@ -29,6 +29,13 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
   const [note, setNote] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
+  const [wasArchived, setWasArchived] = useState(wallet.isArchived);
+  // The submission whose error a restore made out of date.
+  const [outdated, setOutdated] = useState<number>();
+  if (wasArchived !== wallet.isArchived) {
+    setWasArchived(wallet.isArchived);
+    if (!wallet.isArchived) setOutdated(mutation.submittedAt);
+  }
 
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -38,20 +45,33 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
     setAmountError(amountOk ? null : t('contribution_amount_invalid'));
     setDateError(dateOk ? null : t('date_invalid'));
     if (normalized === null || !amountOk || !dateOk) return;
-    const entry = { date, direction, amount: normalized, note: note.trim() || null };
-    // Not `mutate` callbacks: a wallet archived in the meantime removes this form before the answer
-    // arrives, and the toast is then the only thing left to say so.
-    void mutation.mutateAsync({ kind: 'record', walletId: wallet.id, ...entry }).then(
-      () => {
-        toast.success(t('contribution_saved'));
-        setAmount('');
-        setNote('');
+    mutation.mutate(
+      {
+        kind: 'record',
+        walletId: wallet.id,
+        date,
+        direction,
+        amount: normalized,
+        note: note.trim() || null,
       },
-      (error: unknown) => {
-        if (errorStatus(error) === 422) toast.error(t('contribution_refused'));
+      {
+        onSuccess: () => {
+          toast.success(t('contribution_saved'));
+          setAmount('');
+          setNote('');
+        },
       },
     );
   };
+
+  const failure = mutation.isError && mutation.submittedAt !== outdated && (
+    <Banner variant="error">
+      {t(errorStatus(mutation.error) === 422 ? 'contribution_refused' : 'contribution_save_error')}
+    </Banner>
+  );
+
+  // An archived wallet takes none: only the answer to the last save is left.
+  if (wallet.isArchived) return failure;
 
   return (
     <form
@@ -119,15 +139,7 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
           }}
         />
       </Field>
-      {mutation.isError && (
-        <Banner variant="error">
-          {t(
-            errorStatus(mutation.error) === 422
-              ? 'contribution_refused'
-              : 'contribution_save_error',
-          )}
-        </Banner>
-      )}
+      {failure}
       <div className="flex justify-end">
         <Button type="submit" disabled={mutation.isPending}>
           {mutation.isPending ? t('saving') : t('save_contribution')}

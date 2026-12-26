@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { errorStatus } from '../api/client';
 import {
   checkInErrors,
+  isCurrent,
   useCheckInHistoryQueries,
   useCheckInMutation,
   useWalletsQuery,
@@ -19,21 +20,6 @@ import { change, normalizeAmount } from '../lib/money';
 import type { Wallet } from '../types';
 
 const NOTE_MAX = 200;
-
-/**
- * Whether a query's data is what the server says now. `status` alone is not enough: the query client
- * may put a failed or paused background refetch back to success to keep the old data on screen.
- */
-function isCurrent(query: {
-  isSuccess: boolean;
-  fetchStatus: string;
-  dataUpdatedAt: number;
-  errorUpdatedAt: number;
-}): boolean {
-  return (
-    query.isSuccess && query.fetchStatus === 'idle' && query.errorUpdatedAt <= query.dataUpdatedAt
-  );
-}
 
 /** One screen to record this month's balance for any subset of wallets, in one request. */
 export default function CheckInPage() {
@@ -214,7 +200,10 @@ export default function CheckInPage() {
         {mutation.isError && (
           <Banner variant="error">
             {archivedMeanwhile.length > 0
-              ? t('check_in_archived', { wallets: archivedMeanwhile.join(', ') })
+              ? t('check_in_archived', {
+                  count: archivedMeanwhile.length,
+                  wallets: archivedMeanwhile.join(', '),
+                })
               : rejected
                 ? t('check_in_rejected')
                 : t('balance_save_error')}

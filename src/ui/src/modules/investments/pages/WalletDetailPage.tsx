@@ -162,20 +162,16 @@ export default function WalletDetailPage() {
             </p>
           )}
         </Card>
-        {/* Archived with no balance at all: there is nothing to correct. */}
-        {!(wallet.isArchived && wallet.latestAsOf === null) && (
-          // Archiving and restoring start the form afresh: the two have different default dates.
-          <RecordBalanceForm key={`${wallet.id}-${String(wallet.isArchived)}`} wallet={wallet} />
-        )}
+        <RecordBalanceForm key={`balance-${wallet.id}`} wallet={wallet} />
         <SnapshotHistory wallet={wallet} />
-        {!wallet.isArchived && <RecordContributionForm wallet={wallet} />}
+        <RecordContributionForm key={`contribution-${wallet.id}`} wallet={wallet} />
         <ContributionList wallet={wallet} />
       </div>
       {archiving?.id === wallet.id && (
         <ArchiveWalletDialog
           wallet={archiving}
           onClose={() => {
-            setArchiving(null);
+            setArchiving((current) => (current?.id === archiving.id ? null : current));
           }}
         />
       )}

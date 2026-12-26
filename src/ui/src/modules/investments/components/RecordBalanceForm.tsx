@@ -1,11 +1,12 @@
 import { LoadError } from '@shared/components/LoadError';
 import { Banner, Button, Field, Input } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { focusHeadingWhenGone } from '@shared/lib/focusHeadingWhenGone';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errorStatus } from '../api/client';
-import { useCheckInHistoryQueries, useSnapshotMutation } from '../api/queries';
+import { isCurrent, useCheckInHistoryQueries, useSnapshotMutation } from '../api/queries';
 import { EARLIEST_AS_OF, todayInWarsaw } from '../lib/dates';
 import { normalizeAmount } from '../lib/money';
 
@@ -31,10 +32,31 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
   const [note, setNote] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
+  const [wasArchived, setWasArchived] = useState(wallet.isArchived);
+  // The submission whose error a restore made out of date.
+  const [outdated, setOutdated] = useState<number>();
+  // Archiving keeps what was typed, date included. After a restore an untouched form goes back to today.
+  if (wasArchived !== wallet.isArchived) {
+    setWasArchived(wallet.isArchived);
+    if (!wallet.isArchived) {
+      setOutdated(mutation.submittedAt);
+      if (amount === '' && note === '') setAsOf(today);
+    }
+  }
+  const nothingToCorrect = wallet.isArchived && wallet.latestAsOf === null;
 
   const dateOk = asOf >= EARLIEST_AS_OF && asOf <= today;
-  const [onDate] = useCheckInHistoryQueries([wallet], asOf, () => wallet.isArchived && dateOk);
-  const saved = onDate?.data?.some((s) => s.asOf === asOf);
+  const [onDate] = useCheckInHistoryQueries(
+    [wallet],
+    asOf,
+    () => wallet.isArchived && !nothingToCorrect && dateOk,
+  );
+  // Only a current answer counts: after a failed refetch the query client keeps the old data.
+  const current = onDate !== undefined && isCurrent(onDate);
+  const saved = current ? onDate.data?.some((s) => s.asOf === asOf) : undefined;
+  // `LoadError` covers a query in error; this is the one the client has put back to success.
+  const stale =
+    onDate?.data !== undefined && !onDate.isError && onDate.errorUpdatedAt > onDate.dataUpdatedAt;
   // An invalid date keeps the button, so that submitting names the problem.
   const blocked = wallet.isArchived && dateOk && saved !== true;
   const status = errorStatus(mutation.error);
@@ -46,19 +68,32 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
     setDateError(dateOk ? null : t('date_invalid'));
     if (normalized === null || !dateOk || blocked) return;
     const entry = { asOf, amount: normalized, note: note.trim() || null };
-    // Not `mutate` callbacks: they are skipped when the wallet turns out archived and this form is
-    // replaced before the answer arrives.
-    void mutation.mutateAsync({ kind: 'record', walletId: wallet.id, ...entry }).then(
-      () => {
-        toast.success(t('balance_saved'));
-        setAmount('');
-        setNote('');
-      },
-      (error: unknown) => {
-        if (!wallet.isArchived && errorStatus(error) === 422) toast.error(t('balance_refused'));
+    mutation.mutate(
+      { kind: 'record', walletId: wallet.id, ...entry },
+      {
+        onSuccess: () => {
+          toast.success(t('balance_saved'));
+          setAmount('');
+          setNote('');
+        },
       },
     );
   };
+
+  const failure = mutation.isError && mutation.submittedAt !== outdated && (
+    <Banner variant="error">
+      {t(
+        status === 422
+          ? 'balance_refused'
+          : status === 403 || status === 404
+            ? 'wallet_unavailable'
+            : 'balance_save_error',
+      )}
+    </Banner>
+  );
+
+  // Archived in the meantime with no balance at all: only the answer to the last save is left.
+  if (nothingToCorrect) return failure;
 
   return (
     <form className="space-y-4" noValidate onSubmit={handleSubmit} aria-labelledby="record-title">
@@ -122,17 +157,20 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
       {wallet.isArchived && dateOk && onDate && (
         <LoadError queries={[onDate]} title={t('archived_check_error')} />
       )}
-      {mutation.isError && (
-        <Banner variant="error">
-          {t(
-            status === 422
-              ? 'balance_refused'
-              : status === 403 || status === 404
-                ? 'wallet_unavailable'
-                : 'balance_save_error',
-          )}
+      {wallet.isArchived && dateOk && stale && (
+        <Banner
+          variant="error"
+          onRetry={() => {
+            void onDate.refetch();
+          }}
+          retryLabel={t('retry')}
+          retryBusy={onDate.isFetching}
+          retryRef={focusHeadingWhenGone}
+        >
+          {t('archived_check_error')}
         </Banner>
       )}
+      {failure}
       <div className="flex justify-end">
         <Button type="submit" disabled={mutation.isPending || blocked}>
           {mutation.isPending ? t('saving') : t('save_balance')}
