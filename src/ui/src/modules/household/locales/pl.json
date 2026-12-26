@@ -93,7 +93,7 @@
   "invitations_hint": "Zaproszone osoby zobaczą zaproszenie po zalogowaniu się na ten adres e-mail — wiadomość nie jest wysyłana.",
   "role_change_title": "Zmiana roli: {{name}}",
   "role_change": {
-    "to_owner": "{{name}} otrzyma rolę właściciela: będzie można zmienić nazwę domu lub go usunąć, zapraszać i usuwać osoby oraz zmieniać role, także Twoją.",
+    "to_owner": "{{name}} otrzyma rolę właściciela. Ta osoba będzie mogła zmienić nazwę domu lub go usunąć, zapraszać i usuwać osoby oraz zmieniać role, także Twoją.",
     "from_owner": "Nowa rola ({{name}}): {{role}}. Ta osoba nie będzie już mogła zarządzać domem.",
     "from_owner_self": "Twoja nowa rola: {{role}}. Nie będziesz już zarządzać domem. Cofnąć to może tylko inny właściciel.",
     "to_adult": "Nowa rola ({{name}}): {{role}}. Ta osoba będzie mogła edytować wspólne zasoby i korzystać ze wspólnego budżetu domu.",
