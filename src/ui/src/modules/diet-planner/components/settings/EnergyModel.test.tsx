@@ -97,6 +97,16 @@ describe('EnergyModel', () => {
   });
 
   it.each([
+    [-0.5, '0'],
+    [0.5, '−1'],
+  ])('takes the sign and the label of %s kcal from the shown number', async (deficit, shown) => {
+    serve({ deficit });
+    await renderModel();
+
+    expect(value('Daily deficit')).toHaveTextContent(new RegExp(`^${shown}$`));
+  });
+
+  it.each([
     ['en', 'above', 90, 400, /target weight is above your current weight.*deficit/i],
     ['en', 'below', 75, -300, /target weight is below your current weight.*surplus/i],
     ['pl', 'above', 90, 400, /waga docelowa jest wyższa od aktualnej.*deficyt/i],

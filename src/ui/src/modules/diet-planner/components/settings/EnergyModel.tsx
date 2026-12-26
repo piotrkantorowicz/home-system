@@ -63,7 +63,7 @@ export function EnergyModel() {
             label={t(
               balance < 0 ? 'profile.overview.daily_surplus' : 'profile.overview.daily_deficit',
             )}
-            value={formatSigned(-prediction.dailyDeficit)}
+            value={formatSigned(-balance)}
             accent={balance > 0 && profile && !warning ? 'good' : 'default'}
             hint="kcal"
           />
