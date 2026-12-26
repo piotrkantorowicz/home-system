@@ -48,7 +48,7 @@ Every issue is on https://github.com/users/piotrkantorowicz/projects/3. `scripts
 | Hook | Does |
 |---|---|
 | `guard-git.sh` (before Bash) | Enforces G1 to G5 of `common:conventions` |
-| `guard-rules.sh` (before an edit) | Refuses the first edit in an area until its doc in `docs/rules/` was read in this session |
+| `guard-rules.sh` (before an edit) | Refuses the first edit in an area until the agent that makes it has read its doc in `docs/rules/`, in any worktree. A subagent reads it itself |
 | `format-on-edit.sh` (after an edit) | Runs Prettier on files under `src/ui` and `e2e` |
 
 - `guard-git.sh` checks the branch of the checkout that the command targets: `git -C <dir>` first, then a leading `cd <dir>`, then
