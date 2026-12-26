@@ -73,6 +73,48 @@ public sealed class WeeklySummaryEndpointsTests(DatabaseFixture db) : IClassFixt
         stats.MealsCompleted.ShouldBe(0);
     }
 
+    /// <summary>The target and the average water cover every day of the period, first and last included.</summary>
+    [Theory]
+    [InlineData(7, 14000, 1.00)]
+    [InlineData(14, 28000, 0.50)]
+    public async Task GET_WeeklySummary_ForPeriodOfGivenLength_UsesItsNumberOfDays(
+        int days, int expectedTargetKcal, double expectedAvgWaterLiters)
+    {
+        var client = db.ClientFor($"weekly-period-{Guid.NewGuid():N}");
+        var from = TestClock.Today.AddDays(1 - days);
+        await SeedGoalAndWaterAsync(client, from, TestClock.Today);
+
+        var summary = await GetSummaryAsync(client, from, TestClock.Today);
+
+        summary.TargetKcal.ShouldBe(expectedTargetKcal);
+        summary.AvgWaterLiters.ShouldBe((decimal)expectedAvgWaterLiters);
+    }
+
+    /// <summary>A period too long for its target to fit reports the largest value instead of a wrapped one.</summary>
+    [Fact]
+    public async Task GET_WeeklySummary_WhenTargetExceedsInt32_ReturnsMaxValue()
+    {
+        var client = db.ClientFor($"weekly-long-{Guid.NewGuid():N}");
+        await SeedGoalAndWaterAsync(client, WeekStart, WeekEnd);
+
+        var summary = await GetSummaryAsync(client, DateOnly.MinValue, DateOnly.MaxValue);
+
+        summary.TargetKcal.ShouldBe(int.MaxValue);
+    }
+
+    /// <summary>The notification figures for a week: seven daily targets and a seventh of the water.</summary>
+    [Fact]
+    public async Task GetStats_ForSevenDays_UsesSevenDays()
+    {
+        var subject = $"weekly-stats-period-{Guid.NewGuid():N}";
+        await SeedGoalAndWaterAsync(db.ClientFor(subject), WeekStart, WeekEnd);
+
+        var stats = await GetStatsAsync(subject);
+
+        stats.TargetKcal.ShouldBe(14000);
+        stats.AvgWaterLiters.ShouldBe(1.00m);
+    }
+
     // One meal stays planned (320 kcal), one is done (80 kcal), two are eaten differently: two servings of a
     // 150 kcal recipe plus 50 g of a 200 kcal/100 g product (400 kcal), and 100 g of that product alone (200 kcal).
     private static async Task SeedMixedWeekAsync(HttpClient client)
@@ -108,10 +150,27 @@ public sealed class WeeklySummaryEndpointsTests(DatabaseFixture db) : IClassFixt
         await CreateMealAsync(client, slotId, recipe, servings: 2m, WeekStart.AddDays(1));
     }
 
-    private static async Task<WeeklySummaryDto> GetSummaryAsync(HttpClient client)
+    // A 2000 kcal daily target and 3.5 litres of water on each end of the period.
+    private static async Task SeedGoalAndWaterAsync(HttpClient client, DateOnly from, DateOnly to)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        (await client.PostAsJsonAsync("/api/v1/goals", new GoalRequest(2000, null, null, null, null), ct))
+            .EnsureSuccessStatusCode();
+
+        foreach (var date in new[] { from, to })
+        {
+            (await client.PostAsJsonAsync("/api/v1/hydration/intake", new LogWaterIntakeRequest(date, 3500, null), ct))
+                .EnsureSuccessStatusCode();
+        }
+    }
+
+    private static Task<WeeklySummaryDto> GetSummaryAsync(HttpClient client)
+        => GetSummaryAsync(client, WeekStart, WeekEnd);
+
+    private static async Task<WeeklySummaryDto> GetSummaryAsync(HttpClient client, DateOnly from, DateOnly to)
     {
         var summary = await client.GetFromJsonAsync<WeeklySummaryDto>(
-            $"/api/v1/weekly-summary?weekStart={WeekStart:yyyy-MM-dd}&weekEnd={WeekEnd:yyyy-MM-dd}",
+            $"/api/v1/weekly-summary?weekStart={from:yyyy-MM-dd}&weekEnd={to:yyyy-MM-dd}",
             TestContext.Current.CancellationToken);
         return summary.ShouldNotBeNull();
     }
