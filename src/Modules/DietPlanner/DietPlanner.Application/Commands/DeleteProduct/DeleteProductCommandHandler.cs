@@ -29,7 +29,7 @@ internal sealed class DeleteProductCommandHandler(
         // ponytail: check-then-delete, a recipe saved in between slips through; lock if it matters.
         var usedIn = await db.Recipes.AsNoTracking()
             .Where(r => r.Ingredients.Any(i => i.ProductId == product.Id))
-            .OrderBy(r => r.Name)
+            .OrderBy(r => EF.Functions.Collate(r.Name, NameText.Collation))
             .Select(r => new { r.Name, r.CreatedByUserId, r.Visibility })
             .ToListAsync(ct);
         if (usedIn.Count > 0)

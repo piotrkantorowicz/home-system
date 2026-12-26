@@ -34,12 +34,13 @@ internal sealed class SearchProductsQueryHandler
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var term = query.Search.ToLowerInvariant();
+            var term = query.Search;
+            // Accents go first: under a C locale lower() leaves Ł and Ś as they are. No index serves a
+            // contains search, so this reads every row the caller can see.
             // REASON: this lambda is an EF Core expression tree — ToLower()/Contains() translate to
-            // SQL lower()/LIKE on the server; ToLowerInvariant and the StringComparison overload
-            // have no translation and would throw at runtime.
+            // SQL on the server; ToLowerInvariant and the StringComparison overload have no translation.
 #pragma warning disable CA1304, CA1311, CA1862
-            q = q.Where(p => p.Name.ToLower().Contains(term));
+            q = q.Where(p => NameText.Unaccent(p.Name).ToLower().Contains(NameText.Unaccent(term).ToLower()));
 #pragma warning restore CA1304, CA1311, CA1862
         }
 
@@ -93,8 +94,12 @@ internal sealed class SearchProductsQueryHandler
             "carbs" => By(p => p.Nutrition.Carbs == null, p => p.Nutrition.Carbs),
             "fat" => By(p => p.Nutrition.Fat == null, p => p.Nutrition.Fat),
             "fiber" => By(p => p.Nutrition.Fiber == null, p => p.Nutrition.Fiber),
-            _ => descending ? q.OrderByDescending(p => p.Name) : q.OrderBy(p => p.Name),
+            _ => descending
+                ? q.OrderByDescending(p => EF.Functions.Collate(p.Name, NameText.Collation))
+                : q.OrderBy(p => EF.Functions.Collate(p.Name, NameText.Collation)),
         };
-        return sort == "name" ? ordered.ThenBy(p => p.Id) : ordered.ThenBy(p => p.Name).ThenBy(p => p.Id);
+        return sort == "name"
+            ? ordered.ThenBy(p => p.Id)
+            : ordered.ThenBy(p => EF.Functions.Collate(p.Name, NameText.Collation)).ThenBy(p => p.Id);
     }
 }
