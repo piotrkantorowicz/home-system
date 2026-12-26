@@ -57,16 +57,7 @@ export function useListLocation() {
     };
   }, []);
 
-  function update(values: Values, replace = false) {
-    let changes = values;
-    if ('search' in values) {
-      const text = String(values.search ?? '');
-      change({ text, inFlight: { search: text } });
-    } else {
-      // A search still waiting goes with this change: a write of its own would be built from the address before it.
-      if (field.text !== urlSearch) changes = { ...values, search: field.text, page: null };
-      change({ inFlight: { search: field.text } });
-    }
+  function write(changes: Values, replace: boolean) {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -78,6 +69,25 @@ export function useListLocation() {
       },
       { replace },
     );
+  }
+
+  function update(values: Values, replace = false) {
+    let changes = values;
+    if ('search' in values) {
+      const text = String(values.search ?? '');
+      change({ text, inFlight: { search: text } });
+    } else {
+      change({ inFlight: { search: field.text } });
+      if (field.text !== urlSearch) {
+        // A search still waiting goes with this change, into the entry left behind too, so that Back keeps it.
+        const search = { search: field.text, page: null };
+        write(search, true);
+        // A page of the old results means nothing for the new search.
+        if (Object.keys(values).join() === 'page') return;
+        changes = { ...values, ...search };
+      }
+    }
+    write(changes, replace);
   }
 
   const writeSearch = useEffectEvent(() => {

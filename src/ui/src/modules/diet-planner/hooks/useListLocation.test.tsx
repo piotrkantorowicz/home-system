@@ -305,6 +305,39 @@ describe('useListLocation', () => {
     expect(address(router)).toEqual({ filter: 'mine', search: 'oat' });
   });
 
+  it('keeps a waiting search on the entry that a filter click leaves behind', async () => {
+    const router = renderList('/list');
+    await type('oat');
+    await press('Mine');
+
+    await act(() => router.navigate(-1));
+
+    expect(address(router)).toEqual({ search: 'oat' });
+    expect(field()).toHaveValue('oat');
+  });
+
+  it('adds no history entry for a page click that a waiting search overrides', async () => {
+    const router = renderList('/other', '/list?page=3');
+    await type('oat');
+    await press('Page 4');
+
+    await act(() => router.navigate(-1));
+
+    expect(router.state.location.pathname).toBe('/other');
+  });
+
+  it('keeps the search on Back after a filter click in a browser', async () => {
+    const router = renderBrowserList('/list');
+    await type('oat');
+    await press('Mine');
+
+    await back();
+
+    expect(window.location.search).toBe('?search=oat');
+    expect(field()).toHaveValue('oat');
+    router.dispose();
+  });
+
   it('resets the page when the search changes', async () => {
     const router = renderList('/list?search=oat&page=3&sort=fat');
 
