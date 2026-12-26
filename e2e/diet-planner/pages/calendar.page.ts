@@ -72,6 +72,13 @@ export class CalendarPage extends BasePage {
     await this.page.getByRole('menuitem', { name: action, exact: true }).click();
   }
 
+  /** Answers the question that reverting a modified meal asks. */
+  async confirmRevert() {
+    const dialog = this.page.getByRole('dialog', { name: 'Revert to planned?' });
+    await dialog.getByRole('button', { name: 'Revert to planned' }).click();
+    await expect(dialog).toBeHidden();
+  }
+
   async openMealAction(weekday: string, slot: string, recipeName: string, action: string) {
     await this.cell(weekday, slot).getByRole('button', { name: recipeName }).click();
     await this.page.getByRole('menuitem', { name: action, exact: true }).click();
