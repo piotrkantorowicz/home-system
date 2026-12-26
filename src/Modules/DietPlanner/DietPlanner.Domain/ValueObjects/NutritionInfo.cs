@@ -33,4 +33,10 @@ public sealed record NutritionInfo(
             Fat + other.Fat,
             Fiber + other.Fiber);
     }
+
+    /// <summary>Multiplies every component, e.g. when the number of servings changes.</summary>
+    /// <param name="factor">What to multiply by.</param>
+    /// <returns>A new instance.</returns>
+    public NutritionInfo Scale(decimal factor)
+        => new(Calories * factor, Protein * factor, Carbs * factor, Fat * factor, Fiber * factor);
 }

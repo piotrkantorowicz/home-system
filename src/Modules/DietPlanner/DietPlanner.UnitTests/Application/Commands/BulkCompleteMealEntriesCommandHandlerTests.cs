@@ -2,6 +2,7 @@ namespace DietPlanner.UnitTests.Application.Commands;
 
 #pragma warning disable IDE0005 // REASON: InternalsVisibleTo prevents Roslyn from resolving internal test types.
 using DietPlanner.Application.Commands.BulkCompleteMealEntries;
+using DietPlanner.Application.Nutrition;
 #pragma warning restore IDE0005
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Repositories;
@@ -12,13 +13,14 @@ using Shared.Abstractions.Core.Domain;
 public sealed class BulkCompleteMealEntriesCommandHandlerTests
 {
     private readonly IMealEntryRepository _repository = Substitute.For<IMealEntryRepository>();
+    private readonly IMealNutritionService _nutrition = Substitute.For<IMealNutritionService>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly BulkCompleteMealEntriesCommandHandler _sut;
     private static readonly DateOnly Today = TestClock.Today;
 
     /// <summary>Builds the system under test with substituted collaborators.</summary>
     public BulkCompleteMealEntriesCommandHandlerTests()
-        => _sut = new BulkCompleteMealEntriesCommandHandler(_repository, _unitOfWork, TestHouseholds.Solo());
+        => _sut = new BulkCompleteMealEntriesCommandHandler(_repository, _nutrition, _unitOfWork, TestHouseholds.Solo());
 
     private static MealEntry NewEntry(MealEntryStatus status)
     {

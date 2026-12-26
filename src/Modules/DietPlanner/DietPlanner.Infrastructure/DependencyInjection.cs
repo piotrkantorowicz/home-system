@@ -7,6 +7,7 @@ using DietPlanner.Application;
 using DietPlanner.Application.Households;
 using DietPlanner.Application.Images;
 using DietPlanner.Application.ImportPlanning;
+using DietPlanner.Application.Nutrition;
 using DietPlanner.Application.OperationReceipts;
 using DietPlanner.Application.Persistence;
 using DietPlanner.Application.Storage;
@@ -71,6 +72,8 @@ public static partial class InfrastructureDependencyInjection
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<DietPlannerDbContext>());
         services.AddScoped<IDietPlannerReadDbContext>(sp => sp.GetRequiredService<DietPlannerDbContext>());
         services.AddScoped<INutritionCalculator, NutritionCalculator>();
+        services.AddScoped<IMealNutritionService, MealNutritionService>();
+        services.AddScoped<EatenNutritionBackfill>();
         services.AddScoped<HouseholdRosterProvider>();
         services.AddScoped<ImportPlanResolver>();
         services.AddScoped<ImportPlanWriter>();
@@ -168,7 +171,8 @@ public static partial class InfrastructureDependencyInjection
                 && (uri.Scheme == "https" || environment.IsDevelopment() || environment.IsEnvironment("Testing")));
 
     /// <summary>
-    /// Applies pending EF Core migrations to the Diet Planner database. Called by the host at startup in
+    /// Applies pending EF Core migrations to the Diet Planner database, then fills in the figures of eaten meals
+    /// that have none (<c>EatenNutritionBackfill</c>). Called by the host at startup in
     /// Development and by the <c>migrate</c> command; failures are logged, not thrown, so a missing
     /// database does not stop the dev host.
     /// </summary>
@@ -186,6 +190,7 @@ public static partial class InfrastructureDependencyInjection
         try
         {
             await dbContext.Database.MigrateAsync(ct);
+            await scope.ServiceProvider.GetRequiredService<EatenNutritionBackfill>().RunAsync(ct);
             LogMigrationsApplied(logger);
             return true;
         }

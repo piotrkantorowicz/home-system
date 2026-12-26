@@ -165,4 +165,123 @@ public sealed class MealEntryCompletionTests
 
         entry.Status.ShouldBe(MealEntryStatus.Planned);
     }
+
+    /// <summary>A planned meal cannot keep figures: it follows the current products.</summary>
+    [Fact]
+    public void KeepEatenNutrition_WhenPlanned_ThrowsDomainException()
+    {
+        var act = () => NewEntry().KeepEatenNutrition(NutritionInfo.Zero);
+
+        act.ShouldThrow<DietPlannerDomainException>();
+    }
+
+    /// <summary>A new override replaces what was eaten, so the old figures go.</summary>
+    [Fact]
+    public void ApplyOverride_OnDoneEntry_DropsKeptFigures()
+    {
+        var entry = NewEntry();
+        entry.MarkDone();
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.ApplyOverride(RecipeId.New(), []);
+
+        entry.EatenNutrition.ShouldBeNull();
+    }
+
+    /// <summary>Moving an eaten meal to another day or editing its note keeps its figures.</summary>
+    [Fact]
+    public void Update_WithSameRecipeAndServings_KeepsFigures()
+    {
+        var entry = NewEntry();
+        entry.MarkDone();
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.Update(entry.Date.AddDays(1), MealSlotId.New(), entry.RecipeId, entry.Servings, "note", null, null);
+
+        entry.EatenNutrition.ShouldBe(new NutritionInfo(100, 1, 2, 3, 4));
+    }
+
+    /// <summary>What was eaten is one recipe, so its figures can follow the servings without a new calculation.</summary>
+    [Fact]
+    public void Update_WithOtherServingsOnRecipeOverride_ScalesFigures()
+    {
+        var entry = NewEntry();
+        entry.ApplyOverride(RecipeId.New(), []);
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId, 2m, null, null, null);
+
+        entry.EatenNutrition.ShouldBe(new NutritionInfo(200, 2, 4, 6, 8));
+    }
+
+    /// <summary>The planned recipe was not eaten, so changing it says nothing about the figures.</summary>
+    [Fact]
+    public void Update_WithOtherPlannedRecipeOnOverride_KeepsFigures()
+    {
+        var entry = NewEntry();
+        entry.ApplyOverride(RecipeId.New(), []);
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.Update(entry.Date, entry.MealSlotId, RecipeId.New(), entry.Servings, null, null, null);
+
+        entry.EatenNutrition.ShouldBe(new NutritionInfo(100, 1, 2, 3, 4));
+    }
+
+    /// <summary>The same override again, with lines in another order and an alias of the unit, keeps the figures.</summary>
+    [Fact]
+    public void ApplyOverride_WithSameContent_KeepsFigures()
+    {
+        var entry = NewEntry();
+        var (recipe, first, second) = (RecipeId.New(), ProductId.New(), ProductId.New());
+        entry.ApplyOverride(recipe, [(first, 0.0125m, "kg"), (second, 50m, "g")]);
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.ApplyOverride(recipe, [(second, 50m, "grams"), (first, 0.0125m, "kg")]);
+
+        entry.EatenNutrition.ShouldBe(new NutritionInfo(100, 1, 2, 3, 4));
+    }
+
+    /// <summary>An override that differs in recipe, amount or lines drops the figures.</summary>
+    /// <param name="sameRecipe">Whether the recipe stays.</param>
+    /// <param name="amount">New amount of the product line.</param>
+    /// <param name="lines">How often the line is listed.</param>
+    [Theory]
+    [InlineData(false, 50, 1)]
+    [InlineData(true, 60, 1)]
+    [InlineData(true, 50, 2)]
+    public void ApplyOverride_WithOtherContent_DropsFigures(bool sameRecipe, int amount, int lines)
+    {
+        var entry = NewEntry();
+        var (recipe, product) = (RecipeId.New(), ProductId.New());
+        entry.ApplyOverride(recipe, [(product, 50m, "g")]);
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.ApplyOverride(sameRecipe ? recipe : RecipeId.New(), [.. Enumerable.Repeat((product, (decimal)amount, "g"), lines)]);
+
+        entry.EatenNutrition.ShouldBeNull();
+    }
+
+    /// <summary>Servings and amounts are held as the database stores them; a small one does not become zero.</summary>
+    /// <param name="entered">Servings and amount as entered.</param>
+    /// <param name="servings">Servings held.</param>
+    /// <param name="amount">Amount held.</param>
+    [Theory]
+    [InlineData("0.125", "0.13", "0.125")]
+    [InlineData("0.0125", "0.01", "0.013")]
+    [InlineData("0.0001", "0.01", "0.001")]
+    public void Amounts_AreRoundedAsStored(string entered, string servings, string amount)
+    {
+        decimal value = decimal.Parse(entered, System.Globalization.CultureInfo.InvariantCulture);
+        var created = MealEntry.Create(MealEntryId.New(), Guid.NewGuid(), new DateOnly(2026, 1, 15),
+            MealSlotId.New(), RecipeId.New(), value, null, null, null, TestClock.UtcNow);
+        var updated = NewEntry();
+
+        updated.Update(updated.Date, updated.MealSlotId, updated.RecipeId, value, null, null, null);
+        updated.ApplyOverride(null, [(ProductId.New(), value, "kg")]);
+
+        decimal expected = decimal.Parse(servings, System.Globalization.CultureInfo.InvariantCulture);
+        created.Servings.ShouldBe(expected);
+        updated.Servings.ShouldBe(expected);
+        updated.ActualProducts.Single().Amount.ShouldBe(decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

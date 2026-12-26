@@ -11,6 +11,9 @@ using Shared.Abstractions.Core.Domain;
 /// </summary>
 public sealed class MealEntryActualProduct : Entity<MealEntryActualProductId>
 {
+    /// <summary>Decimals kept for <see cref="Amount"/>.</summary>
+    public const int AmountDecimals = 3;
+
     private MealEntryActualProduct() { }
 
     internal static MealEntryActualProduct Create(
@@ -31,7 +34,7 @@ public sealed class MealEntryActualProduct : Entity<MealEntryActualProductId>
         {
             Id = id,
             ProductId = productId,
-            Amount = amount,
+            Amount = StoredAmount.Round(amount, AmountDecimals),
             Unit = UnitConverter.Canonical(unit)
         };
     }

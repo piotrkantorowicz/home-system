@@ -4,15 +4,17 @@ using DietPlanner.Contracts.Events;
 using DietPlanner.Domain.Ledgers;
 using DietPlanner.Domain.Repositories;
 using Household.Contracts.Interfaces;
+using Microsoft.Extensions.Logging;
 using Shared.Abstractions.Core.Domain;
 using Shared.Abstractions.Messaging;
 
-internal sealed class WeeklySummaryJob(
+internal sealed partial class WeeklySummaryJob(
     IWeeklySummaryCandidateQueries queries,
     IWeeklySummaryStateRepository stateRepo,
     IIntegrationEventBus bus,
     IUnitOfWork unitOfWork,
-    IHouseholdQueryService persons) : IDietReminderJob
+    IHouseholdQueryService persons,
+    ILogger<WeeklySummaryJob> logger) : IDietReminderJob
 {
     public string Name => "WeeklySummaryJob";
 
@@ -39,7 +41,17 @@ internal sealed class WeeklySummaryJob(
             var weekEnd = today.AddDays(-1);
             var weekStart = weekEnd.AddDays(-6);
 
-            WeeklyStats stats = await queries.GetStatsAsync(c.PersonId, weekStart, weekEnd, ct);
+            WeeklyStats stats;
+            try
+            {
+                stats = await queries.GetStatsAsync(c.PersonId, weekStart, weekEnd, ct);
+            }
+            catch (OverflowException)
+            {
+                // The others in this run still get theirs: they are all saved together.
+                LogSkipped(logger, c.PersonId);
+                continue;
+            }
 
             string? authSubject = await persons.GetAuthSubjectForPersonAsync(c.PersonId, ct);
             if (authSubject is null) continue;
@@ -70,6 +82,9 @@ internal sealed class WeeklySummaryJob(
         if (publishedAny)
             await unitOfWork.CommitAsync(ct);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Weekly summary of person {PersonId} skipped: the figures are out of range.")]
+    private static partial void LogSkipped(ILogger logger, Guid personId);
 
     // Compared on local dates, not UTC instants: across a DST change the same local send time is
     // 7 days ± 1 hour later, and an instant check would hold the spring-forward summary back an hour.

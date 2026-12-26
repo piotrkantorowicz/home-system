@@ -1,6 +1,7 @@
 namespace DietPlanner.Application.Commands.OverrideMealEntry;
 
 using DietPlanner.Application.Households;
+using DietPlanner.Application.Nutrition;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
@@ -11,6 +12,7 @@ internal sealed class OverrideMealEntryCommandHandler : ICommandHandler<Override
     private readonly IMealEntryRepository _repository;
     private readonly IRecipeRepository _recipeRepository;
     private readonly IProductRepository _productRepository;
+    private readonly IMealNutritionService _nutrition;
     private readonly IUnitOfWork _unitOfWork;
     private readonly HouseholdRosterProvider _households;
 
@@ -18,12 +20,14 @@ internal sealed class OverrideMealEntryCommandHandler : ICommandHandler<Override
         IMealEntryRepository repository,
         IRecipeRepository recipeRepository,
         IProductRepository productRepository,
+        IMealNutritionService nutrition,
         IUnitOfWork unitOfWork,
         HouseholdRosterProvider households)
     {
         _repository = repository;
         _recipeRepository = recipeRepository;
         _productRepository = productRepository;
+        _nutrition = nutrition;
         _unitOfWork = unitOfWork;
         _households = households;
     }
@@ -55,6 +59,7 @@ internal sealed class OverrideMealEntryCommandHandler : ICommandHandler<Override
         }
 
         entry.ApplyOverride(actualRecipeId, productInputs);
+        await _nutrition.KeepEatenFiguresAsync([entry], ct);
         _repository.Update(entry);
         await _unitOfWork.CommitAsync(ct);
     }
