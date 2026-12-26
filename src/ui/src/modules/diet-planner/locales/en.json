@@ -239,6 +239,10 @@
       "override": "Record what was actually eaten",
       "reset": "Revert to planned"
     },
+    "reset_confirm": {
+      "title": "Revert to planned?",
+      "description": "Reverting \"{{name}}\" to planned deletes the record of what was actually eaten. This cannot be undone."
+    },
     "meal_action_success": {
       "done": "Marked as done",
       "override": "Override saved",

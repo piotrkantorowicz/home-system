@@ -245,6 +245,10 @@
       "override": "Zapisz co naprawdę zjadłeś",
       "reset": "Cofnij do zaplanowanego"
     },
+    "reset_confirm": {
+      "title": "Cofnąć do zaplanowanego?",
+      "description": "Cofnięcie posiłku „{{name}}” do zaplanowanego usunie zapis tego, co naprawdę zjedzono. Tej operacji nie można cofnąć."
+    },
     "meal_action_success": {
       "done": "Oznaczono jako zjedzone",
       "override": "Zapisano zmianę",

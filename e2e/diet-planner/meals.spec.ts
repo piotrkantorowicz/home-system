@@ -203,6 +203,7 @@ test.describe('Calendar CRUD & Navigation', () => {
       await expect(calendar.dayEaten).toHaveText(String(Math.round(Number(actual?.calories))));
 
       await calendar.dayMealMenuAction('Revert to planned');
+      await calendar.confirmRevert();
       await expect(page.getByLabel('Planned', { exact: true })).toHaveCount(2);
       await page.reload();
       await expect(page.getByLabel('Planned', { exact: true })).toHaveCount(2);
