@@ -11,7 +11,7 @@ import {
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Plus, Wallet as WalletIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -22,6 +22,7 @@ import {
   useWalletMutation,
   useWalletsQuery,
 } from '../api/queries';
+import { ArchiveWalletDialog } from '../components/ArchiveWalletDialog';
 import { KindBreakdown } from '../components/KindBreakdown';
 import { NetWorthChart } from '../components/NetWorthChart';
 import { NetWorthSummary } from '../components/NetWorthSummary';
@@ -39,6 +40,10 @@ export default function InvestmentsPage() {
   const query = useWalletsQuery();
   const mutation = useWalletMutation();
   const [editing, setEditing] = useState<Wallet | 'new' | null>(null);
+  const [archiving, setArchiving] = useState<Wallet | null>(null);
+  // Archiving moves the row, and its menu button, into the collapsed archived list.
+  const archivedSummary = useRef<HTMLElement>(null);
+  const focusArchived = useRef(false);
   const [params, setParams] = useSearchParams();
   const scope: NetWorthScope = params.get('scope') === 'mine' ? 'mine' : 'household';
   const netWorth = useNetWorthQuery(scope);
@@ -76,16 +81,18 @@ export default function InvestmentsPage() {
             wallet.ownerName,
         });
 
-  const toggleArchive = (wallet: Wallet) => {
+  const restore = (wallet: Wallet) => {
     mutation.mutate(
-      { kind: wallet.isArchived ? 'restore' : 'archive', id: wallet.id },
+      { kind: 'restore', id: wallet.id },
       {
         onSuccess: () => {
-          toast.success(t(wallet.isArchived ? 'wallet_restored' : 'wallet_archived'));
+          toast.success(t('wallet_restored'));
         },
       },
     );
   };
+
+  const restoreStatus = errorStatus(mutation.error);
 
   const renderRow = (wallet: Wallet) => (
     <WalletRow
@@ -100,8 +107,12 @@ export default function InvestmentsPage() {
       onEdit={() => {
         setEditing(wallet);
       }}
-      onToggleArchive={() => {
-        toggleArchive(wallet);
+      onArchive={() => {
+        focusArchived.current = false;
+        setArchiving(wallet);
+      }}
+      onRestore={() => {
+        restore(wallet);
       }}
     />
   );
@@ -195,7 +206,11 @@ export default function InvestmentsPage() {
         <h2 className="text-section font-semibold">{t('wallets_title')}</h2>
         {mutation.isError && (
           <Banner variant="error">
-            {errorStatus(mutation.error) === 409 ? t('conflict_error') : t('save_error')}
+            {restoreStatus === 403 || restoreStatus === 404
+              ? t('wallet_unavailable')
+              : restoreStatus === 409
+                ? t('conflict_error')
+                : t('restore_error')}
           </Banner>
         )}
         {query.isPending && <p role="status">{t('loading')}</p>}
@@ -227,14 +242,31 @@ export default function InvestmentsPage() {
         ))}
         {archived.length > 0 && (
           <details className="bg-card rounded-lg border p-4">
-            <summary className="cursor-pointer font-semibold">
+            <summary ref={archivedSummary} className="cursor-pointer font-semibold">
               {t('archived')} · {archived.length}
             </summary>
+            <p className="text-muted-foreground text-meta mt-2">{t('archived_hint')}</p>
             <ul className="mt-3 space-y-2">{archived.map(renderRow)}</ul>
           </details>
         )}
       </div>
 
+      {archiving && (
+        <ArchiveWalletDialog
+          wallet={archiving}
+          onClose={() => {
+            setArchiving(null);
+          }}
+          onArchived={() => {
+            focusArchived.current = true;
+          }}
+          onCloseAutoFocus={(event) => {
+            if (!focusArchived.current || !archivedSummary.current) return;
+            event.preventDefault();
+            archivedSummary.current.focus();
+          }}
+        />
+      )}
       {editing && (
         <WalletFormDialog
           {...(editing === 'new' ? {} : { wallet: editing })}

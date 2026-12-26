@@ -115,6 +115,11 @@ export default function CheckInPage() {
 
   const rejected = errorStatus(mutation.error) === 422 ? checkInErrors(mutation.error) : null;
 
+  // The refetch after a rejected save drops a wallet archived in the meantime, so no row is marked.
+  const archivedMeanwhile = (wallets.data ?? [])
+    .filter((w) => w.isArchived && rejected?.[w.id] !== undefined)
+    .map((w) => w.name);
+
   return (
     <PageContainer width="narrow">
       <PageHeader
@@ -208,7 +213,11 @@ export default function CheckInPage() {
         </p>
         {mutation.isError && (
           <Banner variant="error">
-            {rejected ? t('check_in_rejected') : t('balance_save_error')}
+            {archivedMeanwhile.length > 0
+              ? t('check_in_archived', { wallets: archivedMeanwhile.join(', ') })
+              : rejected
+                ? t('check_in_rejected')
+                : t('balance_save_error')}
           </Banner>
         )}
         <div className="flex justify-end">

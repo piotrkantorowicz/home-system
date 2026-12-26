@@ -3,6 +3,7 @@ import { useToast } from '@shared/context/ToastContext';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { errorStatus } from '../api/client';
 import { useContributionMutation } from '../api/queries';
 import { EARLIEST_AS_OF, todayInWarsaw } from '../lib/dates';
 import { normalizeAmount, toMinor } from '../lib/money';
@@ -37,21 +38,17 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
     setAmountError(amountOk ? null : t('contribution_amount_invalid'));
     setDateError(dateOk ? null : t('date_invalid'));
     if (normalized === null || !amountOk || !dateOk) return;
-    mutation.mutate(
-      {
-        kind: 'record',
-        walletId: wallet.id,
-        date,
-        direction,
-        amount: normalized,
-        note: note.trim() || null,
+    const entry = { date, direction, amount: normalized, note: note.trim() || null };
+    // Not `mutate` callbacks: a wallet archived in the meantime removes this form before the answer
+    // arrives, and the toast is then the only thing left to say so.
+    void mutation.mutateAsync({ kind: 'record', walletId: wallet.id, ...entry }).then(
+      () => {
+        toast.success(t('contribution_saved'));
+        setAmount('');
+        setNote('');
       },
-      {
-        onSuccess: () => {
-          toast.success(t('contribution_saved'));
-          setAmount('');
-          setNote('');
-        },
+      (error: unknown) => {
+        if (errorStatus(error) === 422) toast.error(t('contribution_refused'));
       },
     );
   };
@@ -122,7 +119,15 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
           }}
         />
       </Field>
-      {mutation.isError && <Banner variant="error">{t('contribution_save_error')}</Banner>}
+      {mutation.isError && (
+        <Banner variant="error">
+          {t(
+            errorStatus(mutation.error) === 422
+              ? 'contribution_refused'
+              : 'contribution_save_error',
+          )}
+        </Banner>
+      )}
       <div className="flex justify-end">
         <Button type="submit" disabled={mutation.isPending}>
           {mutation.isPending ? t('saving') : t('save_contribution')}

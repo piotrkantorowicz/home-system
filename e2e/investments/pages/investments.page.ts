@@ -45,6 +45,25 @@ export class InvestmentsPage extends BasePage {
     return this.page.getByRole('link', { name, exact: true });
   }
 
+  /** Chooses Archive in the row's menu and confirms the question. */
+  async archiveWallet(name: string) {
+    await this.page.getByRole('button', { name: `Actions for ${name}` }).click();
+    await this.page.getByRole('menuitem', { name: 'Archive' }).click();
+    await this.page
+      .getByRole('dialog', { name: `Archive ${name}?` })
+      .getByRole('button', { name: 'Archive' })
+      .click();
+  }
+
+  /** The "Archived · N" toggle under the active wallets. */
+  archivedSummary(): Locator {
+    return this.page.getByText(/^Archived · \d+$/);
+  }
+
+  restoreButton(name: string): Locator {
+    return this.page.getByRole('button', { name: `Restore ${name}` });
+  }
+
   /** Fills and submits the add-wallet dialog; resolves with the created wallet's id. */
   async addWallet(name: string, kind: string): Promise<string> {
     await this.addWalletButton.click();
