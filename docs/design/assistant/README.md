@@ -91,7 +91,7 @@ Response: `text/event-stream`, one JSON event per line:
 | `text` | Model text delta |
 | `tool_call` | Tool name + short argument summary (shown as a line in the panel) |
 | `tool_result` | Tool name + ok / error (results themselves go back to the model, not to the panel) |
-| `pending_action` | Signed action token, tool name, arguments, `destructive` flag (§6) |
+| `pending_action` | Signed action token, tool name, arguments, names behind their ids, `destructive` flag (§6) |
 | `history` | The messages to append to browser storage for this turn (model text, tool calls and results), so the next request carries them |
 | `usage` | Tokens used by this request and today's total vs budget |
 | `error` | Readable message (limit hit, provider down, bad request) |
@@ -198,6 +198,9 @@ sequenceDiagram
   401 ran nothing, so the card can be confirmed again; another 4xx means *not run*. With no
   result (dropped connection, 5xx, reload) it says *result unknown* and offers no Confirm; before
   the next message the panel answers the open call with a note that says so.
+- **Names, not ids.** The server looks up the ids in the arguments in the tool results of the
+  conversation, where the model got them, and sends the names along. A row whose id has no name
+  there says so. Names are for display only; confirm runs the arguments in the token.
 - **Cancel** returns a tool result telling the model the user declined; nothing runs.
 - Editing a pending action in the card is out of scope; the user corrects through chat.
 
