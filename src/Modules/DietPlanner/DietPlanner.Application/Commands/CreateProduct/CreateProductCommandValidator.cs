@@ -22,7 +22,7 @@ internal sealed class CreateProductCommandValidator : ICommandValidator<CreatePr
                 nameof(command.DefaultUnit), $"DefaultUnit must be one of: {string.Join(", ", UnitConverter.GetSupportedUnits())}.");
 
         if (command.DefaultUnit is not null && UnitConverter.Canonical(command.DefaultUnit) == "piece"
-            && command.GramPerPiece is not > 0)
+            && command.GramPerPiece is null)
         {
             yield return new ValidationError(
                 nameof(command.GramPerPiece), "GramPerPiece is required for a product measured in pieces.");
@@ -34,24 +34,11 @@ internal sealed class CreateProductCommandValidator : ICommandValidator<CreatePr
         if (!VisibilityInput.IsValid(command.Visibility))
             yield return new ValidationError(nameof(command.Visibility), VisibilityInput.Error);
 
-        if (command.Calories is < 0)
-            yield return new ValidationError(nameof(command.Calories), "Calories must be non-negative.");
-
-        if (command.Calories > InputLimits.MaxCaloriesPer100g)
-            yield return new ValidationError(
-                nameof(command.Calories), $"Calories must not exceed {InputLimits.MaxCaloriesPer100g} kcal per 100 g.");
-
-        if (command.Protein is < 0)
-            yield return new ValidationError(nameof(command.Protein), "Protein must be non-negative.");
-
-        if (command.Carbs is < 0)
-            yield return new ValidationError(nameof(command.Carbs), "Carbs must be non-negative.");
-
-        if (command.Fat is < 0)
-            yield return new ValidationError(nameof(command.Fat), "Fat must be non-negative.");
-
-        if (command.Fiber is < 0)
-            yield return new ValidationError(nameof(command.Fiber), "Fiber must be non-negative.");
+        foreach (ValidationError error in ProductNumberRules.Validate(
+                     command.Calories, command.Protein, command.Carbs, command.Fat, command.Fiber, command.DensityGramsPerMl, command.GramPerPiece))
+        {
+            yield return error;
+        }
 
         if (command.OperationKey is not null && !OperationKeyInput.IsValid(command.OperationKey))
             yield return new ValidationError(nameof(command.OperationKey), OperationKeyInput.Error);

@@ -19,6 +19,8 @@ internal sealed class UpdateRecipeCommandValidator : ICommandValidator<UpdateRec
 
         if (command.Servings <= 0)
             yield return new ValidationError(nameof(command.Servings), "Servings must be positive.");
+        else if (command.Servings > InputLimits.MaxRecipeServings)
+            yield return new ValidationError(nameof(command.Servings), $"Servings must not exceed {InputLimits.MaxRecipeServings}.");
 
         if (string.IsNullOrWhiteSpace(command.UserId))
             yield return new ValidationError(nameof(command.UserId), "UserId is required.");

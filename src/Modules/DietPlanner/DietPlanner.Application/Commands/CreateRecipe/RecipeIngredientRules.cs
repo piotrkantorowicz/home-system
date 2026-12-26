@@ -20,6 +20,9 @@ internal static class RecipeIngredientRules
             var ingredient = ingredients[i];
             if (ingredient.Amount <= 0)
                 yield return new ValidationError($"Ingredients[{i}].Amount", "Ingredient amount must be positive.");
+            else if (ingredient.Unit is not null && ingredient.Amount > UnitConverter.MaxAmount(ingredient.Unit))
+                yield return new ValidationError(
+                    $"Ingredients[{i}].Amount", $"Ingredient amount must not exceed {UnitConverter.MaxAmount(ingredient.Unit)} {ingredient.Unit}.");
             if (string.IsNullOrWhiteSpace(ingredient.Unit) || !UnitConverter.IsValidUnit(ingredient.Unit))
                 yield return new ValidationError($"Ingredients[{i}].Unit", $"Unit must be one of: {string.Join(", ", UnitConverter.GetSupportedUnits())}.");
         }

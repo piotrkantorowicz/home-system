@@ -990,6 +990,7 @@
     "whole_number": "Enter a whole number.",
     "too_large": "This number is too large.",
     "min_value": "Enter {{min}} or more.",
+    "max_value": "Enter {{max}} or less.",
     "too_long": "Use at most {{max}} characters.",
     "select_product": "Select a product from the list.",
     "ingredient_required": "Add at least one ingredient.",

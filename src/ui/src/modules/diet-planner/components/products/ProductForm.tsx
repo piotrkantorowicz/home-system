@@ -16,6 +16,12 @@ import type { ReactNode } from 'react';
 const REQUIRED = 'form_errors.required';
 const NON_NEGATIVE = 'form_errors.non_negative';
 const POSITIVE = 'form_errors.positive';
+const MAX_VALUE = 'form_errors.max_value';
+
+const macro = z
+  .number({ error: REQUIRED })
+  .min(0, NON_NEGATIVE)
+  .max(INPUT_LIMITS.maxMacroGramsPer100g, MAX_VALUE);
 
 const productSchema = z.object({
   name: z
@@ -24,13 +30,21 @@ const productSchema = z.object({
     .min(1, 'form_errors.required')
     .max(INPUT_LIMITS.nameLength, 'form_errors.too_long'),
   caloriesPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE),
-  proteinPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE),
-  carbsPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE),
-  fatPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE),
-  fiberPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE).optional(),
+  proteinPer100g: macro,
+  carbsPer100g: macro,
+  fatPer100g: macro,
+  fiberPer100g: macro.optional(),
   defaultUnit: z.string(),
-  densityGramsPerMl: z.number({ error: POSITIVE }).positive(POSITIVE).optional(),
-  gramPerPiece: z.number({ error: POSITIVE }).positive(POSITIVE).optional(),
+  densityGramsPerMl: z
+    .number({ error: POSITIVE })
+    .positive(POSITIVE)
+    .max(INPUT_LIMITS.maxDensityGramsPerMl, MAX_VALUE)
+    .optional(),
+  gramPerPiece: z
+    .number({ error: POSITIVE })
+    .positive(POSITIVE)
+    .max(INPUT_LIMITS.maxGramPerPiece, MAX_VALUE)
+    .optional(),
   visibility: z.enum(VISIBILITIES),
 });
 
@@ -183,25 +197,33 @@ export function ProductForm({
               id="proteinPer100g"
               label={t('product_form.protein_label')}
               register={register}
-              error={translateError(t, errors.proteinPer100g)}
+              error={translateError(t, errors.proteinPer100g, {
+                max: INPUT_LIMITS.maxMacroGramsPer100g,
+              })}
             />
             <NumField
               id="carbsPer100g"
               label={t('product_form.carbs_label')}
               register={register}
-              error={translateError(t, errors.carbsPer100g)}
+              error={translateError(t, errors.carbsPer100g, {
+                max: INPUT_LIMITS.maxMacroGramsPer100g,
+              })}
             />
             <NumField
               id="fatPer100g"
               label={t('product_form.fat_label')}
               register={register}
-              error={translateError(t, errors.fatPer100g)}
+              error={translateError(t, errors.fatPer100g, {
+                max: INPUT_LIMITS.maxMacroGramsPer100g,
+              })}
             />
             <NumField
               id="fiberPer100g"
               label={t('product_form.fiber_label')}
               register={register}
-              error={translateError(t, errors.fiberPer100g)}
+              error={translateError(t, errors.fiberPer100g, {
+                max: INPUT_LIMITS.maxMacroGramsPer100g,
+              })}
               optional
             />
           </div>
@@ -214,7 +236,9 @@ export function ProductForm({
               id="densityGramsPerMl"
               label={t('product_form.density_label')}
               register={register}
-              error={translateError(t, errors.densityGramsPerMl)}
+              error={translateError(t, errors.densityGramsPerMl, {
+                max: INPUT_LIMITS.maxDensityGramsPerMl,
+              })}
               optional
               hint={t('product_form.density_help')}
               step="0.01"
@@ -223,7 +247,7 @@ export function ProductForm({
               id="gramPerPiece"
               label={t('product_form.piece_label')}
               register={register}
-              error={translateError(t, errors.gramPerPiece)}
+              error={translateError(t, errors.gramPerPiece, { max: INPUT_LIMITS.maxGramPerPiece })}
               optional
               hint={t('product_form.piece_help')}
             />
