@@ -20,11 +20,11 @@ export function mealScheduleOptions(personId?: string) {
         params: { query: personId !== undefined ? { personId } : {} },
       });
 
-      if (response.error) {
+      // An error answer may have no body, and then no `error`: it must not pass for "no meal times".
+      if (!response.response.ok) {
         throw httpError('Failed to fetch meal schedule', response.response);
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- REASON: the server answers 200 with a JSON null body when no schedule exists; the schema declares the body required
       return response.data ?? null;
     },
   });

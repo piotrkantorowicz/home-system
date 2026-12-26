@@ -1,6 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useGoals, useCreateGoals, useUpdateGoals } from '@modules/diet-planner/api/hooks/useGoals';
 import { iso } from '@modules/diet-planner/utils/weekHistory';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Card,
   CardHeader,
@@ -81,7 +83,8 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
   'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
-  const { data: goals, isLoading } = useGoals();
+  const goalsQuery = useGoals();
+  const goals = goalsQuery.data;
   const createMutation = useCreateGoals();
   const updateMutation = useUpdateGoals();
 
@@ -140,7 +143,10 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
     onSuccess?.();
   };
 
-  if (isLoading) {
+  // A blank form over goals that were not read would replace them.
+  if (loadFailed(goalsQuery) && !goalsQuery.data) return <LoadError queries={[goalsQuery]} />;
+
+  if (goalsQuery.isPending) {
     return (
       <div className="flex items-center justify-center py-10">
         <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />

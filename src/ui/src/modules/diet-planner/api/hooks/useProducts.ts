@@ -130,6 +130,8 @@ export function useProducts(params: ProductsQueryParams = {}) {
 
 export function productOptions(id: string) {
   return queryOptions({
+    // Suspense: offline it has to wait for the connection. An error would replace the whole page.
+    networkMode: 'online',
     queryKey: queryKeys.products.detail(id),
     queryFn: async (): Promise<Product | null> => {
       const response = await api.GET('/api/v1/products/{id}', {

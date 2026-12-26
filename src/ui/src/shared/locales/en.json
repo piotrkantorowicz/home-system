@@ -70,6 +70,12 @@
       "more_hint": "Other pages, modules and account",
       "destinations": "Household and account"
     },
+    "load_error": {
+      "forbidden": "You do not have access to this data.",
+      "connection": "Could not reach the server. Check your connection and try again.",
+      "server": "The server could not load this data. Try again in a moment.",
+      "retry": "Retry"
+    },
     "route_error": {
       "title": "Something went wrong",
       "message": "We couldn't load this page. Try again, or go back to the start.",

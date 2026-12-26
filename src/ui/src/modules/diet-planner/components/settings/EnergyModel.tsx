@@ -1,23 +1,33 @@
 import { useGoals } from '@modules/diet-planner/api/hooks/useGoals';
 import { useWeightPrediction } from '@modules/diet-planner/api/hooks/useWeightPrediction';
-import { Button, Card, MetricTile } from '@shared/components/ui';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
+import { Button, Card, MetricTile, Skeleton } from '@shared/components/ui';
 import { formatNumber, formatSigned } from '@shared/lib/utils';
 import { useTranslation } from 'react-i18next';
 
 export function EnergyModel() {
   const { t } = useTranslation();
-  const { data: goals } = useGoals();
-  const { data: prediction } = useWeightPrediction(goals?.dailyCalorieTarget ?? null);
+  const goalsQuery = useGoals();
+  const predictionQuery = useWeightPrediction(goalsQuery.data?.dailyCalorieTarget ?? null);
+  const prediction = predictionQuery.data;
 
   return (
     <Card className="p-22px flex flex-col gap-4">
       <div>
-        <div className="text-15px font-bold">{t('profile.overview.energy_model')}</div>
+        <h3 className="text-15px font-bold">{t('profile.overview.energy_model')}</h3>
         <div className="text-muted-foreground text-12-5px">
           {t('profile.overview.energy_model_sub')}
         </div>
       </div>
-      {prediction ? (
+      {loadFailed(goalsQuery) || loadFailed(predictionQuery) ? (
+        <LoadError
+          queries={[goalsQuery, predictionQuery]}
+          title={t('profile.overview.energy_model')}
+        />
+      ) : goalsQuery.isPending || predictionQuery.isLoading ? (
+        <Skeleton className="h-36 w-full" />
+      ) : prediction ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <MetricTile label="BMR" value={formatNumber(prediction.bmr)} hint="kcal" />
           <MetricTile label="TDEE" value={formatNumber(prediction.tdee)} hint="kcal" />

@@ -15,6 +15,10 @@ export const queryClient = new QueryClient({
   mutationCache: new MutationCache({ onMutate: rearmSessionLost }),
   defaultOptions: {
     queries: {
+      // Offline, a first load fails and says so, instead of pausing as "pending" without an end.
+      networkMode: 'always',
+      // Off by default in that mode.
+      refetchOnReconnect: true,
       // Data is shared by a household: no staleTime or focus opt-out, so TanStack's defaults
       // refetch it when a page opens and when the app returns to the foreground.
       retry: (failureCount, error) => {

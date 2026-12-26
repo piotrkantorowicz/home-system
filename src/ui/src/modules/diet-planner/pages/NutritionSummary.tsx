@@ -7,8 +7,9 @@ import {
   rangeDates,
 } from '@modules/diet-planner/utils/nutritionRange';
 import { iso } from '@modules/diet-planner/utils/weekHistory';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
-  Banner,
   Card,
   DailyBars,
   EmptyState,
@@ -49,12 +50,13 @@ export default function NutritionSummary() {
   const dates = rangeDates(today, Number(range));
   const from = dates[0] ?? today;
 
-  const { data, isLoading, isError, refetch } = useNutritionSummary({ from, to: today });
-  const { data: goals } = useGoals();
+  const summaryQuery = useNutritionSummary({ from, to: today });
+  const goalsQuery = useGoals();
+  const goals = goalsQuery.data;
 
   const target = goals?.dailyCalorieTarget ?? null;
   const proteinGoal = goals?.proteinGrams ?? null;
-  const summary = buildNutritionRange(data ?? [], dates, today, target);
+  const summary = buildNutritionRange(summaryQuery.data ?? [], dates, today, target);
   const compact = dates.length > 14;
 
   const proteinShort =
@@ -167,17 +169,9 @@ export default function NutritionSummary() {
         }
       />
 
-      {isError ? (
-        <Banner
-          variant="error"
-          onRetry={() => {
-            void refetch();
-          }}
-          retryLabel={t('dashboard.retry')}
-        >
-          {t('dashboard.data_error')}
-        </Banner>
-      ) : isLoading ? (
+      {loadFailed(summaryQuery) || loadFailed(goalsQuery) ? (
+        <LoadError queries={[summaryQuery, goalsQuery]} />
+      ) : summaryQuery.isPending || goalsQuery.isPending ? (
         <Skeleton className="h-420px rounded-22px w-full" />
       ) : summary.loggedCount === 0 ? (
         <EmptyState

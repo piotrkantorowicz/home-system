@@ -1,6 +1,5 @@
 import { httpError } from '@shared/api/httpError';
 import {
-  keepPreviousData,
   queryOptions,
   useMutation,
   useMutationState,
@@ -61,7 +60,6 @@ export function applyCheck(
 export function useShoppingList(params: ShoppingListParams) {
   const query = useQuery({
     ...shoppingListOptions(params),
-    placeholderData: keepPreviousData,
     refetchInterval: POLL_MS,
   });
   // A refetch that started before the server saved a tick must not undo it on screen, so

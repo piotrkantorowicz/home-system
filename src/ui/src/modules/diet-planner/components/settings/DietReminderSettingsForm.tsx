@@ -3,6 +3,8 @@ import {
   useDietReminderSettings,
   useUpdateDietReminderSettings,
 } from '@modules/diet-planner/api/hooks/useDietReminderSettings';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Banner,
   Card,
@@ -93,7 +95,8 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
   'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
-  const { data: settings, isLoading } = useDietReminderSettings();
+  const settingsQuery = useDietReminderSettings();
+  const settings = settingsQuery.data;
   const updateMutation = useUpdateDietReminderSettings();
   // `null` = never saved (`undefined` = not known). After a save the reload may still be on its way.
   const isSuggestion = settings === null && !updateMutation.isSuccess;
@@ -173,7 +176,11 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
     onSuccess?.();
   };
 
-  if (isLoading) {
+  // The default values over settings that were not read would replace them.
+  if (loadFailed(settingsQuery) && !settingsQuery.data)
+    return <LoadError queries={[settingsQuery]} />;
+
+  if (settingsQuery.isPending) {
     return (
       <div className="flex items-center justify-center py-10">
         <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />

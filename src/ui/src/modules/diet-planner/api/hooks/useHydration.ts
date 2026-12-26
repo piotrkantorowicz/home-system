@@ -35,14 +35,12 @@ export interface WaterIntakeListDto {
 
 interface HydrationConfigApiResponse {
   data?: HydrationConfigDto;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 interface WaterIntakeApiResponse {
   data?: WaterIntakeListDto;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 interface LogWaterIntakeApiResponse {
@@ -85,12 +83,9 @@ export function hydrationConfigOptions() {
         '/api/v1/hydration/config',
       )) as HydrationConfigApiResponse;
 
-      if (response.error) {
-        throw httpError(
-          'Failed to fetch hydration config',
-          (response as unknown as { response: Response }).response,
-        );
-      }
+      // An error answer may have no body, and then no `error`: it must not pass for "never saved".
+      if (!response.response.ok)
+        throw httpError('Failed to fetch hydration config', response.response);
 
       return response.data ?? null;
     },
@@ -134,12 +129,7 @@ export function waterIntakeOptions(date: string) {
         params: { query: { date } },
       })) as WaterIntakeApiResponse;
 
-      if (response.error) {
-        throw httpError(
-          'Failed to fetch water intake',
-          (response as unknown as { response: Response }).response,
-        );
-      }
+      if (!response.response.ok) throw httpError('Failed to fetch water intake', response.response);
 
       return response.data ?? null;
     },

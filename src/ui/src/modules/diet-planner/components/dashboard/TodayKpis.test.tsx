@@ -1,6 +1,8 @@
 import { lastDates } from '@modules/diet-planner/utils/waterHistory';
 import { iso } from '@modules/diet-planner/utils/weekHistory';
-import { render, screen, within } from '@testing-library/react';
+import { dismissSessionLost, setSessionLost, useSessionLost } from '@shared/auth/sessionLost';
+import { act, render, renderHook, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -177,6 +179,24 @@ describe('TodayKpis', () => {
     expect(water().queryByText('/ 2.5 L')).not.toBeInTheDocument();
     expect(await water().findByText('dashboard.kpi_load_error')).toBeInTheDocument();
     expect(water().queryByText('/ 2.5 L')).not.toBeInTheDocument();
+  });
+
+  it('lets a closed session dialog come back after Retry on the weight', async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/weight-entries`, () => new HttpResponse(null, { status: 500 })),
+    );
+    const { result } = renderHook(() => useSessionLost());
+    act(dismissSessionLost);
+    renderKpis();
+    await userEvent.click(await screen.findByRole('button', { name: /load_error.retry/ }));
+
+    act(() => {
+      setSessionLost(true);
+    });
+    expect(result.current).toBe(true);
+    act(() => {
+      setSessionLost(false);
+    });
   });
 
   it('shows the protein and weight changes with an arrow', async () => {
