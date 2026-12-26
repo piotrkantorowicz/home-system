@@ -66,6 +66,8 @@
   "correct_description": "Zmiany zachowują pełną historię. Napisz, dlaczego poprawiasz.",
   "amount": "Kwota ({{currency}})",
   "amount_invalid": "Podaj dodatnią kwotę z najwyżej dwoma miejscami po przecinku.",
+  "amount_ambiguous": "Nie wiadomo, o jaką kwotę chodzi. Tysiące wpisz bez separatora (1234 lub 1234,00), a po przecinku najwyżej dwie cyfry (1,23).",
+  "amount_too_large": "Kwota jest za duża. Największa to 9\u00a0999\u00a0999\u00a0999,99.",
   "date": "Data zakupu",
   "date_invalid": "Podaj poprawną datę.",
   "date_future": "Ta data jest w przyszłości.",

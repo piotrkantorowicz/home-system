@@ -8,13 +8,19 @@ describe('normalizeAmount', () => {
     ['12450,1', '12450.1'],
     [' 12 450,10 ', '12450.10'],
     ['0', '0'],
+    ['1\u00a0234,50', '1234.50'],
+    ['1.234,50', '1234.50'],
+    ['1,234.50', '1234.50'],
   ])('accepts %s as %s', (text, expected) => {
     expect(normalizeAmount(text)).toBe(expected);
   });
 
-  it.each(['-1', '1.234', '1e3', '1,2,3', 'abc', '', '12345678901'])('rejects %s', (text) => {
-    expect(normalizeAmount(text)).toBeNull();
-  });
+  it.each(['-1', '1.234', '1e3', '1,2,3', '12 34', '1 234 56', 'abc', '', '12345678901'])(
+    'rejects %s',
+    (text) => {
+      expect(normalizeAmount(text)).toBeNull();
+    },
+  );
 });
 
 describe('change', () => {

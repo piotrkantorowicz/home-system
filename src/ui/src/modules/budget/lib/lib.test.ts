@@ -18,11 +18,14 @@ describe('normalizeAmount', () => {
     ['12,50', '12.50'],
     [' 0.01 ', '0.01'],
     ['9999999999.99', '9999999999.99'],
+    ['1 234,50', '1234.50'],
+    ['1.234,50', '1234.50'],
+    ['1,234.50', '1234.50'],
   ])('accepts %s', (input, expected) => {
     expect(normalizeAmount(input)).toBe(expected);
   });
 
-  it.each(['', '0', '0.00', '-1', '+1', '1.234', '1e3', '1 000', '.5', '1.', 'abc', '12345678901'])(
+  it.each(['', '0', '0.00', '-1', '+1', '1.234', '1e3', '12 34', '.5', '1.', 'abc', '12345678901'])(
     'rejects %s',
     (input) => {
       expect(normalizeAmount(input)).toBeNull();
@@ -72,6 +75,7 @@ describe('normalizeLimit', () => {
     ['0', '0'],
     ['0,00', '0.00'],
     ['25.5', '25.5'],
+    ['1 234,50', '1234.50'],
   ])('accepts %s', (input, expected) => {
     expect(normalizeLimit(input)).toBe(expected);
   });

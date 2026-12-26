@@ -1,13 +1,10 @@
-/**
- * Money stays text end to end. This only checks the shape the API accepts and swaps a decimal
- * comma for a point — it never turns the amount into a float.
- */
-const AMOUNT_PATTERN = /^\d{1,10}([.,]\d{1,2})?$/;
+import { parseAmount } from '@shared/lib/amount';
 
-/** The API string (`"12450.1"`) for a balance typed as `12450,1` or `12450.1`; `null` when not a valid balance. Zero is valid. */
+export { amountErrorKey } from '@shared/lib/amount';
+
+/** The API string (`"12450.1"`) for a balance typed as `12 450,1` or `12,450.1`; `null` when not a valid balance. Zero is valid. */
 export function normalizeAmount(text: string): string | null {
-  const trimmed = text.trim().replace(/\s/g, '');
-  return AMOUNT_PATTERN.test(trimmed) ? trimmed.replace(',', '.') : null;
+  return parseAmount(text).amount ?? null;
 }
 
 /** An API amount (`"12.5"`, `"-40.00"`) in minor units, so amounts compare without floats. */

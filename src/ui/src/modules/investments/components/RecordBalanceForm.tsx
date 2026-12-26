@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { errorStatus } from '../api/client';
 import { useCheckInHistoryQueries, useSnapshotMutation } from '../api/queries';
 import { EARLIEST_AS_OF, todayInWarsaw } from '../lib/dates';
-import { normalizeAmount } from '../lib/money';
+import { amountErrorKey, normalizeAmount } from '../lib/money';
 
 import type { Wallet } from '../types';
 
@@ -70,7 +70,7 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalized = normalizeAmount(amount);
-    setAmountError(normalized === null ? t('amount_invalid') : null);
+    setAmountError(normalized === null ? t(amountErrorKey(amount, 'amount_invalid')) : null);
     setDateError(dateOk ? null : t('date_invalid'));
     if (normalized === null || !dateOk || blocked) return;
     const entry = { asOf, amount: normalized, note: note.trim() || null };
