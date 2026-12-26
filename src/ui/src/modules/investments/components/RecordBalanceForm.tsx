@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSnapshotMutation } from '../api/queries';
 import { EARLIEST_AS_OF, todayInWarsaw } from '../lib/dates';
-import { normalizeAmount } from '../lib/money';
+import { amountErrorKey, normalizeAmount } from '../lib/money';
 
 import type { Wallet } from '../types';
 
@@ -31,7 +31,7 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
     event.preventDefault();
     const normalized = normalizeAmount(amount);
     const dateOk = asOf >= EARLIEST_AS_OF && asOf <= today;
-    setAmountError(normalized === null ? t('amount_invalid') : null);
+    setAmountError(normalized === null ? t(amountErrorKey(amount, 'amount_invalid')) : null);
     setDateError(dateOk ? null : t('date_invalid'));
     if (normalized === null || !dateOk) return;
     mutation.mutate(

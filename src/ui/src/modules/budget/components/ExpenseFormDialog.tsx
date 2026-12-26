@@ -33,7 +33,7 @@ import {
 import { useRequestId } from '../hooks/useRequestId';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { isIsoDate, shiftDays, todayLocal } from '../lib/dates';
-import { minorToDecimal, normalizeAmount, splitEqual, toMinor } from '../lib/money';
+import { amountErrorKey, minorToDecimal, normalizeAmount, splitEqual, toMinor } from '../lib/money';
 import { EXPENSE_CATEGORIES } from '../types';
 
 import type { Expense, ExpenseCategory, ExpenseInput, FundingSource } from '../types';
@@ -110,7 +110,10 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
     '';
   const schema = z
     .object({
-      amount: z.string().refine((v) => normalizeAmount(v) !== null, t('amount_invalid')),
+      amount: z.string().superRefine((v, ctx) => {
+        if (normalizeAmount(v) === null)
+          ctx.addIssue({ code: 'custom', message: t(amountErrorKey(v, 'amount_invalid')) });
+      }),
       description: z.string().trim().max(MAX_DESCRIPTION, t('what_for_limit')),
       occurredOn: z.string().refine(isIsoDate, t('date_invalid')),
       category: z.enum(EXPENSE_CATEGORIES),

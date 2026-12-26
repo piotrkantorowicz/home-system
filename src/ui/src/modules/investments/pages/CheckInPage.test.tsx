@@ -125,10 +125,37 @@ describe('CheckInPage', () => {
     expect(screen.getByRole('button', { name: 'Save 2 balances' })).toBeEnabled();
   });
 
+  it('keeps the spaces of a typed amount, so wrong grouping is never closed up', async () => {
+    renderPage();
+    const input = await screen.findByLabelText('XTB IKE');
+
+    await userEvent.type(input, '12 34');
+    expect(input).toHaveValue('12 34');
+    expect(screen.getByText('Not a valid amount')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled();
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '1 250,50');
+    expect(screen.getByText(/\+250.50 PLN/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save 1 balance' })).toBeEnabled();
+  });
+
+  it.each([
+    ['1.234', /Not clear which amount this is/],
+    ['10000000000', /The amount is too large/],
+  ])('says in the row what is wrong with %s', async (text, message) => {
+    renderPage();
+
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), text);
+
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled();
+  });
+
   it('blocks saving while a row is invalid', async () => {
     renderPage();
 
-    await userEvent.type(await screen.findByLabelText('XTB IKE'), '1.234');
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '12.3456');
 
     expect(screen.getByText('Not a valid amount')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled();

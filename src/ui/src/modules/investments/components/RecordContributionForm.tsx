@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useContributionMutation } from '../api/queries';
 import { EARLIEST_AS_OF, todayInWarsaw } from '../lib/dates';
-import { normalizeAmount, toMinor } from '../lib/money';
+import { amountErrorKey, normalizeAmount, toMinor } from '../lib/money';
 import { CONTRIBUTION_DIRECTIONS } from '../types';
 
 import type { ContributionDirection, Wallet } from '../types';
@@ -34,7 +34,7 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
     const normalized = normalizeAmount(amount);
     const amountOk = normalized !== null && toMinor(normalized) > 0;
     const dateOk = date >= EARLIEST_AS_OF && date <= today;
-    setAmountError(amountOk ? null : t('contribution_amount_invalid'));
+    setAmountError(amountOk ? null : t(amountErrorKey(amount, 'contribution_amount_invalid')));
     setDateError(dateOk ? null : t('date_invalid'));
     if (normalized === null || !amountOk || !dateOk) return;
     mutation.mutate(
