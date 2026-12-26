@@ -1,5 +1,5 @@
 import { initI18n } from '@shared/lib/i18n';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -77,7 +77,9 @@ describe('EnergyModel', () => {
     await renderModel();
 
     expect(value('Daily deficit')).toHaveTextContent('−400');
-    expect(value('Daily deficit')).toHaveClass('text-good');
+    await waitFor(() => {
+      expect(value('Daily deficit')).toHaveClass('text-good');
+    });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -114,6 +116,14 @@ describe('EnergyModel', () => {
     serve({ target: 90 });
     await renderModel();
     await screen.findByRole('status');
+
+    expect(value('Daily deficit')).not.toHaveClass('text-good');
+  });
+
+  it('does not show a deficit in green while the profile cannot be read', async () => {
+    serve({ target: 90 });
+    server.use(http.get(`${API}/profile`, () => new HttpResponse(null, { status: 500 })));
+    await renderModel();
 
     expect(value('Daily deficit')).not.toHaveClass('text-good');
   });
