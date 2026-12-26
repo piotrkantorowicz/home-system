@@ -789,6 +789,7 @@
     "reminders_off": "Off"
   },
   "common": {
+    "delete_error": "Could not delete this. Please try again.",
     "in_use": "Cannot delete: it is still in use.",
     "in_use_more": "Other uses: {{count}}.",
     "cancel": "Cancel",

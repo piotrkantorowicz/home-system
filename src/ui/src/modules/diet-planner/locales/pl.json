@@ -813,6 +813,7 @@
     "reminders_off": "Wyłączone"
   },
   "common": {
+    "delete_error": "Nie udało się usunąć. Spróbuj ponownie.",
     "in_use": "Nie można usunąć: element jest nadal używany.",
     "in_use_more": "Inne użycia: {{count}}.",
     "cancel": "Anuluj",

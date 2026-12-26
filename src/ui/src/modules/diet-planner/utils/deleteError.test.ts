@@ -24,6 +24,6 @@ describe('deleteErrorMessage', () => {
     expect(deleteErrorMessage({ errors: { more: ['1'] } }, t, 'en')).toBe(
       'common.in_use common.in_use_more 1',
     );
-    expect(deleteErrorMessage(new Error('boom'), t, 'en')).toBe('common.error');
+    expect(deleteErrorMessage(new Error('boom'), t, 'en')).toBe('common.delete_error');
   });
 });
