@@ -229,6 +229,7 @@
   "what_for_limit": "Użyj najwyżej 80 znaków.",
   "envelope_shared": "{{name}} · wspólna",
   "envelope_personal": "{{name}} · tylko Ty",
+  "envelope_managed": "{{name}} · {{owner}}, widzą dorośli",
   "who_paid": "Kto zapłacił?",
   "household_account": "Konto domowe",
   "household_account_initial": "D",
