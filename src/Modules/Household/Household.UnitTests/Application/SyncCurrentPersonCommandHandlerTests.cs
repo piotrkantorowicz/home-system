@@ -54,6 +54,24 @@ public sealed class SyncCurrentPersonCommandHandlerTests
         await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
     }
 
+    /// <summary>When a parallel request registers the person before the lock is granted: <c>Handle</c> uses that person.</summary>
+    [Fact]
+    public async Task Handle_WhenRegisteredWhileWaitingForTheLock_UsesThatPerson()
+    {
+        var registered = Person.RegisterFromLogin(PersonId.New(), "auth|race", "Racer", null, null, TestClock.UtcNow);
+        _persons.GetByAuthSubjectAsync("auth|race", Arg.Any<CancellationToken>()).Returns((Person?)null);
+        _persons.LockAuthSubjectAsync("auth|race", Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(_ => _persons.GetByAuthSubjectAsync("auth|race", Arg.Any<CancellationToken>()).Returns(registered));
+
+        var result = await _sut.HandleAsync(
+            new SyncCurrentPersonCommand("auth|race", "Racer", null, null),
+            TestContext.Current.CancellationToken);
+
+        result.ShouldBe(registered.Id.Value);
+        await _persons.DidNotReceive().AddAsync(Arg.Any<Person>(), Arg.Any<CancellationToken>());
+    }
+
     /// <summary>When login email matches a managed person: <c>Handle</c> links it instead of creating.</summary>
     [Fact]
     public async Task Handle_WhenLoginEmailMatchesAManagedPerson_LinksItInsteadOfCreating()

@@ -16,8 +16,14 @@ internal sealed class SyncCurrentPersonCommandHandler(
         var now = clock.GetUtcNow().UtcDateTime;
         var email = PersonEmail.CreateOrNull(command.Email);
 
-        var person = await persons.GetByAuthSubjectAsync(command.AuthSubject, ct)
+        var person = await persons.GetByAuthSubjectAsync(command.AuthSubject, ct);
+        if (person is null)
+        {
+            // Another first request of this account may have added the person since the lookup.
+            await persons.LockAuthSubjectAsync(command.AuthSubject, ct);
+            person = await persons.GetByAuthSubjectAsync(command.AuthSubject, ct)
                      ?? await TryLinkManagedPersonAsync(command.AuthSubject, email, now, ct);
+        }
 
         if (person is not null)
         {
