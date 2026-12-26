@@ -178,13 +178,13 @@ function DetailRead() {
 }
 function EditableList() {
   const scope = useRecipeImageScope();
-  const change = useChangeRecipeImage(recipe.id, scope ?? '');
+  const change = useChangeRecipeImage(scope);
   return (
     <>
       <RecipeList />
       <button
         onClick={() => {
-          change.mutate(null);
+          change.mutate({ id: recipe.id, file: null });
         }}
       >
         Remove image

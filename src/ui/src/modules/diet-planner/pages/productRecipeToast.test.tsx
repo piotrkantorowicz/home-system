@@ -37,6 +37,7 @@ vi.mock('react-i18next', () => ({
 // ── Routing stub ───────────────────────────────────────────────────────────────
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useLocation: () => ({ state: null }),
   useParams: () => ({ id: '11111111-1111-1111-1111-111111111111' }),
 }));
 
@@ -46,6 +47,10 @@ vi.mock('@shared/api/tokenInterceptor', () => ({
   tryRenewToken: vi.fn().mockResolvedValue(null),
   redirectToLogin: vi.fn(),
 }));
+
+// ── Photo scope stub — needs the sign-in and household providers ───────────────
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('../hooks/useRecipeImageScope', () => ({ useRecipeImageScope: () => null }));
 
 // ── Form stubs — bypass validation; tests focus on toast feedback only ─────────
 vi.mock('../components/products/ProductForm', () => ({

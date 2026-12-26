@@ -30,7 +30,7 @@ This README is the hub for cross-cutting concerns and spec discovery. Linked spe
 | [pagination](pagination.md) | List pagination on Products and Recipes | 10 |
 | [products](products.md) | Products CRUD and search, table or rows by width | 6 |
 | [recipes](recipes.md) | Recipes CRUD with ingredients | 4 |
-| `recipe-photos.spec.ts` | Photo upload/replace/remove/delete, rejected input, no-photo recipes (needs image storage) | 3 |
+| `recipe-photos.spec.ts` | Photo upload/replace/remove through the recipe form, delete, rejected input, no-photo recipes (needs image storage) | 3 |
 | `recipe-photo-access.spec.ts` | Household Guest read-only access, visibility/household revocation, account switch (reserved invitee) | 2 |
 | [nutrition](nutrition.md) | Nutrition summary — range presets, tiles, chart, table | 13 |
 | [profile](profile.md) | Biometrics form on the profile hub | 8 |

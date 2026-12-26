@@ -7,16 +7,19 @@ import type { RecipeDto } from '../../api/hooks/useRecipes';
 
 interface RecipePhotoProps {
   recipe: RecipeDto;
+  /** Size, ratio and corners of the box. */
+  className?: string;
 }
 
-export function RecipePhoto({ recipe }: RecipePhotoProps) {
+export function RecipePhoto({ recipe, className = RECIPE_COVER }: RecipePhotoProps) {
   const scope = useRecipeImageScope();
-  if (!scope) return <RecipeImage className={RECIPE_COVER} />;
+  if (!scope) return <RecipeImage className={className} />;
   return (
     <RecipePhotoContent
-      key={`${scope}:${recipe.id}:${String(recipe.canEdit)}`}
+      key={`${scope}:${recipe.id}`}
       recipe={recipe}
       scope={scope}
+      className={className}
     />
   );
 }

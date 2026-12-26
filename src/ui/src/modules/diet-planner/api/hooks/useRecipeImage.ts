@@ -47,18 +47,25 @@ export function recipeImageOptions(
   });
 }
 
-export function useChangeRecipeImage(id: string, scope: string) {
+interface RecipeImageChange {
+  id: string;
+  /** `null` removes the photo. */
+  file: File | null;
+}
+
+export function useChangeRecipeImage(scope: string | null) {
   const client = useQueryClient();
-  const active = useRef(true);
-  const isCurrentScope = () => active.current;
+  const mountedScope = useRef<string | null>(null);
   useEffect(() => {
-    active.current = true;
+    mountedScope.current = scope;
     return () => {
-      active.current = false;
+      mountedScope.current = null;
     };
-  }, []);
+  }, [scope]);
   return useMutation({
-    mutationFn: async (file: File | null) => {
+    // The scope may change while the request runs: remember the one it started in.
+    onMutate: () => scope,
+    mutationFn: async ({ id, file }: RecipeImageChange) => {
       if (!file) {
         const response = await api.DELETE('/api/v1/recipes/{id}/image', {
           params: { path: { id } },
@@ -79,11 +86,12 @@ export function useChangeRecipeImage(id: string, scope: string) {
       }
       return response.data;
     },
-    onSuccess: async (image) => {
-      await client.cancelQueries({ queryKey: queryKeys.recipeImages.all(scope, id) });
-      client.removeQueries({ queryKey: queryKeys.recipeImages.all(scope, id) });
+    onSuccess: async (image, { id }, startedIn) => {
+      const queryKey = queryKeys.recipeImages.all(startedIn ?? '', id);
+      await client.cancelQueries({ queryKey });
+      client.removeQueries({ queryKey });
       // Only the mounted scope may write response data into the unscoped recipe cache.
-      if (isCurrentScope()) {
+      if (startedIn && mountedScope.current === startedIn) {
         client.setQueryData<RecipeDto | null>(queryKeys.recipes.detail(id), (recipe) =>
           recipe ? { ...recipe, image } : recipe,
         );
@@ -91,10 +99,11 @@ export function useChangeRecipeImage(id: string, scope: string) {
       // Navigation must not suppress invalidation; refetches use the current credentials.
       void client.invalidateQueries({ queryKey: queryKeys.recipes.all() });
     },
-    onError: async (error) => {
+    onError: async (error, { id }, startedIn) => {
       if (error instanceof RecipeImageError && [401, 403, 404, 409].includes(error.status)) {
-        await client.cancelQueries({ queryKey: queryKeys.recipeImages.all(scope, id) });
-        client.removeQueries({ queryKey: queryKeys.recipeImages.all(scope, id) });
+        const queryKey = queryKeys.recipeImages.all(startedIn ?? '', id);
+        await client.cancelQueries({ queryKey });
+        client.removeQueries({ queryKey });
         void client.invalidateQueries({ queryKey: queryKeys.recipes.detail(id) });
       }
     },
