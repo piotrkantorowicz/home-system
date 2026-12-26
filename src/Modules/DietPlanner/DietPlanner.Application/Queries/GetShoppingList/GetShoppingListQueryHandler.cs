@@ -116,7 +116,7 @@ internal sealed class GetShoppingListQueryHandler(
                     isTicked && (bought is null || total <= bought),
                     bought);
             })
-            .OrderBy(item => item.ProductName)
+            .OrderBy(item => item.ProductName, NameText.Order)
             .ThenBy(item => item.Unit)
             .ToList();
     }
