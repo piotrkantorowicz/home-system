@@ -1,4 +1,6 @@
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import { Badge, Banner, Button, MoneyText, PageContainer, PageHeader } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
@@ -38,21 +40,19 @@ export default function ExpenseDetailPage() {
     void client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
   };
 
-  if (query.isPending) return <p role="status">{t('loading')}</p>;
-  if (query.isError)
-    return errorStatus(query.error) === 404 ? (
-      <Banner variant="warning">{t('expense_not_found')}</Banner>
-    ) : (
-      <Banner
-        variant="error"
-        onRetry={() => {
-          void query.refetch();
-        }}
-        retryLabel={t('retry')}
-      >
-        {t('load_error')}
-      </Banner>
+  if (loadFailed(query))
+    return (
+      <PageContainer width="narrow">
+        <PageHeader title={t('expenses')} />
+        {errorStatus(query.error) === 404 ? (
+          <Banner variant="warning">{t('expense_not_found')}</Banner>
+        ) : (
+          <LoadError queries={[query]} />
+        )}
+      </PageContainer>
     );
+
+  if (query.isPending || query.isError) return <p role="status">{t('loading')}</p>;
 
   const expense = query.data;
   const account = accounts.data?.find((a) => a.id === expense.accountId);
@@ -92,6 +92,8 @@ export default function ExpenseDetailPage() {
         }
       />
       <div className="space-y-8">
+        {/* The envelopes name the expense's own one, and those in the history. */}
+        <LoadError queries={[accounts]} title={t('envelopes')} />
         <div className="flex flex-wrap items-center gap-3">
           <MoneyText
             amount={expense.amount}
@@ -138,7 +140,7 @@ export default function ExpenseDetailPage() {
           </h2>
           <dl className="grid gap-4 sm:grid-cols-2">
             {[
-              [t('detail_envelope'), account?.name ?? ''],
+              [t('detail_envelope'), account?.name ?? '—'],
               [t('detail_category'), category],
               [t('detail_date'), expense.occurredOn],
               [t('recorded_by_label'), expense.addedByDisplayName],

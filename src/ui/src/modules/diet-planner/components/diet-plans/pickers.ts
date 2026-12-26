@@ -1,3 +1,5 @@
+import { loadErrorKey } from '@shared/api/httpError';
+
 import type { TFunction } from 'i18next';
 
 export interface PickedItem {
@@ -8,6 +10,7 @@ export interface PickedItem {
 
 interface SearchState {
   isError: boolean;
+  error: unknown;
   isFetching: boolean;
 }
 
@@ -18,7 +21,7 @@ export function searchMessage(
   count: number,
   emptyKey: string,
 ): string | undefined {
-  if (query.isError) return t('dashboard.data_error');
+  if (query.isError) return t(loadErrorKey(query.error));
   if (count > 0) return undefined;
   return query.isFetching ? t('common.loading') : t(emptyKey);
 }

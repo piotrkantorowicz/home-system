@@ -1,4 +1,5 @@
 import { useHousehold } from '@modules/household';
+import { isForbidden, loadFailed } from '@shared/api/httpError';
 import {
   queryOptions,
   useMutation,
@@ -92,6 +93,12 @@ export function useExpensesQuery(filters: ExpenseFilters, enabled = true) {
   });
 }
 
+/** An error that a retry can help with goes first: one 403 must not take Retry away from the rest. */
+function firstError(results: { error: Error | null }[]) {
+  const errors = results.map((r) => r.error).filter((error) => error !== null);
+  return errors.find((error) => !isForbidden(error)) ?? errors[0];
+}
+
 /** Newest `limit` expenses across the given envelopes: the endpoint filters by one envelope only. */
 export function useLatestExpensesQuery(
   accountIds: string[],
@@ -113,11 +120,11 @@ export function useLatestExpensesQuery(
     })),
     combine: (results) => ({
       isPending: results.some((r) => r.isPending),
-      isError: results.some((r) => r.isError),
+      isFetching: results.some((r) => r.isFetching),
+      isError: results.some(loadFailed),
+      error: firstError(results),
       refetch: () => {
-        results.forEach((r) => {
-          void r.refetch();
-        });
+        results.filter((r) => r.isError).forEach((r) => void r.refetch());
       },
       items: results
         .flatMap((r) => r.data?.items ?? [])
@@ -285,11 +292,11 @@ export function useSummariesQuery(months: string[], scope: SummaryScope, owner: 
     })),
     combine: (results) => ({
       isPending: results.some((r) => r.isPending),
-      isError: results.some((r) => r.isError),
+      isFetching: results.some((r) => r.isFetching),
+      isError: results.some(loadFailed),
+      error: firstError(results),
       refetch: () => {
-        results.forEach((r) => {
-          void r.refetch();
-        });
+        results.filter((r) => r.isError).forEach((r) => void r.refetch());
       },
       data: months.map((month, i) => ({ month, envelopes: results[i]?.data?.envelopes ?? [] })),
     }),

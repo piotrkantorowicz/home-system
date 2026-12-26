@@ -5,6 +5,8 @@ import {
   useUpdateProfile,
 } from '@modules/diet-planner/api/hooks/useProfile';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Card,
   CardHeader,
@@ -51,7 +53,8 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
   'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
-  const { data: profile, isLoading } = useProfile();
+  const profileQuery = useProfile();
+  const profile = profileQuery.data;
   const createMutation = useCreateProfile();
   const updateMutation = useUpdateProfile();
   const saveMutation = profile ? updateMutation : createMutation;
@@ -109,7 +112,11 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
     onSuccess?.();
   };
 
-  if (isLoading) {
+  // A blank form over a profile that was not read would replace it.
+  if (loadFailed(profileQuery) && !profileQuery.data)
+    return <LoadError queries={[profileQuery]} title={t('profile.tab_profile')} />;
+
+  if (profileQuery.isPending) {
     return (
       <div className="flex items-center justify-center py-10">
         <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />

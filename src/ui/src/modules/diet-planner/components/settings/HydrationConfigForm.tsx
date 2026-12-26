@@ -5,6 +5,8 @@ import {
   useWaterIntake,
   useDeleteWaterIntake,
 } from '@modules/diet-planner/api/hooks/useHydration';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Banner,
   Card,
@@ -58,8 +60,10 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
   const toast = useToast();
   const today = formatDate(new Date());
 
-  const { data: config, isLoading: configLoading } = useHydrationConfig();
-  const { data: intake, isLoading: intakeLoading } = useWaterIntake(today);
+  const configQuery = useHydrationConfig();
+  const intakeQuery = useWaterIntake(today);
+  const config = configQuery.data;
+  const intake = intakeQuery.data;
   const updateConfigMutation = useUpdateHydrationConfig();
   const deleteIntakeMutation = useDeleteWaterIntake();
 
@@ -115,7 +119,14 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
     onSuccess?.();
   };
 
-  if (configLoading || intakeLoading) {
+  // Default values over a configuration that was not read would replace it; "0 ml" would be a guess.
+  if (
+    (loadFailed(configQuery) && !configQuery.data) ||
+    (loadFailed(intakeQuery) && !intakeQuery.data)
+  )
+    return <LoadError queries={[configQuery, intakeQuery]} />;
+
+  if (configQuery.isPending || intakeQuery.isPending) {
     return (
       <div className="flex items-center justify-center py-10">
         <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />

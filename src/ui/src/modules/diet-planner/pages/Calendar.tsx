@@ -1,6 +1,7 @@
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
-  Banner,
   Select,
   Skeleton,
   Button,
@@ -170,7 +171,8 @@ export default function Calendar() {
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
   const [deletingMeal, setDeletingMeal] = useState<Meal | null>(null);
 
-  const { data: schedule } = useMealSchedule(personId);
+  const scheduleQuery = useMealSchedule(personId);
+  const schedule = scheduleQuery.data;
   const slots = (schedule?.slots ?? []).toSorted(
     (a, b) => Number(a.sortOrder) - Number(b.sortOrder),
   );
@@ -203,16 +205,17 @@ export default function Calendar() {
     to: formatLocalDate(weekEndDate),
   };
 
-  const { data: goals } = useGoals();
+  const goalsQuery = useGoals();
+  const goals = goalsQuery.data;
 
-  const { data: meals, isLoading: mealsLoading } = useMeals({
+  const weekQuery = useMeals({
     from: weekRange.from,
     to: weekRange.to,
     ...(personId !== undefined ? { personId } : {}),
   });
 
   // Everything planned for the week, eaten or not (meal quantities already include overrides).
-  const weeklyTotals = (meals ?? []).reduce<WeekTotals>(
+  const weeklyTotals = (weekQuery.data ?? []).reduce<WeekTotals>(
     (acc, meal) => ({
       calories: acc.calories + Number(meal.calories),
       protein: acc.protein + Number(meal.protein),
@@ -343,7 +346,11 @@ export default function Calendar() {
     to: dayRange.to,
     ...(personId !== undefined ? { personId } : {}),
   });
-  const dayMeals = dayQuery.data;
+  // Without the meal times there are no rows, which would look like a plan without meals.
+  const planQueries = [view === 'day' ? dayQuery : weekQuery, scheduleQuery];
+  const planFailed = planQueries.some(loadFailed);
+  // Placeholder data is another day or week: on the shown dates it would be an empty plan.
+  const planLoading = planQueries.some((query) => query.isPending || query.isPlaceholderData);
 
   const rangeLabel = fmt.dayRange(weekDays[0], weekDays[6]);
   const calorieTarget = viewed ? null : (goals?.dailyCalorieTarget ?? null);
@@ -503,18 +510,10 @@ export default function Calendar() {
             ))}
           </div>
         )}
+        <LoadError queries={planQueries} />
         {view === 'day' &&
-          (dayQuery.isError ? (
-            <Banner
-              variant="error"
-              onRetry={() => {
-                void dayQuery.refetch();
-              }}
-              retryLabel={t('dashboard.retry')}
-            >
-              {t('dashboard.data_error')}
-            </Banner>
-          ) : dayQuery.isPending || dayQuery.isPlaceholderData ? (
+          !planFailed &&
+          (planLoading ? (
             <Skeleton className="h-72 w-full" />
           ) : noSchedule ? (
             missingSchedule(viewed)
@@ -527,7 +526,7 @@ export default function Calendar() {
                 defaultTime: s.defaultTime,
                 sortOrder: s.sortOrder,
               }))}
-              meals={dayMeals ?? []}
+              meals={dayQuery.data ?? []}
               onAddMeal={(slotId) => {
                 openCreateForm(dayDateStr, slotId);
               }}
@@ -548,8 +547,8 @@ export default function Calendar() {
             />
           ))}
 
-        {view === 'week' && noSchedule ? missingSchedule(viewed) : null}
-        {view === 'week' && !noSchedule ? (
+        {view === 'week' && !planFailed && noSchedule ? missingSchedule(viewed) : null}
+        {view === 'week' && !planFailed && !noSchedule ? (
           <WeekGrid
             weekDays={weekDays}
             slots={slots.map((s) => ({
@@ -558,9 +557,9 @@ export default function Calendar() {
               sortOrder: s.sortOrder,
               defaultTime: s.defaultTime,
             }))}
-            meals={meals ?? []}
+            meals={weekQuery.data ?? []}
             calorieTarget={calorieTarget}
-            loading={mealsLoading}
+            loading={planLoading}
             bulkPending={bulkCompleteMeals.isPending}
             onAddMeal={openCreateForm}
             onEditMeal={(meal) => {
@@ -581,7 +580,16 @@ export default function Calendar() {
           />
         ) : null}
 
-        {view === 'week' && !viewed && <WeekMeters totals={weeklyTotals} goals={goals ?? null} />}
+        {view === 'week' &&
+          !viewed &&
+          !planFailed &&
+          (loadFailed(goalsQuery) ? (
+            <LoadError queries={[goalsQuery]} className="mt-6" />
+          ) : planLoading || goals === undefined ? (
+            <Skeleton className="mt-6 h-40 w-full" />
+          ) : (
+            <WeekMeters totals={weeklyTotals} goals={goals} />
+          ))}
 
         <MealForm
           key={`${editingMeal?.id ?? 'new'}-${String(mealFormOpen)}`}

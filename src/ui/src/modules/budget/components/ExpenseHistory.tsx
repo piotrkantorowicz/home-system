@@ -26,7 +26,7 @@ function ChangeLine({ change, currency }: { change: FieldChange; currency: strin
     change.field === 'amount' || change.field === 'each_share' || change.field === 'share';
   const view = (value: string) => {
     if (money) return <Money amount={value} currency={currency} />;
-    if (change.field === 'envelope') return accounts.data?.find((a) => a.id === value)?.name ?? '';
+    if (change.field === 'envelope') return accounts.data?.find((a) => a.id === value)?.name ?? '—';
     if (!value) return t('history_empty_value');
     return change.field === 'category' ? t(`categories.${value}`) : value;
   };

@@ -47,12 +47,17 @@ describe('NutritionSummary', () => {
 
   it('shows an error banner instead of the empty state and retries', async () => {
     const refetch = vi.fn();
-    useNutritionSummary.mockReturnValue({ data: [], isLoading: false, isError: true, refetch });
+    useNutritionSummary.mockReturnValue({
+      data: undefined,
+      isError: true,
+      error: new Error('Failed to fetch nutrition summary'),
+      refetch,
+    });
     render(<NutritionSummary />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('dashboard.data_error');
+    expect(screen.getByRole('alert')).toHaveTextContent('common.load_error.server');
     expect(screen.queryByText('nutrition_page.no_data')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'dashboard.retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'common.load_error.retry' }));
     expect(refetch).toHaveBeenCalledOnce();
   });
 

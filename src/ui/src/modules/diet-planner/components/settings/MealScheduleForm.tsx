@@ -4,7 +4,9 @@ import {
   useUpdateMealSchedule,
 } from '@modules/diet-planner/api/hooks/useMealSchedule';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
-import { Banner, Card, CardContent, Button, Input, Label } from '@shared/components/ui';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
+import { Card, CardContent, Button, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Save, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -42,7 +44,8 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
   'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
-  const { data: schedule, dataUpdatedAt, isLoading, isError, refetch } = useMealSchedule(personId);
+  const scheduleQuery = useMealSchedule(personId);
+  const { data: schedule, dataUpdatedAt } = scheduleQuery;
   // When the latest fetch arrived, and up to when fetches are already applied or outdated.
   const receivedAt = useRef(0);
   const settledAt = useRef(0);
@@ -96,26 +99,15 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
     onSuccess?.();
   };
 
-  if (isLoading) {
+  // A blank form over an unread schedule would replace the saved meal times.
+  if (loadFailed(scheduleQuery) && !scheduleQuery.data)
+    return <LoadError queries={[scheduleQuery]} title={t('meal_schedule.title')} />;
+
+  if (scheduleQuery.isPending) {
     return (
       <div className="flex items-center justify-center py-10">
         <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
       </div>
-    );
-  }
-
-  // A blank form over an unread schedule would replace the saved meal times.
-  if (isError && schedule === undefined) {
-    return (
-      <Banner
-        variant="error"
-        onRetry={() => {
-          void refetch();
-        }}
-        retryLabel={t('dashboard.retry')}
-      >
-        {t('meal_form.schedule_error')}
-      </Banner>
     );
   }
 

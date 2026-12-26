@@ -4,6 +4,8 @@ import { useWaterActions } from '@modules/diet-planner/api/hooks/useWaterActions
 import { WaterCustomAmountPopover } from '@modules/diet-planner/components/WaterCustomAmountPopover';
 import { buildWaterHistory, lastDates } from '@modules/diet-planner/utils/waterHistory';
 import { iso } from '@modules/diet-planner/utils/weekHistory';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Banner,
   Button,
@@ -80,20 +82,12 @@ export default function Hydration() {
     />
   );
 
-  if (configQuery.isError || intakeQuery?.isError)
+  if (loadFailed(configQuery) || (intakeQuery && loadFailed(intakeQuery)))
     return (
       <PageContainer width="narrow">
         {header}
-        <Banner
-          variant="error"
-          onRetry={() => {
-            void configQuery.refetch();
-            void intakeQuery?.refetch();
-          }}
-          retryLabel={t('dashboard.retry')}
-        >
-          {t('dashboard.data_error')}
-        </Banner>
+        {/* All the days: the history below would ask for its own Retry next. */}
+        <LoadError queries={[configQuery, ...week]} />
       </PageContainer>
     );
 
@@ -289,18 +283,8 @@ export default function Hydration() {
 
         <Card className="flex flex-col gap-4 p-6">
           <h2 className="text-label font-semibold">{t('hydration.history_title')}</h2>
-          {week.some((q) => q.isError) ? (
-            <Banner
-              variant="error"
-              onRetry={() => {
-                week.forEach((q) => {
-                  if (q.isError) void q.refetch();
-                });
-              }}
-              retryLabel={t('dashboard.retry')}
-            >
-              {t('dashboard.data_error')}
-            </Banner>
+          {week.some(loadFailed) ? (
+            <LoadError queries={week} title={t('hydration.history_title')} />
           ) : week.some((q) => q.isPending) ? (
             <Skeleton className="h-40 w-full" />
           ) : (
@@ -352,6 +336,7 @@ export default function Hydration() {
               </dd>
             </div>
           </dl>
+          <LoadError queries={[reminders]} title={t('hydration.setup_reminders')} />
         </Card>
       </div>
     </PageContainer>

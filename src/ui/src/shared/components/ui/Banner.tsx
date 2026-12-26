@@ -5,7 +5,7 @@ import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { Button } from './Button';
 
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 export type BannerVariant = 'success' | 'warning' | 'error' | 'info';
 
@@ -16,6 +16,11 @@ export interface BannerProps {
   /** Renders a ghost "Retry" button (error variant). */
   onRetry?: () => void;
   retryLabel?: string;
+  /** Accessible name of the button, where several on one page have the same label. */
+  retryName?: string;
+  /** The retry is running. The button stays focusable, and does nothing. */
+  retryBusy?: boolean;
+  retryRef?: Ref<HTMLButtonElement>;
   className?: string;
 }
 
@@ -32,6 +37,9 @@ export function Banner({
   children,
   onRetry,
   retryLabel = 'Retry',
+  retryName,
+  retryBusy = false,
+  retryRef,
   className,
 }: BannerProps) {
   const { token, icon: Icon } = config[variant];
@@ -59,10 +67,15 @@ export function Banner({
         {children ? <div className={cn(title && 'mt-1', 'text-text-2')}>{children}</div> : null}
         {onRetry ? (
           <Button
+            ref={retryRef}
             size="xs"
             variant="ghost"
-            className="mt-2 -ml-2"
+            className="mt-2 -ml-2 aria-disabled:cursor-default aria-disabled:opacity-50"
+            aria-label={retryName}
+            aria-disabled={retryBusy || undefined}
+            aria-busy={retryBusy || undefined}
             onClick={() => {
+              if (retryBusy) return;
               // Retrying is the user asking: a refused session may be shown again.
               rearmSessionLost();
               onRetry();

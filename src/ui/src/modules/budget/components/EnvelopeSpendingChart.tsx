@@ -1,4 +1,5 @@
-import { Banner, Card, CardContent, Skeleton } from '@shared/components/ui';
+import { LoadError } from '@shared/components/LoadError';
+import { Card, CardContent, Skeleton } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
 import { useTranslation } from 'react-i18next';
@@ -50,12 +51,10 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
           {t('spending_range', { month: formatMonth(month, i18n.language) })}
         </p>
       </div>
-      {query.isPending ? (
+      {query.isError ? (
+        <LoadError queries={[query]} title={t('spending_by_envelope')} />
+      ) : query.isPending ? (
         <Skeleton className="h-48 w-full" />
-      ) : query.isError ? (
-        <Banner variant="error" onRetry={query.refetch} retryLabel={t('retry')}>
-          {t('load_error')}
-        </Banner>
       ) : data.max === 0n ? (
         <p className="text-text-2 text-sm">{t('spending_empty')}</p>
       ) : (

@@ -1,5 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Banner,
   Button,
@@ -615,16 +617,8 @@ export function ExpenseFormDialog(props: ExpenseFormDialogProps) {
           <ExpenseForm {...props} />
         ) : (
           <div className="px-5 pb-6 md:px-6">
-            {accounts.isError ? (
-              <Banner
-                variant="error"
-                onRetry={() => {
-                  void accounts.refetch();
-                }}
-                retryLabel={t('retry')}
-              >
-                {t('load_error')}
-              </Banner>
+            {loadFailed(accounts) ? (
+              <LoadError queries={[accounts]} />
             ) : (
               <p role="status">{t('loading')}</p>
             )}
