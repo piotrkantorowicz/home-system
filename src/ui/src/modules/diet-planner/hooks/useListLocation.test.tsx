@@ -125,6 +125,26 @@ async function pause(ms = 300) {
   await act(() => vi.advanceTimersByTimeAsync(ms));
 }
 
+// The memory router fires no popstate.
+function renderBrowserList(url: string) {
+  window.history.replaceState(null, '', url);
+  const router = createBrowserRouter(routes);
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+async function back() {
+  await act(async () => {
+    const popped = new Promise((resolve) => {
+      window.addEventListener('popstate', resolve, { once: true });
+    });
+    window.history.back();
+    // jsdom traverses the history on a timer.
+    await vi.advanceTimersByTimeAsync(50);
+    await popped;
+  });
+}
+
 const address = (router: ReturnType<typeof renderList>) =>
   Object.fromEntries(new URLSearchParams(router.state.location.search));
 
@@ -278,6 +298,33 @@ describe('useListLocation', () => {
     expect(address(router)).toEqual({});
   });
 
+  it('writes what is typed after Back from a filter that has not rendered yet', async () => {
+    const router = renderBrowserList('/list');
+    holdAddress('?filter=mine');
+
+    await press('Mine');
+    await back();
+    await type('oat');
+    await pause();
+
+    expect(window.location.search).toBe('?search=oat');
+    expect(results()).toHaveTextContent('oat');
+    router.dispose();
+  });
+
+  it('keeps the search after Back from a clear that has not rendered yet', async () => {
+    const router = renderBrowserList('/list?search=oat');
+    holdAddress('');
+
+    await press('Clear');
+    await back();
+    await pause();
+
+    expect(field()).toHaveValue('oat');
+    expect(window.location.search).toBe('?search=oat');
+    router.dispose();
+  });
+
   it('leaves the next address alone while the next page is still loading', async () => {
     window.history.replaceState(null, '', '/list');
     const Slow = lazy(() => new Promise<never>(() => undefined));
@@ -295,6 +342,12 @@ describe('useListLocation', () => {
 
     expect(window.location.pathname).toBe('/slow');
     expect(window.location.search).toBe('');
+
+    await back();
+    expect(field()).toHaveValue('');
+    await type('rye');
+    await pause();
+    expect(window.location.search).toBe('?search=rye');
     router.dispose();
   });
 });

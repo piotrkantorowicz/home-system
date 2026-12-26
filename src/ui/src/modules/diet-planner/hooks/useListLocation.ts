@@ -43,6 +43,21 @@ export function useListLocation() {
     change({ key, urlSearch, inFlight: null, ...(fromOutside ? { text: urlSearch } : {}) });
   }
 
+  // Back to the entry on screen drops a navigation that has not rendered and changes no key, so the render above does
+  // not see it. Back wins over the field.
+  const returnToAddress = useEffectEvent(() => {
+    change({ text: urlSearch, inFlight: null });
+  });
+  useEffect(() => {
+    const handlePopState = () => {
+      returnToAddress();
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
   function update(values: Values, replace = false) {
     let changes = values;
     if ('search' in values) {
