@@ -916,6 +916,41 @@ namespace DietPlanner.Infrastructure.Migrations
                         .HasForeignKey("RecipeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.OwnsOne("DietPlanner.Domain.ValueObjects.NutritionInfo", "EatenNutrition", b1 =>
+                        {
+                            b1.Property<Guid>("MealEntryId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Calories")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_calories");
+
+                            b1.Property<decimal>("Carbs")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_carbs");
+
+                            b1.Property<decimal>("Fat")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_fat");
+
+                            b1.Property<decimal>("Fiber")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_fiber");
+
+                            b1.Property<decimal>("Protein")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_protein");
+
+                            b1.HasKey("MealEntryId");
+
+                            b1.ToTable("meal_entries");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MealEntryId");
+                        });
+
+                    b.Navigation("EatenNutrition");
                 });
 
             modelBuilder.Entity("DietPlanner.Domain.Aggregates.Product", b =>
