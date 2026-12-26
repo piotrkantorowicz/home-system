@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.UpdateMealEntry;
 
+using DietPlanner.Domain;
 using Shared.Abstractions.Cqrs;
 
 internal sealed class UpdateMealEntryCommandValidator : ICommandValidator<UpdateMealEntryCommand>
@@ -20,5 +21,7 @@ internal sealed class UpdateMealEntryCommandValidator : ICommandValidator<Update
 
         if (command.Servings <= 0)
             yield return new ValidationError(nameof(command.Servings), "Servings must be positive.");
+        else if (command.Servings > InputLimits.MaxMealServings)
+            yield return new ValidationError(nameof(command.Servings), $"Servings must not exceed {InputLimits.MaxMealServings}.");
     }
 }

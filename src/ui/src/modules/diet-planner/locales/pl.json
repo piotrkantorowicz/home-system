@@ -1014,6 +1014,7 @@
     "whole_number": "Podaj liczbę całkowitą.",
     "too_large": "Ta liczba jest za duża.",
     "min_value": "Podaj co najmniej {{min}}.",
+    "max_value": "Podaj co najwyżej {{max}}.",
     "too_long": "Wpisz maksymalnie {{max}} znaków.",
     "select_product": "Wybierz produkt z listy.",
     "ingredient_required": "Dodaj co najmniej jeden składnik.",

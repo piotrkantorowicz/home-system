@@ -110,6 +110,14 @@ describe('form errors', () => {
     await waitFor(() => {
       expect(servings).toHaveAccessibleDescription('Ta liczba jest za duża.');
     });
+    fireEvent.change(servings, { target: { value: '1001' } });
+    fireEvent.change(screen.getByLabelText(/ilość/i), { target: { value: '100001' } });
+    await waitFor(() => {
+      expect(servings).toHaveAccessibleDescription('Podaj co najwyżej 1000.');
+    });
+    expect(screen.getByLabelText(/ilość/i)).toHaveAccessibleDescription(
+      'Podaj co najwyżej 100000.',
+    );
     fireEvent.change(servings, { target: { value: '-100000000000000000000' } });
     await waitFor(() => {
       expect(servings).toHaveAccessibleDescription('Podaj co najmniej 1.');
@@ -118,6 +126,50 @@ describe('form errors', () => {
       'To pole jest wymagane.',
     );
     expect(screen.getByText('Wybierz produkt z listy.')).toHaveRole('alert');
+  });
+
+  it('checks the amount again when the unit or the product changes', async () => {
+    server.use(
+      http.get(`${API}/products`, () =>
+        HttpResponse.json({ items: [{ id: 'p1', name: 'Mąka', defaultUnit: 'g' }] }),
+      ),
+    );
+    const onSubmit = vi.fn();
+    const ingredients = [{ productId: 'p0', productName: 'Ryż', amount: 101, unit: 'kg' }];
+    render(
+      <RecipeForm
+        onSubmit={onSubmit}
+        submitLabel="save"
+        defaultValues={{ name: 'Chleb', ingredients }}
+      />,
+      { wrapper: createWrapper() },
+    );
+    const amount = screen.getByLabelText(/ilość/i);
+    const unit = screen.getByLabelText(/jednostka/i);
+    const save = screen.getByRole('button', { name: 'save' });
+
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(amount).toHaveAccessibleDescription('Podaj co najwyżej 100.');
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+    await userEvent.selectOptions(unit, 'g');
+    await waitFor(() => {
+      expect(amount).toBeValid();
+    });
+
+    await userEvent.selectOptions(unit, 'kg');
+    await waitFor(() => {
+      expect(amount).toBeInvalid();
+    });
+    const product = screen.getByRole('combobox', { name: /produkt/i });
+    await userEvent.clear(product);
+    await userEvent.type(product, 'Mąk');
+    await userEvent.click(await screen.findByRole('option', { name: 'Mąka' }));
+    await waitFor(() => {
+      expect(amount).toBeValid();
+    });
+    expect(unit).toHaveValue('g');
   });
 
   it('says in Polish that a recipe needs an ingredient', async () => {

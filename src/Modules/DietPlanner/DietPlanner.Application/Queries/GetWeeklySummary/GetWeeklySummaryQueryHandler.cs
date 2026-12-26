@@ -94,7 +94,7 @@ internal sealed class GetWeeklySummaryQueryHandler
         List<MealNutritionSource> eaten = entries.Where(e => e.IsEaten).ToList();
         var figures = await _nutrition.GetAsync(eaten, ct);
 
-        return new KcalResult((int)Math.Round(figures.Sum(f => f.Calories), 0), entries.Count, eaten.Count);
+        return new KcalResult((int)Math.Min(Math.Round(figures.Sum(f => f.Calories), 0), int.MaxValue), entries.Count, eaten.Count);
     }
 
     private sealed record KcalResult(int TotalKcal, int MealsPlanned, int MealsCompleted);
