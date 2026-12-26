@@ -1,6 +1,7 @@
 import { queryClient } from '@shared/api/queryClient';
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
+import { onlineManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
@@ -117,6 +118,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   queryClient.clear();
   queryClient.setDefaultOptions(defaults);
 });
@@ -292,14 +294,13 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
     changeElsewhere({ name: 'Theirs' });
     let asked = 0;
     let answer: (() => void) | undefined;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     server.use(
       http.get(`${BASE}/api/investments/wallets/w1`, async () => {
         asked += 1;
-        // The wallet page asks first, to refresh itself; the next request is the form's own.
-        if (asked > (page.url === '/investments' ? 0 : 1))
-          await new Promise<void>((resolve) => {
-            answer = resolve;
-          });
+        await answered;
         return HttpResponse.json(stored);
       }),
     );
@@ -308,11 +309,78 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
     expect(await dialog.findByText(/Loading the current values/)).toBeInTheDocument();
     expect(saveButton(dialog)).toBeDisabled();
     await waitFor(() => {
-      expect(answer).toBeDefined();
+      expect(asked).toBeGreaterThan(0);
     });
     answer?.();
     expect(await dialog.findByText(/The fields now show/)).toBeInTheDocument();
     expect(saveButton(dialog)).toBeEnabled();
+  });
+
+  it('cannot be left while the save is on its way, and closes when the answer comes', async () => {
+    const dialog = await openDialog();
+    let answer: (() => void) | undefined;
+    server.use(
+      http.put(`${BASE}/api/investments/wallets/w1`, async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json(stored);
+      }),
+    );
+    await rename(dialog, 'Mine');
+    await userEvent.click(saveButton(dialog));
+    await waitFor(() => {
+      expect(answer).toBeDefined();
+    });
+
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
+
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    answer?.();
+    await saved();
+  });
+
+  it('says that a save made offline failed, keeps the text and lets the person leave', async () => {
+    const dialog = await openDialog();
+    let tried = 0;
+    server.use(
+      http.put(`${BASE}/api/investments/wallets/w1`, () => {
+        tried += 1;
+        return HttpResponse.error();
+      }),
+    );
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    await rename(dialog, 'Mine');
+    await userEvent.click(saveButton(dialog));
+
+    expect(await dialog.findByText("Couldn't save. Try again.")).toBeInTheDocument();
+    expect(nameField(dialog)).toHaveValue('Mine');
+    await userEvent.keyboard('{Escape}');
+    await saved();
+    // Nothing waits to be sent when the connection is back.
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await queryClient.resumePausedMutations();
+    });
+    expect(tried).toBe(1);
+  });
+
+  it('does not stay locked while the refresh after a refused save hangs', async () => {
+    const dialog = await openDialog();
+    server.use(
+      http.put(`${BASE}/api/investments/wallets/w1`, () => new HttpResponse(null, { status: 500 })),
+      // The list and the wallet page each have their own query to refresh.
+      http.get(`${BASE}/api/investments/wallets`, () => new Promise<never>(() => undefined)),
+      http.get(`${BASE}/api/investments/wallets/w1`, () => new Promise<never>(() => undefined)),
+    );
+    await userEvent.click(saveButton(dialog));
+
+    expect(await dialog.findByText("Couldn't save. Try again.")).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
   it.each([

@@ -310,9 +310,14 @@ export function useWalletMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: mutateWallet,
-    // A 409 means the list is stale too, so refresh on failure as well.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
+    // Offline, a change fails and says so. Paused it would keep its dialog locked, and be sent
+    // later without the person asking.
+    networkMode: 'always',
+    // A 409 means the list is stale too, so refresh on failure as well. Only a success waits for it:
+    // after a failure the dialog must not stay locked while requests that may hang are retried.
+    onSettled: (_data, error) => {
+      const refreshed = client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
+      return error ? undefined : refreshed;
     },
   });
 }
