@@ -298,7 +298,8 @@ export default function Calendar() {
     try {
       await resetMeal.mutateAsync(meal.id);
       toast.success(t('calendar.meal_action_success.reset'));
-      setResettingMeal(null);
+      // Another meal's question may have been opened while this one was on its way.
+      setResettingMeal((current) => (current?.id === meal.id ? null : current));
     } catch {
       toast.error(t('calendar.meal_action_error.reset'));
     }
