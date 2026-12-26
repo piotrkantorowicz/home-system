@@ -32,7 +32,13 @@ interface PendingRole {
   question: RoleChangeQuestion;
 }
 
-export function HouseholdMembers({ household }: { household: Household }) {
+interface HouseholdMembersProps {
+  household: Household;
+  /** Own row: leaving has its own dialog and wording. */
+  onLeave: () => void;
+}
+
+export function HouseholdMembers({ household, onLeave }: HouseholdMembersProps) {
   const { t } = useTranslation('household');
   const { myPersonId } = useHousehold();
   const mutation = useHouseholdMutation();
@@ -132,13 +138,16 @@ export function HouseholdMembers({ household }: { household: Household }) {
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem
                         className="text-destructive focus:text-destructive"
-                        aria-label={t('remove_person', { name: member.displayName })}
+                        aria-label={
+                          you ? t('leave') : t('remove_person', { name: member.displayName })
+                        }
                         onSelect={() => {
                           mutation.reset();
-                          setRemoving(member);
+                          if (you) onLeave();
+                          else setRemoving(member);
                         }}
                       >
-                        {t('remove')}
+                        {t(you ? 'leave' : 'remove')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -161,7 +170,7 @@ export function HouseholdMembers({ household }: { household: Household }) {
           <DepartureNotices
             personId={removing.personId}
             name={removing.displayName}
-            isSelf={removing.personId === myPersonId}
+            isSelf={false}
           />
         </ConfirmHouseholdAction>
       )}

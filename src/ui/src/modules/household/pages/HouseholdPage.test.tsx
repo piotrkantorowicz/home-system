@@ -426,6 +426,36 @@ describe('Household UI', () => {
     });
   });
 
+  it('lets an owner who removes themself leave, with nothing about being removed', async () => {
+    household = {
+      ...fixture,
+      members: [fixture.members[0], { ...fixture.members[1], isManaged: false, role: 'Owner' }],
+    } as Household;
+    const remove = vi.fn();
+    server.use(
+      http.delete(`${BASE}/api/households/home-1/members/owner`, () => {
+        remove();
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(`${BASE}/api/households/home-1/leave`, () => {
+        household = null;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Alex' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Leave household' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/You will lose access/)).toBeInTheDocument();
+    expect(dialog.queryByText(/This person/)).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByRole('heading', { name: 'Give your home a name' })).toBeVisible();
+    expect(remove).not.toHaveBeenCalled();
+    expect(screen.queryByText(/no longer a member/)).not.toBeInTheDocument();
+  });
+
   it.each(['Leave household', 'Delete household'])(
     'does not bring the "%s" dialog back once it is done',
     async (name) => {

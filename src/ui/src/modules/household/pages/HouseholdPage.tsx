@@ -97,7 +97,12 @@ export default function HouseholdPage() {
           )}
           <Card className="p-5 md:p-6">
             <h2 className="mb-1 text-lg font-semibold">{t('people')}</h2>
-            <HouseholdMembers household={household} />
+            <HouseholdMembers
+              household={household}
+              onLeave={() => {
+                setConfirm({ kind: 'leave', householdId: household.id });
+              }}
+            />
           </Card>
           <PendingInvitations id={household.id} owner={owner} />
           {owner && (
