@@ -29,7 +29,6 @@ export interface GoalData {
 
 interface GoalApiResponse {
   data?: Goal;
-  error?: unknown;
   response: Response;
 }
 
@@ -65,7 +64,7 @@ export function useCreateGoals() {
         body: data,
       })) as GoalApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to create goals');
       }
 
@@ -89,7 +88,7 @@ export function useUpdateGoals() {
         body: data,
       })) as GoalApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to update goals');
       }
 
