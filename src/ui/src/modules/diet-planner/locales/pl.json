@@ -588,7 +588,7 @@
     }
   },
   "meal_form": {
-    "private_recipe_hint": "Ten przepis jest prywatny, więc tylko ty możesz go otworzyć. Osoba, dla której go planujesz, zobaczy „Prywatny przepis” zamiast nazwy.",
+    "private_recipe_hint": "Ten przepis jest prywatny, więc tylko ty możesz go otworzyć. Inni domownicy zobaczą „Prywatny przepis” zamiast nazwy.",
     "private_recipe_share": "Udostępnij gospodarstwu",
     "private_recipe_shared": "Przepis udostępniony gospodarstwu",
     "private_recipe_share_error": "Nie udało się udostępnić przepisu. Spróbuj ponownie.",

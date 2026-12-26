@@ -129,6 +129,59 @@ describe('MealForm — private recipe for another person', () => {
     await waitFor(() => {
       expect(screen.queryByText('meal_form.private_recipe_hint')).not.toBeInTheDocument();
     });
+    expect(screen.getByLabelText('meal_form.servings_label')).toHaveFocus();
+  });
+
+  it('keeps the focus and sends one request while sharing', async () => {
+    let requests = 0;
+    server.use(
+      http.put(`${BASE}/api/v1/recipes/r1`, () => {
+        requests += 1;
+        return new Promise<never>(() => undefined);
+      }),
+    );
+    renderForm();
+    await planFor('Alex');
+    const button = await share();
+    await userEvent.click(button);
+    await waitFor(() => {
+      expect(requests).toBe(1);
+    });
+
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    expect(requests).toBe(1);
+  });
+
+  it('does not narrow a recipe that was made public in the meantime', async () => {
+    const put = vi.fn();
+    server.use(
+      http.put(`${BASE}/api/v1/recipes/r1`, () => {
+        put();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderForm();
+    await planFor('Alex');
+    const button = await share();
+    served = { ...recipe, visibility: 'Public' };
+    await userEvent.click(button);
+
+    await waitFor(() => {
+      expect(screen.queryByText('meal_form.private_recipe_hint')).not.toBeInTheDocument();
+    });
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('puts the hint into a live region that is there before it', async () => {
+    renderForm();
+    const region = screen.getByRole('dialog').querySelector<HTMLElement>('[aria-live="polite"]');
+    expect(region).toBeEmptyDOMElement();
+
+    await planFor('Alex');
+    expect(await screen.findByText('meal_form.private_recipe_hint')).toBeInTheDocument();
+    expect(region).toContainElement(screen.getByText('meal_form.private_recipe_hint'));
   });
 
   it.each([

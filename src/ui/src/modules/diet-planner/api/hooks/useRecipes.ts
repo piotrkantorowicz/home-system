@@ -149,7 +149,7 @@ export function useUpdateRecipe(id: string) {
   });
 }
 
-/** Makes the caller's own recipe visible to their household and changes nothing else. */
+/** Makes the caller's own private recipe visible to their household and changes nothing else. */
 export function useShareRecipe(id: string) {
   const queryClient = useQueryClient();
   const update = useUpdateRecipe(id);
@@ -159,6 +159,11 @@ export function useShareRecipe(id: string) {
       // The update replaces the whole recipe, so it must not send back a cached, older one.
       const recipe = await queryClient.query({ ...recipeOptions(id), staleTime: 0 });
       if (!recipe) throw new Error('Recipe not found');
+      // Shared elsewhere in the meantime, maybe with everyone: do not narrow that.
+      if (recipe.visibility !== 'Private') {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all() });
+        return;
+      }
       await update.mutateAsync({
         name: recipe.name,
         description: recipe.description,

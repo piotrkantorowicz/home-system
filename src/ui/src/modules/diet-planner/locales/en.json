@@ -568,7 +568,7 @@
     }
   },
   "meal_form": {
-    "private_recipe_hint": "This recipe is private, so only you can open it. The person you plan it for sees \"Private recipe\" instead of its name.",
+    "private_recipe_hint": "This recipe is private, so only you can open it. Others in your household see \"Private recipe\" instead of its name.",
     "private_recipe_share": "Share with household",
     "private_recipe_shared": "Recipe shared with your household",
     "private_recipe_share_error": "Failed to share the recipe. Try again.",

@@ -8,10 +8,12 @@ import { sharesPrivateProduct } from '../../utils/sharesPrivateProduct';
 
 interface PrivateRecipeHintProps {
   recipeId: string;
+  /** The focused button goes away with the hint; put the focus somewhere else. */
+  onFocusLost: () => void;
 }
 
-/** Says that the person a private recipe is planned for cannot open it, and offers to share it. */
-export function PrivateRecipeHint({ recipeId }: PrivateRecipeHintProps) {
+/** Says that others cannot open the private recipe that is being planned, and offers to share it. */
+export function PrivateRecipeHint({ recipeId, onFocusLost }: PrivateRecipeHintProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const { data: recipe } = useRecipe(recipeId);
@@ -26,12 +28,17 @@ export function PrivateRecipeHint({ recipeId }: PrivateRecipeHintProps) {
         type="button"
         size="xs"
         variant="outline"
-        className="mt-2"
-        disabled={share.isPending}
-        onClick={() => {
+        className="mt-2 aria-disabled:cursor-default aria-disabled:opacity-50"
+        // Not `disabled`: that would drop the keyboard focus while saving.
+        aria-disabled={share.isPending || undefined}
+        aria-busy={share.isPending || undefined}
+        onClick={(e) => {
+          if (share.isPending) return;
+          const button = e.currentTarget;
           share.mutate(undefined, {
             onSuccess: () => {
               toast.success(t('meal_form.private_recipe_shared'));
+              if (document.activeElement === button) onFocusLost();
             },
             onError: (error) => {
               toast.error(
