@@ -36,17 +36,10 @@ public sealed class WaterReminderCandidateQueriesTests(DatabaseFixture db) : ICl
     public async Task GetCandidates_WhenTheTargetWasReachedYesterdayLocally_KeepsThePerson()
         => (await IsCandidateAsync(targetMl: 2000, tracking: true, (WarsawToday.AddDays(-1), 2500))).ShouldBeTrue();
 
-    /// <summary>No saved water settings: tracking counts as on, with the default target.</summary>
-    /// <param name="drunkMl">Amount drunk today.</param>
-    /// <param name="expected">Whether the person is a candidate.</param>
-    [Theory]
-    [InlineData(0, true)]
-    [InlineData(HydrationConfig.DefaultDailyWaterTargetMl - 1, true)]
-    [InlineData(HydrationConfig.DefaultDailyWaterTargetMl, false)]
-    public async Task GetCandidates_WithoutWaterSettings_UsesTheDefaultTarget(int drunkMl, bool expected)
-        => (await (drunkMl == 0
-            ? IsCandidateAsync(targetMl: null)
-            : IsCandidateAsync(targetMl: null, tracking: true, (WarsawToday, drunkMl)))).ShouldBe(expected);
+    /// <summary>No saved water settings: there is no target to reach, however much was drunk.</summary>
+    [Fact]
+    public async Task GetCandidates_WithoutWaterSettings_KeepsThePerson()
+        => (await IsCandidateAsync(targetMl: null, tracking: true, (WarsawToday, 4000))).ShouldBeTrue();
 
     private async Task<bool> IsCandidateAsync(
         int? targetMl, bool tracking = true, params (DateOnly Date, int AmountMl)[] drinks)
