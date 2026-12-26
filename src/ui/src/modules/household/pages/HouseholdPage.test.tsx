@@ -515,6 +515,32 @@ describe('Household UI', () => {
     expect(screen.getByRole('dialog', { name: 'Delete household' })).toBeInTheDocument();
   });
 
+  it('keeps the dialog open with an error when leaving fails, and allows a retry', async () => {
+    household = {
+      ...fixture,
+      members: [...fixture.members, { ...fixture.members[0], personId: 'o2' } as never],
+    };
+    let fail = true;
+    server.use(
+      http.post(`${BASE}/api/households/home-1/leave`, () => {
+        if (fail) return new HttpResponse(null, { status: 500 });
+        household = null;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave household' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Could not save this change');
+
+    fail = false;
+    await userEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+
+    await screen.findByRole('heading', { name: 'Give your home a name' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('accepts a pending invitation and then shows the joined household', async () => {
     household = null;
     server.use(
