@@ -187,7 +187,7 @@ export function useBulkCompleteMeals() {
       const response = await api.POST('/api/v1/meals/bulk-complete', {
         body: { date, personId: personId ?? null },
       });
-      if (!response.data) throw new Error('Failed to bulk complete meals');
+      if (!response.response.ok || !response.data) throw new Error('Failed to bulk complete meals');
       return response.data;
     },
     onSuccess: () => {

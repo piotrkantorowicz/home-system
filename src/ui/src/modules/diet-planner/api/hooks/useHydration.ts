@@ -45,20 +45,17 @@ interface WaterIntakeApiResponse {
 
 interface LogWaterIntakeApiResponse {
   data?: string;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 interface DeleteWaterIntakeApiResponse {
   data?: undefined;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 interface UpdateHydrationConfigApiResponse {
   data?: HydrationConfigDto;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 export interface UpdateHydrationConfigData {
@@ -107,7 +104,7 @@ export function useUpdateHydrationConfig() {
         body: data,
       })) as UpdateHydrationConfigApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to update hydration config');
       }
 
@@ -156,7 +153,7 @@ export function useLogWaterIntake() {
         body: data,
       })) as LogWaterIntakeApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to log water intake');
       }
 
@@ -179,7 +176,7 @@ export function useDeleteWaterIntake() {
         `/api/v1/hydration/intake/${id}`,
       )) as DeleteWaterIntakeApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to delete water intake entry');
       }
 
