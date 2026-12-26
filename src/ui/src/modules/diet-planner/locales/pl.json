@@ -183,7 +183,9 @@
     "filter_label": "Filtr",
     "filter_all": "Wszystkie",
     "filter_incomplete": "Niekompletne",
-    "sort_by": "Sortuj wg {{column}}"
+    "sort_by": "Sortuj wg {{column}}",
+    "sort_label": "Sortowanie",
+    "sort_descending": "Kolejność malejąca"
   },
   "recipes": {
     "delete_in_use": "Nie można usunąć. Zaplanowany na: {{items}}.",
