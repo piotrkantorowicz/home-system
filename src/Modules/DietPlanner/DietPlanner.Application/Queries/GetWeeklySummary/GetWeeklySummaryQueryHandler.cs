@@ -9,7 +9,6 @@ internal sealed class GetWeeklySummaryQueryHandler
     : IQueryHandler<GetWeeklySummaryQuery, WeeklySummaryDto>
 {
     private const decimal MlPerLiter = 1000m;
-    private const int DaysInWeek = 7;
 
     private readonly IDietPlannerReadDbContext _db;
     private readonly IMealNutritionService _nutrition;
@@ -23,9 +22,10 @@ internal sealed class GetWeeklySummaryQueryHandler
     public async Task<WeeklySummaryDto> HandleAsync(
         GetWeeklySummaryQuery query, CancellationToken ct = default)
     {
-        int targetKcal = await ComputeTargetKcalAsync(query.PersonId, ct);
+        int days = query.WeekEnd.DayNumber - query.WeekStart.DayNumber + 1;
+        int targetKcal = await ComputeTargetKcalAsync(query.PersonId, days, ct);
         KcalResult kcalResult = await ComputeTotalKcalAndCountsAsync(query, ct);
-        decimal avgWaterLiters = await ComputeAvgWaterLitersAsync(query, ct);
+        decimal avgWaterLiters = await ComputeAvgWaterLitersAsync(query, days, ct);
         decimal? weightDeltaKg = await ComputeWeightDeltaAsync(query, ct);
 
         return new WeeklySummaryDto(
@@ -39,7 +39,7 @@ internal sealed class GetWeeklySummaryQueryHandler
             MealsPlanned: kcalResult.MealsPlanned);
     }
 
-    private async Task<int> ComputeTargetKcalAsync(Guid personId, CancellationToken ct)
+    private async Task<int> ComputeTargetKcalAsync(Guid personId, int days, CancellationToken ct)
     {
         var goal = await _db.UserGoals
             .AsNoTracking()
@@ -47,11 +47,11 @@ internal sealed class GetWeeklySummaryQueryHandler
             .Select(g => g.DailyCalorieTarget)
             .FirstOrDefaultAsync(ct);
 
-        return (goal ?? 0) * DaysInWeek;
+        return (int)Math.Min((long)(goal ?? 0) * days, int.MaxValue);
     }
 
     private async Task<decimal> ComputeAvgWaterLitersAsync(
-        GetWeeklySummaryQuery query, CancellationToken ct)
+        GetWeeklySummaryQuery query, int days, CancellationToken ct)
     {
         int totalMl = await _db.WaterIntakes
             .AsNoTracking()
@@ -60,7 +60,7 @@ internal sealed class GetWeeklySummaryQueryHandler
                 && w.Date <= query.WeekEnd)
             .SumAsync(w => w.AmountMl, ct);
 
-        return Math.Round(totalMl / MlPerLiter / DaysInWeek, 2);
+        return Math.Round(totalMl / MlPerLiter / days, 2);
     }
 
     private async Task<decimal?> ComputeWeightDeltaAsync(
