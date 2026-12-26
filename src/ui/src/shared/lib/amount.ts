@@ -15,7 +15,7 @@ const MAX_WHOLE_DIGITS = 10;
 // banks and this app put between thousands. A tab or a run of spaces may be two spreadsheet cells.
 const SPACE = '[ \\u00a0\\u202f\\u2009]';
 const DECIMALS = '(\\d{1,2})';
-const mark = (separator: string) => `\\s*${separator}\\s*${DECIMALS}`;
+const mark = (separator: string) => `${separator}${DECIMALS}`;
 
 const PLAIN = new RegExp(`^(\\d+)(?:${mark('[.,]')})?$`);
 const GROUPED = [
