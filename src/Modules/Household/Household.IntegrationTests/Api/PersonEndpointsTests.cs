@@ -56,6 +56,21 @@ public sealed class PersonEndpointsTests : IClassFixture<HouseholdDatabaseFixtur
         me!.DisplayName.ShouldBe("Renamed");
     }
 
+    /// <summary>Simultaneous first requests: every <c>Sync</c> succeeds and returns the same person.</summary>
+    [Fact]
+    public async Task Sync_WhenFirstRequestsArriveTogether_AllSucceedWithOnePerson()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var sub = $"auth|{Guid.NewGuid():N}";
+        var clients = Enumerable.Range(0, 8).Select(_ => _factory.CreateClientFor(sub, name: "Together")).ToList();
+
+        var responses = await Task.WhenAll(clients.Select(c => c.PostAsync("/api/persons/me/sync", null, ct)));
+
+        responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
+        var bodies = await Task.WhenAll(responses.Select(r => r.Content.ReadFromJsonAsync<SyncBody>(ct)));
+        bodies.Select(b => b!.PersonId).Distinct().ShouldHaveSingleItem();
+    }
+
     /// <summary>Before any sync: <c>GetMe</c> returns 404.</summary>
     [Fact]
     public async Task GetMe_BeforeAnySync_Returns404()
