@@ -9,9 +9,15 @@ import type { WeightEntryDto } from '@modules/diet-planner/api/hooks/useWeightEn
 export interface WeightProgressCardProps {
   entries: WeightEntryDto[];
   targetWeightKg: number | string | null | undefined;
+  /** First day of the plan, `YYYY-MM-DD`. */
+  planStartDate?: string | null | undefined;
 }
 
-export function WeightProgressCard({ entries, targetWeightKg }: WeightProgressCardProps) {
+export function WeightProgressCard({
+  entries,
+  targetWeightKg,
+  planStartDate,
+}: WeightProgressCardProps) {
   const { t } = useTranslation();
 
   if (targetWeightKg === null || targetWeightKg === undefined || entries.length === 0) {
@@ -19,24 +25,29 @@ export function WeightProgressCard({ entries, targetWeightKg }: WeightProgressCa
   }
 
   const sorted = entries.toSorted((a, b) => a.date.localeCompare(b.date));
-  const first = sorted[0];
+  // The weight at the plan start is the last one logged by that day, or the first one after it.
+  const startEntry =
+    (planStartDate ? sorted.findLast((e) => e.date <= planStartDate) : undefined) ?? sorted[0];
   const last = sorted[sorted.length - 1];
-  if (!first || !last) return null;
+  if (!startEntry || !last) return null;
 
-  const start = normalizeWeight(first.weightKg);
+  const start = normalizeWeight(startEntry.weightKg);
   const current = normalizeWeight(last.weightKg);
+  const target = normalizeWeight(targetWeightKg);
 
-  const { kgRemaining, percentComplete, direction } = computeWeightProgress({
+  const { kgRemaining, percentComplete, direction, closerToTarget } = computeWeightProgress({
     start,
     current,
-    target: normalizeWeight(targetWeightKg),
+    target,
   });
 
-  const directionColor = {
-    losing: 'text-good',
-    gaining: 'text-over',
-    maintaining: 'text-muted-foreground',
-  }[direction];
+  // Green means nearer to the target than at the plan start, whichever way that is.
+  const directionColor =
+    direction === 'maintaining'
+      ? 'text-muted-foreground'
+      : closerToTarget
+        ? 'text-good'
+        : 'text-over';
 
   const DirectionIcon =
     direction === 'losing' ? ArrowDown : direction === 'gaining' ? ArrowUp : Minus;

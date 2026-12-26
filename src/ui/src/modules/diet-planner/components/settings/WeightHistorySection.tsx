@@ -1,3 +1,4 @@
+import { useGoals } from '@modules/diet-planner/api/hooks/useGoals';
 import { useProfile } from '@modules/diet-planner/api/hooks/useProfile';
 import { useWeightEntries } from '@modules/diet-planner/api/hooks/useWeightEntries';
 import { lastDaysRange } from '@modules/diet-planner/utils/lastDaysRange';
@@ -32,6 +33,9 @@ export function WeightHistorySection() {
   const queryRange = days === null ? {} : lastDaysRange(days);
   const entriesQuery = useWeightEntries(queryRange);
   const entries = entriesQuery.isError ? undefined : entriesQuery.data;
+  // Progress counts from the plan start, so it does not use the entries of the chart's range.
+  const allEntriesQuery = useWeightEntries();
+  const { data: goals } = useGoals();
 
   return (
     <div className="space-y-6">
@@ -52,7 +56,21 @@ export function WeightHistorySection() {
         </CardContent>
       </Card>
 
-      <WeightProgressCard entries={entries ?? []} targetWeightKg={profile?.targetWeightKg} />
+      {/* `null` = no goals saved. Data kept after a failed refetch still counts. */}
+      {goals !== undefined && (
+        <WeightProgressCard
+          entries={allEntriesQuery.data ?? []}
+          targetWeightKg={profile?.targetWeightKg}
+          planStartDate={goals?.planStartDate}
+        />
+      )}
+      {/* When the chart cannot load either, its error stands for both and retries both. */}
+      {allEntriesQuery.data === undefined && !loadFailed(entriesQuery) && (
+        <LoadError
+          queries={[allEntriesQuery]}
+          title={t('weightHistory.progress.current', 'Current weight')}
+        />
+      )}
 
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -106,7 +124,7 @@ export function WeightHistorySection() {
         <CardContent>
           {loadFailed(entriesQuery) ? (
             <LoadError
-              queries={[entriesQuery]}
+              queries={[entriesQuery, allEntriesQuery]}
               title={t('weightHistory.chart_header', 'Weight trend')}
             />
           ) : entriesQuery.isPending ? (
