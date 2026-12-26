@@ -139,6 +139,7 @@
     "pending_title": "Potwierdź tę zmianę",
     "pending_destructive": "Potwierdź tę zmianę — usuwa lub nadpisuje dane",
     "name_not_found": "nie znaleziono nazwy",
+    "current_name": "obecna nazwa",
     "confirm_action": "Potwierdź",
     "cancel_action": "Anuluj",
     "action_running": "Trwa wykonywanie…",

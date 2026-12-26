@@ -17,6 +17,8 @@ public sealed class HeldNamesTests
     [InlineData($$"""[{"id":"{{Two}}","name":"Oat soup","productId":"{{One}}","productName":"Right"}]""")]
     [InlineData($$"""{"accountId":"{{One}}","name":"Right"}""")]
     [InlineData($$"""{"participants":[{"personId":"{{One}}","displayName":"Right"}]}""")]
+    [InlineData($$"""{"id":"{{Two}}","shares":[{"personId":"{{One}}","personDisplayName":"Right","amount":"5.00"}]}""")]
+    [InlineData($$"""{"owners":[{"personId":"{{One}}","name":"Right","total":"5.00"}]}""")]
     [InlineData($$"""{"id":"{{Two}}","name":"Shop","paidByPersonId":"{{One}}","paidByDisplayName":"Right"}""")]
     [InlineData($$"""{"id":"{{Two}}","name":"Savings","ownerPersonId":"{{One}}","ownerName":"Right"}""")]
     [InlineData($$"""{"id":"{{Two}}","slotId":"{{One}}","slot":"Right"}""")]

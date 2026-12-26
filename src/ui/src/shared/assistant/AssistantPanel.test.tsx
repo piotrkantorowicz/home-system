@@ -683,6 +683,29 @@ describe('AssistantPanel', () => {
       expect(card).not.toHaveTextContent('s1');
     });
 
+    it('shows the current name of a meal slot next to its new one', async () => {
+      const card = await holdRows(
+        'update_meal_schedule',
+        {
+          slots: [
+            { id: 's1', name: 'Brunch' },
+            { id: null, name: 'Supper' },
+          ],
+        },
+        { s1: 'Breakfast' },
+      );
+
+      expect(
+        within(card)
+          .getAllByRole('columnheader')
+          .map((h) => h.textContent),
+      ).toEqual(['current name', 'name']);
+      expect(cells(card)).toEqual([
+        ['Breakfast', 'Brunch'],
+        ['', 'Supper'],
+      ]);
+    });
+
     it('names the envelope and the people of a single expense', async () => {
       const card = await holdRows(
         'create_expense',

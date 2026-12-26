@@ -506,7 +506,7 @@ function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
         <tr>
           {columns.map((column) => (
             <th key={column} scope="col" className="text-muted-foreground pe-2 font-normal">
-              {column.replace(/Ids?$/, '')}
+              {column === 'id' ? t('assistant.current_name') : column.replace(/Ids?$/, '')}
             </th>
           ))}
         </tr>

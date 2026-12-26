@@ -63,8 +63,8 @@ internal static class HeldNames
     }
 
     // The tools name things in a few ways: id + name, productId + productName, slotId + slot,
-    // paidByPersonId + paidByDisplayName, ownerPersonId + ownerName, personId + displayName, and
-    // accountId + name when the object has no id of its own for the name to belong to.
+    // paidByPersonId + paidByDisplayName, ownerPersonId + ownerName, personId + displayName or
+    // personDisplayName, and accountId or personId + name.
     private static string? NameBeside(JsonElement item, string idProperty)
     {
         const string person = "Person";
@@ -75,14 +75,15 @@ internal static class HeldNames
 
         string subject = idProperty[..^Id.Length];
         if (subject == "person")
-            return Text(item, "displayName") ?? Text(item, "personName");
+            return Text(item, "displayName") ?? Text(item, "personDisplayName") ?? Text(item, "personName") ?? OwnName(item);
         if (subject.EndsWith(person, StringComparison.Ordinal))
             return Text(item, $"{subject[..^person.Length]}DisplayName") ?? Text(item, $"{subject[..^person.Length]}Name");
 
-        return Text(item, $"{subject}Name")
-            ?? Text(item, subject)
-            ?? (item.TryGetProperty("id", out _) ? null : Text(item, "name"));
+        return Text(item, $"{subject}Name") ?? Text(item, subject) ?? OwnName(item);
     }
+
+    // With an id of its own the object's name belongs to that id, not to the one asked about.
+    private static string? OwnName(JsonElement item) => item.TryGetProperty("id", out _) ? null : Text(item, "name");
 
     private static string? Text(JsonElement item, string property)
         => item.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String
