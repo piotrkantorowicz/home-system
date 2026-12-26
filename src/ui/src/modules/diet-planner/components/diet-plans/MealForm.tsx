@@ -18,6 +18,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { PrivateRecipeHint } from './PrivateRecipeHint';
 import { RecipePicker } from './RecipePicker';
 
 const MIN_SERVINGS = 0.5;
@@ -249,6 +250,9 @@ export function MealForm({
                 setForm((f) => ({ ...f, recipeId: recipe.id, recipeName: recipe.name }));
               }}
             />
+            {form.personId && form.recipeId && (
+              <PrivateRecipeHint key={form.recipeId} recipeId={form.recipeId} />
+            )}
           </div>
 
           <div className="space-y-1.5">

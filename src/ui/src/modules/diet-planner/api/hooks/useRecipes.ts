@@ -149,6 +149,33 @@ export function useUpdateRecipe(id: string) {
   });
 }
 
+/** Makes the caller's own recipe visible to their household and changes nothing else. */
+export function useShareRecipe(id: string) {
+  const queryClient = useQueryClient();
+  const update = useUpdateRecipe(id);
+
+  return useMutation({
+    mutationFn: async () => {
+      // The update replaces the whole recipe, so it must not send back a cached, older one.
+      const recipe = await queryClient.query({ ...recipeOptions(id), staleTime: 0 });
+      if (!recipe) throw new Error('Recipe not found');
+      await update.mutateAsync({
+        name: recipe.name,
+        description: recipe.description,
+        instructions: recipe.instructions,
+        servings: recipe.servings,
+        prepTimeMinutes: recipe.prepTimeMinutes,
+        visibility: 'Household',
+        ingredients: recipe.ingredients.map(({ productId, amount, unit }) => ({
+          productId,
+          amount,
+          unit,
+        })),
+      });
+    },
+  });
+}
+
 export function useDeleteRecipe() {
   const queryClient = useQueryClient();
 

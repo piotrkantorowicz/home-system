@@ -1459,6 +1459,7 @@ export interface components {
             id: string;
             name: string;
             image: null | components["schemas"]["RecipeImageDto"];
+            hidden: boolean;
         };
         BudgetDto: {
             /** Format: uuid */
@@ -1995,6 +1996,7 @@ export interface components {
             /** Format: double */
             fiber: number | string;
             recipeImage: null | components["schemas"]["RecipeImageDto"];
+            recipeHidden: boolean;
         };
         MealScheduleConfigDto: {
             /** Format: uuid */

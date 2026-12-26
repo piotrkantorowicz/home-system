@@ -174,13 +174,7 @@ function MealRow({
         <div className="min-w-0 flex-1">
           {isModified && meal.actualRecipe ? (
             <>
-              <Link
-                to={`/diet-planner/recipes/${meal.actualRecipe.id}`}
-                title={meal.actualRecipe.name}
-                className="block font-medium hover:underline"
-              >
-                {meal.actualRecipe.name}
-              </Link>
+              <RecipeName {...meal.actualRecipe} />
               <span
                 title={meal.recipeName}
                 className="text-muted-foreground/70 block truncate text-xs"
@@ -189,13 +183,7 @@ function MealRow({
               </span>
             </>
           ) : (
-            <Link
-              to={`/diet-planner/recipes/${meal.recipeId}`}
-              title={meal.recipeName}
-              className="block font-medium hover:underline"
-            >
-              {meal.recipeName}
-            </Link>
+            <RecipeName id={meal.recipeId} name={meal.recipeName} hidden={meal.recipeHidden} />
           )}
           {showPerson && meal.personName !== null && (
             <Badge variant="secondary" className="mt-1">
@@ -286,6 +274,26 @@ function MealRow({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+interface RecipeNameProps {
+  id: string;
+  name: string;
+  /** Another person's private recipe: there is no page to link to. */
+  hidden: boolean;
+}
+
+function RecipeName({ id, name, hidden }: RecipeNameProps) {
+  if (hidden) return <span className="text-text-2 block font-medium italic">{name}</span>;
+  return (
+    <Link
+      to={`/diet-planner/recipes/${id}`}
+      title={name}
+      className="block font-medium hover:underline"
+    >
+      {name}
+    </Link>
   );
 }
 

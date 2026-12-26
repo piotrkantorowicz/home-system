@@ -42,6 +42,39 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<Datab
         meals.Skip(2).ShouldAllBe(m => m.Status == "Planned" && m.ActualProducts.Count == 0);
     }
 
+    /// <summary>A recipe that its author made private after the caller planned it is not named in the caller's diary.</summary>
+    [Fact]
+    public async Task GetMealEntries_RecipeOfAnotherPersonGonePrivate_HidesItsName()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var author = _mcp.Rest($"diary-author-{_tag}");
+        var me = $"diary-guest-{_tag}";
+        var rest = _mcp.Rest(me);
+        var product = await author.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest($"Secret base {_tag}", 100m, 5m, 10m, 2m, 1m, "g", null, null), ct);
+        var ingredients = new[] { new RecipeIngredientRequest(await product.Content.ReadFromJsonAsync<Guid>(ct), 100m, "g") };
+        var created = await author.PostAsJsonAsync("/api/v1/recipes",
+            new CreateRecipeRequest($"Secret stew {_tag}", null, null, 1, 5, ingredients, "Public"), ct);
+        var recipeId = await created.Content.ReadFromJsonAsync<Guid>(ct);
+        (await rest.PutAsJsonAsync("/api/v1/meal-schedule",
+            new UpdateMealScheduleRequest([new MealSlotRequest(null, "Lunch", "12:00")]), ct)).EnsureSuccessStatusCode();
+        var schedule = await rest.GetFromJsonAsync<JsonElement>("/api/v1/meal-schedule", ct);
+        var planned = await rest.PostAsJsonAsync("/api/v1/meals", new CreateMealEntryRequest(new DateOnly(2026, 10, 1),
+            schedule.GetProperty("slots")[0].GetProperty("id").GetGuid(), recipeId, 1m, null, null, 0), ct);
+        (await rest.PatchAsJsonAsync($"/api/v1/meals/{await planned.Content.ReadFromJsonAsync<Guid>(ct)}/override",
+            new OverrideMealEntryRequest(recipeId, []), ct)).EnsureSuccessStatusCode();
+        (await author.PutAsJsonAsync($"/api/v1/recipes/{recipeId}",
+            new UpdateRecipeRequest($"Secret stew {_tag}", null, null, 1, 5, ingredients, "Private"), ct)).EnsureSuccessStatusCode();
+
+        await using var client = await _mcp.ConnectAsync(me, DietPlannerMcp.ReadScope);
+        var meals = await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", Range("2026-10-01", "2026-10-01"));
+
+        var meal = meals.ShouldHaveSingleItem();
+        meal.RecipeName.ShouldBe("Private recipe");
+        meal.ActualRecipeName.ShouldBe("Private recipe");
+        meal.Calories.ShouldBeGreaterThan(0);
+    }
+
     /// <summary>Daily totals over MCP equal the REST nutrition summary.</summary>
     [Fact]
     public async Task GetNutritionSummary_MatchesRest()
