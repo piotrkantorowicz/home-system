@@ -3,24 +3,34 @@ import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { Banner, Button, Card } from '@shared/components/ui';
 import { cn } from '@shared/lib/utils';
-import { useForm, useWatch, type FieldError } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
 import { DEFAULT_VISIBILITY, VISIBILITIES } from '../../utils/visibility';
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
 
 import type { ReactNode } from 'react';
 
+const REQUIRED = 'form_errors.required';
+const NON_NEGATIVE = 'form_errors.non_negative';
+const POSITIVE = 'form_errors.positive';
+
 const productSchema = z.object({
-  name: z.string().min(1, 'Product name is required').max(INPUT_LIMITS.nameLength),
-  caloriesPer100g: z.number().min(0, 'Calories must be 0 or greater'),
-  proteinPer100g: z.number().min(0, 'Protein must be 0 or greater'),
-  carbsPer100g: z.number().min(0, 'Carbs must be 0 or greater'),
-  fatPer100g: z.number().min(0, 'Fat must be 0 or greater'),
-  fiberPer100g: z.number().min(0, 'Fiber must be 0 or greater').optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'form_errors.required')
+    .max(INPUT_LIMITS.nameLength, 'form_errors.too_long'),
+  caloriesPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE),
+  proteinPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE),
+  carbsPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE),
+  fatPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE),
+  fiberPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE).optional(),
   defaultUnit: z.string(),
-  densityGramsPerMl: z.number().positive().optional(),
-  gramPerPiece: z.number().positive().optional(),
+  densityGramsPerMl: z.number({ error: POSITIVE }).positive(POSITIVE).optional(),
+  gramPerPiece: z.number({ error: POSITIVE }).positive(POSITIVE).optional(),
   visibility: z.enum(VISIBILITIES),
 });
 
@@ -67,11 +77,11 @@ export function ProductForm({
         .extend({
           caloriesPer100g: productSchema.shape.caloriesPer100g.max(
             INPUT_LIMITS.maxCaloriesPer100g,
-            t('product_form.calories_max', { max: INPUT_LIMITS.maxCaloriesPer100g }),
+            'product_form.calories_max',
           ),
         })
         .refine((p) => p.defaultUnit !== 'piece' || p.gramPerPiece !== undefined, {
-          error: t('product_form.piece_required'),
+          error: 'product_form.piece_required',
           path: ['gramPerPiece'],
         }),
     ),
@@ -108,9 +118,8 @@ export function ProductForm({
             <Field
               id="name"
               label={t('product_form.name_label')}
-              error={
-                errors.name ?? (nameError ? { type: 'server', message: nameError } : undefined)
-              }
+              error={translateError(t, errors.name, { max: INPUT_LIMITS.nameLength }) ?? nameError}
+              announce={!errors.name}
             >
               <input
                 id="name"
@@ -118,13 +127,19 @@ export function ProductForm({
                 maxLength={INPUT_LIMITS.nameLength}
                 placeholder={t('product_form.name_placeholder')}
                 className={inputClass(!!errors.name || !!nameError)}
+                {...errorProps('name', errors.name ?? nameError)}
               />
             </Field>
-            <Field id="defaultUnit" label={t('product_form.unit_label')} error={errors.defaultUnit}>
+            <Field
+              id="defaultUnit"
+              label={t('product_form.unit_label')}
+              error={translateError(t, errors.defaultUnit)}
+            >
               <select
                 id="defaultUnit"
                 {...register('defaultUnit')}
                 className={inputClass(!!errors.defaultUnit)}
+                {...errorProps('defaultUnit', errors.defaultUnit)}
               >
                 <UnitOptions current={defaultValues?.defaultUnit} />
               </select>
@@ -133,13 +148,14 @@ export function ProductForm({
               <Field
                 id="visibility"
                 label={t('visibility.label')}
-                error={errors.visibility}
+                error={translateError(t, errors.visibility)}
                 hint={t('visibility.hint')}
               >
                 <select
                   id="visibility"
                   {...register('visibility')}
                   className={inputClass(!!errors.visibility)}
+                  {...errorProps('visibility', errors.visibility)}
                 >
                   {VISIBILITIES.map((v) => (
                     <option key={v} value={v}>
@@ -159,31 +175,33 @@ export function ProductForm({
               id="caloriesPer100g"
               label={t('product_form.calories_label')}
               register={register}
-              error={errors.caloriesPer100g}
+              error={translateError(t, errors.caloriesPer100g, {
+                max: INPUT_LIMITS.maxCaloriesPer100g,
+              })}
             />
             <NumField
               id="proteinPer100g"
               label={t('product_form.protein_label')}
               register={register}
-              error={errors.proteinPer100g}
+              error={translateError(t, errors.proteinPer100g)}
             />
             <NumField
               id="carbsPer100g"
               label={t('product_form.carbs_label')}
               register={register}
-              error={errors.carbsPer100g}
+              error={translateError(t, errors.carbsPer100g)}
             />
             <NumField
               id="fatPer100g"
               label={t('product_form.fat_label')}
               register={register}
-              error={errors.fatPer100g}
+              error={translateError(t, errors.fatPer100g)}
             />
             <NumField
               id="fiberPer100g"
               label={t('product_form.fiber_label')}
               register={register}
-              error={errors.fiberPer100g}
+              error={translateError(t, errors.fiberPer100g)}
               optional
             />
           </div>
@@ -196,7 +214,7 @@ export function ProductForm({
               id="densityGramsPerMl"
               label={t('product_form.density_label')}
               register={register}
-              error={errors.densityGramsPerMl}
+              error={translateError(t, errors.densityGramsPerMl)}
               optional
               hint={t('product_form.density_help')}
               step="0.01"
@@ -205,7 +223,7 @@ export function ProductForm({
               id="gramPerPiece"
               label={t('product_form.piece_label')}
               register={register}
-              error={errors.gramPerPiece}
+              error={translateError(t, errors.gramPerPiece)}
               optional
               hint={t('product_form.piece_help')}
             />
@@ -298,13 +316,16 @@ function Field({
   label,
   dotClassName,
   error,
+  announce,
   hint,
   children,
 }: {
   id: string;
   label: string;
   dotClassName?: string;
-  error?: FieldError | undefined;
+  error?: string | undefined;
+  /** For an error that comes from the server: no field gets the focus then. */
+  announce?: boolean;
   hint?: string;
   children: ReactNode;
 }) {
@@ -327,7 +348,13 @@ function Field({
       </label>
       <div className={cn(error && 'bg-destructive/7 rounded-13px')}>{children}</div>
       {error ? (
-        <p className="text-destructive text-11-5px mt-1">{error.message}</p>
+        <p
+          id={`${id}-error`}
+          role={announce ? 'alert' : undefined}
+          className="text-destructive text-11-5px mt-1"
+        >
+          {error}
+        </p>
       ) : hint ? (
         <p className="text-muted-foreground text-11-5px mt-1">{hint}</p>
       ) : null}
@@ -347,7 +374,7 @@ function NumField({
   id: keyof ProductFormData;
   label: string;
   register: ReturnType<typeof useForm<ProductFormData>>['register'];
-  error?: FieldError | undefined;
+  error?: string | undefined;
   optional?: boolean;
   hint?: string;
   step?: string;
@@ -370,6 +397,7 @@ function NumField({
         placeholder="0"
         {...register(id, opts)}
         className={cn(inputClass(!!error), 'tnum')}
+        {...errorProps(id, error)}
       />
     </Field>
   );

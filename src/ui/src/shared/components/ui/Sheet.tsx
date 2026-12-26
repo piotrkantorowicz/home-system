@@ -2,6 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useReturnFocus } from '@shared/hooks/useReturnFocus';
 import { cn } from '@shared/lib/utils';
 import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import type * as React from 'react';
 
@@ -57,6 +58,7 @@ function SheetContent({
   onCloseAutoFocus,
   ...props
 }: SheetContentProps) {
+  const { t } = useTranslation();
   const { remember, returnFocus } = useReturnFocus(onCloseAutoFocus);
   return (
     <DialogPrimitive.Portal>
@@ -87,10 +89,10 @@ function SheetContent({
         <DialogPrimitive.Close
           onClick={onClose}
           className="ring-offset-background hover:bg-accent focus:ring-ring absolute top-4 right-4 rounded-lg p-1 opacity-70 transition-all duration-200 hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-none"
-          aria-label="Close"
+          aria-label={t('common.close')}
         >
           <X className="h-4 w-4" />
-          <span className="sr-only">Close</span>
+          <span className="sr-only">{t('common.close')}</span>
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

@@ -1002,5 +1002,19 @@
     "Household": "Household",
     "Public": "Public",
     "hint": "Private: only you. Household: members of your household. Public: everyone."
+  },
+  "form_errors": {
+    "required": "This field is required.",
+    "number_range": "Enter a number from {{min}} to {{max}}.",
+    "non_negative": "Enter 0 or more.",
+    "positive": "Enter a number greater than 0.",
+    "whole_number": "Enter a whole number.",
+    "too_large": "This number is too large.",
+    "min_value": "Enter {{min}} or more.",
+    "too_long": "Use at most {{max}} characters.",
+    "select_product": "Select a product from the list.",
+    "ingredient_required": "Add at least one ingredient.",
+    "date_future": "The date cannot be in the future.",
+    "invalid_option": "Select an option from the list."
   }
 }

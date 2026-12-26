@@ -26,12 +26,22 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
+
+import { requiredNumber } from './optionalNumber';
+
 const DEFAULT_DAILY_TARGET_ML = 2500;
 const DEFAULT_GLASS_SIZE_ML = 250;
 
+const RANGES = {
+  dailyWaterTargetMl: { min: 100, max: 10000 },
+  glassSizeMl: { min: 50, max: 2000 },
+};
+
 const hydrationConfigSchema = z.object({
-  dailyWaterTargetMl: z.coerce.number().min(100).max(10000),
-  glassSizeMl: z.coerce.number().min(10).max(2000),
+  dailyWaterTargetMl: requiredNumber(RANGES.dailyWaterTargetMl),
+  glassSizeMl: requiredNumber(RANGES.glassSizeMl),
   trackWaterIntake: z.boolean(),
 });
 
@@ -250,13 +260,17 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
                     id="dailyWaterTargetMl"
                     type="number"
                     step="50"
-                    aria-invalid={!!errors.dailyWaterTargetMl}
+                    {...errorProps('dailyWaterTargetMl', errors.dailyWaterTargetMl)}
                     placeholder="2500"
                     {...register('dailyWaterTargetMl')}
                   />
                   {errors.dailyWaterTargetMl && (
-                    <p className="text-destructive text-11-5px mt-1">
-                      {errors.dailyWaterTargetMl.message}
+                    <p
+                      id="dailyWaterTargetMl-error"
+                      role="alert"
+                      className="text-destructive text-11-5px mt-1"
+                    >
+                      {translateError(t, errors.dailyWaterTargetMl, RANGES.dailyWaterTargetMl)}
                     </p>
                   )}
                 </div>
@@ -266,13 +280,17 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
                     id="glassSizeMl"
                     type="number"
                     step="10"
-                    aria-invalid={!!errors.glassSizeMl}
+                    {...errorProps('glassSizeMl', errors.glassSizeMl)}
                     placeholder="250"
                     {...register('glassSizeMl')}
                   />
                   {errors.glassSizeMl && (
-                    <p className="text-destructive text-11-5px mt-1">
-                      {errors.glassSizeMl.message}
+                    <p
+                      id="glassSizeMl-error"
+                      role="alert"
+                      className="text-destructive text-11-5px mt-1"
+                    >
+                      {translateError(t, errors.glassSizeMl, RANGES.glassSizeMl)}
                     </p>
                   )}
                 </div>

@@ -25,18 +25,40 @@ import { useForm, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
+
 import { optionalNumber } from './optionalNumber';
+
+const WEIGHT_RANGE = { min: INPUT_LIMITS.minWeightKg, max: INPUT_LIMITS.maxWeightKg };
+const RANGES = {
+  heightCm: { min: 1, max: 300 },
+  currentWeightKg: WEIGHT_RANGE,
+  targetWeightKg: WEIGHT_RANGE,
+};
+
+/** A select whose "—" option, `''`, means not set. */
+const optionalChoice = <const T extends readonly string[]>(options: T) =>
+  z
+    .preprocess(
+      (value) => (value === '' ? null : value),
+      z.enum(options, 'form_errors.invalid_option').nullable(),
+    )
+    .optional();
 
 const bodyStatsSchema = z.object({
   dateOfBirth: z.string().nullable().optional(),
-  gender: z.enum(['Male', 'Female', 'Other']).nullable().optional(),
-  heightCm: optionalNumber(1, 300),
-  currentWeightKg: optionalNumber(INPUT_LIMITS.minWeightKg, INPUT_LIMITS.maxWeightKg),
-  targetWeightKg: optionalNumber(INPUT_LIMITS.minWeightKg, INPUT_LIMITS.maxWeightKg),
-  activityLevel: z
-    .enum(['Sedentary', 'LightlyActive', 'ModeratelyActive', 'VeryActive', 'ExtraActive'])
-    .nullable()
-    .optional(),
+  gender: optionalChoice(['Male', 'Female', 'Other']),
+  heightCm: optionalNumber(RANGES.heightCm),
+  currentWeightKg: optionalNumber(RANGES.currentWeightKg),
+  targetWeightKg: optionalNumber(RANGES.targetWeightKg),
+  activityLevel: optionalChoice([
+    'Sedentary',
+    'LightlyActive',
+    'ModeratelyActive',
+    'VeryActive',
+    'ExtraActive',
+  ]),
 });
 
 type BodyStatsFormInput = z.input<typeof bodyStatsSchema>;
@@ -81,11 +103,11 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
     ...(profile && {
       values: {
         dateOfBirth: profile.dateOfBirth ?? null,
-        gender: (profile.gender as BodyStatsFormInput['gender']) ?? null,
+        gender: profile.gender ?? null,
         heightCm: profile.heightCm ?? null,
         currentWeightKg: profile.currentWeightKg ?? null,
         targetWeightKg: profile.targetWeightKg ?? null,
-        activityLevel: (profile.activityLevel as BodyStatsFormInput['activityLevel']) ?? null,
+        activityLevel: profile.activityLevel ?? null,
       },
     }),
   });
@@ -147,6 +169,7 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
                 render={({ field }) => (
                   <DatePicker
                     testId="date-of-birth-picker"
+                    describedBy={errors.dateOfBirth && 'dateOfBirth-error'}
                     value={field.value}
                     onChange={field.onChange}
                     placeholder={t('profile.date_of_birth_placeholder', 'Pick a date')}
@@ -155,8 +178,12 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
                 )}
               />
               {errors.dateOfBirth && (
-                <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.dateOfBirth.message}
+                <p
+                  id="dateOfBirth-error"
+                  role="alert"
+                  className="text-destructive text-11-5px mt-1"
+                >
+                  {translateError(t, errors.dateOfBirth)}
                 </p>
               )}
             </div>
@@ -165,7 +192,7 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
               <Select
                 id="gender"
                 className="mt-1"
-                aria-invalid={!!errors.gender}
+                {...errorProps('gender', errors.gender)}
                 {...register('gender')}
               >
                 <option value="">—</option>
@@ -174,8 +201,8 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
                 <option value="Other">{t('profile.gender_other')}</option>
               </Select>
               {errors.gender && (
-                <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.gender.message}
+                <p id="gender-error" role="alert" className="text-destructive text-11-5px mt-1">
+                  {translateError(t, errors.gender)}
                 </p>
               )}
             </div>
@@ -184,7 +211,7 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
               <Select
                 id="activityLevel"
                 className="mt-1"
-                aria-invalid={!!errors.activityLevel}
+                {...errorProps('activityLevel', errors.activityLevel)}
                 {...register('activityLevel')}
               >
                 <option value="">—</option>
@@ -195,8 +222,12 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
                 <option value="ExtraActive">{t('profile.activity_extra')}</option>
               </Select>
               {errors.activityLevel && (
-                <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.activityLevel.message}
+                <p
+                  id="activityLevel-error"
+                  role="alert"
+                  className="text-destructive text-11-5px mt-1"
+                >
+                  {translateError(t, errors.activityLevel)}
                 </p>
               )}
             </div>
@@ -220,12 +251,12 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
                 step="0.1"
                 placeholder="e.g., 175"
                 className="tnum"
-                aria-invalid={!!errors.heightCm}
+                {...errorProps('heightCm', errors.heightCm)}
                 {...register('heightCm')}
               />
               {errors.heightCm && (
-                <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.heightCm.message}
+                <p id="heightCm-error" role="alert" className="text-destructive text-11-5px mt-1">
+                  {translateError(t, errors.heightCm, RANGES.heightCm)}
                 </p>
               )}
             </div>
@@ -237,12 +268,16 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
                 step="0.1"
                 placeholder="e.g., 75"
                 className="tnum"
-                aria-invalid={!!errors.currentWeightKg}
+                {...errorProps('currentWeightKg', errors.currentWeightKg)}
                 {...register('currentWeightKg')}
               />
               {errors.currentWeightKg && (
-                <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.currentWeightKg.message}
+                <p
+                  id="currentWeightKg-error"
+                  role="alert"
+                  className="text-destructive text-11-5px mt-1"
+                >
+                  {translateError(t, errors.currentWeightKg, RANGES.currentWeightKg)}
                 </p>
               )}
             </div>
@@ -254,12 +289,16 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
                 step="0.1"
                 placeholder="e.g., 70"
                 className="tnum"
-                aria-invalid={!!errors.targetWeightKg}
+                {...errorProps('targetWeightKg', errors.targetWeightKg)}
                 {...register('targetWeightKg')}
               />
               {errors.targetWeightKg && (
-                <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.targetWeightKg.message}
+                <p
+                  id="targetWeightKg-error"
+                  role="alert"
+                  className="text-destructive text-11-5px mt-1"
+                >
+                  {translateError(t, errors.targetWeightKg, RANGES.targetWeightKg)}
                 </p>
               )}
             </div>
