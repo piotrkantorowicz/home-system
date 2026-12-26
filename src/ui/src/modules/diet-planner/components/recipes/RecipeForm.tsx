@@ -237,6 +237,7 @@ export function RecipeForm({
     handleSubmit,
     control,
     setValue,
+    trigger,
     formState: { errors },
   } = useForm<RecipeFormData>({
     resolver: zodResolver(recipeSchema),
@@ -416,6 +417,9 @@ export function RecipeForm({
                           });
                           // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                           setValue(`ingredients.${idx}.unit`, next.defaultUnit);
+                          if (errors.ingredients?.[index]?.amount)
+                            // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                            void trigger(`ingredients.${idx}.amount`);
                         }}
                       />
                       {errors.ingredients?.[index]?.productId && (
@@ -468,7 +472,11 @@ export function RecipeForm({
                           errors.ingredients?.[index]?.unit,
                         )}
                         // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
-                        {...register(`ingredients.${idx}.unit`)}
+                        {...register(`ingredients.${idx}.unit`, {
+                          // The highest amount depends on the unit.
+                          // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+                          deps: `ingredients.${idx}.amount`,
+                        })}
                       >
                         <UnitOptions current={row?.unit} />
                       </Select>
