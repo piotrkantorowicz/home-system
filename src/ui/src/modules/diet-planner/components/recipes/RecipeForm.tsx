@@ -44,12 +44,12 @@ const recipeSchema = z.object({
   instructions: z.string().optional(),
   servings: z
     .number({ error: REQUIRED })
-    .int({ error: wholeNumberError })
-    .min(1, 'form_errors.min_value'),
+    .min(1, 'form_errors.min_value')
+    .int({ error: wholeNumberError }),
   prepTimeMinutes: z
     .number({ error: REQUIRED })
-    .int({ error: wholeNumberError })
     .min(0, 'form_errors.non_negative')
+    .int({ error: wholeNumberError })
     .optional(),
   visibility: z.enum(VISIBILITIES),
   ingredients: z.array(ingredientSchema).min(1, 'form_errors.ingredient_required'),

@@ -110,6 +110,10 @@ describe('form errors', () => {
     await waitFor(() => {
       expect(servings).toHaveAccessibleDescription('Ta liczba jest za duża.');
     });
+    fireEvent.change(servings, { target: { value: '-100000000000000000000' } });
+    await waitFor(() => {
+      expect(servings).toHaveAccessibleDescription('Podaj co najmniej 1.');
+    });
     expect(screen.getByLabelText(/nazwa przepisu/i)).toHaveAccessibleDescription(
       'To pole jest wymagane.',
     );
