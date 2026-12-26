@@ -138,6 +138,7 @@
     "decide_first": "Confirm or cancel the change above first.",
     "pending_title": "Confirm this change",
     "pending_destructive": "Confirm this change — it removes or overwrites data",
+    "name_not_found": "name not found",
     "confirm_action": "Confirm",
     "cancel_action": "Cancel",
     "action_running": "Running…",

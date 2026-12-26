@@ -287,6 +287,8 @@ internal sealed partial class AssistantAgent(
                         name = call.Name,
                         summary = Summary(Arguments(heldArguments)),
                         arguments = heldArguments,
+                        // The whole history: Recent may have cut the result that named something.
+                        names = HeldNames.For(heldArguments, history.Concat(messages)),
                         destructive = _gate[call.Name].Tool.ProtocolTool.Annotations?.DestructiveHint == true,
                     });
                     continue;

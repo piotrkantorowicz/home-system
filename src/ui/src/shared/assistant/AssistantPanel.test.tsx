@@ -595,6 +595,111 @@ describe('AssistantPanel', () => {
       expect(card).not.toHaveTextContent('merchant-key-1');
     });
 
+    async function holdRows(tool: string, args: object, names?: object) {
+      server.use(
+        http.post(`${BASE}/messages`, () =>
+          eventStream(
+            sse('pending_action', { ...held, name: tool, arguments: args, names }),
+            sse('done', {}),
+          ),
+        ),
+      );
+      renderPanel();
+      await openPanel();
+      await ask('Do it');
+      return screen.findByRole('region', { name: 'Confirm this change' });
+    }
+    const cells = (card: HTMLElement) =>
+      within(card)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) =>
+          within(row)
+            .getAllByRole('cell')
+            .map((cell) => cell.textContent),
+        );
+
+    it('names the wallet on every row of a check-in', async () => {
+      const card = await holdRows(
+        'record_check_in',
+        {
+          entries: [
+            { walletId: 'w1', amount: '100.00' },
+            { walletId: 'w2', amount: '250.00' },
+          ],
+        },
+        { w1: 'Savings', w2: 'Bonds' },
+      );
+
+      expect(within(card).getByRole('columnheader', { name: 'wallet' })).toBeInTheDocument();
+      expect(cells(card)).toEqual([
+        ['Savings', '100.00'],
+        ['Bonds', '250.00'],
+      ]);
+    });
+
+    it('names the product of every ingredient and says when a name is missing', async () => {
+      const card = await holdRows(
+        'create_recipe',
+        {
+          ingredients: [
+            { productId: 'p1', amount: 80, unit: 'g' },
+            { productId: 'constructor', amount: 200, unit: 'ml' },
+          ],
+        },
+        { p1: 'Oats' },
+      );
+
+      expect(cells(card)).toEqual([
+        ['Oats', '80', 'g'],
+        ['name not found', '200', 'ml'],
+      ]);
+    });
+
+    it('names the envelope, the payer and the participants of imported rows', async () => {
+      const card = await holdRows(
+        'execute_expense_import',
+        {
+          accountId: 'a1',
+          rows: [
+            {
+              sourceKey: 's1',
+              amount: '10.00',
+              paidByPersonId: 'alex',
+              participantIds: ['alex', 'bea'],
+              accountId: 'a2',
+            },
+            { sourceKey: 's2', amount: '20.00', paidByPersonId: null },
+          ],
+        },
+        { a1: 'Everyday', a2: 'Holidays', alex: 'Alex', bea: 'Bea' },
+      );
+
+      expect(within(card).getByText('Everyday')).toBeInTheDocument();
+      expect(cells(card)).toEqual([
+        ['10.00', 'Alex', 'Alex, Bea', 'Holidays'],
+        ['20.00', '', '', ''],
+      ]);
+      expect(card).not.toHaveTextContent('s1');
+    });
+
+    it('names the envelope and the people of a single expense', async () => {
+      const card = await holdRows(
+        'create_expense',
+        { accountId: 'a1', participantIds: ['alex', 'bea'] },
+        { a1: 'Everyday', alex: 'Alex', bea: 'Bea' },
+      );
+
+      expect(within(card).getByText('Everyday')).toBeInTheDocument();
+      expect(within(card).getByText('Alex, Bea')).toBeInTheDocument();
+    });
+
+    it('says that names are missing on a card without any', async () => {
+      const card = await holdRows('record_check_in', { entries: [{ walletId: 'w1' }] });
+
+      expect(cells(card)).toEqual([['name not found']]);
+    });
+
     it('warns on a destructive action', async () => {
       server.use(
         http.post(`${BASE}/messages`, () =>
