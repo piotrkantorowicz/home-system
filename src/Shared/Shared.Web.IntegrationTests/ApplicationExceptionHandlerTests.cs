@@ -80,6 +80,41 @@ public sealed class ApplicationExceptionHandlerTests
             .ShouldBe(["OwnerId must not be empty."]);
     }
 
+    /// <summary>The exceptions that can name their reason, each with its code set.</summary>
+    public static TheoryData<Exception, string> CodedExceptions => new()
+    {
+        { new DomainException("A household must keep at least one owner.") { Code = "household.last_owner" }, "household.last_owner" },
+        { new ForbiddenException("Only an owner can rename the household.") { Code = "household.owner_required" }, "household.owner_required" },
+        { new NotFoundException("Household was not found.") { Code = "household.not_found" }, "household.not_found" },
+    };
+
+    /// <summary>A reason a client can translate travels as <c>code</c>.</summary>
+    [Theory]
+    [MemberData(nameof(CodedExceptions))]
+    public async Task TryHandle_WhenExceptionHasCode_WritesCode(Exception exception, string code)
+    {
+        await using var host = await ErrorPipelineHost.StartThrowingAsync(exception);
+        using var client = host.CreateClient();
+
+        using var response = await client.GetAsync("/", TestContext.Current.CancellationToken);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        body.RootElement.GetProperty("code").GetString().ShouldBe(code);
+    }
+
+    /// <summary>Without a code the member is left out, not sent empty.</summary>
+    [Fact]
+    public async Task TryHandle_WhenExceptionHasNoCode_OmitsCode()
+    {
+        await using var host = await ErrorPipelineHost.StartThrowingAsync(new DomainException("Not allowed."));
+        using var client = host.CreateClient();
+
+        using var response = await client.GetAsync("/", TestContext.Current.CancellationToken);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        body.RootElement.TryGetProperty("code", out _).ShouldBeFalse();
+    }
+
     /// <summary>A batch rule violation keeps its detail and adds the per-item reasons under <c>errors</c>.</summary>
     [Fact]
     public async Task TryHandle_WhenDomainExceptionWithErrors_Writes422WithErrors()
