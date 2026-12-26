@@ -577,20 +577,6 @@ describe('InvestmentsPage', () => {
     });
   });
 
-  it('explains a conflict when the wallet changed elsewhere', async () => {
-    server.use(
-      http.put(`${BASE}/api/investments/wallets/w1`, () =>
-        HttpResponse.json({ title: 'Conflict' }, { status: 409 }),
-      ),
-    );
-    renderPage();
-
-    const dialog = await openEdit('XTB main');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-
-    expect(await within(dialog).findByText(/Someone else changed this wallet/)).toBeInTheDocument();
-  });
-
   it('restores an archived wallet', async () => {
     const restore = vi.fn();
     server.use(

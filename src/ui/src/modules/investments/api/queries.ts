@@ -78,6 +78,22 @@ export function useWalletQuery(id: string) {
   });
 }
 
+/**
+ * Asks the server for a wallet as it is now. The answer of this call is the one to show: a failed
+ * background refetch may leave older data in the cache under a successful status.
+ */
+export function useLoadWallet() {
+  const auth = useAuth();
+  const { household } = useHousehold();
+  const client = useQueryClient();
+  return (id: string) =>
+    client.query({
+      ...walletOptions(auth.user?.profile.sub, household?.id, id),
+      // The person has a button to ask again.
+      retry: false,
+    });
+}
+
 export function snapshotsOptions(
   subject: string | undefined,
   householdId: string | undefined,
@@ -294,9 +310,14 @@ export function useWalletMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: mutateWallet,
-    // A 409 means the list is stale too, so refresh on failure as well.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
+    // Offline, a change fails and says so. Paused it would keep its dialog locked, and be sent
+    // later without the person asking.
+    networkMode: 'always',
+    // A 409 means the list is stale too, so refresh on failure as well. Only a success waits for it:
+    // after a failure the dialog must not stay locked while requests that may hang are retried.
+    onSettled: (_data, error) => {
+      const refreshed = client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
+      return error ? undefined : refreshed;
     },
   });
 }
