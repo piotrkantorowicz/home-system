@@ -24,7 +24,7 @@ internal sealed class ChangeMemberRoleCommandHandler(
             && household.RoleOf(targetId) != HouseholdRole.Owner
             && await persons.GetByIdAsync(targetId, ct) is { IsManaged: true })
         {
-            throw new HouseholdDomainException("A managed member cannot be made an owner.");
+            throw new HouseholdDomainException("A managed member cannot be made an owner.") { Code = HouseholdErrorCodes.OwnerRoleNotAllowed };
         }
 
         household.ChangeMemberRole(targetId, command.Role, now);

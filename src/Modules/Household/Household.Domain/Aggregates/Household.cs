@@ -87,7 +87,7 @@ public sealed class Household : AggregateRoot<HouseholdId>
         ArgumentNullException.ThrowIfNull(personId);
 
         if (FindMember(personId) is not null)
-            throw new HouseholdDomainException("That person is already a member of this household.");
+            throw new HouseholdDomainException("That person is already a member of this household.") { Code = HouseholdErrorCodes.AlreadyMember };
 
         _members.Add(HouseholdMember.Create(HouseholdMemberId.New(), personId, role, now, nickname));
         UpdatedAt = now;
@@ -103,7 +103,7 @@ public sealed class Household : AggregateRoot<HouseholdId>
         var member = RequireMember(personId);
 
         if (member.Role == HouseholdRole.Owner && OwnerCount == 1)
-            throw new HouseholdDomainException("A household must keep at least one owner.");
+            throw new HouseholdDomainException("A household must keep at least one owner.") { Code = HouseholdErrorCodes.LastOwner };
 
         _members.Remove(member);
         UpdatedAt = now;
@@ -122,7 +122,7 @@ public sealed class Household : AggregateRoot<HouseholdId>
             return;
 
         if (member.Role == HouseholdRole.Owner && newRole != HouseholdRole.Owner && OwnerCount == 1)
-            throw new HouseholdDomainException("A household must keep at least one owner.");
+            throw new HouseholdDomainException("A household must keep at least one owner.") { Code = HouseholdErrorCodes.LastOwner };
 
         var previous = member.Role;
         member.ChangeRole(newRole);
@@ -156,7 +156,7 @@ public sealed class Household : AggregateRoot<HouseholdId>
 
     private HouseholdMember RequireMember(PersonId personId)
         => FindMember(personId)
-           ?? throw new HouseholdDomainException("That person is not a member of this household.");
+           ?? throw new HouseholdDomainException("That person is not a member of this household.") { Code = HouseholdErrorCodes.MemberNotFound };
 
     private static string NormaliseName(string name)
     {

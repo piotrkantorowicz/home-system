@@ -21,13 +21,13 @@ internal sealed class AcceptInvitationCommandHandler(
 
         var invitation = await invitations.GetByIdAsync(
             HouseholdInvitationId.From(command.InvitationId), ct)
-            ?? throw new NotFoundException("Invitation", command.InvitationId);
+            ?? throw new NotFoundException("Invitation", command.InvitationId) { Code = HouseholdErrorCodes.InvitationNotFound };
 
         if (!invitation.IsAddressedTo(caller.Id, caller.Email))
-            throw new ForbiddenException("This invitation is not addressed to you.");
+            throw new ForbiddenException("This invitation is not addressed to you.") { Code = HouseholdErrorCodes.InvitationNotFound };
 
         if (await households.GetByMemberPersonIdAsync(caller.Id, ct) is not null)
-            throw new HouseholdDomainException("You already belong to a household.");
+            throw new HouseholdDomainException("You already belong to a household.") { Code = HouseholdErrorCodes.AlreadyInHousehold };
 
         // An expired-but-still-Pending row is never persisted as Expired here: this handler runs
         // inside an ambient transaction that only commits when it returns without throwing, so a
@@ -35,13 +35,13 @@ internal sealed class AcceptInvitationCommandHandler(
         // ListMyInvitations, HouseholdInvitationIssuer's duplicate checks) filter on ExpiresAt
         // instead of relying on the Status ever flipping to Expired.
         if (invitation.HasExpired(now))
-            throw new HouseholdDomainException("This invitation has expired.");
+            throw new HouseholdDomainException("This invitation has expired.") { Code = HouseholdErrorCodes.InvitationExpired };
 
         if (!invitation.IsPending)
-            throw new HouseholdDomainException($"This invitation is already {invitation.Status.ToString().ToLowerInvariant()}.");
+            throw new HouseholdDomainException($"This invitation is already {invitation.Status.ToString().ToLowerInvariant()}.") { Code = HouseholdErrorCodes.InvitationResolved };
 
         var household = await households.GetByIdAsync(invitation.HouseholdId, ct)
-            ?? throw new NotFoundException("Household", invitation.HouseholdId.Value);
+            ?? throw new NotFoundException("Household", invitation.HouseholdId.Value) { Code = HouseholdErrorCodes.NotFound };
 
         household.AddMember(caller.Id, invitation.Role, now, invitation.Nickname);
         invitation.Accept(now);

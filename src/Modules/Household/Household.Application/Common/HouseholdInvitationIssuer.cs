@@ -39,17 +39,17 @@ internal sealed class HouseholdInvitationIssuer(
         if (existingPerson is not null)
         {
             if (household.HasMember(existingPerson.Id))
-                throw new HouseholdDomainException($"{existingPerson.DisplayName} is already in this household.");
+                throw new HouseholdDomainException($"{existingPerson.DisplayName} is already in this household.") { Code = HouseholdErrorCodes.AlreadyMember };
 
             if (await households.GetByMemberPersonIdAsync(existingPerson.Id, ct) is not null)
-                throw new HouseholdDomainException("This person already belongs to a household.");
+                throw new HouseholdDomainException("This person already belongs to a household.") { Code = HouseholdErrorCodes.PersonInOtherHousehold };
 
             if (await invitations.HasPendingForPersonInHouseholdAsync(household.Id, existingPerson.Id, now, ct))
-                throw new HouseholdDomainException("This person already has a pending invitation to this household.");
+                throw new HouseholdDomainException("This person already has a pending invitation to this household.") { Code = HouseholdErrorCodes.DuplicateInvitation };
         }
 
         if (await invitations.HasPendingForEmailInHouseholdAsync(household.Id, email, now, ct))
-            throw new HouseholdDomainException("There is already a pending invitation for that email.");
+            throw new HouseholdDomainException("There is already a pending invitation for that email.") { Code = HouseholdErrorCodes.DuplicateInvitation };
 
         var invitation = HouseholdInvitation.Create(
             HouseholdInvitationId.New(),

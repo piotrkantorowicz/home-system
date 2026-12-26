@@ -155,6 +155,10 @@ Validation errors go into `ProblemDetails.Extensions["errors"]` grouped by prope
 `ValidationProblemDetails`. Unhandled exceptions are logged by the framework's exception handler
 middleware with the request path and trace id — do not log them again in the handler.
 
+A failure that the UI has to tell apart sets `Code` on its exception (`DomainException`, `ForbiddenException`,
+`NotFoundException`), and the handler sends it as the `code` extension. A module keeps its codes in one class, such as
+`HouseholdErrorCodes`, prefixes them with its name, and the UI shows its own translated text, never `detail`.
+
 The handler owns the status code and the body only. Logging stays with the framework: the host passes
 `ApplicationExceptionHandler.ShouldSuppressDiagnostics` as `ExceptionHandlerOptions.SuppressDiagnosticsCallback`,
 so the mapped 4xx/499 exceptions are never logged as errors and an unhandled one is logged exactly once.

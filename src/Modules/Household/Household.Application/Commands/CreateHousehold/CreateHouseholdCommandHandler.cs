@@ -19,7 +19,7 @@ internal sealed class CreateHouseholdCommandHandler(
         var caller = await access.RequirePersonAsync(command.RequestingAuthSubject, ct);
 
         if (await households.GetByMemberPersonIdAsync(caller.Id, ct) is not null)
-            throw new HouseholdDomainException("You already belong to a household.");
+            throw new HouseholdDomainException("You already belong to a household.") { Code = HouseholdErrorCodes.AlreadyInHousehold };
 
         var household = HouseholdAggregate.Create(HouseholdId.New(), command.Name, caller.Id, now);
         await households.AddAsync(household, ct);
