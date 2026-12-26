@@ -227,6 +227,34 @@ describe('useListLocation', () => {
     expect(address(router)).toEqual(typeof to === 'number' ? { page: '2' } : { search: 'egg' });
   });
 
+  it('drops a waiting first search on a link to the same list', async () => {
+    const router = renderList('/list');
+    await type('oat');
+
+    await act(() => router.navigate('/list'));
+
+    expect(field()).toHaveValue('');
+    await pause();
+    expect(address(router)).toEqual({});
+  });
+
+  it('keeps the typed text when a sort overtakes a held write', async () => {
+    const router = renderList('/list');
+    holdAddress('?search=a');
+    await type('a');
+    await pause();
+    await type('ab');
+
+    const release = holdAddress('?sort=fat&search=ab');
+    await press('Sort');
+    await type('abc');
+    await release();
+
+    expect(field()).toHaveValue('abc');
+    await pause();
+    expect(address(router)).toEqual({ sort: 'fat', search: 'abc' });
+  });
+
   it.each(['', '?search=oat'])(
     'clears at once from "%s" and does not write the old text back',
     async (query) => {

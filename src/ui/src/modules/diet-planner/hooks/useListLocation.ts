@@ -9,7 +9,6 @@ interface Field {
   text: string;
   /** The address the text was last compared with. */
   key: string;
-  urlSearch: string;
   /** A navigation of this hook that has not rendered yet, and the search it carries. */
   inFlight: { search: string } | null;
 }
@@ -30,17 +29,17 @@ export function useListLocation() {
   // an address that is still in its transition. The field would then jump back to the previous text.
   const [field, change] = useReducer(
     (current: Field, changes: Partial<Field>): Field => ({ ...current, ...changes }),
-    { text: urlSearch, key, urlSearch, inFlight: null },
+    { text: urlSearch, key, inFlight: null },
   );
   const [mountPath] = useState(pagePath);
 
   // Adjusted during render, so that the field never shows the previous address.
   if (field.key !== key) {
     // Back, Forward and links win over the field. The hook's own write does not: the user may have typed on since.
+    // A navigation of the hook is always in flight until it renders, so a link to the same list counts as outside too.
     const fromOutside =
-      navigationType === NavigationType.Pop ||
-      (urlSearch !== field.urlSearch && urlSearch !== field.inFlight?.search);
-    change({ key, urlSearch, inFlight: null, ...(fromOutside ? { text: urlSearch } : {}) });
+      navigationType === NavigationType.Pop || urlSearch !== field.inFlight?.search;
+    change({ key, inFlight: null, ...(fromOutside ? { text: urlSearch } : {}) });
   }
 
   // Back to the entry on screen drops a navigation that has not rendered and changes no key, so the render above does
