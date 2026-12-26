@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -127,10 +127,12 @@ describe('WeightHistorySection progress', () => {
     expect(await screen.findByText('50% complete')).toBeInTheDocument();
 
     server.use(failGoals());
-    await client.refetchQueries({ queryKey: queryKeys.goals.detail() });
-    await vi.waitFor(() => {
-      expect(client.getQueryState(queryKeys.goals.detail())?.status).toBe('error');
+    await act(async () => {
+      await client.refetchQueries({ queryKey: queryKeys.goals.detail() });
+      // TanStack Query tells the component in a later task.
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
+    expect(client.getQueryState(queryKeys.goals.detail())?.status).toBe('error');
 
     expect(screen.getByText('50% complete')).toBeInTheDocument();
   });
