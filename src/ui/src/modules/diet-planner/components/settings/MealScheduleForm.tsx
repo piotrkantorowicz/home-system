@@ -14,6 +14,8 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { translateError } from '../translateError';
+
 const MAX_SLOTS = 8;
 const MIN_SLOTS = 1;
 
@@ -23,8 +25,11 @@ const DEFAULT_SLOTS: { id: string | null; name: string; defaultTime: string }[] 
 
 const mealSlotSchema = z.object({
   id: z.string().nullable(),
-  name: z.string().min(1, 'Name is required').max(INPUT_LIMITS.slotNameLength),
-  defaultTime: z.string().min(1, 'Time is required'),
+  name: z
+    .string()
+    .min(1, 'form_errors.required')
+    .max(INPUT_LIMITS.slotNameLength, 'form_errors.too_long'),
+  defaultTime: z.string().min(1, 'form_errors.required'),
 });
 
 const mealScheduleSchema = z.object({
@@ -148,7 +153,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
                   />
                   {nameError && (
                     <p role="alert" className="text-destructive mt-1 text-xs">
-                      {nameError.message}
+                      {translateError(t, nameError, { max: INPUT_LIMITS.slotNameLength })}
                     </p>
                   )}
                 </div>
@@ -166,7 +171,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
                   />
                   {timeError && (
                     <p role="alert" className="text-destructive mt-1 text-xs">
-                      {timeError.message}
+                      {translateError(t, timeError)}
                     </p>
                   )}
                 </div>

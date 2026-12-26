@@ -10,10 +10,16 @@ import {
   SheetContent,
   SheetTitle,
 } from '@shared/components/ui';
+import { initI18n } from '@shared/lib/i18n';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+// The close buttons are named by translation.
+beforeAll(() => {
+  initI18n([]);
+});
 
 // The add-person dialog: opened by state and unmounted as a whole on close.
 function Unmounted() {

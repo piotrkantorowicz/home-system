@@ -37,7 +37,7 @@ export default function ProductEdit() {
     try {
       await updateMutation.mutateAsync(request);
     } catch (error) {
-      if (isNameTaken(error)) setNameError(t('product_form.name_taken'));
+      if (isNameTaken(error)) setNameError('product_form.name_taken');
       else toast.error(t('product_form.update_error'));
       return;
     }
@@ -76,7 +76,7 @@ export default function ProductEdit() {
           visibility: toVisibility(product.visibility),
         }}
         canChangeVisibility={product.isOwner}
-        nameError={nameError}
+        nameError={nameError && t(nameError)}
         onSubmit={handleSubmit}
         isSubmitting={updateMutation.isPending}
         submitLabel={t('product_form.update_btn')}

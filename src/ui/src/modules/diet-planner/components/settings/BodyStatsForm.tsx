@@ -25,16 +25,28 @@ import { useForm, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { translateError } from '../translateError';
+
 import { optionalNumber } from './optionalNumber';
+
+const WEIGHT_RANGE = { min: INPUT_LIMITS.minWeightKg, max: INPUT_LIMITS.maxWeightKg };
+const RANGES = {
+  heightCm: { min: 1, max: 300 },
+  currentWeightKg: WEIGHT_RANGE,
+  targetWeightKg: WEIGHT_RANGE,
+};
 
 const bodyStatsSchema = z.object({
   dateOfBirth: z.string().nullable().optional(),
-  gender: z.enum(['Male', 'Female', 'Other']).nullable().optional(),
-  heightCm: optionalNumber(1, 300),
-  currentWeightKg: optionalNumber(INPUT_LIMITS.minWeightKg, INPUT_LIMITS.maxWeightKg),
-  targetWeightKg: optionalNumber(INPUT_LIMITS.minWeightKg, INPUT_LIMITS.maxWeightKg),
+  gender: z.enum(['Male', 'Female', 'Other'], 'form_errors.invalid_option').nullable().optional(),
+  heightCm: optionalNumber(RANGES.heightCm),
+  currentWeightKg: optionalNumber(RANGES.currentWeightKg),
+  targetWeightKg: optionalNumber(RANGES.targetWeightKg),
   activityLevel: z
-    .enum(['Sedentary', 'LightlyActive', 'ModeratelyActive', 'VeryActive', 'ExtraActive'])
+    .enum(
+      ['Sedentary', 'LightlyActive', 'ModeratelyActive', 'VeryActive', 'ExtraActive'],
+      'form_errors.invalid_option',
+    )
     .nullable()
     .optional(),
 });
@@ -156,7 +168,7 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
               />
               {errors.dateOfBirth && (
                 <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.dateOfBirth.message}
+                  {translateError(t, errors.dateOfBirth)}
                 </p>
               )}
             </div>
@@ -175,7 +187,7 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
               </Select>
               {errors.gender && (
                 <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.gender.message}
+                  {translateError(t, errors.gender)}
                 </p>
               )}
             </div>
@@ -196,7 +208,7 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
               </Select>
               {errors.activityLevel && (
                 <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.activityLevel.message}
+                  {translateError(t, errors.activityLevel)}
                 </p>
               )}
             </div>
@@ -225,7 +237,7 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
               />
               {errors.heightCm && (
                 <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.heightCm.message}
+                  {translateError(t, errors.heightCm, RANGES.heightCm)}
                 </p>
               )}
             </div>
@@ -242,7 +254,7 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
               />
               {errors.currentWeightKg && (
                 <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.currentWeightKg.message}
+                  {translateError(t, errors.currentWeightKg, RANGES.currentWeightKg)}
                 </p>
               )}
             </div>
@@ -259,7 +271,7 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
               />
               {errors.targetWeightKg && (
                 <p role="alert" className="text-destructive text-11-5px mt-1">
-                  {errors.targetWeightKg.message}
+                  {translateError(t, errors.targetWeightKg, RANGES.targetWeightKg)}
                 </p>
               )}
             </div>

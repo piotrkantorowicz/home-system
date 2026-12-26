@@ -1,5 +1,6 @@
 {
   "common": {
+    "close": "Zamknij",
     "session": {
       "action_failed": "Nie udało się. Spróbuj ponownie.",
       "signed_out": "Wylogowano",

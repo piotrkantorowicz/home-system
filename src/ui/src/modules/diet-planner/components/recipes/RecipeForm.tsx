@@ -21,22 +21,34 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
 import { DEFAULT_VISIBILITY, VISIBILITIES } from '../../utils/visibility';
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
+
+const REQUIRED = 'form_errors.required';
+const SELECT_PRODUCT = 'form_errors.select_product';
 
 const ingredientSchema = z.object({
-  productId: z.string().min(1, 'Select a product from the list'),
-  productName: z.string().min(1, 'Select a product from the list'),
-  amount: z.number().positive('Amount must be greater than 0'),
-  unit: z.string().min(1, 'Unit is required'),
+  productId: z.string().min(1, SELECT_PRODUCT),
+  productName: z.string().min(1, SELECT_PRODUCT),
+  amount: z.number({ error: REQUIRED }).positive('form_errors.positive'),
+  unit: z.string().min(1, REQUIRED),
 });
 
 const recipeSchema = z.object({
-  name: z.string().min(1, 'Recipe name is required').max(INPUT_LIMITS.nameLength),
+  name: z.string().min(1, REQUIRED).max(INPUT_LIMITS.nameLength, 'form_errors.too_long'),
   description: z.string().optional(),
   instructions: z.string().optional(),
-  servings: z.number().int().min(1, 'Servings must be at least 1'),
-  prepTimeMinutes: z.number().int().min(0).optional(),
+  servings: z
+    .number({ error: REQUIRED })
+    .int('form_errors.whole_number')
+    .min(1, 'form_errors.min_value'),
+  prepTimeMinutes: z
+    .number({ error: REQUIRED })
+    .int('form_errors.whole_number')
+    .min(0, 'form_errors.non_negative')
+    .optional(),
   visibility: z.enum(VISIBILITIES),
-  ingredients: z.array(ingredientSchema).min(1, 'At least one ingredient is required'),
+  ingredients: z.array(ingredientSchema).min(1, 'form_errors.ingredient_required'),
 });
 
 export type RecipeFormData = z.infer<typeof recipeSchema>;
@@ -151,7 +163,7 @@ function ProductPicker({ value, onChange, placeholder, invalid, inputId }: Produ
         value={inputValue}
         placeholder={placeholder}
         autoComplete="off"
-        aria-invalid={invalid}
+        {...errorProps(inputId ?? '', invalid)}
         aria-autocomplete="list"
         aria-expanded={isOpen}
         role="combobox"
@@ -264,12 +276,15 @@ export function RecipeForm({
               <Label htmlFor="name">{t('recipe_form.name_label')}</Label>
               <Input
                 id="name"
+                {...errorProps('name', errors.name)}
                 {...register('name')}
                 maxLength={INPUT_LIMITS.nameLength}
                 placeholder={t('recipe_form.name_placeholder')}
               />
               {errors.name && (
-                <p className="text-destructive mt-1.5 text-sm">{errors.name.message}</p>
+                <p id="name-error" className="text-destructive mt-1.5 text-sm">
+                  {translateError(t, errors.name, { max: INPUT_LIMITS.nameLength })}
+                </p>
               )}
             </div>
 
@@ -277,12 +292,15 @@ export function RecipeForm({
               <Label htmlFor="description">{t('recipe_form.description_label')}</Label>
               <Textarea
                 id="description"
+                {...errorProps('description', errors.description)}
                 {...register('description')}
                 placeholder={t('recipe_form.description_placeholder')}
                 rows={3}
               />
               {errors.description && (
-                <p className="text-destructive mt-1.5 text-sm">{errors.description.message}</p>
+                <p id="description-error" className="text-destructive mt-1.5 text-sm">
+                  {translateError(t, errors.description)}
+                </p>
               )}
             </div>
 
@@ -291,12 +309,15 @@ export function RecipeForm({
                 <Label htmlFor="servings">{t('recipe_form.servings_label')}</Label>
                 <Input
                   id="servings"
+                  {...errorProps('servings', errors.servings)}
                   type="number"
                   {...register('servings', { valueAsNumber: true })}
                   placeholder="1"
                 />
                 {errors.servings && (
-                  <p className="text-destructive mt-1.5 text-sm">{errors.servings.message}</p>
+                  <p id="servings-error" className="text-destructive mt-1.5 text-sm">
+                    {translateError(t, errors.servings, { min: 1 })}
+                  </p>
                 )}
               </div>
 
@@ -304,6 +325,7 @@ export function RecipeForm({
                 <Label htmlFor="prepTimeMinutes">{t('recipe_form.prep_time_label')}</Label>
                 <Input
                   id="prepTimeMinutes"
+                  {...errorProps('prepTimeMinutes', errors.prepTimeMinutes)}
                   type="number"
                   {...register('prepTimeMinutes', {
                     setValueAs: (v: string) => (v === '' ? undefined : Number(v)),
@@ -311,8 +333,8 @@ export function RecipeForm({
                   placeholder="30"
                 />
                 {errors.prepTimeMinutes && (
-                  <p className="text-destructive mt-1.5 text-sm">
-                    {errors.prepTimeMinutes.message}
+                  <p id="prepTimeMinutes-error" className="text-destructive mt-1.5 text-sm">
+                    {translateError(t, errors.prepTimeMinutes)}
                   </p>
                 )}
               </div>
@@ -385,9 +407,11 @@ export function RecipeForm({
                         }}
                       />
                       {errors.ingredients?.[index]?.productId && (
-                        <p className="text-destructive mt-1.5 text-sm">
-                          {/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- false positive: checked above */}
-                          {errors.ingredients[index]?.productId.message}
+                        <p
+                          id={`ingredients.${idxStr}.productName-error`}
+                          className="text-destructive mt-1.5 text-sm"
+                        >
+                          {translateError(t, errors.ingredients[index].productId)}
                         </p>
                       )}
                     </div>
@@ -397,6 +421,11 @@ export function RecipeForm({
                         {t('recipe_form.amount_label')}
                       </Label>
                       <Input
+                        id={`ingredients.${idxStr}.amount`}
+                        {...errorProps(
+                          `ingredients.${idxStr}.amount`,
+                          errors.ingredients?.[index]?.amount,
+                        )}
                         type="number"
                         step="0.1"
                         // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
@@ -404,9 +433,11 @@ export function RecipeForm({
                         placeholder="100"
                       />
                       {errors.ingredients?.[index]?.amount && (
-                        <p className="text-destructive mt-1.5 text-sm">
-                          {/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- false positive: checked above */}
-                          {errors.ingredients[index]?.amount.message}
+                        <p
+                          id={`ingredients.${idxStr}.amount-error`}
+                          className="text-destructive mt-1.5 text-sm"
+                        >
+                          {translateError(t, errors.ingredients[index].amount)}
                         </p>
                       )}
                     </div>
@@ -417,15 +448,21 @@ export function RecipeForm({
                       </Label>
                       <Select
                         id={`ingredients.${idxStr}.unit`}
+                        {...errorProps(
+                          `ingredients.${idxStr}.unit`,
+                          errors.ingredients?.[index]?.unit,
+                        )}
                         // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                         {...register(`ingredients.${idx}.unit`)}
                       >
                         <UnitOptions current={row?.unit} />
                       </Select>
                       {errors.ingredients?.[index]?.unit && (
-                        <p className="text-destructive mt-1.5 text-sm">
-                          {/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- false positive: checked above */}
-                          {errors.ingredients[index]?.unit.message}
+                        <p
+                          id={`ingredients.${idxStr}.unit-error`}
+                          className="text-destructive mt-1.5 text-sm"
+                        >
+                          {translateError(t, errors.ingredients[index].unit)}
                         </p>
                       )}
                     </div>
@@ -449,7 +486,9 @@ export function RecipeForm({
             })}
 
             {errors.ingredients && typeof errors.ingredients.message === 'string' && (
-              <p className="text-destructive text-sm">{errors.ingredients.message}</p>
+              <p role="alert" className="text-destructive text-sm">
+                {t(errors.ingredients.message)}
+              </p>
             )}
 
             {fields.length === 0 && (
@@ -479,12 +518,15 @@ export function RecipeForm({
             <Label htmlFor="instructions">{t('recipe_form.instructions_label')}</Label>
             <Textarea
               id="instructions"
+              {...errorProps('instructions', errors.instructions)}
               {...register('instructions')}
               placeholder={t('recipe_form.instructions_placeholder')}
               rows={6}
             />
             {errors.instructions && (
-              <p className="text-destructive mt-1.5 text-sm">{errors.instructions.message}</p>
+              <p id="instructions-error" className="text-destructive mt-1.5 text-sm">
+                {translateError(t, errors.instructions)}
+              </p>
             )}
           </CardContent>
         </Card>
