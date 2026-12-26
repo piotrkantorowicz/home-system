@@ -9,12 +9,15 @@ import { useParams } from 'react-router-dom';
 
 import { errorStatus } from '../api/client';
 import { useWalletMutation, useWalletQuery } from '../api/queries';
+import { ArchiveWalletDialog } from '../components/ArchiveWalletDialog';
 import { ContributionList } from '../components/ContributionList';
 import { RecordBalanceForm } from '../components/RecordBalanceForm';
 import { RecordContributionForm } from '../components/RecordContributionForm';
 import { SnapshotHistory } from '../components/SnapshotHistory';
 import { WalletFormDialog } from '../components/WalletFormDialog';
 import { formatDate } from '../lib/dates';
+
+import type { Wallet } from '../types';
 
 export default function WalletDetailPage() {
   const { t, i18n } = useTranslation('investments');
@@ -25,6 +28,7 @@ export default function WalletDetailPage() {
   const query = useWalletQuery(id);
   const mutation = useWalletMutation();
   const [editing, setEditing] = useState(false);
+  const [archiving, setArchiving] = useState<Wallet | null>(null);
   const breadcrumb = [{ label: t('wallets_title'), href: '/investments' }];
 
   if (query.isPending)
@@ -64,6 +68,7 @@ export default function WalletDetailPage() {
       ? t('you')
       : (members.find((m) => m.personId === wallet.ownerPersonId)?.displayName ?? wallet.ownerName);
   const currency = { currency: wallet.currency };
+  const restoreStatus = errorStatus(mutation.error);
 
   return (
     <PageContainer width="narrow">
@@ -93,11 +98,16 @@ export default function WalletDetailPage() {
               variant="outline"
               disabled={mutation.isPending}
               onClick={() => {
+                if (!wallet.isArchived) {
+                  mutation.reset();
+                  setArchiving(wallet);
+                  return;
+                }
                 mutation.mutate(
-                  { kind: wallet.isArchived ? 'restore' : 'archive', id: wallet.id },
+                  { kind: 'restore', id: wallet.id },
                   {
                     onSuccess: () => {
-                      toast.success(t(wallet.isArchived ? 'wallet_restored' : 'wallet_archived'));
+                      toast.success(t('wallet_restored'));
                     },
                   },
                 );
@@ -109,6 +119,18 @@ export default function WalletDetailPage() {
         }
       />
       <div className="space-y-8">
+        {mutation.isError && (
+          <Banner variant="error">
+            {restoreStatus === 403 || restoreStatus === 404
+              ? t('wallet_unavailable')
+              : t('restore_error')}
+          </Banner>
+        )}
+        {wallet.isArchived && (
+          <Banner variant="info">
+            {t(wallet.canChangeVisibility ? 'archived_info' : 'archived_info_no_visibility')}
+          </Banner>
+        )}
         <Card className="space-y-1 p-5">
           <p className="text-muted-foreground text-meta">{t('latest_balance')}</p>
           <p className="text-title tnum font-bold">
@@ -140,11 +162,19 @@ export default function WalletDetailPage() {
             </p>
           )}
         </Card>
-        <RecordBalanceForm wallet={wallet} />
+        <RecordBalanceForm key={`balance-${wallet.id}`} wallet={wallet} />
         <SnapshotHistory wallet={wallet} />
-        {!wallet.isArchived && <RecordContributionForm wallet={wallet} />}
+        <RecordContributionForm key={`contribution-${wallet.id}`} wallet={wallet} />
         <ContributionList wallet={wallet} />
       </div>
+      {archiving?.id === wallet.id && (
+        <ArchiveWalletDialog
+          wallet={archiving}
+          onClose={() => {
+            setArchiving((current) => (current?.id === archiving.id ? null : current));
+          }}
+        />
+      )}
       {editing && (
         <WalletFormDialog
           wallet={wallet}

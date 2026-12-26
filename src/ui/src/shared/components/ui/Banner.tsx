@@ -68,6 +68,8 @@ export function Banner({
         {onRetry ? (
           <Button
             ref={retryRef}
+            // A banner may sit inside a form: Retry must not submit it.
+            type="button"
             size="xs"
             variant="ghost"
             className="mt-2 -ml-2 aria-disabled:cursor-default aria-disabled:opacity-50"

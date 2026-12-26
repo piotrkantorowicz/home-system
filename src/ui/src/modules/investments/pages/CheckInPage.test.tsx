@@ -3,6 +3,7 @@ import { initI18n } from '@shared/lib/i18n';
 import { onlineManager, QueryCache, QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18next from 'i18next';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -464,5 +465,37 @@ describe('CheckInPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('archived')).toBeInTheDocument();
     expect(screen.getByLabelText('XTB IKE')).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
+describe('CheckInPage with a wallet archived in the meantime', () => {
+  it.each([
+    ['en', 'Save 2 balances', /in the meantime: XTB IKE\. An archived wallet takes no new/],
+    ['pl', 'Zapisz 2 salda', /zarchiwizowano portfel: XTB IKE\. Zarchiwizowany portfel nie/],
+  ])('names it, since its row is gone (%s)', async (language, button, message) => {
+    await i18next.changeLanguage(language);
+    let items = [xtb, saxo];
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, () =>
+        HttpResponse.json({ items, totalCount: items.length, page: 1, pageSize: 100 }),
+      ),
+      http.put(`${BASE}/api/investments/snapshots`, () => {
+        items = [{ ...xtb, isArchived: true }, saxo];
+        return HttpResponse.json({ errors: { w1: ['archived'] } }, { status: 422 });
+      }),
+    );
+    try {
+      renderPage();
+
+      await userEvent.type(await screen.findByLabelText('XTB IKE'), '5');
+      await userEvent.type(screen.getByLabelText('Saxo'), '10');
+      await userEvent.click(screen.getByRole('button', { name: button }));
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.queryByLabelText('XTB IKE')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Saxo')).toHaveValue('10');
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
   });
 });

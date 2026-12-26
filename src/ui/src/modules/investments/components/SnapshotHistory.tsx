@@ -188,6 +188,9 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
               {t('delete_balance_confirm_title', { date: pendingDelete?.date })}
             </DialogTitle>
             <DialogDescription>{t('delete_balance_confirm_body')}</DialogDescription>
+            {wallet.isArchived && (
+              <p className="text-warning text-body">{t('delete_balance_confirm_archived')}</p>
+            )}
           </DialogHeader>
           <DialogFooter>
             <Button
