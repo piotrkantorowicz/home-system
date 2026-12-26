@@ -36,6 +36,10 @@ internal sealed record HouseholdRoster(
     public string? NameOf(Guid personId)
         => Members.FirstOrDefault(m => m.PersonId == personId)?.DisplayName;
 
+    /// <summary>The caller's library access from this same lookup, for a handler that needs both.</summary>
+    public LibraryAccess LibraryAccessFor(string callerSubject)
+        => new(callerSubject, CallerRole, [.. Members.Select(m => m.AuthSubject).OfType<string>()]);
+
     /// <summary>The meal plan is shared: Owner/Adult plan for anyone, Child for themselves, Guest for no one.</summary>
     public bool CanPlanFor(Guid personId)
         => personId == CallerPersonId

@@ -19,10 +19,8 @@ internal sealed class HouseholdRosterProvider(IHouseholdQueryService households)
 
     public async Task<LibraryAccess> GetLibraryAccessAsync(string authSubject, CancellationToken ct)
     {
-        HouseholdContext? context = await households.GetHouseholdContextForUserAsync(authSubject, ct);
-        return context is null
-            ? new LibraryAccess(authSubject, null, [])
-            : new LibraryAccess(authSubject, context.Role,
-                [.. context.Members.Where(m => m.AuthSubject is not null).Select(m => m.AuthSubject!)]);
+        // Library rules go by auth subject, so the roster's person id is not needed here.
+        HouseholdRoster roster = await GetAsync(Guid.Empty, authSubject, ct);
+        return roster.LibraryAccessFor(authSubject);
     }
 }

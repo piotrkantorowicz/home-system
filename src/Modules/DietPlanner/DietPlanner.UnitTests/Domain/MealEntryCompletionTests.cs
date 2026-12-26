@@ -201,6 +201,32 @@ public sealed class MealEntryCompletionTests
         entry.EatenNutrition.ShouldBe(new NutritionInfo(100, 1, 2, 3, 4));
     }
 
+    /// <summary>What was eaten is one recipe, so its figures can follow the servings without a new calculation.</summary>
+    [Fact]
+    public void Update_WithOtherServingsOnRecipeOverride_ScalesFigures()
+    {
+        var entry = NewEntry();
+        entry.ApplyOverride(RecipeId.New(), []);
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId, 2m, null, null, null);
+
+        entry.EatenNutrition.ShouldBe(new NutritionInfo(200, 2, 4, 6, 8));
+    }
+
+    /// <summary>The planned recipe was not eaten, so changing it says nothing about the figures.</summary>
+    [Fact]
+    public void Update_WithOtherPlannedRecipeOnOverride_KeepsFigures()
+    {
+        var entry = NewEntry();
+        entry.ApplyOverride(RecipeId.New(), []);
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.Update(entry.Date, entry.MealSlotId, RecipeId.New(), entry.Servings, null, null, null);
+
+        entry.EatenNutrition.ShouldBe(new NutritionInfo(100, 1, 2, 3, 4));
+    }
+
     /// <summary>The same override again, with lines in another order and an alias of the unit, keeps the figures.</summary>
     [Fact]
     public void ApplyOverride_WithSameContent_KeepsFigures()

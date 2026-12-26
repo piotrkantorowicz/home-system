@@ -1,6 +1,7 @@
 namespace DietPlanner.Application.Queries.GetMealEntries;
 
 using DietPlanner.Application.Households;
+using DietPlanner.Application.Images;
 using DietPlanner.Application.Nutrition;
 using DietPlanner.Application.Persistence;
 using DietPlanner.Domain.ValueObjects;
@@ -91,10 +92,18 @@ internal sealed class GetMealEntriesQueryHandler(
                 .Select(r => new { r.Id, r.Name })
                 .ToDictionaryAsync(r => r.Id, r => r.Name, ct);
 
+        // Same rule as the image endpoint: a photo only for a recipe the caller can open now.
+        LibraryAccess library = roster.LibraryAccessFor(query.AuthSubject);
+        var shownRecipeIds = rows.Select(r => r.RecipeId).Concat(actualRecipeIds).Distinct().ToList();
+        var images = await library.Visible(dbContext.Recipes.AsNoTracking())
+            .Where(r => shownRecipeIds.Contains(r.Id) && r.Image != null)
+            .Select(r => new { r.Id, r.Image })
+            .ToDictionaryAsync(r => r.Id, r => RecipeImageDto.From(r.Image), ct);
+
         // Phase 3 — project rows into DTOs with their macros.
         var totals = await nutrition.GetAsync(rows.ConvertAll(ToNutritionSource), ct);
         return rows
-            .Zip(totals, (row, total) => BuildDto(row, personId, personName, actualRecipeNames, total))
+            .Zip(totals, (row, total) => BuildDto(row, personId, personName, actualRecipeNames, images, total))
             .ToList();
     }
 
@@ -115,13 +124,14 @@ internal sealed class GetMealEntriesQueryHandler(
         Guid personId,
         string? personName,
         Dictionary<RecipeId, string> actualRecipeNames,
+        Dictionary<RecipeId, RecipeImageDto?> images,
         NutritionInfo total)
     {
         ActualRecipeDto? actualRecipe = null;
         if (row.ActualRecipeId is not null
             && actualRecipeNames.TryGetValue(row.ActualRecipeId, out var name))
         {
-            actualRecipe = new ActualRecipeDto(row.ActualRecipeId.Value, name);
+            actualRecipe = new ActualRecipeDto(row.ActualRecipeId.Value, name, images.GetValueOrDefault(row.ActualRecipeId));
         }
 
         return new MealEntryDto(
@@ -150,7 +160,8 @@ internal sealed class GetMealEntriesQueryHandler(
             Math.Round(total.Protein, 1),
             Math.Round(total.Carbs, 1),
             Math.Round(total.Fat, 1),
-            Math.Round(total.Fiber, 1));
+            Math.Round(total.Fiber, 1),
+            images.GetValueOrDefault(row.RecipeId));
     }
 
     private sealed class RowProjection
