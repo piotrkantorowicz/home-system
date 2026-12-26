@@ -52,6 +52,8 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   const [shown, setShown] = useState(wallet);
   const [reload, setReload] = useState<ReloadState | null>(null);
   const [unsaved, setUnsaved] = useState<UnsavedValues>({});
+  // A save that got no answer may have been applied, so a later conflict may be with itself.
+  const [answerLost, setAnswerLost] = useState(false);
   const { members, myPersonId, myRole } = useHousehold();
   const adult = myRole === 'Owner' || myRole === 'Adult';
   const editing = shown !== undefined;
@@ -116,16 +118,23 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   };
 
   /** Replaces the fields and the version with what the server has now, after it refused a save. */
-  const showCurrent = (before: Wallet, cause: ReloadState['cause'], retry = false) => {
+  const showCurrent = (
+    before: Wallet,
+    cause: ReloadState['cause'],
+    sent: { name: string; visibility: WalletVisibility },
+    retry = false,
+  ) => {
     setReload({ state: 'loading', cause, retry });
     void loadWallet(before.id).then(
       (current) => {
         keepUnsaved(before, current);
         reset(valuesOf(current));
         setShown(current);
+        setAnswerLost(false);
         setReload({
           state: 'shown',
           cause,
+          alreadySaved: current.name === sent.name && current.visibility === sent.visibility,
           archived: current.isArchived && !before.isArchived,
           visibilityLost: before.canChangeVisibility && !current.canChangeVisibility,
         });
@@ -144,36 +153,39 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
 
   const save = (data: FormValues) => {
     if (blocked) return;
+    if (!shown) {
+      void mutation.mutateAsync({ kind: 'create', wallet: data }).then(
+        () => {
+          toast.success(t('wallet_created'));
+          onClose();
+        },
+        // The dialog shows `mutation.error`.
+        () => undefined,
+      );
+      return;
+    }
+    const sent = {
+      name: data.name,
+      visibility: visibilityLocked ? (shown.visibility as WalletVisibility) : data.visibility,
+    };
     void mutation
-      .mutateAsync(
-        shown
-          ? {
-              kind: 'update',
-              id: shown.id,
-              name: data.name,
-              visibility: visibilityLocked
-                ? (shown.visibility as WalletVisibility)
-                : data.visibility,
-              version: Number(shown.version),
-            }
-          : { kind: 'create', wallet: data },
-      )
+      .mutateAsync({ kind: 'update', id: shown.id, ...sent, version: Number(shown.version) })
       .then(
         () => {
-          toast.success(t(editing ? 'wallet_saved' : 'wallet_created'));
+          toast.success(t('wallet_saved'));
           onClose();
         },
         (error: unknown) => {
-          // Creating has nothing to reload; its errors are shown from `mutation.error`.
-          if (!shown) return;
           const status = errorStatus(error);
-          if (status === 409) showCurrent(shown, 'changed');
+          if (status === 409) {
+            showCurrent(shown, answerLost ? 'changedSinceOpen' : 'changed', sent);
+          }
           // Still readable, perhaps: the right to change the visibility may be what is gone.
-          else if (status === 403) showCurrent(shown, 'forbidden');
+          else if (status === 403) showCurrent(shown, 'forbidden', sent);
           else if (status === 404) {
             keepUnsaved(shown);
             setReload({ state: 'unavailable', cause: 'forbidden' });
-          }
+          } else if (status === undefined || status >= 500) setAnswerLost(true);
         },
       );
   };
@@ -275,7 +287,8 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
               reload={reload}
               unsaved={unsaved}
               onRetry={() => {
-                if (shown) showCurrent(shown, reload.cause, true);
+                if (shown && mutation.variables?.kind === 'update')
+                  showCurrent(shown, reload.cause, mutation.variables, true);
               }}
             />
           )}

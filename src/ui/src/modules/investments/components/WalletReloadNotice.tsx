@@ -3,12 +3,15 @@ import { useTranslation } from 'react-i18next';
 
 import type { WalletVisibility } from '../types';
 
-/** `changed`: somebody else's change (409). `forbidden`: the save was not allowed (403, 404). */
-export type ReloadState = { cause: 'changed' | 'forbidden' } & (
+/**
+ * `changed`: somebody else's change (409). `changedSinceOpen`: a 409 after a save that got no
+ * answer, so the change may be the person's own. `forbidden`: the save was not allowed (403, 404).
+ */
+export type ReloadState = { cause: 'changed' | 'changedSinceOpen' | 'forbidden' } & (
   | { state: 'loading'; retry: boolean }
   | { state: 'failed' }
   | { state: 'unavailable' }
-  | { state: 'shown'; archived: boolean; visibilityLost: boolean }
+  | { state: 'shown'; alreadySaved: boolean; archived: boolean; visibilityLost: boolean }
 );
 
 /** What the person typed and the form no longer shows. */
@@ -23,20 +26,28 @@ export interface WalletReloadNoticeProps {
   onRetry: () => void;
 }
 
-/** Why the wallet was not saved, and what the fields show now. */
+const INTRO = {
+  changed: 'conflict_intro',
+  changedSinceOpen: 'changed_since_open_intro',
+  forbidden: 'refused_intro',
+} as const;
+
+/** What happened to a refused save, and what the fields show now. */
 export function WalletReloadNotice({ reload, unsaved, onRetry }: WalletReloadNoticeProps) {
   const { t } = useTranslation('investments');
   const retrying = reload.state === 'loading' && reload.retry;
   // A retry keeps the failed text and its button, so the focus stays on the button.
   const failed = reload.state === 'failed' || retrying;
+  // The wallet holding what was sent is all that is known then: not who saved it.
+  const already = reload.state === 'shown' && reload.alreadySaved;
   const sentences =
     reload.state === 'unavailable'
       ? [t('wallet_unavailable')]
       : [
-          t(reload.cause === 'changed' ? 'conflict_intro' : 'refused_intro'),
+          already ? t('already_saved') : t(INTRO[reload.cause]),
           failed ? t('reload_error') : null,
           reload.state === 'loading' && !retrying ? t('reload_loading') : null,
-          reload.state === 'shown' ? t('reload_shown') : null,
+          reload.state === 'shown' && !already ? t('reload_shown') : null,
           reload.state === 'shown' && reload.archived ? t('now_archived') : null,
           reload.state === 'shown' && reload.visibilityLost ? t('visibility_right_lost') : null,
         ];

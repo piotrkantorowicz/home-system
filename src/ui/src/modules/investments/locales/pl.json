@@ -58,6 +58,8 @@
   "save_error": "Nie udało się zapisać. Spróbuj ponownie.",
   "conflict_error": "Ktoś inny zmienił ten portfel. Lista została odświeżona — spróbuj ponownie.",
   "conflict_intro": "Ktoś inny zmienił ten portfel, więc Twoja zmiana nie została zapisana.",
+  "changed_since_open_intro": "Ten portfel zmienił się po otwarciu formularza, więc ten zapis nie został zastosowany. Twój wcześniejszy zapis mógł się udać.",
+  "already_saved": "Ten portfel ma już wpisaną przez Ciebie nazwę i Twój wybór, kto go widzi.",
   "refused_intro": "Twoja zmiana nie została zapisana.",
   "reload_loading": "Wczytywanie aktualnych danych…",
   "reload_error": "Nie udało się wczytać aktualnych danych, więc do tego czasu nie można zapisać.",

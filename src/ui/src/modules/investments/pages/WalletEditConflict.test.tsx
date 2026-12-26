@@ -265,6 +265,68 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
     expect(puts.at(-1)?.version).toBe(4);
   });
 
+  /** The server applies the next save, and its answer never arrives. */
+  function loseTheNextAnswer() {
+    server.use(
+      http.put(
+        `${BASE}/api/investments/wallets/w1`,
+        async ({ request }) => {
+          const body = (await request.json()) as (typeof puts)[number];
+          changeElsewhere({ name: body.name, visibility: body.visibility });
+          return new HttpResponse(null, { status: 502 });
+        },
+        { once: true },
+      ),
+    );
+  }
+
+  async function saveAndLoseTheAnswer(dialog: Dialog) {
+    loseTheNextAnswer();
+    await rename(dialog, 'Mine');
+    await userEvent.click(saveButton(dialog));
+    await dialog.findByText("Couldn't save. Try again.");
+  }
+
+  it.each([
+    ['en', 'This wallet already has the name you entered and your choice of who can see it.'],
+    ['pl', 'Ten portfel ma już wpisaną przez Ciebie nazwę i Twój wybór, kto go widzi.'],
+  ])('says in %s only that the wallet has the values of a lost save', async (language, text) => {
+    const dialog = await openDialog();
+    await saveAndLoseTheAnswer(dialog);
+    await act(() => i18next.changeLanguage(language));
+    try {
+      await userEvent.click(dialog.getByRole('button', { name: /^(Save|Zapisz)$/ }));
+
+      // The whole text: nothing about somebody else, or about a change that was not saved.
+      expect(await dialog.findByText(text)).toBeInTheDocument();
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
+  });
+
+  it('does not blame somebody else when a lost save may be what changed the wallet', async () => {
+    const dialog = await openDialog();
+    await saveAndLoseTheAnswer(dialog);
+    serveWallet(500);
+    await rename(dialog, 'Better');
+    await userEvent.click(saveButton(dialog));
+
+    const retry = await dialog.findByRole('button', { name: 'Try again' });
+    expect(dialog.getByText(/An earlier save of yours may have gone through/)).toBeInTheDocument();
+    expect(dialog.queryByText(/Someone else/)).not.toBeInTheDocument();
+    serveWallet();
+    await userEvent.click(retry);
+
+    expect(await dialog.findByText(/may have gone through. The fields now show/)).toBeVisible();
+    expect(nameField(dialog)).toHaveValue('Mine');
+    expect(dialog.getByText('Your unsaved name: “Better”.')).toBeInTheDocument();
+
+    // With the values on screen again, a new conflict is somebody else's.
+    changeElsewhere({ name: 'Theirs' });
+    await userEvent.click(saveButton(dialog));
+    expect(await dialog.findByText(/Someone else changed this wallet/)).toBeInTheDocument();
+  });
+
   it('does not save until the current values are loaded, and can ask for them again', async () => {
     const dialog = await openDialog();
     changeElsewhere({ name: 'Theirs' });
