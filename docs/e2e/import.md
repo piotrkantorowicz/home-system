@@ -10,7 +10,7 @@ full import, and bulk weekly-plan visibility on the calendar.
 > Steps are `upload` → `review` → `done`. The review step shows the validation
 > result inline (a ready / warning / error `Banner`) and an
 > `Import <N> days` button that does the actual import and jumps straight to
-> `done` → `/diet-planner/calendar`.
+> `done` → `/diet-planner/calendar?date=<first day with meals>`.
 
 **Setup**: each test generates its own `Date.now()`-suffixed JSON payload.
 Created entities are tracked by the auth fixture and cleaned up by global
@@ -34,9 +34,10 @@ teardown.
 
 ## Tests
 
-### `user can load sample JSON and it populates the input`
+### `the sample plan goes straight to a reviewable import`
 
-`loadSample()` → `jsonInput.inputValue()` contains `products` and `recipes`.
+`loadSample()` → the `POST /meals/validate` body is dated tomorrow and the day after, and `Import` is enabled. Nothing is
+imported.
 
 ### `entering invalid JSON blocks progression to step 2`
 
@@ -47,8 +48,8 @@ visible (client-side parse; no API call).
 
 Upload a `.json` file through the file chooser, Continue to Review, and click
 Previous. The JSON remains in the upload field; a real products API query
-confirms nothing was created. Continue again, import, then verify the recipe's
-meal chip appears on the calendar.
+confirms nothing was created. Continue again, import, then verify that "Open meal
+plan" leads to the imported day and the recipe's meal chip appears there.
 
 ### `row validation errors block import`
 
