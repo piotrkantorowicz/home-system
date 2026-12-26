@@ -1,0 +1,287 @@
+import { ToastProvider } from '@shared/context/ToastContext';
+import i18n, { initI18n } from '@shared/lib/i18n';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { dietPlannerModule } from '../../index';
+
+import { DietReminderSettingsForm } from './DietReminderSettingsForm';
+import { MealScheduleForm } from './MealScheduleForm';
+
+import { server } from '@/test/mocks/server';
+import { createWrapper } from '@/test/utils/queryWrapper';
+
+const API = 'http://localhost:5050/api/v1';
+
+const SLOTS = [
+  { id: 'breakfast', name: 'Breakfast', defaultTime: '07:00', sortOrder: 0 },
+  { id: 'lunch', name: 'Lunch', defaultTime: '12:00', sortOrder: 1 },
+  { id: 'dinner', name: 'Dinner', defaultTime: '18:00', sortOrder: 2 },
+];
+
+interface SentSlot {
+  id: string | null;
+  name: string;
+}
+
+/** A server that refuses to remove the slots in `inUse`, and keeps what it accepts. */
+function mealScheduleServer(inUse: string[]) {
+  const sent: SentSlot[][] = [];
+  server.use(
+    http.get(`${API}/meal-schedule`, () => HttpResponse.json({ slots: SLOTS })),
+    http.put(`${API}/meal-schedule`, async ({ request }) => {
+      const { slots } = (await request.json()) as { slots: SentSlot[] };
+      sent.push(slots);
+      const blocked = inUse.filter((id) => !slots.some((slot) => slot.id === id));
+      if (blocked.length === 0) return new HttpResponse(null, { status: 204 });
+      return HttpResponse.json(
+        {
+          status: 422,
+          detail: 'Cannot delete a meal slot that has logged entries.',
+          code: 'diet_planner.meal_slot_in_use',
+          errors: { Slots: blocked },
+        },
+        { status: 422 },
+      );
+    }),
+  );
+  return sent;
+}
+
+function renderWithToasts(element: React.ReactElement) {
+  const Wrapper = createWrapper();
+  render(
+    <Wrapper>
+      <ToastProvider>{element}</ToastProvider>
+    </Wrapper>,
+  );
+}
+
+const slotNames = () =>
+  screen.getAllByRole<HTMLInputElement>('textbox').map((input) => input.value);
+
+async function removeSlot(name: string) {
+  const index = slotNames().indexOf(name);
+  const button = screen.getAllByRole('button', { name: /remove slot|usuń slot/i })[index];
+  if (!button) throw new Error(`No slot called ${name}`);
+  await userEvent.click(button);
+}
+
+beforeEach(() => {
+  initI18n([dietPlannerModule]);
+});
+
+afterEach(async () => {
+  await i18n.changeLanguage('en');
+});
+
+describe('meal schedule: a slot that is still in use', () => {
+  it.each([
+    {
+      language: 'en',
+      save: /save schedule/i,
+      reason:
+        'Not saved. Meals in the calendar still use: Lunch. Delete or move those meals first.',
+    },
+    {
+      language: 'pl',
+      save: /zapisz/i,
+      reason:
+        'Nie zapisano. Posiłki w kalendarzu nadal używają slotów: Lunch. Najpierw usuń lub przenieś te posiłki.',
+    },
+  ])('gives the reason in $language and puts the slot back', async ({ language, save, reason }) => {
+    await i18n.changeLanguage(language);
+    mealScheduleServer(['lunch']);
+    renderWithToasts(<MealScheduleForm />);
+    await screen.findByDisplayValue('Lunch');
+
+    await removeSlot('Lunch');
+    await userEvent.click(screen.getByRole('button', { name: save }));
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.queryByText(/logged entries/)).not.toBeInTheDocument();
+    expect(slotNames()).toEqual(['Breakfast', 'Lunch', 'Dinner']);
+    expect(screen.getByRole('button', { name: save })).toBeDisabled();
+  });
+
+  it('keeps the other edits, and brings back only the slot in use', async () => {
+    const sent = mealScheduleServer(['lunch']);
+    renderWithToasts(<MealScheduleForm />);
+    await screen.findByDisplayValue('Lunch');
+    fireEvent.change(screen.getByDisplayValue('Breakfast'), { target: { value: 'Brunch' } });
+
+    await removeSlot('Lunch');
+    await removeSlot('Dinner');
+    await userEvent.click(screen.getByRole('button', { name: /save schedule/i }));
+
+    await screen.findByText(/still use: Lunch/);
+    expect(slotNames()).toEqual(['Brunch', 'Lunch']);
+
+    await userEvent.click(screen.getByRole('button', { name: /save schedule/i }));
+
+    await screen.findByText(/meal schedule saved/i);
+    expect(sent[1]?.map((slot) => slot.id)).toEqual(['breakfast', 'lunch']);
+  });
+
+  it('brings the slot back before the later ones when an earlier one stays removed', async () => {
+    const sent = mealScheduleServer(['lunch']);
+    renderWithToasts(<MealScheduleForm />);
+    await screen.findByDisplayValue('Lunch');
+
+    await removeSlot('Breakfast');
+    await removeSlot('Lunch');
+    await userEvent.click(screen.getByRole('button', { name: /save schedule/i }));
+
+    await screen.findByText(/still use: Lunch/);
+    expect(slotNames()).toEqual(['Lunch', 'Dinner']);
+    await userEvent.click(screen.getByRole('button', { name: /save schedule/i }));
+    await screen.findByText(/meal schedule saved/i);
+    expect(sent[1]?.map((slot) => slot.id)).toEqual(['lunch', 'dinner']);
+  });
+
+  it('says so when the returned slot makes one too many', async () => {
+    const sent = mealScheduleServer(['lunch']);
+    renderWithToasts(<MealScheduleForm />);
+    await screen.findByDisplayValue('Lunch');
+    await removeSlot('Lunch');
+    for (let count = 2; count < 8; count++) {
+      await userEvent.click(screen.getByRole('button', { name: /add slot/i }));
+    }
+    for (const input of screen.getAllByRole<HTMLInputElement>('textbox')) {
+      if (!input.value) fireEvent.change(input, { target: { value: 'Snack' } });
+    }
+
+    await userEvent.click(screen.getByRole('button', { name: /save schedule/i }));
+    await screen.findByText(/still use: Lunch/);
+    expect(slotNames()).toHaveLength(9);
+    await userEvent.click(screen.getByRole('button', { name: /save schedule/i }));
+
+    expect(
+      await screen.findByText('There can be at most 8 meal slots. Remove one.'),
+    ).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+
+    await removeSlot('Snack');
+    await userEvent.click(screen.getByRole('button', { name: /save schedule/i }));
+
+    await screen.findByText(/meal schedule saved/i);
+    expect(screen.queryByText(/at most 8 meal slots/)).not.toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+  });
+
+  it('keeps the general message for any other failure', async () => {
+    server.use(
+      http.get(`${API}/meal-schedule`, () => HttpResponse.json({ slots: SLOTS })),
+      http.put(`${API}/meal-schedule`, () =>
+        HttpResponse.json({ detail: 'database is down' }, { status: 500 }),
+      ),
+    );
+    renderWithToasts(<MealScheduleForm />);
+    await screen.findByDisplayValue('Lunch');
+
+    await removeSlot('Lunch');
+    await userEvent.click(screen.getByRole('button', { name: /save schedule/i }));
+
+    expect(
+      await screen.findByText('Failed to save meal schedule. Please try again.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/database is down/)).not.toBeInTheDocument();
+    expect(slotNames()).toEqual(['Breakfast', 'Dinner']);
+  });
+});
+
+const REMINDERS = {
+  mealRemindersEnabled: true,
+  mealReminderLeadTimeMinutes: 15,
+  mealMissedGraceMinutes: 30,
+  waterRemindersEnabled: true,
+  waterReminderIntervalMinutes: 60,
+  waterWindowStart: '07:00:00',
+  waterWindowEnd: '21:00:00',
+  weeklySummaryEnabled: true,
+  weeklySummaryDayOfWeek: 0,
+  weeklySummaryTimeOfDay: '08:00:00',
+  goalAlertsEnabled: true,
+};
+
+async function renderReminders() {
+  const writes: unknown[] = [];
+  server.use(
+    http.get(`${API}/diet-reminder-settings`, () => HttpResponse.json(REMINDERS)),
+    http.put(`${API}/diet-reminder-settings`, async ({ request }) => {
+      writes.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderWithToasts(<DietReminderSettingsForm />);
+  await screen.findByDisplayValue('07:00');
+  return writes;
+}
+
+const type = (input: HTMLElement, value: string) => {
+  fireEvent.change(input, { target: { value } });
+};
+
+describe('reminders: errors next to the field', () => {
+  it.each([
+    {
+      language: 'en',
+      from: 'Active from',
+      until: 'Active until',
+      message:
+        'The end must be later than the start on the same day. The window cannot run past midnight.',
+    },
+    {
+      language: 'pl',
+      from: 'Aktywne od',
+      until: 'Aktywne do',
+      message:
+        'Koniec musi być później niż początek tego samego dnia. Okno nie może przechodzić przez północ.',
+    },
+  ])(
+    'explains a window from 22:00 to 06:00 in $language',
+    async ({ language, from, until, message }) => {
+      await i18n.changeLanguage(language);
+      const writes = await renderReminders();
+      type(screen.getByLabelText(from), '22:00');
+      type(screen.getByLabelText(until), '06:00');
+
+      await userEvent.click(screen.getByRole('button', { name: /^(save|zapisz)/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(screen.getByLabelText(until)).toHaveAccessibleDescription(message);
+      expect(screen.getByLabelText(until)).toHaveAttribute('aria-invalid', 'true');
+      expect(writes).toEqual([]);
+    },
+  );
+
+  it('takes the message away once the start is moved before the end', async () => {
+    await renderReminders();
+    type(screen.getByLabelText('Active from'), '22:00');
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+    await screen.findByRole('alert');
+
+    type(screen.getByLabelText('Active from'), '08:00');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it.each(['Active from', 'Active until', 'Time of day'])(
+    'asks for %s when it is empty',
+    async (label) => {
+      const writes = await renderReminders();
+      type(screen.getByLabelText(label), '');
+
+      await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(label)).toHaveAccessibleDescription('This field is required.');
+      });
+      expect(writes).toEqual([]);
+    },
+  );
+});

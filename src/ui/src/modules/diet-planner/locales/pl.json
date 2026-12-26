@@ -700,6 +700,7 @@
     "water_interval_label": "Interwał przypomnień",
     "water_window_start_label": "Aktywne od",
     "water_window_end_label": "Aktywne do",
+    "water_window_order": "Koniec musi być później niż początek tego samego dnia. Okno nie może przechodzić przez północ.",
     "weekly_summary_label": "Wysyłaj cotygodniowe podsumowanie",
     "weekly_summary_day_label": "Dzień tygodnia",
     "weekly_summary_time_label": "Godzina",
@@ -899,7 +900,9 @@
     "remove_slot": "Usuń slot",
     "save_btn": "Zapisz Harmonogram",
     "save_success": "Harmonogram posiłków zapisany pomyślnie!",
-    "save_error": "Nie udało się zapisać harmonogramu posiłków. Spróbuj ponownie."
+    "save_error": "Nie udało się zapisać harmonogramu posiłków. Spróbuj ponownie.",
+    "slots_in_use": "Nie zapisano. Posiłki w kalendarzu nadal używają slotów: {{slots}}. Najpierw usuń lub przenieś te posiłki.",
+    "too_many_slots": "Slotów posiłków może być najwyżej {{max}}. Usuń jeden."
   },
   "recipe_form": {
     "edit_title": "Edytuj Przepis",

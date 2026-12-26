@@ -22,6 +22,9 @@ import { useForm, useWatch, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
+
 const MEAL_LEAD_TIME_OPTIONS = [5, 10, 15, 30, 60] as const;
 const MEAL_GRACE_OPTIONS = [10, 15, 30, 45, 60, 90] as const;
 const WATER_INTERVAL_OPTIONS = [15, 30, 60, 90, 120] as const;
@@ -54,19 +57,19 @@ const dietReminderSettingsSchema = z
       .number()
       .int()
       .refine((v): v is WaterInterval => (WATER_INTERVAL_OPTIONS as readonly number[]).includes(v)),
-    waterWindowStartLocal: z.string().regex(TIME_HHMM, 'Invalid time'),
-    waterWindowEndLocal: z.string().regex(TIME_HHMM, 'Invalid time'),
+    waterWindowStartLocal: z.string().regex(TIME_HHMM, 'form_errors.required'),
+    waterWindowEndLocal: z.string().regex(TIME_HHMM, 'form_errors.required'),
     weeklySummaryEnabled: z.boolean(),
     weeklySummaryDayOfWeekLocal: z.coerce
       .number()
       .int()
       .refine((v): v is DayOfWeek => (DAY_OF_WEEK_OPTIONS as readonly number[]).includes(v)),
-    weeklySummaryTimeOfDayLocal: z.string().regex(TIME_HHMM, 'Invalid time'),
+    weeklySummaryTimeOfDayLocal: z.string().regex(TIME_HHMM, 'form_errors.required'),
     goalAlertsEnabled: z.boolean(),
   })
   .refine((d) => d.waterWindowEndLocal > d.waterWindowStartLocal, {
     path: ['waterWindowEndLocal'],
-    error: 'End must be after start',
+    error: 'dietReminderSettings.water_window_order',
   });
 
 type FormInput = z.input<typeof dietReminderSettingsSchema>;
@@ -106,7 +109,7 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
     handleSubmit,
     reset,
     control,
-    formState: { isDirty },
+    formState: { errors, isDirty },
   } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(dietReminderSettingsSchema),
     defaultValues: DEFAULT_VALUES,
@@ -321,8 +324,18 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
                 id="waterWindowStartLocal"
                 type="time"
                 disabled={!waterRemindersEnabled}
-                {...register('waterWindowStartLocal')}
+                {...register('waterWindowStartLocal', { deps: ['waterWindowEndLocal'] })}
+                {...errorProps('waterWindowStartLocal', errors.waterWindowStartLocal)}
               />
+              {errors.waterWindowStartLocal && (
+                <p
+                  id="waterWindowStartLocal-error"
+                  role="alert"
+                  className="text-destructive text-xs"
+                >
+                  {translateError(t, errors.waterWindowStartLocal)}
+                </p>
+              )}
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="waterWindowEndLocal">
@@ -333,7 +346,13 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
                 type="time"
                 disabled={!waterRemindersEnabled}
                 {...register('waterWindowEndLocal')}
+                {...errorProps('waterWindowEndLocal', errors.waterWindowEndLocal)}
               />
+              {errors.waterWindowEndLocal && (
+                <p id="waterWindowEndLocal-error" role="alert" className="text-destructive text-xs">
+                  {translateError(t, errors.waterWindowEndLocal)}
+                </p>
+              )}
             </div>
           </div>
 
@@ -382,7 +401,17 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
                 type="time"
                 disabled={!weeklySummaryEnabled}
                 {...register('weeklySummaryTimeOfDayLocal')}
+                {...errorProps('weeklySummaryTimeOfDayLocal', errors.weeklySummaryTimeOfDayLocal)}
               />
+              {errors.weeklySummaryTimeOfDayLocal && (
+                <p
+                  id="weeklySummaryTimeOfDayLocal-error"
+                  role="alert"
+                  className="text-destructive text-xs"
+                >
+                  {translateError(t, errors.weeklySummaryTimeOfDayLocal)}
+                </p>
+              )}
             </div>
           </div>
 

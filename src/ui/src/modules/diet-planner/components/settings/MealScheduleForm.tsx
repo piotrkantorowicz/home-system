@@ -14,6 +14,7 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { slotsInUse } from '../../utils/slotsInUse';
 import { errorProps } from '../errorProps';
 import { translateError } from '../translateError';
 
@@ -35,7 +36,8 @@ const mealSlotSchema = z.object({
 });
 
 const mealScheduleSchema = z.object({
-  slots: z.array(mealSlotSchema).min(MIN_SLOTS).max(MAX_SLOTS),
+  // A slot put back after a refused removal can take the list over the limit.
+  slots: z.array(mealSlotSchema).min(MIN_SLOTS).max(MAX_SLOTS, 'meal_schedule.too_many_slots'),
 });
 
 type MealScheduleFormData = z.infer<typeof mealScheduleSchema>;
@@ -63,6 +65,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
     handleSubmit,
     control,
     reset,
+    getValues,
     formState: { errors, isDirty },
   } = useForm<MealScheduleFormData>({
     resolver: zodResolver(mealScheduleSchema),
@@ -71,7 +74,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, insert, remove } = useFieldArray({
     control,
     name: 'slots',
   });
@@ -93,11 +96,35 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
     }
   }, [schedule, dataUpdatedAt, isDirty, reset]);
 
+  /** Puts the refused removals back where they were, leaving every other edit, and returns their names. */
+  const restoreSlots = (ids: string[]) => {
+    const saved = (schedule?.slots ?? []).toSorted(
+      (a, b) => Number(a.sortOrder) - Number(b.sortOrder),
+    );
+    const order = getValues('slots').map((slot) => slot.id);
+    const names: string[] = [];
+    saved.forEach(({ id, name, defaultTime }, position) => {
+      if (!ids.includes(id)) return;
+      // Not its saved index: an earlier slot may be removed for good.
+      const earlier = saved.slice(0, position).map((slot) => slot.id);
+      const index = order.findLastIndex((kept) => kept !== null && earlier.includes(kept)) + 1;
+      insert(index, { id, name, defaultTime }, { shouldFocus: false });
+      order.splice(index, 0, id);
+      names.push(name);
+    });
+    return names;
+  };
+
   const onSubmit = async (data: MealScheduleFormData) => {
     try {
       await updateMutation.mutateAsync({ slots: data.slots });
-    } catch {
-      toast.error(t('meal_schedule.save_error'));
+    } catch (error) {
+      const names = restoreSlots(slotsInUse(error));
+      toast.error(
+        names.length > 0
+          ? t('meal_schedule.slots_in_use', { slots: names.join(', ') })
+          : t('meal_schedule.save_error'),
+      );
       return;
     }
     settledAt.current = receivedAt.current;
@@ -201,6 +228,12 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
               </div>
             );
           })}
+
+          {errors.slots?.root && (
+            <p role="alert" className="text-destructive text-xs">
+              {translateError(t, errors.slots.root, { max: MAX_SLOTS })}
+            </p>
+          )}
 
           <Button
             type="button"

@@ -680,6 +680,7 @@
     "water_interval_label": "Reminder interval",
     "water_window_start_label": "Active from",
     "water_window_end_label": "Active until",
+    "water_window_order": "The end must be later than the start on the same day. The window cannot run past midnight.",
     "weekly_summary_label": "Send weekly nutrition summary",
     "weekly_summary_day_label": "Day of week",
     "weekly_summary_time_label": "Time of day",
@@ -875,7 +876,9 @@
     "remove_slot": "Remove slot",
     "save_btn": "Save Schedule",
     "save_success": "Meal schedule saved successfully!",
-    "save_error": "Failed to save meal schedule. Please try again."
+    "save_error": "Failed to save meal schedule. Please try again.",
+    "slots_in_use": "Not saved. Meals in the calendar still use: {{slots}}. Delete or move those meals first.",
+    "too_many_slots": "There can be at most {{max}} meal slots. Remove one."
   },
   "recipe_form": {
     "edit_title": "Edit Recipe",
