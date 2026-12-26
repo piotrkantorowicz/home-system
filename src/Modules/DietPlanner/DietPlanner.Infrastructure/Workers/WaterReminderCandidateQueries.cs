@@ -1,6 +1,7 @@
 namespace DietPlanner.Infrastructure.Workers;
 
 using DietPlanner.Application.Workers;
+using DietPlanner.Domain.Aggregates;
 using DietPlanner.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -17,12 +18,22 @@ internal sealed class WaterReminderCandidateQueries(
     public async Task<IReadOnlyList<WaterReminderCandidate>> GetCandidatesAsync(
         DateTime nowUtc, CancellationToken ct)
     {
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(nowUtc, _timeZone));
+
         var rows = await (
             from settings in dbContext.DietReminderSettings.AsNoTracking()
             where settings.WaterRemindersEnabled
             join state in dbContext.WaterReminderStates.AsNoTracking()
                 on settings.PersonId equals state.PersonId into stateJoin
             from state in stateJoin.DefaultIfEmpty()
+            join config in dbContext.HydrationConfigs.AsNoTracking()
+                on settings.PersonId equals config.PersonId into configJoin
+            from config in configJoin.DefaultIfEmpty()
+            where config == null || config.TrackWaterIntake
+            where dbContext.WaterIntakes
+                .Where(w => w.PersonId == settings.PersonId && w.Date == today)
+                .Sum(w => w.AmountMl)
+                < (config == null ? HydrationConfig.DefaultDailyWaterTargetMl : config.DailyWaterTargetMl)
             select new
             {
                 settings.PersonId,
