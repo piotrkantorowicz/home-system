@@ -8,6 +8,7 @@ export class HouseholdPage extends BasePage {
   readonly myInvitationsHeading: Locator;
   readonly leaveButton: Locator;
   readonly confirmButton: Locator;
+  readonly cancelButton: Locator;
   readonly deleteButton: Locator;
   readonly settingsHeading: Locator;
   /** Per-member role selects — rendered for owners only; members see plain badges. */
@@ -22,6 +23,7 @@ export class HouseholdPage extends BasePage {
     });
     this.leaveButton = page.getByRole('button', { name: /leave household/i });
     this.confirmButton = page.getByRole('button', { name: /^confirm$/i });
+    this.cancelButton = page.getByRole('button', { name: /^cancel$/i });
     this.deleteButton = page.getByRole('button', { name: /delete household/i });
     this.settingsHeading = page.getByRole('heading', { name: 'Household name', exact: true });
     this.roleSelects = page.getByRole('combobox', { name: /^role for /i });

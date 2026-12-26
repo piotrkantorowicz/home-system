@@ -204,6 +204,37 @@ test.describe('Household roles', () => {
     });
   }
 
+  test('a role change that asks first is saved only once confirmed', async ({ page, browser }) => {
+    const ownerHousehold = new HouseholdPage(page);
+    await ownerHousehold.goto();
+    const invitee = await openInvitee(browser);
+
+    try {
+      const { memberName } = await joinAsMember(
+        page,
+        invitee.page,
+        inviteeInvitationEmail(),
+        'Adult',
+      );
+      await ownerHousehold.goto();
+      const select = ownerHousehold.roleSelectFor(memberName);
+
+      await select.selectOption('Child');
+      await ownerHousehold.cancelButton.click();
+      await expect(ownerHousehold.confirmButton).toBeHidden();
+      await expect(select).toHaveValue('Adult');
+      await ownerHousehold.goto();
+      await expect(select).toHaveValue('Adult');
+
+      await ownerHousehold.changeRole(memberName, 'Child');
+      await ownerHousehold.goto();
+      await expect(select).toHaveValue('Child');
+    } finally {
+      await ensureNoHousehold(invitee.page);
+      await invitee.context.close();
+    }
+  });
+
   test('a member promoted to owner gains owner controls', async ({ page, browser }) => {
     const ownerHousehold = new HouseholdPage(page);
     await ownerHousehold.goto();
