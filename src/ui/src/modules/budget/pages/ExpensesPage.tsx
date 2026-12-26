@@ -247,7 +247,10 @@ export default function ExpensesPage() {
         </div>
       )}
       {/* The envelopes name each row and fill the filter. */}
-      <LoadError queries={[query, accounts]} />
+      <LoadError
+        queries={[query, accounts]}
+        {...(loadFailed(query) ? {} : { title: t('envelopes') })}
+      />
       {query.isSuccess && query.data.items.length === 0 && (
         <EmptyState
           icon={Receipt}

@@ -9,6 +9,7 @@ import { mealAccess } from '@modules/diet-planner/utils/householdAccess';
 import { macroEnergyShares } from '@modules/diet-planner/utils/macroEnergyShares';
 import { toVisibility } from '@modules/diet-planner/utils/visibility';
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import {
   Button,
@@ -332,8 +333,11 @@ export default function RecipeDetail() {
             </Card>
           ) : null}
 
-          {/* Both only add to the recipe, so nothing on screen says that they are missing. */}
-          <LoadError queries={[weekQuery, goalsQuery]} />
+          {/* Both only add to the recipe, so nothing else on screen says that they are missing. */}
+          <LoadError
+            queries={[weekQuery, goalsQuery]}
+            title={t(loadFailed(weekQuery) ? 'recipe_detail.in_your_plan' : 'goals.title')}
+          />
           {planned.length > 0 ? (
             <Card className="flex flex-col gap-2 p-5" data-testid="recipe-plan-context">
               <h2 className="text-15px font-bold">{t('recipe_detail.in_your_plan')}</h2>

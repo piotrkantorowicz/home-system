@@ -395,7 +395,6 @@
     "bought": "Bought · {{count}}",
     "uncheck_all": "Uncheck all",
     "check_failed": "Could not save that change. It was not saved.",
-    "load_failed": "Could not load the shopping list.",
     "saved_locally": "Saved on this device",
     "saved_locally_toast": "Could not reach the shared list. Saved on this device only."
   },
@@ -572,7 +571,6 @@
     "servings_range": "Enter a number from {{min}} to {{max}}.",
     "schedule_required": "Add a meal slot before planning a meal.",
     "configure_schedule": "Set up meal schedule",
-    "schedule_error": "Could not load your meal schedule.",
     "add_title": "Add Meal",
     "edit_title": "Edit Meal",
     "date_label": "Date",

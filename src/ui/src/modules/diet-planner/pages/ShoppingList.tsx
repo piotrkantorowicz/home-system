@@ -340,7 +340,7 @@ export default function ShoppingList() {
       />
 
       {loadFailed(listQuery) ? (
-        <LoadError queries={[listQuery]} title={t('shopping_list.load_failed')} />
+        <LoadError queries={[listQuery]} title={t('shopping_list.title')} />
       ) : listQuery.isPending ? (
         <div className="space-y-2" aria-busy="true">
           <Skeleton className="h-[52px]" />

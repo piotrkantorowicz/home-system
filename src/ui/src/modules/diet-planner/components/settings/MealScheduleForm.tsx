@@ -101,7 +101,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
 
   // A blank form over an unread schedule would replace the saved meal times.
   if (loadFailed(scheduleQuery) && !scheduleQuery.data)
-    return <LoadError queries={[scheduleQuery]} title={t('meal_form.schedule_error')} />;
+    return <LoadError queries={[scheduleQuery]} title={t('meal_schedule.title')} />;
 
   if (scheduleQuery.isPending) {
     return (

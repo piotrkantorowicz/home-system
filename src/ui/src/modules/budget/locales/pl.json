@@ -216,7 +216,6 @@
   "repayment_conflict": "Ktoś inny zmienił tę spłatę. Lista została odświeżona.",
   "repayments_title": "Zapisane płatności",
   "repayments_empty": "Nie zapisano jeszcze żadnych spłat.",
-  "repayments_error": "Nie udało się wczytać zapisanych spłat.",
   "repayment_line": "{{from}} zapłacił(a) {{to}} {{amount}} {{currency}} dnia {{date}}",
   "repayment_added_by": "Dodał(a): {{name}}",
   "void_repayment": "Anuluj spłatę",

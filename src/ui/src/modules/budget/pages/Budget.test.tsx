@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { lazy } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,6 +17,7 @@ import EnvelopesPage from './EnvelopesPage';
 
 import type { FakeHouseholdState } from '@/test/utils/householdState';
 
+import { SuspenseWrapper } from '@/app/SuspenseWrapper';
 import { server } from '@/test/mocks/server';
 import { HouseholdStateContext } from '@/test/utils/householdState';
 import { createWrapper } from '@/test/utils/queryWrapper';
@@ -206,6 +208,39 @@ describe('Budget gate', () => {
     server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await screen.findByRole('heading', { name: 'Envelopes' });
+  });
+
+  it('moves the focus to the heading of a page whose code loads only after Retry', async () => {
+    const code = Promise.withResolvers<{ default: () => React.JSX.Element }>();
+    const LazyPage = lazy(() => code.promise);
+    const Wrapper = createWrapper(client);
+    server.use(http.get(`${BASE}/api/budget`, () => new HttpResponse(null, { status: 500 })));
+    render(
+      <Wrapper>
+        <HouseholdStateContext value={{ ...household }}>
+          <MemoryRouter initialEntries={['/budget']}>
+            <SuspenseWrapper>
+              <Routes>
+                <Route path="/budget" element={<BudgetLayout />}>
+                  <Route index element={<LazyPage />} />
+                </Route>
+              </Routes>
+            </SuspenseWrapper>
+          </MemoryRouter>
+        </HouseholdStateContext>
+      </Wrapper>,
+    );
+    (await screen.findByRole('button', { name: 'Retry' })).focus();
+    server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(document.body).toHaveFocus();
+    });
+
+    code.resolve({ default: () => <h1>Lazy page</h1> });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Lazy page' })).toHaveFocus();
+    });
   });
 
   it('keeps the title and the month switch while the lookup fails', async () => {

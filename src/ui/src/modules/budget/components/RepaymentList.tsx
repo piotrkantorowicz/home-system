@@ -33,7 +33,7 @@ export function RepaymentList({ currency, onVoid }: RepaymentListProps) {
   const repayments = useRepaymentsQuery(all ? page : 1, all ? pageSize : 10);
 
   if (loadFailed(repayments))
-    return <LoadError queries={[repayments]} title={t('repayments_error')} />;
+    return <LoadError queries={[repayments]} title={t('repayments_title')} />;
   if (repayments.isPending || repayments.isError) return <p role="status">{t('loading')}</p>;
   const { items, totalCount } = repayments.data;
   if (items.length === 0) return <p className="text-text-2 text-sm">{t('repayments_empty')}</p>;

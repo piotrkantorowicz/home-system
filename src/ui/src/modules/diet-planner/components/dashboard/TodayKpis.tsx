@@ -3,6 +3,7 @@ import { useWeightEntries } from '@modules/diet-planner/api/hooks/useWeightEntri
 import { DEFAULT_GLASS_ML } from '@modules/diet-planner/components/GlassRow';
 import { isWaterBehind, proteinDelta, weightSummary } from '@modules/diet-planner/utils/todayKpis';
 import { isForbidden, loadFailed } from '@shared/api/httpError';
+import { rearmSessionLost } from '@shared/auth/sessionLost';
 import { Button, Card, StatusPill } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences } from '@shared/hooks/usePreferences';
@@ -156,7 +157,10 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
                 aria-disabled={weightQuery.isFetching || undefined}
                 className="aria-disabled:opacity-50"
                 onClick={() => {
-                  if (!weightQuery.isFetching) void weightQuery.refetch();
+                  if (weightQuery.isFetching) return;
+                  // As in Banner: a refused session may be shown again.
+                  rearmSessionLost();
+                  void weightQuery.refetch();
                 }}
               >
                 {t('common.load_error.retry')}

@@ -212,7 +212,6 @@
   "repayment_conflict": "Someone else changed this payment. The list has been refreshed.",
   "repayments_title": "Payments recorded",
   "repayments_empty": "No payments recorded yet.",
-  "repayments_error": "Could not load recorded payments.",
   "repayment_line": "{{from}} paid {{to}} {{amount}} {{currency}} on {{date}}",
   "repayment_added_by": "Added by {{name}}",
   "void_repayment": "Void payment",

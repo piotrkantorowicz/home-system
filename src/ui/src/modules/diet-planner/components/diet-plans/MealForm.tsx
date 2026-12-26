@@ -160,7 +160,7 @@ export function MealForm({
             </div>
           )}
           {loadFailed(scheduleQuery) ? (
-            <LoadError queries={[scheduleQuery]} title={t('meal_form.schedule_error')} />
+            <LoadError queries={[scheduleQuery]} title={t('meal_schedule.title')} />
           ) : scheduleQuery.isPending ? (
             <p role="status" className="text-muted-foreground text-sm">
               {t('common.loading')}

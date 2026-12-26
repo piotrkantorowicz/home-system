@@ -856,6 +856,14 @@ describe('Expense detail', () => {
     expect(within(row).getByRole('button', { name: 'Void' })).toBeInTheDocument();
   });
 
+  it('says above a complete list that only the envelopes are missing', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, () => new HttpResponse(null, { status: 500 })),
+    );
+    renderAt('/budget/expenses');
+    expect(await screen.findByRole('button', { name: 'Retry: Envelopes' })).toBeInTheDocument();
+  });
+
   it('says that the envelope names are missing instead of leaving them blank', async () => {
     let status = 500;
     server.use(

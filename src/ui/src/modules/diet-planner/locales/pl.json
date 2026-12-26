@@ -403,7 +403,6 @@
     "bought": "Kupione · {{count}}",
     "uncheck_all": "Odznacz wszystko",
     "check_failed": "Nie udało się zapisać zmiany. Nie została zapisana.",
-    "load_failed": "Nie udało się wczytać listy zakupów.",
     "saved_locally": "Zapisano na tym urządzeniu",
     "saved_locally_toast": "Nie udało się połączyć ze wspólną listą. Zapisano tylko na tym urządzeniu."
   },
@@ -592,7 +591,6 @@
     "servings_range": "Podaj liczbę od {{min}} do {{max}}.",
     "schedule_required": "Dodaj porę posiłku, zanim zaplanujesz posiłek.",
     "configure_schedule": "Ustaw harmonogram posiłków",
-    "schedule_error": "Nie udało się wczytać harmonogramu posiłków.",
     "add_title": "Dodaj Posiłek",
     "edit_title": "Edytuj Posiłek",
     "date_label": "Data",
