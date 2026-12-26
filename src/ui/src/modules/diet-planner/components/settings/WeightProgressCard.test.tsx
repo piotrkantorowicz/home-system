@@ -49,10 +49,14 @@ describe('WeightProgressCard', () => {
   });
 
   it.each([
-    ['losing towards a lower target', 80, 'losing', 'text-good'],
-    ['losing away from a higher target', 95, 'losing', 'text-over'],
-  ])('colours %s', (_case, target, direction, colour) => {
-    render(<WeightProgressCard entries={entries} targetWeightKg={target} />);
+    ['losing towards a lower target', 90, 85, 80, 'losing', 'text-good'],
+    ['losing away from a higher target', 90, 85, 95, 'losing', 'text-over'],
+    ['gaining towards a higher target', 85, 90, 95, 'gaining', 'text-good'],
+    ['gaining away from a lower target', 85, 90, 80, 'gaining', 'text-over'],
+    ['gaining far past a higher target', 70, 90, 75, 'gaining', 'text-over'],
+  ])('colours %s', (_case, start, current, target, direction, colour) => {
+    const history = entries.map((e, i) => ({ ...e, weightKg: i === 0 ? start : current }));
+    render(<WeightProgressCard entries={history} targetWeightKg={target} />);
 
     expect(screen.getByText(direction)).toHaveClass(colour);
   });

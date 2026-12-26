@@ -44,4 +44,11 @@ describe('computeWeightProgress', () => {
     expect(result.percentComplete).toBe(0);
     expect(result.kgRemaining).toBe(5);
   });
+
+  it.each([80, 90])('is not reached at %s kg, far past a 75 kg target from 70 kg', (current) => {
+    const result = computeWeightProgress({ start: 70, current, target: 75 });
+
+    expect(result.percentComplete).toBe(0);
+    expect(result.kgRemaining).toBe(current - 75);
+  });
 });

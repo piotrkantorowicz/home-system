@@ -35,18 +35,17 @@ export function WeightProgressCard({
   const current = normalizeWeight(last.weightKg);
   const target = normalizeWeight(targetWeightKg);
 
-  const { kgRemaining, percentComplete, direction } = computeWeightProgress({
+  const { kgRemaining, percentComplete, direction, closerToTarget } = computeWeightProgress({
     start,
     current,
     target,
   });
 
-  // Green means towards the target, whichever way that is.
-  const towardsTarget = direction === 'losing' ? target < start : target > start;
+  // Green means nearer to the target than at the plan start, whichever way that is.
   const directionColor =
     direction === 'maintaining'
       ? 'text-muted-foreground'
-      : towardsTarget
+      : closerToTarget
         ? 'text-good'
         : 'text-over';
 
