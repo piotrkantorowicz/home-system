@@ -78,6 +78,22 @@ export function useWalletQuery(id: string) {
   });
 }
 
+/**
+ * Asks the server for a wallet as it is now. The answer of this call is the one to show: a failed
+ * background refetch may leave older data in the cache under a successful status.
+ */
+export function useLoadWallet() {
+  const auth = useAuth();
+  const { household } = useHousehold();
+  const client = useQueryClient();
+  return (id: string) =>
+    client.query({
+      ...walletOptions(auth.user?.profile.sub, household?.id, id),
+      // The person has a button to ask again.
+      retry: false,
+    });
+}
+
 export function snapshotsOptions(
   subject: string | undefined,
   householdId: string | undefined,

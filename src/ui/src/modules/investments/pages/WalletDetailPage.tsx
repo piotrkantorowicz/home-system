@@ -20,14 +20,40 @@ import { formatDate } from '../lib/dates';
 import type { Wallet } from '../types';
 
 export default function WalletDetailPage() {
-  const { t, i18n } = useTranslation('investments');
   const { id = '' } = useParams();
+  const [editing, setEditing] = useState<Wallet | null>(null);
+
+  return (
+    <>
+      <WalletDetail id={id} onEdit={setEditing} />
+      {/* Beside the page, not in it: the page is replaced when the wallet can no longer be read, and
+          the form has to stay to say what was not saved. */}
+      {editing?.id === id && (
+        <WalletFormDialog
+          key={editing.id}
+          wallet={editing}
+          onClose={() => {
+            // A late save of one wallet must not close the form of another.
+            setEditing((current) => (current?.id === editing.id ? null : current));
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+interface WalletDetailProps {
+  id: string;
+  onEdit: (wallet: Wallet) => void;
+}
+
+function WalletDetail({ id, onEdit }: WalletDetailProps) {
+  const { t, i18n } = useTranslation('investments');
   const { money } = useFormat();
   const toast = useToast();
   const { members, myPersonId } = useHousehold();
   const query = useWalletQuery(id);
   const mutation = useWalletMutation();
-  const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState<Wallet | null>(null);
   const breadcrumb = [{ label: t('wallets_title'), href: '/investments' }];
 
@@ -89,7 +115,7 @@ export default function WalletDetailPage() {
             <Button
               variant="outline"
               onClick={() => {
-                setEditing(true);
+                onEdit(wallet);
               }}
             >
               {t('edit')}
@@ -172,14 +198,6 @@ export default function WalletDetailPage() {
           wallet={archiving}
           onClose={() => {
             setArchiving((current) => (current?.id === archiving.id ? null : current));
-          }}
-        />
-      )}
-      {editing && (
-        <WalletFormDialog
-          wallet={wallet}
-          onClose={() => {
-            setEditing(false);
           }}
         />
       )}
