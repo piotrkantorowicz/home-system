@@ -413,11 +413,15 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
               <dt className="text-muted-foreground">{key}</dt>
               {isRows(value) ? (
                 <dd className="col-span-2 overflow-x-auto">
-                  <RowsTable rows={value} />
+                  <RowsTable rows={value} names={action.names ?? {}} />
                 </dd>
               ) : (
                 <dd className="wrap-anywhere">
-                  {typeof value === 'string' ? value : JSON.stringify(value)}
+                  {isTexts(value)
+                    ? value.map((text) => nameOf(action.names ?? {}, text, text)).join(', ')
+                    : typeof value === 'string'
+                      ? nameOf(action.names ?? {}, value, value)
+                      : JSON.stringify(value)}
                 </dd>
               )}
             </div>
@@ -472,13 +476,28 @@ function isRows(value: unknown): value is Row[] {
   );
 }
 
-// Matching keys and person ids mean nothing to the user; the card shows what gets recorded.
-const HIDDEN_COLUMN = /(Key|Id|Ids)$/;
+function isTexts(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string')
+  );
+}
+
+type Names = NonNullable<PendingAction['names']>;
+
+function nameOf(names: Names, id: string, fallback: string): string {
+  const name = Object.hasOwn(names, id) ? names[id] : undefined;
+  return typeof name === 'string' ? name : fallback;
+}
+
+/** Holds ids (`walletId`, `participantIds`, `id`): the card shows the names behind them. */
+const ID_COLUMN = /^id$|Ids?$/;
 
 /** An argument that is a list of records (an import's rows) as a compact table. */
-function RowsTable({ rows }: { rows: Row[] }) {
+function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
+  const { t } = useTranslation();
+  // Matching keys mean nothing to the user; the card shows what gets recorded.
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter(
-    (key) => !HIDDEN_COLUMN.test(key),
+    (key) => !key.endsWith('Key'),
   );
 
   return (
@@ -487,7 +506,7 @@ function RowsTable({ rows }: { rows: Row[] }) {
         <tr>
           {columns.map((column) => (
             <th key={column} scope="col" className="text-muted-foreground pe-2 font-normal">
-              {column}
+              {column === 'id' ? t('assistant.current_name') : column.replace(/Ids?$/, '')}
             </th>
           ))}
         </tr>
@@ -497,13 +516,18 @@ function RowsTable({ rows }: { rows: Row[] }) {
           <tr key={i}>
             {columns.map((column) => {
               const cell = row[column];
+              const ids = ID_COLUMN.test(column)
+                ? [cell].flat().filter((id) => typeof id === 'string')
+                : null;
               return (
                 <td key={column} className="pe-2 align-top">
-                  {cell === null || cell === undefined
-                    ? ''
-                    : typeof cell === 'string'
-                      ? cell
-                      : JSON.stringify(cell)}
+                  {ids
+                    ? ids.map((id) => nameOf(names, id, t('assistant.name_not_found'))).join(', ')
+                    : cell === null || cell === undefined
+                      ? ''
+                      : typeof cell === 'string'
+                        ? cell
+                        : JSON.stringify(cell)}
                 </td>
               );
             })}

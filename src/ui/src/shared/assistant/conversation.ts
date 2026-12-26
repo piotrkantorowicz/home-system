@@ -24,6 +24,8 @@ export interface PendingAction {
   token: string;
   name: string;
   arguments: Record<string, unknown>;
+  /** Names behind the ids in `arguments`; missing on a card stored before names were sent. */
+  names?: Record<string, unknown>;
   destructive: boolean;
   status: PendingStatus;
 }

@@ -138,6 +138,32 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         Data(events, "pending_action").GetProperty("destructive").GetBoolean().ShouldBeTrue();
     }
 
+    /// <summary>The ids of a held write are named from the tool results the model took them from; an unknown id stays unnamed.</summary>
+    [Fact]
+    public async Task SendMessage_WriteForSeveralWallets_SendsTheirNames()
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        await AssistantApiFactory.CreateWalletAsync(me, $"Savings {_tag}");
+        await AssistantApiFactory.CreateWalletAsync(me, $"Bonds {_tag}");
+        var wallets = (await me.GetFromJsonAsync<JsonElement>("/api/investments/wallets", Ct)).GetProperty("items")
+            .EnumerateArray().ToDictionary(w => w.GetProperty("name").GetString()!, w => w.GetProperty("id").GetString()!);
+        string savings = wallets[$"Savings {_tag}"], bonds = wallets[$"Bonds {_tag}"], unknown = Guid.CreateVersion7().ToString();
+        _factory.Model.CallsTool("list_wallets");
+        _factory.Model.Answers("What are the balances?");
+        List<SseItem<string>> listed = await AssistantApiFactory.SendAsync(me, new { message = "Record my balances" });
+
+        _factory.Model.CallsTool("record_check_in", new()
+        {
+            ["asOf"] = "2026-10-28",
+            ["entries"] = new[] { savings, bonds, unknown }.Select(id => new { walletId = id, amount = "100.00" }).ToArray(),
+        });
+        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(
+            me, new { message = "100 each", messages = Data(listed, "history").GetProperty("messages") });
+
+        Data(held, "pending_action").GetProperty("names").Deserialize<Dictionary<string, string>>()
+            .ShouldBe(new Dictionary<string, string> { [savings] = $"Savings {_tag}", [bonds] = $"Bonds {_tag}" }, ignoreOrder: true);
+    }
+
     /// <summary>A request must carry exactly one of message, confirm and cancel.</summary>
     [Fact]
     public async Task SendMessage_MessageAndConfirm_Returns400()

@@ -75,11 +75,14 @@ function applyEvent(reply: AssistantReply, event: ServerEvent): AssistantReply {
     }
     case 'pending_action': {
       const args = field(event.data, 'arguments');
+      const names = field(event.data, 'names');
       const pending: PendingAction = {
         token: text(event.data, 'token'),
         name: text(event.data, 'name'),
         arguments:
           typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {},
+        names:
+          typeof names === 'object' && names !== null ? (names as Record<string, unknown>) : {},
         destructive: field(event.data, 'destructive') === true,
         status: 'waiting',
       };
