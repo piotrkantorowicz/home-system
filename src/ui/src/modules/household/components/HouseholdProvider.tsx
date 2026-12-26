@@ -14,6 +14,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation('household');
   const household = query.data?.household ?? null;
   useMembershipCheck(household !== null);
+  // TanStack's own function is stable, so the compiler keeps the `refetch` below stable too.
+  // Effects depend on it: a new one per render would run them again after every failed reload.
+  const { refetch: reload } = query;
   return (
     <HouseholdContext
       value={{
@@ -25,7 +28,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         // Only a failed first load: a failed background refetch must not replace the page.
         isError: query.isLoadingError,
         refetch: () => {
-          void query.refetch();
+          void reload();
         },
       }}
     >
