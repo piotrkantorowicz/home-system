@@ -219,6 +219,7 @@
     "create_tile": "Create a recipe"
   },
   "calendar": {
+    "private_recipe": "Private recipe",
     "title": "Meal plan",
     "today": "Today",
     "no_schedule": "Configure your meal schedule in Profile to see meal slots here.",
@@ -567,6 +568,10 @@
     }
   },
   "meal_form": {
+    "private_recipe_hint": "This recipe is private, so only you can open it. Others in your household see \"Private recipe\" instead of its name.",
+    "private_recipe_share": "Share with household",
+    "private_recipe_shared": "Recipe shared with your household",
+    "private_recipe_share_error": "Failed to share the recipe. Try again.",
     "no_recipes": "No recipes found",
     "servings_range": "Enter a number from {{min}} to {{max}}.",
     "schedule_required": "Add a meal slot before planning a meal.",

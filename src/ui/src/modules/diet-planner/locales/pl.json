@@ -225,6 +225,7 @@
     "create_tile": "Utwórz przepis"
   },
   "calendar": {
+    "private_recipe": "Prywatny przepis",
     "title": "Plan posiłków",
     "today": "Dziś",
     "no_schedule": "Skonfiguruj plan posiłków w Profilu, aby zobaczyć tu pory posiłków.",
@@ -587,6 +588,10 @@
     }
   },
   "meal_form": {
+    "private_recipe_hint": "Ten przepis jest prywatny, więc tylko ty możesz go otworzyć. Inni domownicy zobaczą „Prywatny przepis” zamiast nazwy.",
+    "private_recipe_share": "Udostępnij gospodarstwu",
+    "private_recipe_shared": "Przepis udostępniony gospodarstwu",
+    "private_recipe_share_error": "Nie udało się udostępnić przepisu. Spróbuj ponownie.",
     "no_recipes": "Nie znaleziono przepisów",
     "servings_range": "Podaj liczbę od {{min}} do {{max}}.",
     "schedule_required": "Dodaj porę posiłku, zanim zaplanujesz posiłek.",

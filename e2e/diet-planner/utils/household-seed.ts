@@ -50,8 +50,12 @@ export async function removeManagedMember(page: Page, member: ManagedMember): Pr
   }
 }
 
-/** Creates a one-ingredient recipe named `name`. */
-export async function seedRecipe(page: Page, name: string): Promise<void> {
+/** Creates a one-ingredient recipe named `name`; visible to the household unless told otherwise. */
+export async function seedRecipe(
+  page: Page,
+  name: string,
+  visibility: 'Private' | 'Household' = 'Household',
+): Promise<void> {
   const api = await createApiContext(page);
   try {
     const product = await api.post('/api/v1/products', {
@@ -78,6 +82,7 @@ export async function seedRecipe(page: Page, name: string): Promise<void> {
         servings: 1,
         prepTimeMinutes: null,
         ingredients: [{ productId, amount: 100, unit: 'g' }],
+        visibility,
       },
     });
     if (!recipe.ok()) throw new Error(`seedRecipe: POST recipe returned ${recipe.status()}`);

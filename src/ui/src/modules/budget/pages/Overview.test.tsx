@@ -1,5 +1,5 @@
 import { ToastProvider } from '@shared/context/ToastContext';
-import { initI18n } from '@shared/lib/i18n';
+import i18n, { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -373,7 +373,7 @@ describe('Limit dialog', () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Set limit for Everyday' }));
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText('Limit (PLN)'), '1.005');
+    await userEvent.type(within(dialog).getByLabelText('Limit (PLN)'), '12.3456');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await within(dialog).findByText('Enter an amount from 0 with at most two decimals.');
     expect(put).not.toHaveBeenCalled();
@@ -383,6 +383,27 @@ describe('Limit dialog', () => {
     await waitFor(() => {
       expect(put).toHaveBeenCalledWith({ amount: '12.50', expectedRevision: null });
     });
+  });
+
+  it.each([
+    ['en', '1,234', 'Limit (PLN)', 'Save', /Not clear which amount this is/],
+    ['en', '10000000000', 'Limit (PLN)', 'Save', /The amount is too large/],
+    ['pl', '1,234', /PLN/, 'Zapisz', /Nie wiadomo, o jaką kwotę chodzi/],
+    ['pl', '10000000000', /PLN/, 'Zapisz', /Kwota jest za duża/],
+  ])('says in %s what is wrong with %s', async (lang, text, label, save, message) => {
+    await i18n.changeLanguage(lang);
+    try {
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', { name: /(Set limit for|limit).*Everyday/i }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.type(within(dialog).getByLabelText(label), text);
+      await userEvent.click(within(dialog).getByRole('button', { name: save }));
+      expect(await within(dialog).findByText(message)).toBeVisible();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('changes an existing limit with its revision and can clear it', async () => {

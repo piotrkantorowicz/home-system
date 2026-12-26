@@ -15,7 +15,7 @@ import {
   useWalletsQuery,
 } from '../api/queries';
 import { EARLIEST_AS_OF, formatDate, todayInWarsaw } from '../lib/dates';
-import { change, normalizeAmount } from '../lib/money';
+import { amountErrorKey, change, normalizeAmount } from '../lib/money';
 
 import type { Wallet } from '../types';
 
@@ -144,13 +144,14 @@ export default function CheckInPage() {
         )}
         <ul className="space-y-2">
           {rows.map((row) => {
-            const { wallet, normalized, invalid, text, existing, previous, known, retry } = row;
+            const { wallet, normalized, invalid, existing, previous, known, retry } = row;
             const format = (amount: string) => money(amount, { currency: wallet.currency });
             return (
               <CheckInRow
                 key={wallet.id}
                 wallet={wallet}
-                value={text}
+                // As typed: trimmed, a space between thousands would vanish as it is entered.
+                value={amounts[wallet.id] ?? ''}
                 invalid={invalid}
                 serverError={rejected?.[wallet.id]?.[0]}
                 delta={
@@ -294,7 +295,7 @@ function CheckInRow({
           aria-live="polite"
         >
           {invalid
-            ? t('amount_invalid_short')
+            ? t(amountErrorKey(value, 'amount_invalid_short'))
             : (serverError ?? (delta === null ? '' : formatDelta(delta)))}
         </p>
       </div>
@@ -305,7 +306,7 @@ function CheckInRow({
           </Banner>
         </div>
       )}
-      {value !== '' && (
+      {value.trim() !== '' && (
         <Input
           className="sm:col-span-2"
           aria-label={t('note_for', { name: wallet.name })}

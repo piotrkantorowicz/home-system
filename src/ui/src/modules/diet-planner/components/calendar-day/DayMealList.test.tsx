@@ -138,6 +138,23 @@ describe('DayMealList meal photo', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
+  it('links to a recipe, but not to a private one of another person', () => {
+    const name = 'calendar.private_recipe';
+    setup({
+      meals: [
+        meal(),
+        meal({ id: 'm2', recipeName: name, recipeHidden: true }),
+        meal({
+          id: 'm3',
+          status: 'Modified',
+          actualRecipe: { id: 'eaten', name, image: null, hidden: true },
+        }),
+      ],
+    });
+    expect(screen.getAllByText(name)).toHaveLength(2);
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Oatmeal']);
+  });
+
   it('shows the photo of the recipe actually eaten', async () => {
     const requested = serveRecipePhotos();
     setup(
@@ -146,7 +163,7 @@ describe('DayMealList meal photo', () => {
         recipeId: 'planned',
         recipeImage,
         status: 'Modified',
-        actualRecipe: { id: 'eaten', name: 'Soup', image: recipeImage },
+        actualRecipe: { id: 'eaten', name: 'Soup', image: recipeImage, hidden: false },
       }),
     );
     expect(await screen.findByRole('presentation', { hidden: true })).toBeInTheDocument();
@@ -159,7 +176,7 @@ describe('DayMealList meal photo', () => {
       recipeId: 'planned',
       recipeImage,
       status: 'Modified',
-      actualRecipe: { id: 'eaten', name: 'Soup', image: null },
+      actualRecipe: { id: 'eaten', name: 'Soup', image: null, hidden: false },
     });
     setup({ meals: [hidden, meal({ id: 'm2', recipeId: 'other', recipeImage })] });
     expect(await screen.findAllByRole('presentation', { hidden: true })).toHaveLength(1);

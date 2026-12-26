@@ -24,6 +24,8 @@ vi.mock('@shared/api/tokenInterceptor', () => ({
   redirectToLogin: vi.fn(),
 }));
 
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+
 describe('useMeals', () => {
   it("keeps the previous week while paging but not another person's meals", async () => {
     server.use(
@@ -46,6 +48,34 @@ describe('useMeals', () => {
 
     rerender({ from: '2024-01-22', personId: 'kid-1' });
     expect(result.current.data).toBeUndefined();
+  });
+
+  it("names another person's private recipe in the app's language", async () => {
+    const hidden = { recipeName: 'Private recipe', recipeHidden: true };
+    server.use(
+      http.get(`${BASE}/api/v1/meals`, () =>
+        HttpResponse.json([
+          { id: 'open', recipeName: 'Soup', recipeHidden: false, actualRecipe: null },
+          { id: 'planned', ...hidden, actualRecipe: null },
+          {
+            id: 'eaten',
+            recipeName: 'Soup',
+            recipeHidden: false,
+            actualRecipe: { id: 'r2', name: 'Private recipe', image: null, hidden: true },
+          },
+        ]),
+      ),
+    );
+    const { result } = renderHook(() => useMeals(), { wrapper: createWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.data).toHaveLength(3);
+    });
+    expect(result.current.data?.map((m) => [m.recipeName, m.actualRecipe?.name])).toEqual([
+      ['Soup', undefined],
+      ['calendar.private_recipe', undefined],
+      ['Soup', 'calendar.private_recipe'],
+    ]);
   });
 
   it('returns meals for date range', async () => {

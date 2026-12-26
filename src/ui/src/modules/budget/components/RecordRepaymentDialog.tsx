@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useRepaymentMutation } from '../api/queries';
 import { useRequestId } from '../hooks/useRequestId';
 import { isIsoDate, todayLocal } from '../lib/dates';
-import { normalizeAmount, toMinor } from '../lib/money';
+import { amountErrorKey, normalizeAmount, toMinor } from '../lib/money';
 
 import type { Settlement } from '../types';
 
@@ -77,7 +77,7 @@ export function RecordRepaymentDialog({
   const normalized = normalizeAmount(amount);
   const errors = {
     to: !to ? t('repayment_to_missing') : to === from ? t('repayment_same_person') : undefined,
-    amount: normalized ? undefined : t('amount_invalid'),
+    amount: normalized ? undefined : t(amountErrorKey(amount, 'amount_invalid')),
     paidOn: isIsoDate(paidOn) ? undefined : t('date_invalid'),
   };
   const invalid = !!errors.to || !!errors.amount || !!errors.paidOn || !from || !to;

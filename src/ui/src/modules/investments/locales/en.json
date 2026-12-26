@@ -144,6 +144,8 @@
   "direction_Withdrawal": "Withdrawal",
   "amount_in": "Amount ({{currency}})",
   "contribution_amount_invalid": "Enter an amount such as 500,00 — greater than zero, at most two decimals.",
+  "amount_ambiguous": "Not clear which amount this is. Write thousands without a separator (1234 or 1234.00), and at most two decimals (1.23).",
+  "amount_too_large": "The amount is too large. The largest is 9\u00a0999\u00a0999\u00a0999.99.",
   "save_contribution": "Save",
   "contribution_saved": "Saved.",
   "contribution_save_error": "Couldn't save. Try again.",

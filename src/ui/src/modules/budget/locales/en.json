@@ -64,6 +64,8 @@
   "correct_description": "Changes keep a full history. Say why you are correcting it.",
   "amount": "Amount ({{currency}})",
   "amount_invalid": "Enter a positive amount with at most two decimals.",
+  "amount_ambiguous": "Not clear which amount this is. Write thousands without a separator (1234 or 1234.00), and at most two decimals (1.23).",
+  "amount_too_large": "The amount is too large. The largest is 9\u00a0999\u00a0999\u00a0999.99.",
   "date": "Purchase date",
   "date_invalid": "Enter a valid date.",
   "date_future": "This date is in the future.",
