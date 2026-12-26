@@ -1,7 +1,9 @@
+import { QueryClient } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { queryKeys } from '../../api/queryKeys';
 import { lastDaysRange } from '../../utils/lastDaysRange';
 
 import { WeightHistorySection } from './WeightHistorySection';
@@ -106,5 +108,45 @@ describe('WeightHistorySection progress', () => {
     });
 
     expect(screen.getByText('50% complete')).toBeInTheDocument();
+  });
+
+  function serveProgress() {
+    server.use(
+      http.get(`${API}/profile`, () => HttpResponse.json({ targetWeightKg: 70 })),
+      http.get(`${API}/weight-entries`, () => HttpResponse.json([entry(60, 100), entry(10, 85)])),
+    );
+  }
+
+  const failGoals = () =>
+    http.get(`${API}/goals`, () => HttpResponse.json({ title: 'down' }, { status: 500 }));
+
+  it('keeps the card when a later refetch of the goals fails', async () => {
+    serveProgress();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<WeightHistorySection />, { wrapper: createWrapper(client) });
+    expect(await screen.findByText('50% complete')).toBeInTheDocument();
+
+    server.use(failGoals());
+    await client.refetchQueries({ queryKey: queryKeys.goals.detail() });
+    await vi.waitFor(() => {
+      expect(client.getQueryState(queryKeys.goals.detail())?.status).toBe('error');
+    });
+
+    expect(screen.getByText('50% complete')).toBeInTheDocument();
+  });
+
+  it('shows no progress when the goals never loaded', async () => {
+    serveProgress();
+    server.use(failGoals());
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<WeightHistorySection />, { wrapper: createWrapper(client) });
+
+    // The entry list shows that the weights have arrived.
+    expect(await screen.findByText('85.0 kg')).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(client.getQueryState(queryKeys.goals.detail())?.status).toBe('error');
+    });
+
+    expect(screen.queryByText(/% complete/)).not.toBeInTheDocument();
   });
 });

@@ -32,7 +32,7 @@ export function WeightHistorySection() {
   const { data: entries, isLoading } = useWeightEntries(queryRange);
   // Progress counts from the plan start, so it does not use the entries of the chart's range.
   const { data: allEntries } = useWeightEntries();
-  const { data: goals, isSuccess: goalsLoaded } = useGoals();
+  const { data: goals } = useGoals();
 
   return (
     <div className="space-y-6">
@@ -53,7 +53,8 @@ export function WeightHistorySection() {
         </CardContent>
       </Card>
 
-      {goalsLoaded && (
+      {/* `null` = no goals saved. Data kept after a failed refetch still counts. */}
+      {goals !== undefined && (
         <WeightProgressCard
           entries={allEntries ?? []}
           targetWeightKg={profile?.targetWeightKg}
