@@ -7,10 +7,8 @@ import type { Page, Locator } from '@playwright/test';
 
 /**
  * The interactive "type a hypothetical calorie target and watch BMR/TDEE
- * recompute" calculator (the old WeightPredictionCard, with its own
- * `dailyCalorieTarget` input) was dropped in the #208 redesign — the
- * component still exists in the tree but is no longer imported anywhere. It
- * was replaced by a READ-ONLY "Energy model" card on the Profile overview
+ * recompute" calculator (with its own `dailyCalorieTarget` input) was
+ * dropped in the #208 redesign. It was replaced by a READ-ONLY "Energy model" card on the Profile overview
  * page, driven entirely by the user's saved `dailyCalorieTarget` goal
  * (Profile → Goals) rather than a free-typed value. See docs/e2e/weight-prediction.md.
  */
