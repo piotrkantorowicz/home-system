@@ -1,6 +1,6 @@
 # E2E Tests
 
-The Playwright end-to-end suite at `e2e/` covers **101 tests across 17 spec
+The Playwright end-to-end suite at `e2e/` covers **102 tests across 17 spec
 files**, plus the auth setup (4 worker logins). It runs against a real backend,
 real frontend, and real Authentik; the two `notifications/` specs are fully
 route-mocked, and a few diet-planner tests mock one endpoint to force a
@@ -28,7 +28,7 @@ This README is the hub for cross-cutting concerns and spec discovery. Linked spe
 | [assistant](assistant.md) | Plan a week through the assistant, confirm its card, see it in the planner (needs `Assistant__Provider=Fake`) | 1 |
 | [meals](meals.md) | WeekGrid calendar CRUD and week navigation | 6 |
 | [pagination](pagination.md) | List pagination on Products and Recipes | 10 |
-| [products](products.md) | Products CRUD and search | 5 |
+| [products](products.md) | Products CRUD and search, table or rows by width | 6 |
 | [recipes](recipes.md) | Recipes CRUD with ingredients | 4 |
 | `recipe-photos.spec.ts` | Photo upload/replace/remove/delete, rejected input, no-photo recipes (needs image storage) | 3 |
 | `recipe-photo-access.spec.ts` | Household Guest read-only access, visibility/household revocation, account switch (reserved invitee) | 2 |

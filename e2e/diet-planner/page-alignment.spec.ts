@@ -75,7 +75,12 @@ async function titleOrigin(page: Page, { path, ready }: AlignedRoute): Promise<s
   await page.goto(path);
   const main = page.getByRole('main');
   // 15s covers the query client's three retries (~7s) before an error banner appears.
-  if (ready) await expect(main.getByText(ready).first()).toBeVisible({ timeout: 15_000 });
+  // Lists render a table and narrow-screen rows; only one of them is visible.
+  if (ready) {
+    await expect(main.getByText(ready).filter({ visible: true }).first()).toBeVisible({
+      timeout: 15_000,
+    });
+  }
   // A fresh worker may still see Budget's setup gate (h2); it renders inside the same container.
   const heading = main.getByRole('heading').first();
   await expect(heading).toBeVisible();
