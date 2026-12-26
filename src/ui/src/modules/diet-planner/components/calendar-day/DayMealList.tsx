@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { MealStatusBadge, type MealStatus } from '../diet-plans/MealStatusBadge';
+import { MealThumbnail } from '../recipes/MealThumbnail';
 
 import type { MealEntryDto } from '@modules/diet-planner/api/hooks/useMeals';
 
@@ -166,7 +167,8 @@ function MealRow({
 
   return (
     <Card className="hover:border-primary/40 transition-colors">
-      <CardContent className="flex items-start gap-3 p-3">
+      <CardContent className="flex flex-wrap items-start gap-3 p-3 sm:flex-nowrap">
+        <MealThumbnail meal={meal} className="size-16 rounded-lg" />
         <MealStatusBadge status={status} className="mt-1 shrink-0" />
 
         <div className="min-w-0 flex-1">
@@ -215,7 +217,7 @@ function MealRow({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5 max-sm:w-full max-sm:justify-end">
           <span className="numeral mr-1 text-base font-semibold">
             {Math.round(num(meal.calories))}
             <span className="text-muted-foreground ml-1 text-xs font-normal">kcal</span>
