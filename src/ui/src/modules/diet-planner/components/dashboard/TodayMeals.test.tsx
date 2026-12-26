@@ -217,7 +217,7 @@ describe('TodayMeals', () => {
         recipeId: 'planned',
         recipeImage,
         status: 'Modified',
-        actualRecipe: { id: 'eaten', name: 'Soup', image: recipeImage },
+        actualRecipe: { id: 'eaten', name: 'Soup', image: recipeImage, hidden: false },
       }),
     ]);
     expect(await screen.findByRole('presentation', { hidden: true })).toBeInTheDocument();
