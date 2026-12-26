@@ -5,14 +5,11 @@ using Shared.Abstractions.Core.Domain;
 
 /// <summary>
 /// A user's hydration preferences: daily water target, the glass size used for one-tap logging,
-/// and whether water tracking (and its reminders) is on at all. One config per user, created with
-/// sensible defaults (2500 ml / 250 ml / on) on first access.
+/// and whether water tracking (and its reminders) is on at all. One config per user, created when
+/// the settings are first saved.
 /// </summary>
 public sealed class HydrationConfig : AggregateRoot<HydrationConfigId>
 {
-    /// <summary>Daily target in millilitres for a person who has not saved one.</summary>
-    public const int DefaultDailyWaterTargetMl = 2500;
-
     private HydrationConfig() { }
 
     /// <summary>Creates the config, defaulting to 2500 ml a day in 250 ml glasses with tracking on.</summary>
@@ -27,7 +24,7 @@ public sealed class HydrationConfig : AggregateRoot<HydrationConfigId>
         HydrationConfigId id,
         Guid personId,
         DateTime now,
-        int dailyWaterTargetMl = DefaultDailyWaterTargetMl,
+        int dailyWaterTargetMl = 2500,
         int glassSizeMl = 250,
         bool trackWaterIntake = true)
     {
