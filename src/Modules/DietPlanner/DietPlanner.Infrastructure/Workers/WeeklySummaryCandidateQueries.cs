@@ -71,7 +71,7 @@ internal sealed class WeeklySummaryCandidateQueries(
             .Select(g => g.DailyCalorieTarget)
             .FirstOrDefaultAsync(ct);
 
-        return (goal ?? 0) * DaysInWeek;
+        return (int)Math.Min((long)(goal ?? 0) * DaysInWeek, int.MaxValue);
     }
 
     private async Task<decimal> ComputeAvgWaterLitersAsync(

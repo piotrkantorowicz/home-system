@@ -25,7 +25,7 @@ public static class WeeklySummaryEndpoints
         group.MapGet("/", GetWeeklySummary)
             .WithName("GetWeeklySummary")
             .WithSummary("Get the weekly diet summary for the current user")
-            .WithDescription("Returns aggregated nutrition and hydration statistics for the specified week. Returns zeros for weeks with no data.");
+            .WithDescription("Returns aggregated nutrition and hydration statistics for the specified period. Returns zeros for periods with no data.");
 
         return app;
     }

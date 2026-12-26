@@ -115,6 +115,18 @@ public sealed class WeeklySummaryEndpointsTests(DatabaseFixture db) : IClassFixt
         stats.AvgWaterLiters.ShouldBe(1.00m);
     }
 
+    /// <summary>The notification figures cap a target too large to fit, as the on-demand summary does.</summary>
+    [Fact]
+    public async Task GetStats_WhenTargetExceedsInt32_ReturnsMaxValue()
+    {
+        var subject = $"weekly-stats-long-{Guid.NewGuid():N}";
+        await SeedGoalAndWaterAsync(db.ClientFor(subject), WeekStart, WeekEnd, dailyTargetKcal: 400_000_000);
+
+        var stats = await GetStatsAsync(subject);
+
+        stats.TargetKcal.ShouldBe(int.MaxValue);
+    }
+
     // One meal stays planned (320 kcal), one is done (80 kcal), two are eaten differently: two servings of a
     // 150 kcal recipe plus 50 g of a 200 kcal/100 g product (400 kcal), and 100 g of that product alone (200 kcal).
     private static async Task SeedMixedWeekAsync(HttpClient client)
@@ -150,11 +162,12 @@ public sealed class WeeklySummaryEndpointsTests(DatabaseFixture db) : IClassFixt
         await CreateMealAsync(client, slotId, recipe, servings: 2m, WeekStart.AddDays(1));
     }
 
-    // A 2000 kcal daily target and 3.5 litres of water on each end of the period.
-    private static async Task SeedGoalAndWaterAsync(HttpClient client, DateOnly from, DateOnly to)
+    // A daily target and 3.5 litres of water on each end of the period.
+    private static async Task SeedGoalAndWaterAsync(
+        HttpClient client, DateOnly from, DateOnly to, int dailyTargetKcal = 2000)
     {
         var ct = TestContext.Current.CancellationToken;
-        (await client.PostAsJsonAsync("/api/v1/goals", new GoalRequest(2000, null, null, null, null), ct))
+        (await client.PostAsJsonAsync("/api/v1/goals", new GoalRequest(dailyTargetKcal, null, null, null, null), ct))
             .EnsureSuccessStatusCode();
 
         foreach (var date in new[] { from, to })

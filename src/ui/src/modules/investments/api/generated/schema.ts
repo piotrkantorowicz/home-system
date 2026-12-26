@@ -634,7 +634,7 @@ export interface paths {
         };
         /**
          * Get the weekly diet summary for the current user
-         * @description Returns aggregated nutrition and hydration statistics for the specified week. Returns zeros for weeks with no data.
+         * @description Returns aggregated nutrition and hydration statistics for the specified period. Returns zeros for periods with no data.
          */
         get: operations["GetWeeklySummary"];
         put?: never;
