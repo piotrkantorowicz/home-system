@@ -27,4 +27,9 @@ public sealed class HighProteinRuleTests
         HighProteinRule.IsHighProtein(10, 0).ShouldBeFalse();
         HighProteinRule.IsHighProtein(25, null).ShouldBeTrue();
     }
+
+    /// <summary>A very small calorie value still gives an answer.</summary>
+    [Fact]
+    public void IsHighProtein_WithTinyCalories_IsTrue()
+        => HighProteinRule.IsHighProtein(24m, 0.0000000000000000000000000001m).ShouldBeTrue();
 }

@@ -20,5 +20,5 @@ public static class HighProteinRule
     public static bool IsHighProtein(decimal proteinPerServing, decimal? caloriesPerServing)
         => proteinPerServing >= MinProteinGramsPerServing
             || (caloriesPerServing is > 0
-                && proteinPerServing * KcalPerGramProtein / caloriesPerServing.Value >= MinProteinCalorieShare);
+                && proteinPerServing * KcalPerGramProtein >= MinProteinCalorieShare * caloriesPerServing.Value);
 }

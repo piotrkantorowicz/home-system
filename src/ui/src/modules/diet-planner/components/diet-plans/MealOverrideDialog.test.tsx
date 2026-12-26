@@ -130,7 +130,8 @@ describe('MealOverrideDialog', () => {
 
     await user.type(screen.getByPlaceholderText('override_dialog.amount'), '00000');
     expect(submit).toBeDisabled();
-    expect(hint).toHaveTextContent('form_errors.max_value');
+    expect(hint).toHaveTextContent('Banana: form_errors.max_value');
+    expect(screen.getByPlaceholderText('override_dialog.amount')).toBeInvalid();
     await user.type(screen.getByPlaceholderText('override_dialog.amount'), '{Backspace}');
     expect(submit).toBeEnabled();
 

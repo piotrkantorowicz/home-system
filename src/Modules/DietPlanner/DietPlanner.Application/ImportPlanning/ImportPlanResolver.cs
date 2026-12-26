@@ -386,8 +386,8 @@ internal sealed class ImportPlanResolver(
 
             if (ing.Amount is <= 0)
                 add(Error, "validation", $"{path}.amount", ing.Product, $"Amount of '{ing.Product}' in '{recipe.Name}' must be positive.", null);
-            else if (ing.Amount > InputLimits.MaxAmount)
-                add(Error, "validation", $"{path}.amount", ing.Product, $"Amount of '{ing.Product}' in '{recipe.Name}' must not exceed {InputLimits.MaxAmount}.", null);
+            else if (ing.Unit is not null && ing.Amount > UnitConverter.MaxAmount(ing.Unit))
+                add(Error, "validation", $"{path}.amount", ing.Product, $"Amount of '{ing.Product}' in '{recipe.Name}' must not exceed {UnitConverter.MaxAmount(ing.Unit)} {ing.Unit}.", null);
             else if (ing.Amount is null)
                 add(fallback, "validation", $"{path}.amount", ing.Product,
                     strict

@@ -116,6 +116,14 @@ public static class UnitConverter
         return amount;
     }
 
+    /// <summary>
+    /// The highest amount a user may enter in a unit: <see cref="InputLimits.MaxAmountGrams"/>, with 1 g per ml and 100 g per piece.
+    /// The SPA's <c>MAX_AMOUNT</c> (<c>units.ts</c>) mirrors it.
+    /// </summary>
+    /// <param name="unit">A unit or alias; an unknown one counts as grams.</param>
+    public static decimal MaxAmount(string unit)
+        => Math.Floor(InputLimits.MaxAmountGrams / ConvertToGrams(1m, unit, null, null));
+
     /// <summary>Whether the unit or alias is recognised (case-insensitive).</summary>
     /// <param name="unit">The value to check.</param>
     public static bool IsValidUnit(string unit)

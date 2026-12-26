@@ -24,8 +24,8 @@ public static class InputLimits
     public const int MaxDensityGramsPerMl = 10;
     /// <summary>Highest weight of one piece in grams.</summary>
     public const int MaxGramPerPiece = 100_000;
-    /// <summary>Highest amount of an ingredient or an eaten product, in its own unit.</summary>
-    public const int MaxAmount = 100_000;
+    /// <summary>Highest amount of an ingredient or an eaten product; <c>UnitConverter.MaxAmount</c> gives it per unit.</summary>
+    public const int MaxAmountGrams = 100_000;
     /// <summary>Highest number of servings a recipe makes.</summary>
     public const int MaxRecipeServings = 1_000;
     /// <summary>Highest number of servings of one meal.</summary>

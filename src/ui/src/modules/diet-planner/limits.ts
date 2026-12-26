@@ -9,7 +9,6 @@ export const INPUT_LIMITS = {
   maxMacroGramsPer100g: 100,
   maxDensityGramsPerMl: 10,
   maxGramPerPiece: 100_000,
-  maxAmount: 100_000,
   maxRecipeServings: 1_000,
   maxMealServings: 50,
   maxWaterAmountMl: 5000,

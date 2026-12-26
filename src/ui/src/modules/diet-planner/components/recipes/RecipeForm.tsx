@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useProducts } from '@modules/diet-planner/api/hooks/useProducts';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
+import { maxAmount } from '@modules/diet-planner/units';
 import {
   Button,
   Input,
@@ -32,15 +33,14 @@ const MAX_VALUE = 'form_errors.max_value';
 const wholeNumberError = ({ code }: { code?: string }) =>
   code === 'too_big' ? 'form_errors.too_large' : 'form_errors.whole_number';
 
-const ingredientSchema = z.object({
-  productId: z.string().min(1, SELECT_PRODUCT),
-  productName: z.string().min(1, SELECT_PRODUCT),
-  amount: z
-    .number({ error: REQUIRED })
-    .positive('form_errors.positive')
-    .max(INPUT_LIMITS.maxAmount, MAX_VALUE),
-  unit: z.string().min(1, REQUIRED),
-});
+const ingredientSchema = z
+  .object({
+    productId: z.string().min(1, SELECT_PRODUCT),
+    productName: z.string().min(1, SELECT_PRODUCT),
+    amount: z.number({ error: REQUIRED }).positive('form_errors.positive'),
+    unit: z.string().min(1, REQUIRED),
+  })
+  .refine((i) => i.amount <= maxAmount(i.unit), { error: MAX_VALUE, path: ['amount'] });
 
 const recipeSchema = z.object({
   name: z.string().trim().min(1, REQUIRED).max(INPUT_LIMITS.nameLength, 'form_errors.too_long'),
@@ -451,7 +451,7 @@ export function RecipeForm({
                           className="text-destructive mt-1.5 text-sm"
                         >
                           {translateError(t, errors.ingredients[index].amount, {
-                            max: INPUT_LIMITS.maxAmount,
+                            max: maxAmount(row?.unit ?? 'g'),
                           })}
                         </p>
                       )}

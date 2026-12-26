@@ -54,7 +54,7 @@ public sealed class ImportPlanResolverTests
             DensityGramsPerMl = 11m,
             GramPerPiece = 100_001m,
         };
-        var recipe = RecipeDef("Porridge", ("Oats", 100_001m, "g")) with { Servings = 1_001 };
+        var recipe = RecipeDef("Porridge", ("Oats", 101m, "kg")) with { Servings = 1_001 };
         var import = new ImportDto([product], [recipe], [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", "Porridge", 51m, null)])]);
 
         var result = await ResolveAsync(import, strict: false);
