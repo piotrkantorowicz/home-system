@@ -5,8 +5,8 @@ using Shared.Abstractions.Core.Domain;
 
 /// <summary>
 /// A user's hydration preferences: daily water target, the glass size used for one-tap logging,
-/// and whether water tracking (and its reminders) is on at all. One config per user, created with
-/// sensible defaults (2500 ml / 250 ml / on) on first access.
+/// and whether water tracking (and its reminders) is on at all. One config per user, created when
+/// the settings are first saved.
 /// </summary>
 public sealed class HydrationConfig : AggregateRoot<HydrationConfigId>
 {
