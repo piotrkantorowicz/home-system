@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { useHouseholdQuery } from '../api/queries';
 import { AddMemberDialog } from '../components/AddMemberDialog';
 import { ConfirmHouseholdAction } from '../components/ConfirmHouseholdAction';
+import { DepartureNotices } from '../components/DepartureNotices';
 import { HouseholdMembers } from '../components/HouseholdMembers';
 import { HouseholdNameForm } from '../components/HouseholdNameForm';
 import { MyInvitations } from '../components/MyInvitations';
@@ -15,9 +16,9 @@ import { useHousehold } from '../hooks/useHousehold';
 
 export default function HouseholdPage() {
   const { t } = useTranslation('household');
-  const { household, isLoading, isError, refetch } = useHousehold();
+  const { household, myPersonId, isLoading, isError, refetch } = useHousehold();
   // A second observer: opening the page refetches, so another member's changes show.
-  useHouseholdQuery();
+  const { data } = useHouseholdQuery();
   const [adding, setAdding] = useState(false);
   // Tied to its household: the dialog can outlive it while the other queries still reload.
   const [confirm, setConfirm] = useState<{
@@ -59,6 +60,11 @@ export default function HouseholdPage() {
         </Banner>
       ) : !household ? (
         <div className="space-y-6">
+          {data?.removedFrom && (
+            <Banner variant="warning" className="max-w-xl">
+              {t('removed_notice', { name: data.removedFrom })}
+            </Banner>
+          )}
           <MyInvitations />
           <Card className="max-w-xl space-y-5 p-6">
             <House className="text-foreground size-10" aria-hidden="true" />
@@ -91,7 +97,12 @@ export default function HouseholdPage() {
           )}
           <Card className="p-5 md:p-6">
             <h2 className="mb-1 text-lg font-semibold">{t('people')}</h2>
-            <HouseholdMembers household={household} />
+            <HouseholdMembers
+              household={household}
+              onLeave={() => {
+                setConfirm({ kind: 'leave', householdId: household.id });
+              }}
+            />
           </Card>
           <PendingInvitations id={household.id} owner={owner} />
           {owner && (
@@ -154,12 +165,18 @@ export default function HouseholdPage() {
           description={t(`${confirm.kind}_warning`)}
           action={{ kind: confirm.kind, id: confirm.householdId }}
           onClose={() => {
-            // Can run late: a dialog opened since for another household stays.
-            setConfirm((current) =>
-              current?.householdId === confirm.householdId ? null : current,
-            );
+            // Can run late: a dialog opened since stays, even one for the same household.
+            setConfirm((current) => (current === confirm ? null : current));
           }}
-        />
+        >
+          {confirm.kind === 'leave' && myPersonId && (
+            <DepartureNotices
+              personId={myPersonId}
+              name={household.members.find((m) => m.personId === myPersonId)?.displayName ?? ''}
+              isSelf
+            />
+          )}
+        </ConfirmHouseholdAction>
       )}
     </PageContainer>
   );

@@ -2,6 +2,7 @@ namespace Household.Application.Common;
 
 using Household.Domain.Abstractions;
 using Household.Domain.Aggregates;
+using Household.Domain.Exceptions;
 using Household.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
 using HouseholdAggregate = Household.Domain.Aggregates.Household;
@@ -30,7 +31,7 @@ internal sealed class HouseholdAccessService
         var household = await LoadAsync(householdId, ct);
 
         if (!household.HasMember(caller.Id))
-            throw new ForbiddenException("You are not a member of this household.");
+            throw new ForbiddenException("You are not a member of this household.") { Code = HouseholdErrorCodes.NotMember };
 
         return (caller, household);
     }
@@ -41,7 +42,7 @@ internal sealed class HouseholdAccessService
         var (caller, household) = await RequireMemberAsync(authSubject, householdId, ct);
 
         if (household.RoleOf(caller.Id) != HouseholdRole.Owner)
-            throw new ForbiddenException("Only an owner can perform this operation.");
+            throw new ForbiddenException("Only an owner can perform this operation.") { Code = HouseholdErrorCodes.OwnerRequired };
 
         return (caller, household);
     }
@@ -52,12 +53,12 @@ internal sealed class HouseholdAccessService
         var (caller, household) = await RequireMemberAsync(authSubject, householdId, ct);
 
         if (household.RoleOf(caller.Id) is not (HouseholdRole.Owner or HouseholdRole.Adult))
-            throw new ForbiddenException("Only an owner or adult can perform this operation.");
+            throw new ForbiddenException("Only an owner or adult can perform this operation.") { Code = HouseholdErrorCodes.OwnerOrAdultRequired };
 
         return (caller, household);
     }
 
     private async Task<HouseholdAggregate> LoadAsync(Guid householdId, CancellationToken ct)
         => await _households.GetByIdAsync(HouseholdId.From(householdId), ct)
-           ?? throw new NotFoundException("Household", householdId);
+           ?? throw new NotFoundException("Household", householdId) { Code = HouseholdErrorCodes.NotFound };
 }

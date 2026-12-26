@@ -38,6 +38,14 @@ export interface NavItem {
   householdRoles?: readonly string[];
 }
 
+/** The person whose membership a Leave or Remove dialog is about to end. */
+export interface DepartureNoticeProps {
+  personId: string;
+  name: string;
+  /** The signed-in person is the one leaving. */
+  isSelf: boolean;
+}
+
 export interface AppModule {
   name: string;
   translationKey: string;
@@ -67,6 +75,11 @@ export interface AppModule {
   routes: RouteObject[];
   navItems: NavItem[];
   dashboardWidgets?: ComponentType[];
+  /**
+   * Shown in the dialog that ends a membership: what this module still holds open for that person.
+   * It informs and never blocks.
+   */
+  departureNotice?: ComponentType<DepartureNoticeProps>;
   localeNamespaces: string[];
   i18nResources: {
     en: Record<string, unknown>;
