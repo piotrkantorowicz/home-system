@@ -17,6 +17,8 @@
   every other branch.
 - GitHub deletes a branch when its PR is merged.
 - A squash commit gets the PR's title as its subject and the PR's description as its body. The reasoning belongs in the PR.
+- GitHub adds ` (#<number>)` to that subject, and the limit of 72 characters includes it. The title of an epic's PR is checked
+  without it.
 - A feature that reaches `main` before it is complete stays hidden behind a setting.
 
 ## Releases

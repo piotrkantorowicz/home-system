@@ -48,6 +48,17 @@ jobs:
         run: printf '%s\n' "$PR_TITLE" | npx commitlint --verbose
         working-directory: src/ui
 
+      # The title is also linted alone, above: the suffix would hide an empty subject or a full stop at its end.
+      - name: Lint PR title with the PR number
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          subject=$(../../scripts/squash-subject.sh)
+          printf '%s\n' "$subject" | npx commitlint --verbose
+        working-directory: src/ui
+
   branch-name:
     name: Branch name
     # Dependabot creates dependency branches without a repository issue number.
