@@ -365,9 +365,14 @@ docker compose -f docker-compose.yml -f docker-compose.api.yml \
 ```
 
 `migrate` applies the migrations of every module (the Notifications scripts, then the EF migrations of Diet
-Planner, Household, Budget and Investments) and exits without serving. The exit code is not 0 when a module
-fails. A Notifications failure stops the command before the other modules; a failed EF module does not stop
-the next one. It needs the same configuration as the API.
+Planner, Household, Budget and Investments) and exits without serving. For Diet Planner it then also fills in
+data: eaten meals without stored nutrition figures get today's figures. The run is safe to repeat and safe while
+the previous version serves, but that version does not know these figures: if it changes a filled meal later, during
+the rollout or after a rollback, the old figures stay. After a rollback, set the five `eaten_*` columns of
+`meal_entries` to null for the affected meals before rolling forward; the next `migrate` fills them again. An error
+in this step fails the module. The exit code is not 0 when a
+module fails. A Notifications failure stops the command before the other modules; a failed EF module does not
+stop the next one. It needs the same configuration as the API.
 
 ## Authentik Initial Setup
 

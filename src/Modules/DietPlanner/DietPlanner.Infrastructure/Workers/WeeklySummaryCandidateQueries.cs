@@ -1,7 +1,7 @@
 namespace DietPlanner.Infrastructure.Workers;
 
+using DietPlanner.Application.Nutrition;
 using DietPlanner.Application.Workers;
-using DietPlanner.Domain.Services;
 using DietPlanner.Domain.ValueObjects;
 using DietPlanner.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 
 internal sealed class WeeklySummaryCandidateQueries(
     DietPlannerDbContext dbContext,
+    IMealNutritionService nutrition,
     IOptions<DietReminderTickServiceOptions> options)
     : IWeeklySummaryCandidateQueries
 {
@@ -106,175 +107,19 @@ internal sealed class WeeklySummaryCandidateQueries(
     private async Task<KcalResult> ComputeTotalKcalAndCountsAsync(
         Guid personId, DateOnly weekStart, DateOnly weekEnd, CancellationToken ct)
     {
-        List<EntryProjection> entries = await dbContext.MealEntries
+        List<MealNutritionSource> entries = await dbContext.MealEntries
             .AsNoTracking()
             .Where(me => me.PersonId == personId
                 && me.Date >= weekStart
                 && me.Date <= weekEnd)
-            .Select(me => new EntryProjection
-            {
-                Servings = me.Servings,
-                Status = me.Status,
-                PlannedRecipeId = me.RecipeId,
-                ActualRecipeId = me.ActualRecipeId,
-                ActualProducts = me.ActualProducts
-                    .Select(ap => new ActualProductProjection
-                    {
-                        ProductId = ap.ProductId,
-                        Amount = ap.Amount,
-                        Unit = ap.Unit
-                    })
-                    .ToList()
-            })
+            .Select(MealNutritionSource.FromEntry)
             .ToListAsync(ct);
 
-        int mealsPlanned = entries.Count;
-        List<EntryProjection> eaten = entries
-            .Where(e => e.Status == MealEntryStatus.Done || e.Status == MealEntryStatus.Modified)
-            .ToList();
-        int mealsCompleted = eaten.Count;
+        List<MealNutritionSource> eaten = entries.Where(e => e.IsEaten).ToList();
+        IReadOnlyList<NutritionInfo> figures = await nutrition.GetAsync(eaten, ct);
 
-        if (eaten.Count == 0) return new KcalResult(0, mealsPlanned, mealsCompleted);
-
-        List<RecipeId> recipeIds = eaten
-            .Select(EffectiveRecipeId)
-            .Where(id => id is not null)
-            .Select(id => id!)
-            .Distinct()
-            .ToList();
-
-        Dictionary<RecipeId, RecipeProjection> recipes = await dbContext.Recipes
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(r => recipeIds.Contains(r.Id))
-            .Select(r => new RecipeProjection
-            {
-                Id = r.Id,
-                Servings = r.Servings,
-                Ingredients = r.Ingredients
-                    .Select(i => new IngredientProjection
-                    {
-                        ProductId = i.ProductId,
-                        Amount = i.Amount,
-                        Unit = i.Unit
-                    })
-                    .ToList()
-            })
-            .ToDictionaryAsync(r => r.Id, ct);
-
-        List<ProductId> productIds = recipes.Values
-            .SelectMany(r => r.Ingredients.Select(i => i.ProductId))
-            .Concat(eaten.SelectMany(e => e.ActualProducts.Select(ap => ap.ProductId)))
-            .Distinct()
-            .ToList();
-
-        Dictionary<ProductId, ProductProjection> products = await dbContext.Products
-            .AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(p => productIds.Contains(p.Id))
-            .Select(p => new ProductProjection
-            {
-                Id = p.Id,
-                Calories = p.Nutrition.Calories,
-                DensityGramsPerMl = p.DensityGramsPerMl,
-                GramPerPiece = p.GramPerPiece
-            })
-            .ToDictionaryAsync(p => p.Id, ct);
-
-        decimal totalCalories = 0;
-
-        foreach (EntryProjection entry in eaten)
-        {
-            AccumulateRecipeCalories(entry, recipes, products, ref totalCalories);
-
-            if (entry.Status == MealEntryStatus.Modified)
-                AccumulateActualProductCalories(entry, products, ref totalCalories);
-        }
-
-        return new KcalResult((int)Math.Round(totalCalories, 0), mealsPlanned, mealsCompleted);
-    }
-
-    private static RecipeId? EffectiveRecipeId(EntryProjection entry)
-        => entry.Status == MealEntryStatus.Modified ? entry.ActualRecipeId : entry.PlannedRecipeId;
-
-    private static void AccumulateRecipeCalories(
-        EntryProjection entry,
-        IReadOnlyDictionary<RecipeId, RecipeProjection> recipes,
-        IReadOnlyDictionary<ProductId, ProductProjection> products,
-        ref decimal calories)
-    {
-        RecipeId? recipeId = EffectiveRecipeId(entry);
-        if (recipeId is null || !recipes.TryGetValue(recipeId, out RecipeProjection? recipe)) return;
-
-        decimal multiplier = recipe.Servings > 0 ? entry.Servings / recipe.Servings : 0;
-        if (multiplier == 0) return;
-
-        foreach (IngredientProjection ing in recipe.Ingredients)
-        {
-            if (!products.TryGetValue(ing.ProductId, out ProductProjection? product)) continue;
-
-            decimal grams = UnitConverter.ConvertToGrams(
-                ing.Amount, ing.Unit, product.DensityGramsPerMl, product.GramPerPiece);
-            decimal factor = grams / 100m * multiplier;
-
-            calories += (product.Calories ?? 0) * factor;
-        }
-    }
-
-    private static void AccumulateActualProductCalories(
-        EntryProjection entry,
-        IReadOnlyDictionary<ProductId, ProductProjection> products,
-        ref decimal calories)
-    {
-        foreach (ActualProductProjection ap in entry.ActualProducts)
-        {
-            if (!products.TryGetValue(ap.ProductId, out ProductProjection? product)) continue;
-
-            decimal grams = UnitConverter.ConvertToGrams(
-                ap.Amount, ap.Unit, product.DensityGramsPerMl, product.GramPerPiece);
-            decimal factor = grams / 100m;
-
-            calories += (product.Calories ?? 0) * factor;
-        }
+        return new KcalResult((int)Math.Round(figures.Sum(f => f.Calories), 0), entries.Count, eaten.Count);
     }
 
     private sealed record KcalResult(int TotalKcal, int MealsPlanned, int MealsCompleted);
-
-    private sealed class EntryProjection
-    {
-        public decimal Servings { get; init; }
-        public MealEntryStatus Status { get; init; }
-        public RecipeId PlannedRecipeId { get; init; } = default!;
-        public RecipeId? ActualRecipeId { get; init; }
-        public List<ActualProductProjection> ActualProducts { get; init; } = [];
-    }
-
-    private sealed class ActualProductProjection
-    {
-        public ProductId ProductId { get; init; } = default!;
-        public decimal Amount { get; init; }
-        public string Unit { get; init; } = default!;
-    }
-
-    private sealed class RecipeProjection
-    {
-        public RecipeId Id { get; init; } = default!;
-        public int Servings { get; init; }
-        public List<IngredientProjection> Ingredients { get; init; } = [];
-    }
-
-    private sealed class IngredientProjection
-    {
-        public ProductId ProductId { get; init; } = default!;
-        public decimal Amount { get; init; }
-        public string Unit { get; init; } = default!;
-    }
-
-    private sealed class ProductProjection
-    {
-        public ProductId Id { get; init; } = default!;
-        public decimal? Calories { get; init; }
-        public decimal? DensityGramsPerMl { get; init; }
-        public decimal? GramPerPiece { get; init; }
-    }
 }

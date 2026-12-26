@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { ProductsPage } from './pages';
+import { createApiContext } from './utils/seed';
 
 test.describe('Products', () => {
   test('user can create a product with nutrition values', async ({ page }) => {
@@ -39,7 +40,7 @@ test.describe('Products', () => {
 
     await page.getByRole('button', { name: /save|create/i }).click();
 
-    await expect(page.getByText(/product name is required/i)).toBeVisible();
+    await expect(page.getByText(/this field is required/i).first()).toBeVisible();
   });
 
   test('user can edit an existing product', async ({ page }) => {
@@ -78,5 +79,44 @@ test.describe('Products', () => {
 
     await productsPage.goto();
     await productsPage.expectProductNotVisible(productName);
+  });
+
+  test('the list shows rows on narrow screens and a table that fits on wider ones', async ({
+    page,
+  }) => {
+    const productsPage = new ProductsPage(page);
+    await productsPage.goto();
+    // Long, private and without macros: the widest name cell, with both badges.
+    const name = `E2E wholegrain sourdough rye bread with seeds ${String(Date.now())}`;
+    const api = await createApiContext(page);
+    let productId: string | undefined;
+    try {
+      const created = await api.post('/api/v1/products', {
+        data: { name, defaultUnit: 'g', visibility: 'Private' },
+      });
+      expect(created.ok(), `seed product: ${String(created.status())}`).toBe(true);
+      productId = (await created.json()) as string;
+
+      const main = page.getByRole('main');
+      const list = main.getByRole('list', { name: 'Products' });
+      const table = main.locator('table');
+      await page.goto(`/diet-planner/products?search=${encodeURIComponent(name)}`);
+
+      for (const width of [390, 768]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(list.getByRole('link', { name })).toBeVisible();
+        await expect(table).toBeHidden();
+      }
+
+      await page.setViewportSize({ width: 1104, height: 900 });
+      await expect(table.getByRole('link', { name })).toBeVisible();
+      await expect(list).toBeHidden();
+      await expect
+        .poll(() => table.locator('..').evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBeLessThanOrEqual(0);
+    } finally {
+      if (productId) await api.delete(`/api/v1/products/${productId}`);
+      await api.dispose();
+    }
   });
 });

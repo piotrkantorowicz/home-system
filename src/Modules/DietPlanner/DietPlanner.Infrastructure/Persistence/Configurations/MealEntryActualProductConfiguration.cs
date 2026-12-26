@@ -22,7 +22,7 @@ internal sealed class MealEntryActualProductConfiguration : IEntityTypeConfigura
             .HasColumnName("product_id");
 
         builder.Property(x => x.Amount)
-            .HasPrecision(10, 3)
+            .HasPrecision(10, MealEntryActualProduct.AmountDecimals)
             .HasColumnName("amount");
 
         builder.Property(x => x.Unit)

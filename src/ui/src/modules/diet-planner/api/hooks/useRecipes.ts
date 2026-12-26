@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 
 import { api } from '../client';
+import { errorBody } from '../errorBody';
 import { queryKeys } from '../queryKeys';
 
 import type { components } from '../generated/schema';
@@ -71,6 +72,8 @@ export function useRecipes(params: RecipesQueryParams = {}) {
 
 export function recipeOptions(id: string) {
   return queryOptions({
+    // Suspense: offline it has to wait for the connection. An error would replace the whole page.
+    networkMode: 'online',
     queryKey: queryKeys.recipes.detail(id),
     queryFn: async (): Promise<RecipeDto | null> => {
       const response = await api.GET('/api/v1/recipes/{id}', {
@@ -158,9 +161,10 @@ export function useDeleteRecipe() {
       });
 
       // The problem body says where the item is still used.
-      // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages render.
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
-      if (response.error) throw response.error;
+      // Without a body there is no `error`, only the status.
+      if (!response.response.ok) {
+        throw errorBody(response.error, 'Failed to delete recipe');
+      }
 
       return response.data;
     },

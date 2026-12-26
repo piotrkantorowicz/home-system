@@ -75,7 +75,12 @@ async function titleOrigin(page: Page, { path, ready }: AlignedRoute): Promise<s
   await page.goto(path);
   const main = page.getByRole('main');
   // 15s covers the query client's three retries (~7s) before an error banner appears.
-  if (ready) await expect(main.getByText(ready).first()).toBeVisible({ timeout: 15_000 });
+  // Lists render a table and narrow-screen rows; only one of them is visible.
+  if (ready) {
+    await expect(main.getByText(ready).filter({ visible: true }).first()).toBeVisible({
+      timeout: 15_000,
+    });
+  }
   // A fresh worker may still see Budget's setup gate (h2); it renders inside the same container.
   const heading = main.getByRole('heading').first();
   await expect(heading).toBeVisible();
@@ -126,13 +131,13 @@ test('empty and error list states keep the page origin', async ({ page }) => {
       '/diet-planner/products',
       '**/api/v1/products?*',
       /no products found/i,
-      /failed to fetch products/i,
+      /could not load this data/i,
     ],
     [
       '/diet-planner/recipes',
       '**/api/v1/recipes?*',
       /no recipes found/i,
-      /failed to fetch recipes/i,
+      /could not load this data/i,
     ],
   ] as const) {
     // The real backend cannot produce an empty library or a failure on demand.
@@ -142,7 +147,7 @@ test('empty and error list states keep the page origin', async ({ page }) => {
     expect(await titleOrigin(page, { path, ready: empty }), `${path} empty`).toBe(expected);
     await page.unroute(api);
 
-    // The list hooks drop the status, so the query client retries this too before the banner shows.
+    // A 4xx, which the query client does not retry, so the banner shows at once.
     await page.route(api, (r) => r.fulfill({ status: 404, json: {} }));
     expect(await titleOrigin(page, { path, ready: error }), `${path} error`).toBe(expected);
     await page.unroute(api);

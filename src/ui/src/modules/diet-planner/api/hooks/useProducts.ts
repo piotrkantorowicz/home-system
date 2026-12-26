@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 
 import { api } from '../client';
+import { errorBody } from '../errorBody';
 import { queryKeys } from '../queryKeys';
 
 import type { components } from '../generated/schema';
@@ -130,6 +131,8 @@ export function useProducts(params: ProductsQueryParams = {}) {
 
 export function productOptions(id: string) {
   return queryOptions({
+    // Suspense: offline it has to wait for the connection. An error would replace the whole page.
+    networkMode: 'online',
     queryKey: queryKeys.products.detail(id),
     queryFn: async (): Promise<Product | null> => {
       const response = await api.GET('/api/v1/products/{id}', {
@@ -167,9 +170,7 @@ export function useCreateProduct() {
 
       if (!response.response.ok) {
         // The problem body says which field was refused.
-        // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages read.
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw response.error ?? new Error('Failed to create product');
+        throw errorBody(response.error, 'Failed to create product');
       }
 
       return response.data;
@@ -194,9 +195,7 @@ export function useUpdateProduct(id: string) {
 
       if (!response.response.ok) {
         // The problem body says which field was refused.
-        // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages read.
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw response.error ?? new Error('Failed to update product');
+        throw errorBody(response.error, 'Failed to update product');
       }
 
       return response.data;
@@ -220,9 +219,10 @@ export function useDeleteProduct() {
       });
 
       // The problem body says where the item is still used.
-      // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages render.
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
-      if (response.error) throw response.error;
+      // Without a body there is no `error`, only the status.
+      if (!response.response.ok) {
+        throw errorBody(response.error, 'Failed to delete product');
+      }
 
       return response.data;
     },

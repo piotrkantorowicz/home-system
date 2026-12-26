@@ -4,12 +4,10 @@
 
 **Setup**: each test creates a uniquely-named product (`Date.now()` suffix) so parallel runs and cleanup don't collide. Created IDs are tracked by the auth fixture (responses to `POST /api/v1/products`) and deleted in the global teardown.
 
-> **#208 redesign** — the list is a CSS-grid, not a `<table>`. The table view's
-> container carries `role="table"`, header/rows `role="row"`, each data row
-> `role="row"` + `aria-label={name}`; the card view is `role="list"` with
-> `role="listitem"` + `aria-label={name}` cards (both added in `ProductList.tsx`
-> so role-based locators still work). Row actions (Edit / Delete) moved behind a
-> "…" dropdown menu whose content Radix portals to `document.body`.
+> **Two layouts** — wide screens show a native `<table>`, narrow ones a list of rows (`role="list"`, named "Products").
+> A container query picks one. Both are in the DOM and CSS hides the other, so role locators find only the visible one,
+> while text locators need `.filter({ visible: true })`. `rowFor` matches the table only. Row actions (Edit / Delete) are
+> behind a "…" menu whose content Radix portals to `document.body`.
 
 **POM**: `pages/products.page.ts`:
 
@@ -60,6 +58,13 @@
 - **Then** after re-navigating to the list and searching, `expectProductNotVisible(name)` passes
 - **Selectors**: `openRowMenu(row)` → `getByRole('menuitem', { name: /^delete$/i })` → confirm dialog is `getByRole('dialog')` containing `/delete product/i`; the inner Delete button is matched by `/^delete$/i`
 - **API**: `DELETE /api/v1/products/{id}`
+
+### `the list shows rows on narrow screens and a table that fits on wider ones`
+
+- **Given** a private product with a long name and no macros, created through the API
+- **When** the list, filtered to that name, is shown at 390, 768 and 1104 px
+- **Then** at 390 and 768 px the rows are visible and the table is hidden; at 1104 px it is the other way round, and the table does not scroll sideways
+- **API**: `POST` and `DELETE /api/v1/products` — the test deletes its own product
 
 ## Acceptance
 

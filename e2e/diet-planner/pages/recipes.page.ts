@@ -32,12 +32,15 @@ export class RecipesPage extends BasePage {
     prepTime?: number;
     instructions?: string;
     visibility?: 'Private' | 'Household' | 'Public';
+    photo?: string;
   }) {
     await this.createButton.click();
     await this.page.waitForURL('**/recipes/new');
 
     await this.page.getByLabel(/recipe name/i).fill(data.name);
     await this.page.getByLabel(/servings/i).fill(String(data.servings));
+
+    if (data.photo) await this.photoInput().setInputFiles(data.photo);
 
     if (data.prepTime !== undefined) {
       await this.page.getByLabel(/prep time/i).fill(String(data.prepTime));
@@ -87,7 +90,6 @@ export class RecipesPage extends BasePage {
       /\/diet-planner\/recipes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     );
     await expect(this.page.getByRole('heading', { name: data.name, level: 1 })).toBeVisible();
-    await expect(this.page.getByLabel(/choose a photo/i)).toBeVisible();
     await this.goto();
   }
 
@@ -177,9 +179,14 @@ export class RecipesPage extends BasePage {
     await expect(this.page.getByRole('heading', { name, level: 1 })).toBeVisible();
   }
 
-  /** The file input; its label switches to "Choose a replacement photo" once a photo exists. */
+  async gotoEdit(id: string) {
+    await this.page.goto(`/diet-planner/recipes/${id}/edit`);
+    await expect(this.photoInput()).toBeAttached();
+  }
+
+  /** The form's visually hidden file input; its label is "Replace photo" once a photo is shown. */
   photoInput(): Locator {
-    return this.page.getByLabel(/^choose a (replacement )?photo$/i);
+    return this.page.getByLabel(/^(add|replace) photo$/i);
   }
 
   detailPhoto(name: string): Locator {
@@ -195,22 +202,28 @@ export class RecipesPage extends BasePage {
   }
 
   photoError(): Locator {
-    return this.page.getByRole('alert').filter({ hasText: /^photo/i });
+    return this.page.getByRole('group', { name: 'Recipe photo' }).getByRole('alert');
   }
 
-  /** Selects a file and confirms the upload; resolves once the PUT has answered. */
+  /** Selects a file in the edit form and saves it; resolves once the photo PUT has answered. */
   async uploadPhoto(file: string | PhotoPayload) {
     await this.photoInput().setInputFiles(file);
     const response = this.page.waitForResponse(
       (resp) => /\/recipes\/[^/]+\/image$/.test(resp.url()) && resp.request().method() === 'PUT',
     );
-    await this.page.getByRole('button', { name: /^upload photo$/i }).click();
+    await this.page.getByRole('button', { name: /^update recipe$/i }).click();
     return response;
   }
 
   async removePhoto() {
-    await this.page.getByRole('button', { name: /^remove photo$/i }).click();
-    await expect(this.page.getByText('Photo removed.')).toBeVisible();
+    await this.page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await this.page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^remove photo$/i })
+      .click();
+    await expect(this.page.getByText(/photo will be removed/i)).toBeVisible();
+    await this.page.getByRole('button', { name: /^update recipe$/i }).click();
+    await this.page.waitForURL(/\/recipes\/[0-9a-f-]{36}$/i);
   }
 
   // ── Delete ───────────────────────────────────────────────────────────────────

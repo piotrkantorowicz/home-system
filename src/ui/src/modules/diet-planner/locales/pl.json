@@ -84,10 +84,8 @@
     "week_over_marker": "powyżej celu",
     "nutrition_title": "Dzisiejsze odżywianie",
     "nothing_logged": "Brak zapisanych posiłków",
-    "data_error": "Nie udało się wczytać danych. Spróbuj ponownie.",
     "water_settings": "Ustawienia śledzenia wody",
     "week_partial": "Dzisiejszy dzień jeszcze trwa i nie wlicza się do średnich; „—” oznacza brak wpisów.",
-    "retry": "Spróbuj ponownie",
     "hero_left_unit": "zostało",
     "hero_over_unit": "ponad",
     "hero_eaten_amount": "zjedzono {{amount}}",
@@ -183,7 +181,9 @@
     "filter_label": "Filtr",
     "filter_all": "Wszystkie",
     "filter_incomplete": "Niekompletne",
-    "sort_by": "Sortuj wg {{column}}"
+    "sort_by": "Sortuj wg {{column}}",
+    "sort_label": "Sortowanie",
+    "sort_descending": "Kolejność malejąca"
   },
   "recipes": {
     "delete_in_use": "Nie można usunąć. Zaplanowany na: {{items}}.",
@@ -403,8 +403,6 @@
     "bought": "Kupione · {{count}}",
     "uncheck_all": "Odznacz wszystko",
     "check_failed": "Nie udało się zapisać zmiany. Nie została zapisana.",
-    "load_failed": "Nie udało się wczytać listy zakupów.",
-    "retry": "Spróbuj ponownie",
     "saved_locally": "Zapisano na tym urządzeniu",
     "saved_locally_toast": "Nie udało się połączyć ze wspólną listą. Zapisano tylko na tym urządzeniu."
   },
@@ -481,7 +479,7 @@
   "product_detail": {
     "back": "Powrót do Produktów",
     "loading": "Ładowanie produktu...",
-    "not_found": "Produkt nie znalezion",
+    "not_found": "Nie znaleziono produktu",
     "nutrition_facts": "Wartości odżywcze",
     "per_100g": "Na 100 g",
     "macro_balance": "Proporcje makro",
@@ -504,27 +502,33 @@
   "recipe_photo": {
     "title": "Zdjęcie przepisu",
     "alt": "Zdjęcie: {{name}}",
-    "choose": "Wybierz zdjęcie",
-    "replace": "Wybierz nowe zdjęcie",
+    "add": "Dodaj zdjęcie",
+    "replace": "Zmień zdjęcie",
+    "remove": "Usuń",
+    "keep": "Zachowaj obecne zdjęcie",
     "preview": "Podgląd wybranego zdjęcia",
-    "limits": "JPEG, PNG lub statyczny WebP. Maksymalnie 10 MiB i 25 megapikseli. Zapisz przepis przed dodaniem zdjęcia.",
-    "upload": "Prześlij zdjęcie",
-    "remove": "Usuń zdjęcie",
-    "saving": "Zapisywanie zdjęcia…",
+    "limits": "JPEG, PNG lub statyczny WebP. Maksymalnie 10 MiB i 25 megapikseli. Zdjęcie zostanie zapisane razem z przepisem.",
+    "selected": "Wybrane zdjęcie: {{name}}. Zostanie zapisane razem z przepisem.",
+    "remove_pending": "Zdjęcie zostanie usunięte po zapisaniu przepisu.",
+    "remove_dialog": {
+      "title": "Usunąć zdjęcie?",
+      "description": "Zdjęcie zostanie usunięte po zapisaniu przepisu.",
+      "confirm": "Usuń zdjęcie"
+    },
     "loading": "Ładowanie zdjęcia…",
     "unavailable": "Zdjęcie niedostępne. Treść przepisu jest nadal dostępna.",
+    "created_without_photo": "Przepis został zapisany, ale bez zdjęcia. Aby je dodać, wybierz zdjęcie ponownie.",
+    "saved_without_change": "Przepis został zapisany, ale zdjęcie nie zostało zmienione.",
     "invalid_file": "Nie można przyjąć zdjęcia. Wybierz poprawny JPEG, PNG lub statyczny WebP do 10 MiB i 25 megapikseli.",
     "access_error": "Dostęp do zdjęcia zmienił się. Odśwież przepis, aby sprawdzić uprawnienia.",
-    "conflict": "Zdjęcie zmieniło się podczas przesyłania. Aktualnie zapisane zdjęcie zostało zachowane. Ponów przesyłanie lub wybierz inny plik.",
-    "upload_error": "Przesyłanie zdjęcia nie powiodło się. Przepis i poprzednie zdjęcie zostały zachowane. Spróbuj ponownie lub anuluj.",
-    "remove_error": "Nie udało się usunąć zdjęcia. Spróbuj ponownie.",
-    "upload_success": "Zdjęcie zapisane.",
-    "remove_success": "Zdjęcie usunięte."
+    "conflict": "Zdjęcie zostało w międzyczasie zmienione. Spróbuj ponownie lub wybierz inne zdjęcie.",
+    "upload_error": "Przesyłanie nie powiodło się. Spróbuj ponownie.",
+    "remove_error": "Nie udało się usunąć zdjęcia. Spróbuj ponownie."
   },
   "recipe_detail": {
     "back": "Powrót do Przepisów",
     "loading": "Ładowanie przepisu...",
-    "not_found": "Przepis nie znalezion",
+    "not_found": "Nie znaleziono przepisu",
     "nutrition_per_serving": "Wartości Odżywcze na Porcję",
     "total_nutrition": "Całkowite Wartości Odżywcze Przepisu",
     "macro_distribution": "Rozkład Makroskładników (Na Porcję)",
@@ -569,7 +573,7 @@
   "diet_plan_detail": {
     "back": "Powrót do Planów Diety",
     "loading": "Ładowanie planu diety...",
-    "not_found": "Plan diety nie znalezion",
+    "not_found": "Nie znaleziono planu diety",
     "days": "dni",
     "meals": "posiłków",
     "week_of": "Tydzień {{date}}",
@@ -587,7 +591,6 @@
     "servings_range": "Podaj liczbę od {{min}} do {{max}}.",
     "schedule_required": "Dodaj porę posiłku, zanim zaplanujesz posiłek.",
     "configure_schedule": "Ustaw harmonogram posiłków",
-    "schedule_error": "Nie udało się wczytać harmonogramu posiłków.",
     "add_title": "Dodaj Posiłek",
     "edit_title": "Edytuj Posiłek",
     "date_label": "Data",
@@ -789,6 +792,7 @@
     "reminders_off": "Wyłączone"
   },
   "common": {
+    "delete_error": "Nie udało się usunąć. Spróbuj ponownie.",
     "in_use": "Nie można usunąć: element jest nadal używany.",
     "in_use_more": "Inne użycia: {{count}}.",
     "cancel": "Anuluj",
@@ -1001,5 +1005,19 @@
     "Household": "Gospodarstwo",
     "Public": "Publiczny",
     "hint": "Prywatny: tylko ty. Gospodarstwo: członkowie twojego gospodarstwa. Publiczny: wszyscy."
+  },
+  "form_errors": {
+    "required": "To pole jest wymagane.",
+    "number_range": "Podaj liczbę od {{min}} do {{max}}.",
+    "non_negative": "Podaj 0 lub więcej.",
+    "positive": "Podaj liczbę większą od 0.",
+    "whole_number": "Podaj liczbę całkowitą.",
+    "too_large": "Ta liczba jest za duża.",
+    "min_value": "Podaj co najmniej {{min}}.",
+    "too_long": "Wpisz maksymalnie {{max}} znaków.",
+    "select_product": "Wybierz produkt z listy.",
+    "ingredient_required": "Dodaj co najmniej jeden składnik.",
+    "date_future": "Data nie może być z przyszłości.",
+    "invalid_option": "Wybierz opcję z listy."
   }
 }

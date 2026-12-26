@@ -198,6 +198,9 @@ describe('ShoppingList', () => {
   it('shows an error with retry', async () => {
     server.use(http.get(LIST, () => new HttpResponse(null, { status: 500 })));
     renderPage();
-    expect(await screen.findByText('shopping_list.load_failed')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('shopping_list.title');
+    expect(
+      screen.getByRole('button', { name: 'common.load_error.retry: shopping_list.title' }),
+    ).toBeInTheDocument();
   });
 });

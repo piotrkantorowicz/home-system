@@ -35,32 +35,27 @@ export interface WaterIntakeListDto {
 
 interface HydrationConfigApiResponse {
   data?: HydrationConfigDto;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 interface WaterIntakeApiResponse {
   data?: WaterIntakeListDto;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 interface LogWaterIntakeApiResponse {
   data?: string;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 interface DeleteWaterIntakeApiResponse {
   data?: undefined;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 interface UpdateHydrationConfigApiResponse {
   data?: HydrationConfigDto;
-  // REASON: openapi-fetch returns `error` as unknown for endpoints not in generated schema
-  error?: unknown;
+  response: Response;
 }
 
 export interface UpdateHydrationConfigData {
@@ -85,12 +80,9 @@ export function hydrationConfigOptions() {
         '/api/v1/hydration/config',
       )) as HydrationConfigApiResponse;
 
-      if (response.error) {
-        throw httpError(
-          'Failed to fetch hydration config',
-          (response as unknown as { response: Response }).response,
-        );
-      }
+      // An error answer may have no body, and then no `error`: it must not pass for "never saved".
+      if (!response.response.ok)
+        throw httpError('Failed to fetch hydration config', response.response);
 
       return response.data ?? null;
     },
@@ -112,7 +104,7 @@ export function useUpdateHydrationConfig() {
         body: data,
       })) as UpdateHydrationConfigApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to update hydration config');
       }
 
@@ -134,12 +126,7 @@ export function waterIntakeOptions(date: string) {
         params: { query: { date } },
       })) as WaterIntakeApiResponse;
 
-      if (response.error) {
-        throw httpError(
-          'Failed to fetch water intake',
-          (response as unknown as { response: Response }).response,
-        );
-      }
+      if (!response.response.ok) throw httpError('Failed to fetch water intake', response.response);
 
       return response.data ?? null;
     },
@@ -166,7 +153,7 @@ export function useLogWaterIntake() {
         body: data,
       })) as LogWaterIntakeApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to log water intake');
       }
 
@@ -189,7 +176,7 @@ export function useDeleteWaterIntake() {
         `/api/v1/hydration/intake/${id}`,
       )) as DeleteWaterIntakeApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to delete water intake entry');
       }
 

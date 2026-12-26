@@ -278,11 +278,20 @@ describe('Overview', () => {
   it('offers retry when the summary fails, not a zero total', async () => {
     summaryStatus = 500;
     renderPage();
-    await screen.findByText(/Could not load Budget/);
+    await screen.findByText(/The server could not load this data/);
     expect(screen.queryByText('0.00')).not.toBeInTheDocument();
     summaryStatus = 200;
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await screen.findByText('12.34');
+  });
+
+  it('says so when the settlement fails, as no debt line would read as settled', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/settlement`, () => new HttpResponse(null, { status: 500 })),
+    );
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not load this data/);
+    expect(screen.getByText('12.34')).toBeInTheDocument();
   });
 
   it('prompts to settle up when I owe someone, and hides it when just mine', async () => {

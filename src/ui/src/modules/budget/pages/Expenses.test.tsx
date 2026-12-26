@@ -584,7 +584,7 @@ describe('Expense list', () => {
   it('offers retry when loading fails', async () => {
     listStatus = 500;
     renderAt('/budget/expenses');
-    await screen.findByText(/Could not load Budget/);
+    await screen.findByText(/The server could not load this data/);
     expect(screen.queryByText('No expenses yet')).not.toBeInTheDocument();
   });
 });
@@ -854,6 +854,33 @@ describe('Expense detail', () => {
     renderAt('/budget/expenses/e1');
     const row = await screen.findByRole('region', { name: 'Void this expense' });
     expect(within(row).getByRole('button', { name: 'Void' })).toBeInTheDocument();
+  });
+
+  it('says above a complete list that only the envelopes are missing', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, () => new HttpResponse(null, { status: 500 })),
+    );
+    renderAt('/budget/expenses');
+    expect(await screen.findByRole('button', { name: 'Retry: Envelopes' })).toBeInTheDocument();
+  });
+
+  it('says that the envelope names are missing instead of leaving them blank', async () => {
+    let status = 500;
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, () =>
+        status === 200
+          ? HttpResponse.json({ items: [shared], totalCount: 1, page: 1, pageSize: 100 })
+          : new HttpResponse(null, { status }),
+      ),
+    );
+    renderAt('/budget/expenses/e1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Envelopes');
+    expect(screen.getByText('—')).toBeInTheDocument();
+
+    status = 200;
+    await userEvent.click(screen.getByRole('button', { name: 'Retry: Envelopes' }));
+    expect(await screen.findByText('Everyday')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('is a 404 state for an invisible expense', async () => {

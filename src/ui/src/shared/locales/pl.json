@@ -1,5 +1,6 @@
 {
   "common": {
+    "close": "Zamknij",
     "session": {
       "action_failed": "Nie udało się. Spróbuj ponownie.",
       "signed_out": "Wylogowano",
@@ -69,6 +70,12 @@
       "more": "Więcej",
       "more_hint": "Pozostałe strony, moduły i konto",
       "destinations": "Gospodarstwo i konto"
+    },
+    "load_error": {
+      "forbidden": "Nie masz dostępu do tych danych.",
+      "connection": "Nie udało się połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+      "server": "Serwer nie mógł wczytać tych danych. Spróbuj ponownie za chwilę.",
+      "retry": "Spróbuj ponownie"
     },
     "route_error": {
       "title": "Coś poszło nie tak",

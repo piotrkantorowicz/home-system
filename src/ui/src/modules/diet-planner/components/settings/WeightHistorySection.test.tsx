@@ -137,6 +137,65 @@ describe('WeightHistorySection progress', () => {
     expect(screen.getByText('50% complete')).toBeInTheDocument();
   });
 
+  it('shows the progress of a person with no saved goals', async () => {
+    serveProgress();
+    server.use(http.get(`${API}/goals`, () => HttpResponse.json(null)));
+    render(<WeightHistorySection />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText('50% complete')).toBeInTheDocument();
+  });
+
+  /** Fails the all-entries request, and the chart's too when `chartFails`, until `recover`. */
+  function serveFailingEntries(chartFails: boolean) {
+    serveProgress();
+    let failing = true;
+    server.use(
+      http.get(`${API}/goals`, () => HttpResponse.json(null)),
+      http.get(`${API}/weight-entries`, ({ request }) => {
+        const all = !new URL(request.url).searchParams.has('from');
+        return failing && (all || chartFails)
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json([entry(60, 100), entry(10, 85)]);
+      }),
+    );
+    return () => {
+      failing = false;
+    };
+  }
+
+  it.each([
+    ['the chart and the progress', true],
+    ['the progress only', false],
+  ])('brings the card back with one Retry when %s did not load', async (_case, chartFails) => {
+    const recover = serveFailingEntries(chartFails);
+    render(<WeightHistorySection />, { wrapper: createWrapper() });
+    const retry = await screen.findByRole('button', { name: /retry/i });
+    expect(screen.queryByText('50% complete')).not.toBeInTheDocument();
+
+    recover();
+    await userEvent.click(retry);
+
+    expect(await screen.findByText('50% complete')).toBeInTheDocument();
+  });
+
+  it('keeps the card without an error when a later refetch of all entries fails', async () => {
+    const recover = serveFailingEntries(false);
+    recover();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<WeightHistorySection />, { wrapper: createWrapper(client) });
+    expect(await screen.findByText('50% complete')).toBeInTheDocument();
+
+    server.use(http.get(`${API}/weight-entries`, () => new HttpResponse(null, { status: 500 })));
+    await act(async () => {
+      await client.refetchQueries({ queryKey: queryKeys.weightEntries.list({}), exact: true });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(client.getQueryState(queryKeys.weightEntries.list({}))?.status).toBe('error');
+
+    expect(screen.getByText('50% complete')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+  });
+
   it('shows no progress when the goals never loaded', async () => {
     serveProgress();
     server.use(failGoals());

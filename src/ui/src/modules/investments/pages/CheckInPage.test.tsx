@@ -293,13 +293,14 @@ describe('CheckInPage', () => {
     client.setQueryData(investmentsQueryKeys.wallets('alex', 'h1'), [xtb]);
     // Someone else recorded today's balance after the list was cached.
     const recorded = { ...xtb, latestBalance: '1100.00', latestAsOf: todayInWarsaw() };
+    const answer = Promise.withResolvers<undefined>();
     server.use(
       http.get(`${BASE}/api/investments/wallets`, async () => {
-        await delay(100);
+        await answer.promise;
         return HttpResponse.json({ items: [recorded], totalCount: 1, page: 1, pageSize: 100 });
       }),
       http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => {
-        await delay(100);
+        await answer.promise;
         return HttpResponse.json({
           items: [{ asOf: todayInWarsaw(), amount: '1100.00', note: null }],
           totalCount: 1,
@@ -313,6 +314,7 @@ describe('CheckInPage', () => {
     await userEvent.type(screen.getByLabelText('XTB IKE'), '850');
     const save = screen.getByRole('button', { name: 'Save 1 balance' });
     expect(save).toBeDisabled();
+    answer.resolve(undefined);
 
     expect(await screen.findByText(/This replaces 1.100.00 PLN/)).toBeInTheDocument();
     await waitFor(() => {
@@ -398,23 +400,38 @@ describe('CheckInPage', () => {
     });
   });
 
-  it('blocks while a refetch is paused offline, and saves again once back online', async () => {
+  it('blocks after a refetch failed offline, and saves again once back online', async () => {
     keepDataOnError();
-    server.use(http.get(`${BASE}/api/investments/wallets/w1/snapshots`, historyOfToday));
+    // As in the app: offline, a request fails instead of pausing.
+    client.setDefaultOptions({
+      queries: { retry: false, networkMode: 'always', refetchOnReconnect: true },
+    });
+    let online = true;
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, () =>
+        online
+          ? HttpResponse.json({ items: [xtb], totalCount: 1, page: 1, pageSize: 100 })
+          : HttpResponse.error(),
+      ),
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, () =>
+        online ? historyOfToday() : HttpResponse.error(),
+      ),
+    );
     renderPage();
     await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
     const save = screen.getByRole('button', { name: 'Save 1 balance' });
 
     try {
+      online = false;
       act(() => {
         onlineManager.setOnline(false);
       });
       await act(() => client.refetchQueries());
 
-      // One for each wallet the stale list can no longer vouch for.
-      expect(await screen.findAllByRole('button', { name: 'Try again' })).not.toHaveLength(0);
+      expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
       expect(save).toBeDisabled();
     } finally {
+      online = true;
       act(() => {
         onlineManager.setOnline(true);
       });

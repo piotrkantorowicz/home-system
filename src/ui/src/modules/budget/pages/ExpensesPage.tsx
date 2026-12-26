@@ -1,6 +1,7 @@
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
-  Banner,
   Button,
   Checkbox,
   EmptyState,
@@ -238,24 +239,18 @@ export default function ExpensesPage() {
         </label>
       </div>
 
-      {query.isPending && (
+      {query.isPending && !loadFailed(query) && (
         <div role="status" className="space-y-2">
           <span className="sr-only">{t('loading')}</span>
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-16 w-full" />
         </div>
       )}
-      {query.isError && (
-        <Banner
-          variant="error"
-          onRetry={() => {
-            void query.refetch();
-          }}
-          retryLabel={t('retry')}
-        >
-          {t('load_error')}
-        </Banner>
-      )}
+      {/* The envelopes name each row and fill the filter. */}
+      <LoadError
+        queries={[query, accounts]}
+        {...(loadFailed(query) ? {} : { title: t('envelopes') })}
+      />
       {query.isSuccess && query.data.items.length === 0 && (
         <EmptyState
           icon={Receipt}

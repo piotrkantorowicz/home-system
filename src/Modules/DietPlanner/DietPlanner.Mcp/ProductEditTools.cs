@@ -24,7 +24,7 @@ using Shared.Infrastructure.Web;
 internal sealed class ProductEditTools
 {
     [McpServerTool(Name = "update_product", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Replaces every field of a product the caller may edit (their own, or a household product as an adult of that household), with the same rules as the app. Fields you leave out become unknown, so read the product first with get_product and send back what should stay. Nutrition is per 100 g; never send zero for unknown. Recipes and meals that use the product see the new values.")]
+    [Description("Replaces every field of a product the caller may edit (their own, or a household product as an adult of that household), with the same rules as the app. Fields you leave out become unknown, so read the product first with get_product and send back what should stay. Nutrition is per 100 g; never send zero for unknown. Recipes and planned meals that use the product see the new values; meals already eaten keep their figures.")]
     public static async Task<CatalogProductDto> UpdateProduct(
         McpCaller caller,
         ICommandDispatcher commands,

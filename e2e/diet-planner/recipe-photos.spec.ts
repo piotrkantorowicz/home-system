@@ -17,7 +17,7 @@ import { seedProducts } from './utils/seed';
 test.describe('Recipe photos', () => {
   const stamp = Date.now();
 
-  test('owner creates a recipe, then uploads, replaces, removes the photo and deletes the recipe', async ({
+  test('owner creates a recipe with a photo, replaces and removes it, and deletes the recipe', async ({
     page,
   }) => {
     const recipes = new RecipesPage(page);
@@ -29,45 +29,43 @@ test.describe('Recipe photos', () => {
       name,
       servings: 1,
       ingredients: [{ name: ingredient, amount: 100, unit: 'g' }],
+      photo: PHOTO_A,
     });
-    await recipes.viewRecipe(name);
-    await expect(recipes.detailPhoto(name)).toHaveCount(0);
-    const id = new URL(page.url()).pathname.split('/').pop() ?? '';
 
-    // Upload: the photo survives a reload and shows as a library thumbnail.
-    const first = await recipes.uploadPhoto(PHOTO_A);
-    expect(first.status()).toBe(200);
-    const { version: firstVersion } = (await first.json()) as { version: string };
-    await expect(page.getByText('Photo saved.')).toBeVisible();
-    await page.reload();
+    // Created with its photo: shown on the detail page, without controls, and as a thumbnail.
+    await recipes.viewRecipe(name);
     await expect(recipes.detailPhoto(name)).toBeVisible();
+    await expect(recipes.photoInput()).toHaveCount(0);
+    const id = new URL(page.url()).pathname.split('/').pop() ?? '';
+    const { version: firstVersion } = await photoSnapshot(page, id);
     await recipes.goto();
     await recipes.searchFor(name);
     await expect(recipes.thumbnailFor(name)).toBeVisible();
 
     // Replace: a new immutable revision, still shown after a reload.
-    await recipes.viewRecipe(name);
-    await expect(recipes.photoInput()).toHaveAccessibleName(/replacement/i);
+    await recipes.gotoEdit(id);
+    await expect(recipes.photoInput()).toHaveAccessibleName(/^replace photo$/i);
     const second = await recipes.uploadPhoto(PHOTO_B);
     expect(second.status()).toBe(200);
     const { version: secondVersion } = (await second.json()) as { version: string };
     expect(secondVersion).not.toBe(firstVersion);
-    await page.reload();
+    await recipes.gotoRecipe(id, name);
     await expect(recipes.detailPhoto(name)).toBeVisible();
 
     // Remove: gone from detail, library and the API.
+    await recipes.gotoEdit(id);
     await recipes.removePhoto();
     await expect(recipes.detailPhoto(name)).toHaveCount(0);
     expect(await photoStatus(page, id)).toBe(404);
-    await page.reload();
-    await expect(recipes.photoInput()).toHaveAccessibleName(/^choose a photo$/i);
+    await recipes.gotoEdit(id);
+    await expect(recipes.photoInput()).toHaveAccessibleName(/^add photo$/i);
     await recipes.goto();
     await recipes.searchFor(name);
     await expect(recipes.recipeCardFor(name)).toBeVisible();
     await expect(recipes.thumbnailFor(name)).toHaveCount(0);
 
     // Delete: a recipe with a photo takes its photo with it.
-    await recipes.viewRecipe(name);
+    await recipes.gotoEdit(id);
     expect((await recipes.uploadPhoto(PHOTO_A)).status()).toBe(200);
     await recipes.goto();
     await recipes.deleteRecipe(name);
@@ -84,25 +82,26 @@ test.describe('Recipe photos', () => {
       expect(await putPhoto(page, recipe.id)).toBe(200);
       const original = await photoSnapshot(page, recipe.id);
       expect(original.version).toBeTruthy();
-      await recipes.gotoRecipe(recipe.id, recipe.name);
+      await recipes.gotoEdit(recipe.id);
       await expect(recipes.detailPhoto(recipe.name)).toBeVisible();
 
       // Malformed bytes pass the browser's type check; the server refuses them.
       const malformed = await recipes.uploadPhoto(MALFORMED_PHOTO);
       expect(malformed.status()).toBeGreaterThanOrEqual(400);
       expect(malformed.status()).toBeLessThan(500);
-      await expect(recipes.photoError()).toHaveText(/could not be accepted/i);
+      await expect(recipes.photoError()).toHaveText(/recipe was saved.*could not be accepted/i);
+      await page.getByRole('button', { name: /^keep current photo$/i }).click();
       await expect(recipes.detailPhoto(recipe.name)).toBeVisible();
       expect(await photoSnapshot(page, recipe.id)).toEqual(original);
 
       // Oversized input never leaves the browser, and the server refuses it on its own too.
       await recipes.photoInput().setInputFiles(OVERSIZED_PHOTO);
       await expect(recipes.photoError()).toHaveText(/could not be accepted/i);
-      await expect(page.getByRole('button', { name: /^upload photo$/i })).toHaveCount(0);
+      await expect(recipes.detailPhoto(recipe.name)).toBeVisible();
       const oversized = await putPhoto(page, recipe.id, OVERSIZED_PHOTO);
       expect([400, 413]).toContain(oversized);
 
-      await page.reload();
+      await recipes.gotoRecipe(recipe.id, recipe.name);
       await expect(recipes.detailPhoto(recipe.name)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Add to plan', exact: true })).toBeEnabled();
       // Same revision, same bytes: neither rejection published anything.

@@ -1,4 +1,6 @@
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import { Banner, Button, EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useQueryClient } from '@tanstack/react-query';
@@ -75,7 +77,7 @@ export default function EnvelopesPage() {
     );
   };
 
-  const accounts = query.data ?? [];
+  const accounts = query.isError ? [] : (query.data ?? []);
   const active = accounts.filter((a) => !a.isArchived);
   const archived = accounts.filter((a) => a.isArchived);
   const sharedRows = active.filter((a) => a.visibility === 'Household');
@@ -143,30 +145,8 @@ export default function EnvelopesPage() {
             {errorStatus(mutation.error) === 409 ? t('conflict_error') : t('save_error')}
           </Banner>
         )}
-        {query.isPending && <p role="status">{t('loading')}</p>}
-        {query.isError && (
-          <Banner
-            variant="error"
-            onRetry={() => {
-              void query.refetch();
-            }}
-            retryLabel={t('retry')}
-          >
-            {t('load_error')}
-          </Banner>
-        )}
-        {(sharedSummary.isError || personalSummary.isError) && (
-          <Banner
-            variant="error"
-            onRetry={() => {
-              void sharedSummary.refetch();
-              void personalSummary.refetch();
-            }}
-            retryLabel={t('retry')}
-          >
-            {t('load_error')}
-          </Banner>
-        )}
+        {query.isPending && !loadFailed(query) && <p role="status">{t('loading')}</p>}
+        <LoadError queries={[query, sharedSummary, personalSummary]} />
         {query.isSuccess && active.length === 0 && (
           <EmptyState
             icon={Wallet}

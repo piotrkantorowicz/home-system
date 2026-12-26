@@ -8,6 +8,8 @@ using DietPlanner.Contracts.Events;
 using DietPlanner.Domain.Ledgers;
 using DietPlanner.Domain.Repositories;
 using Household.Contracts.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute.ExceptionExtensions;
 using Shared.Abstractions.Core.Domain;
 using Shared.Abstractions.Messaging;
 
@@ -48,7 +50,7 @@ public sealed class WeeklySummaryJobTests
     public WeeklySummaryJobTests()
     {
         _persons.GetAuthSubjectForPersonAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns("u1");
-        _sut = new WeeklySummaryJob(_queries, _stateRepo, _bus, _uow, _persons);
+        _sut = new WeeklySummaryJob(_queries, _stateRepo, _bus, _uow, _persons, NullLogger<WeeklySummaryJob>.Instance);
     }
 
     /// <summary><c>Name</c> is stable.</summary>
@@ -222,6 +224,26 @@ public sealed class WeeklySummaryJobTests
 
         await _bus.Received(2).PublishAsync(
             Arg.Any<WeeklySummaryDueIntegrationEvent>(), Arg.Any<CancellationToken>());
+        await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Figures of one person out of range: <c>RunAsync</c> still publishes and commits for the others.</summary>
+    [Fact]
+    public async Task RunAsync_WhenOnePersonsFiguresAreOutOfRange_PublishesForTheOthers()
+    {
+        var (failing, other) = (Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), Guid.Parse("256bfca0-761e-5058-8d12-d39fd1b216f2"));
+        _queries.GetCandidatesAsync(Arg.Any<CancellationToken>()).Returns([MakeCandidate(failing), MakeCandidate(other)]);
+        _queries.GetStatsAsync(failing, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new OverflowException());
+        _queries.GetStatsAsync(other, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(DefaultStats);
+
+        await _sut.RunAsync(Now, TestContext.Current.CancellationToken);
+
+        await _bus.Received(1).PublishAsync(
+            Arg.Any<WeeklySummaryDueIntegrationEvent>(), Arg.Any<CancellationToken>());
+        await _stateRepo.Received(1).AddAsync(
+            Arg.Is<WeeklySummaryState>(s => s.PersonId == other), Arg.Any<CancellationToken>());
         await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
     }
 

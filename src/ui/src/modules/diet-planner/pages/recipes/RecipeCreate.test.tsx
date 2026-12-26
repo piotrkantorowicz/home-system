@@ -17,6 +17,8 @@ vi.mock('@shared/api/tokenInterceptor', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('../../hooks/useRecipeImageScope', () => ({ useRecipeImageScope: () => null }));
 vi.mock('../../components/recipes/RecipeForm', () => ({
   RecipeForm: ({
     onSubmit,
@@ -54,7 +56,7 @@ function renderPage() {
   );
 }
 
-it('opens the saved recipe detail after creation so a photo can be added', async () => {
+it('opens the saved recipe detail after creation', async () => {
   server.use(
     http.post('http://localhost:5050/api/v1/recipes', () =>
       HttpResponse.json('saved-id', { status: 201 }),

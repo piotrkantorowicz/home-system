@@ -32,7 +32,7 @@ export default function ProductCreate() {
     try {
       await createMutation.mutateAsync(request);
     } catch (error) {
-      if (isNameTaken(error)) setNameError(t('product_form.name_taken'));
+      if (isNameTaken(error)) setNameError('product_form.name_taken');
       else toast.error(t('product_form.create_error'));
       return;
     }
@@ -48,7 +48,7 @@ export default function ProductCreate() {
       </div>
 
       <ProductForm
-        nameError={nameError}
+        nameError={nameError && t(nameError)}
         onSubmit={handleSubmit}
         isSubmitting={createMutation.isPending}
         submitLabel={t('product_form.create_btn')}

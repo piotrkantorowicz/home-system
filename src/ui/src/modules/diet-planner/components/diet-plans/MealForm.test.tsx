@@ -233,7 +233,7 @@ describe('MealForm — recipe and servings', () => {
 
     await userEvent.click(recipe());
 
-    expect(await screen.findByText('dashboard.data_error')).toBeInTheDocument();
+    expect(await screen.findByText('common.load_error.server')).toBeInTheDocument();
   });
 
   it('closes the list on the first Escape and the dialog on the second', async () => {

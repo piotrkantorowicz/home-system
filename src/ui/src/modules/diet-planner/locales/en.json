@@ -82,10 +82,8 @@
     "week_over_marker": "over target",
     "nutrition_title": "Today's nutrition",
     "nothing_logged": "Nothing logged",
-    "data_error": "Could not load your data. Try again.",
     "water_settings": "Water tracking settings",
     "week_partial": "Today is still in progress and is left out of the averages; \"—\" means nothing logged.",
-    "retry": "Retry",
     "hero_left_unit": "left",
     "hero_over_unit": "over",
     "hero_eaten_amount": "{{amount}} eaten",
@@ -179,7 +177,9 @@
     "filter_label": "Filter",
     "filter_all": "All",
     "filter_incomplete": "Incomplete",
-    "sort_by": "Sort by {{column}}"
+    "sort_by": "Sort by {{column}}",
+    "sort_label": "Sort",
+    "sort_descending": "Descending order"
   },
   "recipes": {
     "delete_in_use": "Cannot delete. Planned on: {{items}}.",
@@ -395,8 +395,6 @@
     "bought": "Bought · {{count}}",
     "uncheck_all": "Uncheck all",
     "check_failed": "Could not save that change. It was not saved.",
-    "load_failed": "Could not load the shopping list.",
-    "retry": "Try again",
     "saved_locally": "Saved on this device",
     "saved_locally_toast": "Could not reach the shared list. Saved on this device only."
   },
@@ -484,22 +482,28 @@
   "recipe_photo": {
     "title": "Recipe photo",
     "alt": "Photo of {{name}}",
-    "choose": "Choose a photo",
-    "replace": "Choose a replacement photo",
+    "add": "Add photo",
+    "replace": "Replace photo",
+    "remove": "Remove",
+    "keep": "Keep current photo",
     "preview": "Selected photo preview",
-    "limits": "JPEG, PNG or static WebP. Up to 10 MiB and 25 megapixels. Save the recipe before adding a photo.",
-    "upload": "Upload photo",
-    "remove": "Remove photo",
-    "saving": "Saving photo…",
+    "limits": "JPEG, PNG or static WebP. Up to 10 MiB and 25 megapixels. The photo is saved together with the recipe.",
+    "selected": "Selected photo: {{name}}. It will be saved with the recipe.",
+    "remove_pending": "The photo will be removed when you save the recipe.",
+    "remove_dialog": {
+      "title": "Remove the photo?",
+      "description": "The photo is removed when you save the recipe.",
+      "confirm": "Remove photo"
+    },
     "loading": "Loading photo…",
     "unavailable": "Photo unavailable. Recipe content remains available.",
+    "created_without_photo": "The recipe was saved, but without the photo. To add it, choose the photo again.",
+    "saved_without_change": "The recipe was saved, but the photo was not changed.",
     "invalid_file": "Photo could not be accepted. Use a valid JPEG, PNG or static WebP up to 10 MiB and 25 megapixels.",
     "access_error": "Photo access changed. Reload the recipe to check your permissions.",
-    "conflict": "Photo changed during upload. The current saved photo was kept. Retry the upload or choose another file.",
-    "upload_error": "Photo upload failed. Your recipe and previous photo were kept. Retry or cancel.",
-    "remove_error": "Photo removal failed. Please retry.",
-    "upload_success": "Photo saved.",
-    "remove_success": "Photo removed."
+    "conflict": "The photo was changed in the meantime. Please try again or choose another photo.",
+    "upload_error": "The upload failed. Please try again.",
+    "remove_error": "The photo could not be removed. Please try again."
   },
   "recipe_detail": {
     "back": "Back to Recipes",
@@ -567,7 +571,6 @@
     "servings_range": "Enter a number from {{min}} to {{max}}.",
     "schedule_required": "Add a meal slot before planning a meal.",
     "configure_schedule": "Set up meal schedule",
-    "schedule_error": "Could not load your meal schedule.",
     "add_title": "Add Meal",
     "edit_title": "Edit Meal",
     "date_label": "Date",
@@ -765,6 +768,7 @@
     "reminders_off": "Off"
   },
   "common": {
+    "delete_error": "Could not delete this. Please try again.",
     "in_use": "Cannot delete: it is still in use.",
     "in_use_more": "Other uses: {{count}}.",
     "cancel": "Cancel",
@@ -977,5 +981,19 @@
     "Household": "Household",
     "Public": "Public",
     "hint": "Private: only you. Household: members of your household. Public: everyone."
+  },
+  "form_errors": {
+    "required": "This field is required.",
+    "number_range": "Enter a number from {{min}} to {{max}}.",
+    "non_negative": "Enter 0 or more.",
+    "positive": "Enter a number greater than 0.",
+    "whole_number": "Enter a whole number.",
+    "too_large": "This number is too large.",
+    "min_value": "Enter {{min}} or more.",
+    "too_long": "Use at most {{max}} characters.",
+    "select_product": "Select a product from the list.",
+    "ingredient_required": "Add at least one ingredient.",
+    "date_future": "The date cannot be in the future.",
+    "invalid_option": "Select an option from the list."
   }
 }

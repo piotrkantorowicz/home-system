@@ -11,8 +11,9 @@ import { useListLocation } from '@modules/diet-planner/hooks/useListLocation';
 import { deleteErrorMessage } from '@modules/diet-planner/utils/deleteError';
 import { canWriteLibrary } from '@modules/diet-planner/utils/householdAccess';
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
-  Banner,
   Button,
   Dialog,
   DialogContent,
@@ -69,7 +70,7 @@ export default function RecipeList() {
     queryClient.query(recipeOptions(id)).catch(() => undefined);
   };
 
-  const { data, isLoading, error } = useRecipes({
+  const listQuery = useRecipes({
     search: debouncedSearch,
     onlyMine: filter === 'mine',
     onlyHighProtein: filter === 'high_protein',
@@ -77,6 +78,8 @@ export default function RecipeList() {
     page,
     pageSize,
   });
+  // Undefined in every error, so that no count, row or page number stays beside it.
+  const data = loadFailed(listQuery) ? undefined : listQuery.data;
   const deleteMutation = useDeleteRecipe();
 
   const items: RecipeCardData[] = data?.items ?? [];
@@ -147,9 +150,9 @@ export default function RecipeList() {
         </ul>
       </div>
 
-      {error ? <Banner variant="error">{error.message}</Banner> : null}
-
-      {isLoading ? (
+      {loadFailed(listQuery) ? (
+        <LoadError queries={[listQuery]} />
+      ) : listQuery.isPending ? (
         <div className="gap-18px grid sm:[grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="rounded-22px h-44 sm:h-80" />

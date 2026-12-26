@@ -4,13 +4,18 @@ import {
   useUpdateMealSchedule,
 } from '@modules/diet-planner/api/hooks/useMealSchedule';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
-import { Banner, Card, CardContent, Button, Input, Label } from '@shared/components/ui';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
+import { Card, CardContent, Button, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Save, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
 
 const MAX_SLOTS = 8;
 const MIN_SLOTS = 1;
@@ -21,8 +26,12 @@ const DEFAULT_SLOTS: { id: string | null; name: string; defaultTime: string }[] 
 
 const mealSlotSchema = z.object({
   id: z.string().nullable(),
-  name: z.string().min(1, 'Name is required').max(INPUT_LIMITS.slotNameLength),
-  defaultTime: z.string().min(1, 'Time is required'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'form_errors.required')
+    .max(INPUT_LIMITS.slotNameLength, 'form_errors.too_long'),
+  defaultTime: z.string().min(1, 'form_errors.required'),
 });
 
 const mealScheduleSchema = z.object({
@@ -42,7 +51,8 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
   'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
-  const { data: schedule, dataUpdatedAt, isLoading, isError, refetch } = useMealSchedule(personId);
+  const scheduleQuery = useMealSchedule(personId);
+  const { data: schedule, dataUpdatedAt } = scheduleQuery;
   // When the latest fetch arrived, and up to when fetches are already applied or outdated.
   const receivedAt = useRef(0);
   const settledAt = useRef(0);
@@ -96,26 +106,15 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
     onSuccess?.();
   };
 
-  if (isLoading) {
+  // A blank form over an unread schedule would replace the saved meal times.
+  if (loadFailed(scheduleQuery) && !scheduleQuery.data)
+    return <LoadError queries={[scheduleQuery]} title={t('meal_schedule.title')} />;
+
+  if (scheduleQuery.isPending) {
     return (
       <div className="flex items-center justify-center py-10">
         <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
       </div>
-    );
-  }
-
-  // A blank form over an unread schedule would replace the saved meal times.
-  if (isError && schedule === undefined) {
-    return (
-      <Banner
-        variant="error"
-        onRetry={() => {
-          void refetch();
-        }}
-        retryLabel={t('dashboard.retry')}
-      >
-        {t('meal_form.schedule_error')}
-      </Banner>
     );
   }
 
@@ -152,11 +151,15 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
                     placeholder={t('meal_schedule.slot_name')}
                     // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                     {...register(`slots.${index}.name`)}
-                    aria-invalid={!!nameError}
+                    {...errorProps(`slot-${idxStr}-name`, nameError)}
                   />
                   {nameError && (
-                    <p role="alert" className="text-destructive mt-1 text-xs">
-                      {nameError.message}
+                    <p
+                      id={`slot-${idxStr}-name-error`}
+                      role="alert"
+                      className="text-destructive mt-1 text-xs"
+                    >
+                      {translateError(t, nameError, { max: INPUT_LIMITS.slotNameLength })}
                     </p>
                   )}
                 </div>
@@ -170,11 +173,15 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
                     type="time"
                     // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                     {...register(`slots.${index}.defaultTime`)}
-                    aria-invalid={!!timeError}
+                    {...errorProps(`slot-${idxStr}-time`, timeError)}
                   />
                   {timeError && (
-                    <p role="alert" className="text-destructive mt-1 text-xs">
-                      {timeError.message}
+                    <p
+                      id={`slot-${idxStr}-time-error`}
+                      role="alert"
+                      className="text-destructive mt-1 text-xs"
+                    >
+                      {translateError(t, timeError)}
                     </p>
                   )}
                 </div>

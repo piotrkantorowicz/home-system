@@ -1,14 +1,59 @@
-import { Banner, EmptyState, PageContainer } from '@shared/components/ui';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
+import { EmptyState, MonthStepper, PageContainer, PageHeader } from '@shared/components/ui';
 import { Lock, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 
 import { errorStatus } from '../api/client';
 import { useBudgetQuery } from '../api/queries';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
+import { useUrlState } from '../hooks/useUrlState';
+import { formatMonth, shiftMonth } from '../lib/dates';
 
 import { BudgetCacheBoundary } from './BudgetCacheBoundary';
 import { BudgetSetup } from './BudgetSetup';
+
+/** The titles of the pages, by the address segment after `/budget`; the overview has none. */
+const TITLES: Record<string, string> = {
+  expenses: 'expenses',
+  envelopes: 'envelopes',
+  settlement: 'settlement_title',
+  import: 'import_title',
+};
+
+/** The page's own title and month switch, for as long as the gate stands in for the page. */
+function BudgetPageHeader() {
+  const { t, i18n } = useTranslation('budget');
+  const [, , section = '', id] = useLocation().pathname.split('/');
+  const { set, month, monthParam } = useUrlState();
+  const hasMonth = !id && (section === '' || section === 'expenses');
+  const go = (months: number) => {
+    set({ month: monthParam(shiftMonth(month, months)), page: null });
+  };
+
+  return (
+    <>
+      <PageHeader title={t(TITLES[section] ?? 'budget_nav')} />
+      {hasMonth && (
+        <div className="mb-6">
+          <MonthStepper
+            label={formatMonth(month, i18n.language)}
+            groupLabel={t('month')}
+            previousLabel={t('previous_month')}
+            nextLabel={t('next_month')}
+            onPrevious={() => {
+              go(-1);
+            }}
+            onNext={() => {
+              go(1);
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+}
 
 /**
  * Gate for every Budget screen. Loading, setup-required, forbidden and load failure are distinct
@@ -29,19 +74,15 @@ function useBudgetGateState() {
     return (
       <EmptyState icon={Lock} title={t('unavailable_title')} description={t('unavailable_body')} />
     );
-  if (query.isPending) return <p role="status">{t('loading')}</p>;
-  if (query.isError)
+  // The header stays put while Retry loads.
+  if (loadFailed(query))
     return (
-      <Banner
-        variant="error"
-        onRetry={() => {
-          void query.refetch();
-        }}
-        retryLabel={t('retry')}
-      >
-        {t('load_error')}
-      </Banner>
+      <>
+        <BudgetPageHeader />
+        <LoadError queries={[query]} />
+      </>
     );
+  if (query.isPending) return <p role="status">{t('loading')}</p>;
   if (query.data === null)
     return level === 'adult' ? (
       <section aria-labelledby="setup-title" className="space-y-4">

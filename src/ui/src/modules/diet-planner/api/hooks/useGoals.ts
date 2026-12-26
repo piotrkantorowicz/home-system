@@ -29,7 +29,7 @@ export interface GoalData {
 
 interface GoalApiResponse {
   data?: Goal;
-  error?: unknown;
+  response: Response;
 }
 
 export function goalsOptions() {
@@ -40,12 +40,8 @@ export function goalsOptions() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
       const response = (await (api as any).GET('/api/v1/goals')) as GoalApiResponse;
 
-      if (response.error) {
-        throw httpError(
-          'Failed to fetch goals',
-          (response as unknown as { response: Response }).response,
-        );
-      }
+      // An error answer may have no body, and then no `error`: it must not pass for "no goals".
+      if (!response.response.ok) throw httpError('Failed to fetch goals', response.response);
 
       // Server returns null body when no goals have been set yet — that is a valid success state
       return response.data ?? null;
@@ -68,7 +64,7 @@ export function useCreateGoals() {
         body: data,
       })) as GoalApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to create goals');
       }
 
@@ -92,7 +88,7 @@ export function useUpdateGoals() {
         body: data,
       })) as GoalApiResponse;
 
-      if (response.error) {
+      if (!response.response.ok) {
         throw new Error('Failed to update goals');
       }
 

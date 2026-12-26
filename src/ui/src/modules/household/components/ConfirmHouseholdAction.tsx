@@ -44,7 +44,11 @@ export function ConfirmHouseholdAction({
             variant="destructive"
             disabled={mutation.isPending}
             onClick={() => {
-              mutation.mutate(action, { onSuccess: onClose });
+              // Not mutate's callback: leaving or deleting removes this dialog, which would drop it.
+              mutation.mutateAsync(action).then(
+                onClose,
+                () => undefined, // shown through mutation.isError
+              );
             }}
           >
             {t(mutation.isPending ? 'saving' : 'confirm')}

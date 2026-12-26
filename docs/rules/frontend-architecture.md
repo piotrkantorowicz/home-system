@@ -134,8 +134,11 @@ export function productOptions(id: string) {
   return queryOptions({
     queryKey: queryKeys.products.detail(id),
     queryFn: async () => {
-      const { data, error } = await api.GET('/api/v1/products/{id}', { params: { path: { id } } });
-      if (error) throw error;
+      const { data, response } = await api.GET('/api/v1/products/{id}', {
+        params: { path: { id } },
+      });
+      // Not `error`: it is empty when a 500 has no body.
+      if (!response.ok || !data) throw httpError('Failed to fetch product', response);
       return mapProduct(data);
     },
   });
@@ -157,6 +160,11 @@ export function useCreateProduct() {
 - Generated `components['schemas']['XDto']` types are the wire shape. Map them into a
   module-local type at the hook boundary when the UI needs different names or numeric coercion
   (the backend serialises `decimal` as string) — never spread raw DTOs through components.
+- A view that loads data shows `<LoadError queries={[…]} />` when it fails, and hides its empty state,
+  counts and form with `loadFailed(query)`. `isError` alone turns false while Retry runs. Give a
+  `title` where a page can show more than one.
+- Options used with `useSuspenseQuery` set `networkMode: 'online'`: offline, the page then waits
+  instead of failing.
 - `queryOptions()` (TanStack v5) is the unit of reuse: the same object feeds `useQuery`,
   `useSuspenseQuery`, `prefetchQuery` and route loaders.
 - Never call `fetch` directly for API calls; the client is the only place that knows about tokens.
