@@ -16,7 +16,8 @@
 - Merge commits are switched off in the repository settings. Rebase and merge is on for epics only; `guard-git.sh` refuses it for
   every other branch.
 - GitHub deletes a branch when its PR is merged.
-- A squash commit gets the PR's title as its subject and the PR's description as its body. The reasoning belongs in the PR.
+- A squash commit gets the PR's title as its subject and the messages of the PR's commits as its body, not the PR's description:
+  its lines may be longer than commitlint allows. The repository settings say so.
 - GitHub adds ` (#<number>)` to that subject, and the limit of 72 characters includes it. The title of an epic's PR is checked
   without it.
 - A feature that reaches `main` before it is complete stays hidden behind a setting.
