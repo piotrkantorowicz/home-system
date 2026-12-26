@@ -44,6 +44,21 @@ class StripAiTrailersTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertIn(line, self.strip(line))
 
+    def test_text_that_is_not_utf8_is_kept(self):
+        with tempfile.TemporaryDirectory() as temp:
+            message = Path(temp) / "message"
+            text = "fix(x): subject\n\nzażółć ".encode() + b"\xb3\xf3d\x9f\n"
+            message.write_bytes(text)
+            subprocess.run(["bash", str(HOOK), str(message)], check=True)
+            self.assertEqual(text, message.read_bytes())
+
+    def test_no_other_file_is_left_next_to_the_message(self):
+        with tempfile.TemporaryDirectory() as temp:
+            message = Path(temp) / "message"
+            message.write_text(f"feat(x): subject\n\n{STRIPPED[0]}\n")
+            subprocess.run(["bash", str(HOOK), str(message)], check=True)
+            self.assertEqual([message], list(Path(temp).iterdir()))
+
 
 if __name__ == "__main__":
     unittest.main()
