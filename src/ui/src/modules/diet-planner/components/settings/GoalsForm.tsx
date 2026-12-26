@@ -19,6 +19,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorProps } from '../errorProps';
 import { translateError } from '../translateError';
 
 import { optionalNumber } from './optionalNumber';
@@ -192,7 +193,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
               step="1"
               className="tnum"
               placeholder={t('goals.calories_placeholder')}
-              aria-invalid={!!errors.dailyCalorieTarget}
+              {...errorProps('dailyCalorieTarget', errors.dailyCalorieTarget)}
               {...register('dailyCalorieTarget')}
             />
           </Field>
@@ -212,7 +213,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
                   step="0.1"
                   className="tnum"
                   placeholder={t(f.phKey)}
-                  aria-invalid={!!errors[f.id]}
+                  {...errorProps(f.id, errors[f.id])}
                   {...register(f.id)}
                 />
               </Field>
@@ -232,7 +233,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
               className="tnum"
               // No min/max/required: native validation would pre-empt the translated messages.
               // It stays on for the number fields, where only the browser sees unparsable input.
-              aria-invalid={!!errors.planStartDate}
+              {...errorProps('planStartDate', errors.planStartDate)}
               {...register('planStartDate')}
             />
           </Field>

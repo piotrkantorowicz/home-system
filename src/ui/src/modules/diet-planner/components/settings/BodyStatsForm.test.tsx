@@ -17,11 +17,23 @@ import { createWrapper } from '@/test/utils/queryWrapper';
 
 const API = 'http://localhost:5050/api/v1';
 
-let profile: { heightCm: number; currentWeightKg: number; targetWeightKg: number };
+let profile: {
+  heightCm: number;
+  currentWeightKg: number;
+  targetWeightKg: number;
+  gender: string | null;
+  activityLevel: string | null;
+};
 
 beforeEach(() => {
   initI18n([dietPlannerModule]);
-  profile = { heightCm: 180, currentWeightKg: 80, targetWeightKg: 75 };
+  profile = {
+    heightCm: 180,
+    currentWeightKg: 80,
+    targetWeightKg: 75,
+    gender: 'Female',
+    activityLevel: 'Sedentary',
+  };
   server.use(
     http.get(`${API}/profile`, () => HttpResponse.json(profile)),
     http.put(`${API}/profile`, async ({ request }) => {
@@ -131,6 +143,18 @@ describe('BodyStatsForm', () => {
         currentWeightKg: null,
         targetWeightKg: null,
       });
+    });
+  });
+
+  it('saves gender and activity level set back to "—" as null', async () => {
+    await renderProfile();
+
+    await userEvent.selectOptions(screen.getByLabelText(/gender/i), '—');
+    await userEvent.selectOptions(screen.getByLabelText(/activity level/i), '—');
+    await userEvent.click(screen.getByRole('button', { name: /save profile/i }));
+
+    await waitFor(() => {
+      expect(profile).toMatchObject({ gender: null, activityLevel: null });
     });
   });
 

@@ -9,6 +9,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorProps } from '../errorProps';
 import { translateError } from '../translateError';
 
 import { requiredNumber } from './optionalNumber';
@@ -84,6 +85,7 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
             render={({ field }) => (
               <DatePicker
                 testId="weight-date-picker"
+                describedBy={errors.date && 'weight-date-error'}
                 value={field.value}
                 onChange={field.onChange}
                 placeholder={t('weightHistory.form.date_placeholder', 'Pick a date')}
@@ -92,7 +94,7 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
             )}
           />
           {errors.date && (
-            <p role="alert" className="text-destructive text-11-5px mt-1">
+            <p id="weight-date-error" role="alert" className="text-destructive text-11-5px mt-1">
               {translateError(t, errors.date)}
             </p>
           )}
@@ -104,12 +106,12 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
             type="number"
             step="0.1"
             placeholder="e.g., 75.5"
-            aria-invalid={!!errors.weightKg}
+            {...errorProps('weight-kg', errors.weightKg)}
             className="mt-1"
             {...register('weightKg')}
           />
           {errors.weightKg && (
-            <p role="alert" className="text-destructive text-11-5px mt-1">
+            <p id="weight-kg-error" role="alert" className="text-destructive text-11-5px mt-1">
               {translateError(t, errors.weightKg, WEIGHT_RANGE)}
             </p>
           )}

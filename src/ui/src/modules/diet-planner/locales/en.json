@@ -1008,6 +1008,7 @@
     "non_negative": "Enter 0 or more.",
     "positive": "Enter a number greater than 0.",
     "whole_number": "Enter a whole number.",
+    "too_large": "This number is too large.",
     "min_value": "Enter {{min}} or more.",
     "too_long": "Use at most {{max}} characters.",
     "select_product": "Select a product from the list.",

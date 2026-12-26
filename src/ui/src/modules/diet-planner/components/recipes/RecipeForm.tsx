@@ -27,6 +27,10 @@ import { translateError } from '../translateError';
 const REQUIRED = 'form_errors.required';
 const SELECT_PRODUCT = 'form_errors.select_product';
 
+// Zod also reports a whole number that is too large to be exact here.
+const wholeNumberError = ({ code }: { code?: string }) =>
+  code === 'too_big' ? 'form_errors.too_large' : 'form_errors.whole_number';
+
 const ingredientSchema = z.object({
   productId: z.string().min(1, SELECT_PRODUCT),
   productName: z.string().min(1, SELECT_PRODUCT),
@@ -35,16 +39,16 @@ const ingredientSchema = z.object({
 });
 
 const recipeSchema = z.object({
-  name: z.string().min(1, REQUIRED).max(INPUT_LIMITS.nameLength, 'form_errors.too_long'),
+  name: z.string().trim().min(1, REQUIRED).max(INPUT_LIMITS.nameLength, 'form_errors.too_long'),
   description: z.string().optional(),
   instructions: z.string().optional(),
   servings: z
     .number({ error: REQUIRED })
-    .int('form_errors.whole_number')
+    .int({ error: wholeNumberError })
     .min(1, 'form_errors.min_value'),
   prepTimeMinutes: z
     .number({ error: REQUIRED })
-    .int('form_errors.whole_number')
+    .int({ error: wholeNumberError })
     .min(0, 'form_errors.non_negative')
     .optional(),
   visibility: z.enum(VISIBILITIES),
@@ -409,6 +413,7 @@ export function RecipeForm({
                       {errors.ingredients?.[index]?.productId && (
                         <p
                           id={`ingredients.${idxStr}.productName-error`}
+                          role="alert"
                           className="text-destructive mt-1.5 text-sm"
                         >
                           {translateError(t, errors.ingredients[index].productId)}

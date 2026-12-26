@@ -23,6 +23,8 @@ export interface DatePickerProps {
   maxDate?: Date;
   /** Applied as data-testid on the trigger button for E2E tests. */
   testId?: string;
+  /** Id of the error text. */
+  describedBy?: string | undefined;
 }
 
 function parseDate(value: string | null | undefined): Date | undefined {
@@ -40,6 +42,7 @@ export function DatePicker({
   minDate,
   maxDate,
   testId,
+  describedBy,
 }: DatePickerProps) {
   const selected = parseDate(value);
 
@@ -59,6 +62,7 @@ export function DatePicker({
           type="button"
           disabled={disabled}
           data-testid={testId}
+          aria-describedby={describedBy}
           data-value={value ?? ''}
           className={cn(
             'bg-background border-input outline-ring flex h-10 w-full items-center justify-between rounded-md border px-3 py-2 text-sm',

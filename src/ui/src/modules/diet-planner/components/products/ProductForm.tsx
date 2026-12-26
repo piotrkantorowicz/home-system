@@ -20,6 +20,7 @@ const POSITIVE = 'form_errors.positive';
 const productSchema = z.object({
   name: z
     .string()
+    .trim()
     .min(1, 'form_errors.required')
     .max(INPUT_LIMITS.nameLength, 'form_errors.too_long'),
   caloriesPer100g: z.number({ error: REQUIRED }).min(0, NON_NEGATIVE),
@@ -118,6 +119,7 @@ export function ProductForm({
               id="name"
               label={t('product_form.name_label')}
               error={translateError(t, errors.name, { max: INPUT_LIMITS.nameLength }) ?? nameError}
+              announce={!errors.name}
             >
               <input
                 id="name"
@@ -314,6 +316,7 @@ function Field({
   label,
   dotClassName,
   error,
+  announce,
   hint,
   children,
 }: {
@@ -321,6 +324,8 @@ function Field({
   label: string;
   dotClassName?: string;
   error?: string | undefined;
+  /** For an error that comes from the server: no field gets the focus then. */
+  announce?: boolean;
   hint?: string;
   children: ReactNode;
 }) {
@@ -343,7 +348,11 @@ function Field({
       </label>
       <div className={cn(error && 'bg-destructive/7 rounded-13px')}>{children}</div>
       {error ? (
-        <p id={`${id}-error`} className="text-destructive text-11-5px mt-1">
+        <p
+          id={`${id}-error`}
+          role={announce ? 'alert' : undefined}
+          className="text-destructive text-11-5px mt-1"
+        >
           {error}
         </p>
       ) : hint ? (
