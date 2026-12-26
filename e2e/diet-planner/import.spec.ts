@@ -11,17 +11,19 @@ test.describe('Diet Plan Import', () => {
     const importPage = new ImportPage(page);
     await importPage.goto();
 
-    const validation = page.waitForRequest(
-      (req) => req.url().includes('/meals/validate') && req.method() === 'POST',
-    );
     await importPage.loadSample();
 
-    const plan = (await validation).postDataJSON() as { schedule: { date: string }[] };
+    await expect(page.getByText('Sample plan', { exact: true })).toBeVisible();
+    await expect(importPage.importButton).toBeEnabled();
+
+    await importPage.previousButton.click();
+    await expect(importPage.jsonInput).toHaveValue(/"schedule"/);
+    const plan = JSON.parse(await importPage.jsonInput.inputValue()) as {
+      schedule: { date: string }[];
+    };
     expect(plan.schedule.map((day) => day.date)).toEqual(
       [1, 2].map((days) => format(addDays(new Date(), days), 'yyyy-MM-dd')),
     );
-    await expect(page.getByText('Sample plan', { exact: true })).toBeVisible();
-    await expect(importPage.importButton).toBeEnabled();
   });
 
   test('entering invalid JSON blocks progression to step 2', async ({ page }) => {
