@@ -14,6 +14,7 @@ internal sealed class GetMealEntriesQueryHandler(
     HouseholdRosterProvider households,
     IMealNutritionService nutrition) : IQueryHandler<GetMealEntriesQuery, IReadOnlyList<MealEntryDto>>
 {
+    private const string HiddenRecipeName = "Private recipe";
 
     public async Task<IReadOnlyList<MealEntryDto>> HandleAsync(
         GetMealEntriesQuery query, CancellationToken ct = default)
@@ -24,6 +25,9 @@ internal sealed class GetMealEntriesQueryHandler(
             throw new ForbiddenException("You can only view the meal plan of your own household members.");
         var personName = roster.NameOf(personId);
 
+        // Another person's private recipe stays in the plan, but without its name.
+        var caller = query.AuthSubject;
+
         // Phase 1 — pull entries + denormalised slot/recipe/actual-recipe/actual-product data.
         var rows = await dbContext.MealEntries
             .AsNoTracking()
@@ -33,7 +37,12 @@ internal sealed class GetMealEntriesQueryHandler(
             .Join(dbContext.Recipes.AsNoTracking().IgnoreQueryFilters(),
                 me => me.RecipeId,
                 r => r.Id,
-                (me, r) => new { me, RecipeName = r.Name })
+                (me, r) => new
+                {
+                    me,
+                    RecipeName = r.Name,
+                    RecipeHidden = r.Visibility == Visibility.Private && r.CreatedByUserId != caller,
+                })
             .Join(dbContext.MealSlots.AsNoTracking(),
                 x => x.me.MealSlotId,
                 s => s.Id,
@@ -47,6 +56,7 @@ internal sealed class GetMealEntriesQueryHandler(
                     SlotSortOrder = s.SortOrder,
                     RecipeId = x.me.RecipeId,
                     RecipeName = x.RecipeName,
+                    RecipeHidden = x.RecipeHidden,
                     Servings = x.me.Servings,
                     Notes = x.me.Notes,
                     MealTime = x.me.MealTime,
@@ -76,21 +86,26 @@ internal sealed class GetMealEntriesQueryHandler(
 
         if (rows.Count == 0) return [];
 
-        // Phase 2 — load actual-recipe names.
+        // Phase 2 — load the actual recipes.
         var actualRecipeIds = rows
             .Where(r => r.ActualRecipeId is not null)
             .Select(r => r.ActualRecipeId!)
             .Distinct()
             .ToList();
 
-        var actualRecipeNames = actualRecipeIds.Count == 0
-            ? new Dictionary<RecipeId, string>()
+        var actualRecipes = actualRecipeIds.Count == 0
+            ? []
             : await dbContext.Recipes
                 .AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(r => actualRecipeIds.Contains(r.Id))
-                .Select(r => new { r.Id, r.Name })
-                .ToDictionaryAsync(r => r.Id, r => r.Name, ct);
+                .Select(r => new ActualRecipeRow
+                {
+                    Id = r.Id,
+                    Name = r.Name,
+                    Hidden = r.Visibility == Visibility.Private && r.CreatedByUserId != caller,
+                })
+                .ToDictionaryAsync(r => r.Id, ct);
 
         // Same rule as the image endpoint: a photo only for a recipe the caller can open now.
         LibraryAccess library = roster.LibraryAccessFor(query.AuthSubject);
@@ -103,7 +118,7 @@ internal sealed class GetMealEntriesQueryHandler(
         // Phase 3 — project rows into DTOs with their macros.
         var totals = await nutrition.GetAsync(rows.ConvertAll(ToNutritionSource), ct);
         return rows
-            .Zip(totals, (row, total) => BuildDto(row, personId, personName, actualRecipeNames, images, total))
+            .Zip(totals, (row, total) => BuildDto(row, personId, personName, actualRecipes, images, total))
             .ToList();
     }
 
@@ -123,15 +138,19 @@ internal sealed class GetMealEntriesQueryHandler(
         RowProjection row,
         Guid personId,
         string? personName,
-        Dictionary<RecipeId, string> actualRecipeNames,
+        Dictionary<RecipeId, ActualRecipeRow> actualRecipes,
         Dictionary<RecipeId, RecipeImageDto?> images,
         NutritionInfo total)
     {
         ActualRecipeDto? actualRecipe = null;
         if (row.ActualRecipeId is not null
-            && actualRecipeNames.TryGetValue(row.ActualRecipeId, out var name))
+            && actualRecipes.TryGetValue(row.ActualRecipeId, out var actual))
         {
-            actualRecipe = new ActualRecipeDto(row.ActualRecipeId.Value, name, images.GetValueOrDefault(row.ActualRecipeId));
+            actualRecipe = new ActualRecipeDto(
+                actual.Id.Value,
+                actual.Hidden ? HiddenRecipeName : actual.Name,
+                images.GetValueOrDefault(actual.Id),
+                actual.Hidden);
         }
 
         return new MealEntryDto(
@@ -144,7 +163,7 @@ internal sealed class GetMealEntriesQueryHandler(
             row.SlotDefaultTime,
             row.SlotSortOrder,
             row.RecipeId.Value,
-            row.RecipeName,
+            row.RecipeHidden ? HiddenRecipeName : row.RecipeName,
             row.Servings,
             row.Notes,
             row.MealTime,
@@ -161,7 +180,8 @@ internal sealed class GetMealEntriesQueryHandler(
             Math.Round(total.Carbs, 1),
             Math.Round(total.Fat, 1),
             Math.Round(total.Fiber, 1),
-            images.GetValueOrDefault(row.RecipeId));
+            images.GetValueOrDefault(row.RecipeId),
+            row.RecipeHidden);
     }
 
     private sealed class RowProjection
@@ -174,6 +194,7 @@ internal sealed class GetMealEntriesQueryHandler(
         public int SlotSortOrder { get; init; }
         public RecipeId RecipeId { get; init; } = default!;
         public string RecipeName { get; init; } = default!;
+        public bool RecipeHidden { get; init; }
         public decimal Servings { get; init; }
         public string? Notes { get; init; }
         public TimeOnly? MealTime { get; init; }
@@ -183,6 +204,13 @@ internal sealed class GetMealEntriesQueryHandler(
         public RecipeId? ActualRecipeId { get; init; }
         public NutritionInfo? EatenNutrition { get; init; }
         public List<ActualProductRow> ActualProducts { get; init; } = [];
+    }
+
+    private sealed class ActualRecipeRow
+    {
+        public RecipeId Id { get; init; } = default!;
+        public string Name { get; init; } = default!;
+        public bool Hidden { get; init; }
     }
 
     private sealed class ActualProductRow

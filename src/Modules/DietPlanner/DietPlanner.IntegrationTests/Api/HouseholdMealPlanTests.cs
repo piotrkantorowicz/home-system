@@ -125,6 +125,33 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         await PlanAsync(hh.Owner, ownerSlot, hh.KidId, HttpStatusCode.NotFound);
     }
 
+    /// <summary>A private recipe in the plan, planned or eaten instead, is named only for its creator; its figures stay.</summary>
+    [Fact]
+    public async Task GET_Meals_WithPrivateRecipe_NamesItOnlyForItsCreator()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var kidSlot = await PutScheduleAsync(hh.Owner, hh.KidId);
+        var recipeId = await CreateRecipeAsync(hh.Owner, "Private");
+        var entryId = await PlanAsync(hh.Owner, kidSlot, hh.KidId, HttpStatusCode.Created, recipeId);
+        (await hh.Owner.PatchAsJsonAsync($"/api/v1/meals/{entryId}/override",
+            new OverrideMealEntryRequest(recipeId, []), ct)).EnsureSuccessStatusCode();
+
+        var url = $"/api/v1/meals?personId={hh.KidId}";
+        var forCreator = (await hh.Owner.GetFromJsonAsync<List<MealEntryDto>>(url, ct))!.Single();
+        var forAdult = (await hh.Adult.GetFromJsonAsync<List<MealEntryDto>>(url, ct))!.Single();
+
+        forCreator.RecipeName.ShouldStartWith("mp-recipe-");
+        forCreator.RecipeHidden.ShouldBeFalse();
+        forCreator.ActualRecipe!.Name.ShouldStartWith("mp-recipe-");
+        forCreator.ActualRecipe.Hidden.ShouldBeFalse();
+        forAdult.RecipeName.ShouldBe("Private recipe");
+        forAdult.RecipeHidden.ShouldBeTrue();
+        forAdult.ActualRecipe!.Name.ShouldBe("Private recipe");
+        forAdult.ActualRecipe.Hidden.ShouldBeTrue();
+        forAdult.Calories.ShouldBe(forCreator.Calories);
+        forAdult.Calories.ShouldBeGreaterThan(0);
+    }
 
     private async Task<Home> SetUpHouseholdAsync()
     {
@@ -184,7 +211,7 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         return expected == HttpStatusCode.Created ? await response.Content.ReadFromJsonAsync<Guid>(ct) : Guid.Empty;
     }
 
-    private static async Task<Guid> CreateRecipeAsync(HttpClient client)
+    private static async Task<Guid> CreateRecipeAsync(HttpClient client, string? visibility = null)
     {
         var ct = TestContext.Current.CancellationToken;
         var product = await client.PostAsJsonAsync("/api/v1/products",
@@ -194,7 +221,7 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
 
         var recipe = await client.PostAsJsonAsync("/api/v1/recipes",
             new CreateRecipeRequest($"mp-recipe-{Guid.NewGuid():N}", null, null, 1, 5,
-                [new RecipeIngredientRequest(productId, 100m, "g")]), ct);
+                [new RecipeIngredientRequest(productId, 100m, "g")], visibility), ct);
         recipe.EnsureSuccessStatusCode();
         return await recipe.Content.ReadFromJsonAsync<Guid>(ct);
     }

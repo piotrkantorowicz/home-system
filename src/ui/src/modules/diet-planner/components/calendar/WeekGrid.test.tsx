@@ -162,7 +162,7 @@ describe('WeekGrid', () => {
           recipeId: 'planned',
           recipeImage,
           status: 'Modified',
-          actualRecipe: { id: 'eaten', name: 'Soup', image: recipeImage },
+          actualRecipe: { id: 'eaten', name: 'Soup', image: recipeImage, hidden: false },
         }),
       ],
       null,
