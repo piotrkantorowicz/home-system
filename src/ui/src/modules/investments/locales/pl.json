@@ -171,5 +171,8 @@
   "no_contributions_archived": "Brak zapisanych wpłat i wypłat.",
   "delete_balance_confirm_archived": "Portfel jest zarchiwizowany: nie zapiszesz ponownie salda dla tej daty, dopóki go nie przywrócisz.",
   "delete_contribution_confirm_archived": "Portfel jest zarchiwizowany: nie zapiszesz tego wpisu ponownie, dopóki nie przywrócisz portfela.",
-  "check_in_archived": "Nic nie zapisano. W międzyczasie zarchiwizowano, więc nie przyjmują nowych sald: {{wallets}}. Przywróć je albo zapisz pozostałe bez nich."
+  "check_in_archived_one": "Nic nie zapisano. W międzyczasie zarchiwizowano portfel: {{wallets}}. Zarchiwizowany portfel nie przyjmuje nowych sald. Przywróć go albo zapisz pozostałe bez niego.",
+  "check_in_archived_few": "Nic nie zapisano. W międzyczasie zarchiwizowano portfele: {{wallets}}. Zarchiwizowane portfele nie przyjmują nowych sald. Przywróć je albo zapisz pozostałe bez nich.",
+  "check_in_archived_many": "Nic nie zapisano. W międzyczasie zarchiwizowano portfele: {{wallets}}. Zarchiwizowane portfele nie przyjmują nowych sald. Przywróć je albo zapisz pozostałe bez nich.",
+  "check_in_archived_other": "Nic nie zapisano. W międzyczasie zarchiwizowano portfele: {{wallets}}. Zarchiwizowane portfele nie przyjmują nowych sald. Przywróć je albo zapisz pozostałe bez nich."
 }

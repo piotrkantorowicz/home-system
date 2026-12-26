@@ -165,5 +165,6 @@
   "no_contributions_archived": "No deposits or withdrawals recorded.",
   "delete_balance_confirm_archived": "The wallet is archived: you can't record a balance for this date again unless you restore it.",
   "delete_contribution_confirm_archived": "The wallet is archived: you can't record it again unless you restore the wallet.",
-  "check_in_archived": "Nothing was saved. Archived in the meantime, so no new balances are taken for: {{wallets}}. Restore them, or save the others without them."
+  "check_in_archived_one": "Nothing was saved. Archived in the meantime: {{wallets}}. An archived wallet takes no new balances. Restore it, or save the others without it.",
+  "check_in_archived_other": "Nothing was saved. Archived in the meantime: {{wallets}}. Archived wallets take no new balances. Restore them, or save the others without them."
 }

@@ -699,6 +699,26 @@ describe('InvestmentsPage archiving', () => {
     expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeDisabled();
   });
 
+  it('drops an old restore error once another wallet is being archived', async () => {
+    serveArchive(vi.fn());
+    server.use(
+      http.post(
+        `${BASE}/api/investments/wallets/w5/restore`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByText('Archived · 1'));
+    await userEvent.click(screen.getByRole('button', { name: 'Restore Old deposit' }));
+    await screen.findByText("Couldn't restore the wallet. Try again.");
+
+    const dialog = await chooseArchive('XTB main');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+
+    expect(await screen.findByText('Wallet archived.')).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't restore the wallet. Try again.")).not.toBeInTheDocument();
+  });
+
   it('asks in Polish', async () => {
     await i18next.changeLanguage('pl');
     try {

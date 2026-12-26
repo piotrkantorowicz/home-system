@@ -470,16 +470,8 @@ describe('CheckInPage', () => {
 
 describe('CheckInPage with a wallet archived in the meantime', () => {
   it.each([
-    [
-      'en',
-      'Save 1 balance',
-      /Archived in the meantime, so no new balances are taken for: XTB IKE\./,
-    ],
-    [
-      'pl',
-      'Zapisz 1 saldo',
-      /W międzyczasie zarchiwizowano, więc nie przyjmują nowych sald: XTB IKE\./,
-    ],
+    ['en', 'Save 2 balances', /in the meantime: XTB IKE\. An archived wallet takes no new/],
+    ['pl', 'Zapisz 2 salda', /zarchiwizowano portfel: XTB IKE\. Zarchiwizowany portfel nie/],
   ])('names it, since its row is gone (%s)', async (language, button, message) => {
     await i18next.changeLanguage(language);
     let items = [xtb, saxo];
@@ -496,10 +488,12 @@ describe('CheckInPage with a wallet archived in the meantime', () => {
       renderPage();
 
       await userEvent.type(await screen.findByLabelText('XTB IKE'), '5');
+      await userEvent.type(screen.getByLabelText('Saxo'), '10');
       await userEvent.click(screen.getByRole('button', { name: button }));
 
       expect(await screen.findByText(message)).toBeInTheDocument();
       expect(screen.queryByLabelText('XTB IKE')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Saxo')).toHaveValue('10');
     } finally {
       await act(() => i18next.changeLanguage('en'));
     }

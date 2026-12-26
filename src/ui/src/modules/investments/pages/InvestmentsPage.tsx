@@ -109,6 +109,7 @@ export default function InvestmentsPage() {
       }}
       onArchive={() => {
         focusArchived.current = false;
+        mutation.reset();
         setArchiving(wallet);
       }}
       onRestore={() => {
