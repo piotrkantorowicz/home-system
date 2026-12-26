@@ -12,12 +12,13 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
 import { errorStatus } from '../api/client';
-import { useWalletMutation } from '../api/queries';
+import { useLoadWallet, useWalletMutation } from '../api/queries';
 import {
   WALLET_CURRENCIES,
   WALLET_INSTITUTIONS,
@@ -25,7 +26,10 @@ import {
   WALLET_VISIBILITIES,
 } from '../types';
 
-import type { Wallet } from '../types';
+import { WalletReloadNotice } from './WalletReloadNotice';
+
+import type { ReloadState, UnsavedValues } from './WalletReloadNotice';
+import type { Wallet, WalletVisibility } from '../types';
 
 export interface WalletFormDialogProps {
   /** Present when editing; absent when creating. */
@@ -35,6 +39,15 @@ export interface WalletFormDialogProps {
 
 const NAME_MAX = 80;
 
+/** When what opened the form is gone with the wallet, the focus has nowhere to go back to. */
+function focusHeadingIfFocusIsLost() {
+  if (document.activeElement !== document.body) return;
+  const heading = document.querySelector<HTMLElement>('h1');
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus();
+}
+
 /** Add or edit a wallet. Owner, institution, kind and currency are fixed once the wallet exists. */
 export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
@@ -42,9 +55,20 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   const { t } = useTranslation('investments');
   const toast = useToast();
   const mutation = useWalletMutation();
+  const loadWallet = useLoadWallet();
+  // The values on screen and the version that goes with them. A refetch behind the form must not
+  // swap one without the other, so `wallet` is read once and replaced only in `showCurrent`.
+  const [shown, setShown] = useState(wallet);
+  const [reload, setReload] = useState<ReloadState | null>(null);
+  const [unsaved, setUnsaved] = useState<UnsavedValues>({});
+  // A save that got no answer may have been applied, so a later conflict may be with itself.
+  const [answerLost, setAnswerLost] = useState(false);
   const { members, myPersonId, myRole } = useHousehold();
   const adult = myRole === 'Owner' || myRole === 'Adult';
-  const editing = wallet !== undefined;
+  const editing = shown !== undefined;
+  const visibilityLocked = editing && !shown.canChangeVisibility;
+  // Without the current values there is nothing safe to save.
+  const blocked = reload !== null && reload.state !== 'shown';
   // Adults may add a wallet for themselves or a managed member; never in another adult's name.
   const owners = members.filter((m) => m.personId === myPersonId || (adult && m.isManaged));
   const schema = z.object({
@@ -55,24 +79,25 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
     visibility: z.enum(WALLET_VISIBILITIES),
     ownerPersonId: z.string(),
   });
+  type FormValues = z.infer<typeof schema>;
+  const valuesOf = (source: Wallet | undefined): FormValues => ({
+    name: source?.name ?? '',
+    institution: (source?.institution ?? 'XTB') as FormValues['institution'],
+    kind: (source?.kind ?? 'Brokerage') as FormValues['kind'],
+    currency: (source?.currency ?? 'PLN') as FormValues['currency'],
+    visibility: (source?.visibility ?? (adult ? 'Shared' : 'Private')) as FormValues['visibility'],
+    ownerPersonId: source?.ownerPersonId ?? myPersonId ?? '',
+  });
   const {
     register,
     handleSubmit,
     control,
     getValues,
+    reset,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: {
-      name: wallet?.name ?? '',
-      institution: (wallet?.institution ?? 'XTB') as z.infer<typeof schema>['institution'],
-      kind: (wallet?.kind ?? 'Brokerage') as z.infer<typeof schema>['kind'],
-      currency: (wallet?.currency ?? 'PLN') as z.infer<typeof schema>['currency'],
-      visibility: (wallet?.visibility ?? (adult ? 'Shared' : 'Private')) as z.infer<
-        typeof schema
-      >['visibility'],
-      ownerPersonId: wallet?.ownerPersonId ?? myPersonId ?? '',
-    },
+    defaultValues: valuesOf(shown),
   });
   const visibility = useWatch({ control, name: 'visibility' });
   // A disabled field registered with react-hook-form submits as undefined, so fixed fields are
@@ -84,14 +109,111 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
       ? t('you')
       : (members.find((m) => m.personId === personId)?.displayName ?? fallback);
 
+  // What the person typed that the form is about to stop showing. Read when the answer is there, so
+  // that text typed while loading counts too.
+  const keepUnsaved = (before: Wallet, current?: Wallet) => {
+    const typed = getValues();
+    const typedName = typed.name.trim();
+    setUnsaved((previous) => {
+      // An emptied field is not a name of the person's: what was named before stays.
+      const name = typedName && typedName !== before.name ? typedName : previous.name;
+      const choice: WalletVisibility | undefined =
+        typed.visibility !== before.visibility ? typed.visibility : previous.visibility;
+      return {
+        ...(name && name !== current?.name ? { name } : {}),
+        ...(choice && choice !== current?.visibility ? { visibility: choice } : {}),
+      };
+    });
+  };
+
+  /** Replaces the fields and the version with what the server has now, after it refused a save. */
+  const showCurrent = (
+    before: Wallet,
+    cause: ReloadState['cause'],
+    sent: { name: string; visibility: WalletVisibility },
+    retry = false,
+  ) => {
+    setReload({ state: 'loading', cause, retry });
+    void loadWallet(before.id).then(
+      (current) => {
+        keepUnsaved(before, current);
+        reset(valuesOf(current));
+        setShown(current);
+        setAnswerLost(false);
+        setReload({
+          state: 'shown',
+          cause,
+          alreadySaved: current.name === sent.name && current.visibility === sent.visibility,
+          archived: current.isArchived && !before.isArchived,
+          visibilityLost: before.canChangeVisibility && !current.canChangeVisibility,
+        });
+      },
+      (error: unknown) => {
+        const status = errorStatus(error);
+        if (status === 403 || status === 404) {
+          keepUnsaved(before);
+          setReload({ state: 'unavailable', cause });
+        } else {
+          setReload({ state: 'failed', cause });
+        }
+      },
+    );
+  };
+
+  const save = (data: FormValues) => {
+    if (blocked) return;
+    if (!shown) {
+      void mutation.mutateAsync({ kind: 'create', wallet: data }).then(
+        () => {
+          toast.success(t('wallet_created'));
+          onClose();
+        },
+        // The dialog shows `mutation.error`.
+        () => undefined,
+      );
+      return;
+    }
+    const sent = {
+      name: data.name,
+      visibility: visibilityLocked ? (shown.visibility as WalletVisibility) : data.visibility,
+    };
+    void mutation
+      .mutateAsync({ kind: 'update', id: shown.id, ...sent, version: Number(shown.version) })
+      .then(
+        () => {
+          toast.success(t('wallet_saved'));
+          onClose();
+        },
+        (error: unknown) => {
+          const status = errorStatus(error);
+          if (status === 409) {
+            showCurrent(shown, answerLost ? 'changedSinceOpen' : 'changed', sent);
+          }
+          // Still readable, perhaps: the right to change the visibility may be what is gone.
+          else if (status === 403) showCurrent(shown, 'forbidden', sent);
+          else if (status === 404) {
+            keepUnsaved(shown);
+            setReload({ state: 'unavailable', cause: 'forbidden' });
+          } else if (status === undefined || status >= 500) setAnswerLost(true);
+        },
+      );
+  };
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        // A save that is on its way closes the dialog itself.
+        if (!open && !mutation.isPending) onClose();
       }}
     >
-      <DialogContent aria-describedby="wallet-description">
+      <DialogContent
+        aria-describedby="wallet-description"
+        // In a microtask: after the dialog has tried to give the focus back.
+        onCloseAutoFocus={() => {
+          queueMicrotask(focusHeadingIfFocusIsLost);
+        }}
+      >
         <DialogTitle>{editing ? t('edit_wallet') : t('add_wallet')}</DialogTitle>
         <DialogDescription id="wallet-description">
           {editing ? t('edit_wallet_description') : t('add_wallet_description')}
@@ -100,25 +222,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
           className="space-y-4"
           noValidate
           onSubmit={(event) => {
-            void handleSubmit((data) => {
-              mutation.mutate(
-                wallet
-                  ? {
-                      kind: 'update',
-                      id: wallet.id,
-                      name: data.name,
-                      visibility: data.visibility,
-                      version: Number(wallet.version),
-                    }
-                  : { kind: 'create', wallet: data },
-                {
-                  onSuccess: () => {
-                    toast.success(t(editing ? 'wallet_saved' : 'wallet_created'));
-                    onClose();
-                  },
-                },
-              );
-            })(event);
+            void handleSubmit(save)(event);
           }}
         >
           <Field id="wallet-name" label={t('name')} error={errors.name?.message}>
@@ -159,9 +263,9 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
             </Field>
             <Field id="wallet-owner" label={t('owner')}>
               <Select id="wallet-owner" {...fixed('ownerPersonId')}>
-                {wallet ? (
-                  <option value={wallet.ownerPersonId}>
-                    {ownerName(wallet.ownerPersonId, wallet.ownerName)}
+                {shown ? (
+                  <option value={shown.ownerPersonId}>
+                    {ownerName(shown.ownerPersonId, shown.ownerName)}
                   </option>
                 ) : (
                   owners.map((m) => (
@@ -176,8 +280,10 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
           <Field id="wallet-visibility" label={t('wallet_visibility')}>
             <Select
               id="wallet-visibility"
-              {...(wallet && !wallet.canChangeVisibility
-                ? fixed('visibility')
+              // Remounted on a new version: an unregistered field keeps its first default.
+              key={visibilityLocked ? `fixed-${String(shown.version)}` : 'editable'}
+              {...(visibilityLocked
+                ? { disabled: true, defaultValue: shown.visibility }
                 : register('visibility'))}
             >
               {WALLET_VISIBILITIES.map((value) => (
@@ -191,16 +297,26 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
             {visibility === 'Private' ? t('privacy_private') : t('privacy_shared')}
           </p>
           {editing && <p className="text-muted-foreground text-meta">{t('fixed_fields_note')}</p>}
-          {mutation.isError && (
-            <Banner variant="error">
-              {errorStatus(mutation.error) === 409 ? t('conflict_error') : t('save_error')}
-            </Banner>
+          {reload && (
+            <WalletReloadNotice
+              reload={reload}
+              unsaved={unsaved}
+              onRetry={() => {
+                if (shown && mutation.variables?.kind === 'update')
+                  showCurrent(shown, reload.cause, mutation.variables, true);
+              }}
+            />
           )}
+          {mutation.isError &&
+            // These three have the notice above.
+            !(editing && [403, 404, 409].includes(errorStatus(mutation.error) ?? 0)) && (
+              <Banner variant="error">{t('save_error')}</Banner>
+            )}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onClose}>
               {t('cancel')}
             </Button>
-            <Button type="submit" disabled={mutation.isPending}>
+            <Button type="submit" disabled={mutation.isPending || blocked}>
               {mutation.isPending ? t('saving') : t('save')}
             </Button>
           </div>
