@@ -118,7 +118,7 @@ export function RecipePhotoField({
       <p id={`${id}-limits`} className="text-muted-foreground text-sm">
         {t('recipe_photo.limits')}
       </p>
-      <p role="status" className="text-sm empty:hidden">
+      <p role="status" className="text-sm wrap-anywhere empty:sr-only">
         {value
           ? t('recipe_photo.selected', { name: value.name })
           : removing
