@@ -1,11 +1,12 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
+import { registerModule } from '@shared/lib/module-registry';
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HouseholdProvider } from '../components/HouseholdProvider';
 import { HouseholdRequired } from '../components/HouseholdRequired';
@@ -213,10 +214,12 @@ describe('Household UI', () => {
     // The reason is stated once, beside the disabled Leave action.
     expect(screen.getAllByText(/You're the only owner/)).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Leave household' })).toBeDisabled();
-    await userEvent.selectOptions(screen.getByLabelText('Role for Sam'), 'Adult');
+    await userEvent.selectOptions(screen.getByLabelText('Role for Sam'), 'Guest');
     await waitFor(() => {
-      expect(change).toHaveBeenCalledWith({ role: 'Adult' });
+      expect(change).toHaveBeenCalledWith({ role: 'Guest' });
     });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByText('Sam: role changed to Guest.')).toBeInTheDocument();
   });
 
   it('shows initials, marks the caller and explains managed people and roles', async () => {
@@ -267,7 +270,10 @@ describe('Household UI', () => {
   });
 
   it.each([
-    { isManaged: true, warning: /meal plan, logs and personal budget will no longer be available/ },
+    {
+      isManaged: true,
+      warning: /meal plan and logs, and any personal budget envelopes, will no longer be available/,
+    },
     { isManaged: false, warning: /will lose access to the household's shared resources/ },
   ])('explains removing a member (managed: $isManaged)', async ({ isManaged, warning }) => {
     household = {
@@ -463,8 +469,8 @@ describe('Household UI', () => {
   );
 
   /** Leaves and creates another household while the leave has not settled yet. */
-  async function leaveAndStartAgain() {
-    const second = { ...fixture, id: 'home-2' };
+  async function leaveAndStartAgain(id = 'home-2') {
+    const second = { ...fixture, id };
     household = {
       ...fixture,
       members: [...fixture.members, { ...fixture.members[0], personId: 'o2' } as never],
@@ -508,6 +514,17 @@ describe('Household UI', () => {
 
   it('keeps a newer dialog open when the old leave settles late', async () => {
     const { settle } = await leaveAndStartAgain();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete household' }));
+
+    await settle();
+
+    expect(screen.getByRole('dialog', { name: 'Delete household' })).toBeInTheDocument();
+  });
+
+  it('keeps a newer dialog open when an old one for the same household settles late', async () => {
+    const { settle } = await leaveAndStartAgain('home-1');
+    // Rejoining brought the old dialog back; the person closes it and opens another.
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Delete household' }));
 
     await settle();
@@ -719,5 +736,275 @@ describe('Household UI', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }),
     );
     expect(await screen.findByText(/No pending invitations\./)).toBeInTheDocument();
+  });
+
+  describe('role changes', () => {
+    const members: Household['members'] = [
+      ...fixture.members.slice(0, 1),
+      {
+        personId: 'jo',
+        displayName: 'Jo',
+        role: 'Adult',
+        isManaged: false,
+        nickname: null,
+        avatarUrl: null,
+      },
+    ];
+
+    function recordChanges() {
+      const change = vi.fn();
+      server.use(
+        http.put(`${BASE}/api/households/home-1/members/:personId/role`, async ({ request }) => {
+          change(await request.json());
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      return change;
+    }
+
+    it.each([
+      ['Adult', 'Owner', /Jo will become an owner and can rename or delete/],
+      ['Guest', 'Owner', /Jo will become an owner/],
+      ['Owner', 'Adult', /Jo will become Adult and can no longer manage the household\./],
+      ['Adult', 'Child', /Jo will become Child and can no longer edit shared resources/],
+      ['Adult', 'Guest', /Jo will become Guest and can no longer edit/],
+      ['Child', 'Adult', /Jo will become Adult and can edit shared resources/],
+      ['Guest', 'Adult', /Jo will become Adult and can edit/],
+    ])('asks before changing %s to %s', async (from, to, question) => {
+      household = { ...fixture, members: [members[0], { ...members[1], role: from }] } as Household;
+      const change = recordChanges();
+      renderPage();
+
+      await userEvent.selectOptions(await screen.findByLabelText('Role for Jo'), to);
+      const dialog = within(screen.getByRole('dialog', { name: 'Change the role of Jo' }));
+      expect(dialog.getByText(question)).toBeInTheDocument();
+      expect(change).not.toHaveBeenCalled();
+      await userEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+
+      expect(await screen.findByText(`Jo: role changed to ${to}.`)).toBeInTheDocument();
+      expect(change).toHaveBeenCalledExactlyOnceWith({ role: to });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['Child', 'Guest'],
+      ['Guest', 'Child'],
+    ])('changes %s to %s at once', async (from, to) => {
+      household = { ...fixture, members: [members[0], { ...members[1], role: from }] } as Household;
+      const change = recordChanges();
+      renderPage();
+
+      await userEvent.selectOptions(await screen.findByLabelText('Role for Jo'), to);
+
+      expect(await screen.findByText(`Jo: role changed to ${to}.`)).toBeInTheDocument();
+      expect(change).toHaveBeenCalledExactlyOnceWith({ role: to });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('changes nothing when the question is cancelled', async () => {
+      household = { ...fixture, members };
+      const change = recordChanges();
+      renderPage();
+
+      await userEvent.selectOptions(await screen.findByLabelText('Role for Jo'), 'Owner');
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.getByLabelText('Role for Jo')).toHaveValue('Adult');
+      expect(change).not.toHaveBeenCalled();
+    });
+
+    it('tells an owner who steps down that the change is about them', async () => {
+      household = {
+        ...fixture,
+        members: [members[0], { ...members[1], role: 'Owner' }],
+      } as Household;
+      renderPage();
+
+      await userEvent.selectOptions(await screen.findByLabelText('Role for Alex'), 'Adult');
+
+      expect(screen.getByText(/You will become Adult/)).toBeInTheDocument();
+    });
+
+    it('says why a change was refused', async () => {
+      server.use(
+        http.put(`${BASE}/api/households/home-1/members/child/role`, () =>
+          HttpResponse.json({ code: 'household.member_not_found' }, { status: 422 }),
+        ),
+      );
+      renderPage();
+
+      await userEvent.selectOptions(await screen.findByLabelText('Role for Sam'), 'Guest');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'This person is no longer in the household.',
+      );
+      expect(screen.queryByText(/role changed/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the owner role', () => {
+    it('is not offered in the role choice of a managed member', async () => {
+      renderPage();
+
+      const roles = within(await screen.findByLabelText('Role for Sam'));
+
+      expect(roles.queryByRole('option', { name: 'Owner' })).not.toBeInTheDocument();
+      expect(roles.getAllByRole('option')).toHaveLength(3);
+      expect(
+        within(screen.getByLabelText('Role for Alex')).getByRole('option', { name: 'Owner' }),
+      ).toBeInTheDocument();
+    });
+
+    it.each(['By email', 'Managed member'])('is not offered when adding: %s', async (tab) => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Add person' }));
+      const dialog = within(screen.getByRole('dialog'));
+      await userEvent.click(dialog.getByRole('tab', { name: tab }));
+
+      const options = within(dialog.getByLabelText('Role')).getAllByRole('option');
+
+      expect(options.map((option) => option.textContent)).toEqual(['Adult', 'Child', 'Guest']);
+    });
+  });
+
+  it('gives a duplicate invitation its own reason', async () => {
+    server.use(
+      http.post(`${BASE}/api/households/home-1/invitations`, () =>
+        HttpResponse.json({ code: 'household.duplicate_invitation' }, { status: 422 }),
+      ),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add person' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Email address'), 'jo@example.com');
+    await userEvent.click(dialog.getByRole('button', { name: 'Invite by email' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'There is already a pending invitation for this person.',
+    );
+  });
+
+  describe('a person removed while the app is open', () => {
+    const notice = "You're no longer a member of Our home.";
+
+    function Failing({ status }: { status: number }) {
+      const { refetch } = useQuery({
+        queryKey: ['elsewhere'],
+        queryFn: () => Promise.reject(Object.assign(new Error('refused'), { status })),
+        enabled: false,
+        retry: false,
+      });
+      return (
+        <button type="button" onClick={() => void refetch()}>
+          Load elsewhere
+        </button>
+      );
+    }
+
+    it.each([403, 404])(
+      'is told so when another module gets a %s on its own route',
+      async (status) => {
+        const Wrapper = createWrapper();
+        render(
+          <Wrapper>
+            <ToastProvider>
+              <MemoryRouter initialEntries={['/budget']}>
+                <HouseholdProvider>
+                  <HouseholdRequired>
+                    <Routes>
+                      <Route path="/household" element={<HouseholdPage />} />
+                      <Route path="/budget" element={<Failing status={status} />} />
+                    </Routes>
+                  </HouseholdRequired>
+                </HouseholdProvider>
+              </MemoryRouter>
+            </ToastProvider>
+          </Wrapper>,
+        );
+        const load = await screen.findByRole('button', { name: 'Load elsewhere' });
+        household = null;
+
+        await userEvent.click(load);
+
+        expect(await screen.findByText(notice)).toBeInTheDocument();
+      },
+    );
+
+    it('is told so after a refused change', async () => {
+      server.use(
+        http.put(`${BASE}/api/households/home-1`, () => {
+          household = null;
+          return HttpResponse.json({ code: 'household.not_member' }, { status: 403 });
+        }),
+      );
+      renderPage();
+      await userEvent.type(await screen.findByLabelText('Household name'), ' 2');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByText(notice)).toBeInTheDocument();
+    });
+
+    it.each(['leave', 'delete'] as const)('is not told so after their own %s', async (action) => {
+      if (action === 'leave') household = { ...fixture, myRole: 'Adult' };
+      const gone = () => {
+        household = null;
+        return new HttpResponse(null, { status: 204 });
+      };
+      server.use(
+        http.post(`${BASE}/api/households/home-1/leave`, gone),
+        http.delete(`${BASE}/api/households/home-1`, gone),
+      );
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: action === 'leave' ? 'Leave household' : 'Delete household',
+        }),
+      );
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+      );
+      await screen.findByRole('heading', { name: 'Give your home a name' });
+
+      expect(screen.queryByText(/no longer a member/)).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe('what other modules still hold open', () => {
+  beforeAll(() => {
+    registerModule({
+      ...householdModule,
+      name: 'notice-test',
+      departureNotice: ({ name, isSelf }) => (
+        <p>{`Still open for ${name}, self: ${String(isSelf)}`}</p>
+      ),
+    });
+  });
+
+  it('is shown when removing somebody, and does not block it', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove Sam' }));
+    const dialog = within(screen.getByRole('dialog'));
+
+    expect(dialog.getByText('Still open for Sam, self: false')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+  });
+
+  it('is shown when leaving, and not when deleting the household', async () => {
+    household = { ...fixture, myRole: 'Owner' };
+    household.members = [
+      ...fixture.members,
+      ...fixture.members.slice(0, 1).map((member) => ({ ...member, personId: 'o2' })),
+    ];
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave household' }));
+    expect(screen.getByText('Still open for Alex, self: true')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete household' }));
+
+    expect(screen.queryByText(/Still open for/)).not.toBeInTheDocument();
   });
 });

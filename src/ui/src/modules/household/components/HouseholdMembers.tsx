@@ -7,29 +7,62 @@ import {
   DropdownMenuTrigger,
   Select,
 } from '@shared/components/ui';
+import { useToast } from '@shared/context/ToastContext';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useHouseholdMutation } from '../api/queries';
 import { useHousehold } from '../hooks/useHousehold';
-import { HOUSEHOLD_ROLES } from '../types';
+import { HOUSEHOLD_ROLES, NON_OWNER_ROLES } from '../types';
+import { errorKey } from '../utils/errorKey';
 import { initials } from '../utils/initials';
+import { roleChangeQuestion } from '../utils/roleChange';
 
 import { ConfirmHouseholdAction } from './ConfirmHouseholdAction';
+import { DepartureNotices } from './DepartureNotices';
 
 import type { Household, HouseholdMember, HouseholdRole } from '../types';
+import type { RoleChangeQuestion } from '../utils/roleChange';
+
+interface PendingRole {
+  personId: string;
+  name: string;
+  role: HouseholdRole;
+  question: RoleChangeQuestion;
+}
 
 export function HouseholdMembers({ household }: { household: Household }) {
   const { t } = useTranslation('household');
   const { myPersonId } = useHousehold();
   const mutation = useHouseholdMutation();
+  const toast = useToast();
+  const [pending, setPending] = useState<PendingRole | null>(null);
   const [removing, setRemoving] = useState<HouseholdMember | null>(null);
   const owner = household.myRole === 'Owner';
   const ownerCount = household.members.filter((member) => member.role === 'Owner').length;
+
+  const roleChanged = (name: string, role: HouseholdRole) => {
+    toast.success(t('role_changed', { name, role: t(`roles.${role}`) }));
+  };
+
+  const changeRole = (member: HouseholdMember, role: HouseholdRole) => {
+    const question = roleChangeQuestion(member.role as HouseholdRole, role);
+    if (question) {
+      setPending({ personId: member.personId, name: member.displayName, role, question });
+      return;
+    }
+    mutation.mutateAsync({ kind: 'role', id: household.id, personId: member.personId, role }).then(
+      () => {
+        roleChanged(member.displayName, role);
+      },
+      () => undefined, // shown through mutation.isError
+    );
+  };
+
   return (
     <>
-      {mutation.isError && <Banner variant="error">{t('save_error')}</Banner>}
+      {mutation.isError && <Banner variant="error">{t(errorKey(mutation.error))}</Banner>}
       <ul className="divide-border divide-y">
         {household.members.map((member) => {
           // The last owner cannot be demoted or removed; the reason is stated once, beside Leave.
@@ -50,7 +83,8 @@ export function HouseholdMembers({ household }: { household: Household }) {
                   initials(member.nickname ?? member.displayName)
                 )}
               </div>
-              <div className="min-w-0 flex-1">
+              {/* The basis sends the controls to their own line before the name gets squeezed. */}
+              <div className="min-w-0 flex-1 basis-48">
                 <p className="font-semibold break-words">
                   {member.nickname ?? member.displayName}
                   {you ? <span className="text-text-2 font-normal"> {t('you')}</span> : null}
@@ -59,22 +93,20 @@ export function HouseholdMembers({ household }: { household: Household }) {
                   {t(member.isManaged ? 'managed_label' : 'account_label')}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="ms-auto flex items-center gap-2">
                 {owner ? (
                   <Select
                     aria-label={t('role_for', { name: member.displayName })}
                     value={member.role}
                     disabled={lastOwner || mutation.isPending}
                     onChange={(event) => {
-                      mutation.mutate({
-                        kind: 'role',
-                        id: household.id,
-                        personId: member.personId,
-                        role: event.target.value as HouseholdRole,
-                      });
+                      changeRole(member, event.target.value as HouseholdRole);
                     }}
                   >
-                    {HOUSEHOLD_ROLES.map((role) => (
+                    {(member.isManaged && member.role !== 'Owner'
+                      ? NON_OWNER_ROLES
+                      : HOUSEHOLD_ROLES
+                    ).map((role) => (
                       <option key={role} value={role}>
                         {t(`roles.${role}`)}
                       </option>
@@ -121,6 +153,35 @@ export function HouseholdMembers({ household }: { household: Household }) {
           action={{ kind: 'remove', id: household.id, personId: removing.personId }}
           onClose={() => {
             setRemoving(null);
+          }}
+        >
+          <DepartureNotices
+            personId={removing.personId}
+            name={removing.displayName}
+            isSelf={removing.personId === myPersonId}
+          />
+        </ConfirmHouseholdAction>
+      )}
+      {pending && (
+        <ConfirmHouseholdAction
+          title={t('role_change_title', { name: pending.name })}
+          description={t(
+            pending.question === 'from_owner' && pending.personId === myPersonId
+              ? 'role_change.from_owner_self'
+              : `role_change.${pending.question}`,
+            { name: pending.name, role: t(`roles.${pending.role}`) },
+          )}
+          action={{
+            kind: 'role',
+            id: household.id,
+            personId: pending.personId,
+            role: pending.role,
+          }}
+          onSuccess={() => {
+            roleChanged(pending.name, pending.role);
+          }}
+          onClose={() => {
+            setPending(null);
           }}
         />
       )}

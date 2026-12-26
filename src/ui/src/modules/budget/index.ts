@@ -2,6 +2,7 @@ import { Plus, Receipt, Scale, Wallet } from 'lucide-react';
 import { lazy } from 'react';
 
 import { BudgetLayout } from './components/BudgetLayout';
+import { OpenBalanceNotice } from './components/OpenBalanceNotice';
 import en from './locales/en.json';
 import pl from './locales/pl.json';
 
@@ -26,6 +27,7 @@ export const budgetModule: AppModule = {
   householdRoles: ['Owner', 'Adult', 'Child'],
   localeNamespaces: ['budget'],
   i18nResources: { en: { budget: en }, pl: { budget: pl } },
+  departureNotice: OpenBalanceNotice,
   navItems: [
     {
       name: 'Overview',

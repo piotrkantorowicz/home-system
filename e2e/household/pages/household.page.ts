@@ -41,12 +41,20 @@ export class HouseholdPage extends BasePage {
     return this.page.getByRole('combobox', { name: `Role for ${name}` });
   }
 
+  /** Changes a role and answers the question the page asks first, when it asks one. */
   async changeRole(name: string, role: 'Owner' | 'Adult' | 'Child' | 'Guest') {
+    const select = this.roleSelectFor(name);
+    const current = await select.inputValue();
+    if (current === role) return;
+    // Only a change between Child and Guest applies at once.
+    const minor = ['Child', 'Guest'];
+    const asks = !(minor.includes(current) && minor.includes(role));
     const saved = this.page.waitForResponse(
       (response) =>
         response.url().endsWith('/role') && response.request().method() === 'PUT' && response.ok(),
     );
-    await this.roleSelectFor(name).selectOption(role);
+    await select.selectOption(role);
+    if (asks) await this.confirmButton.click();
     await saved;
   }
 
@@ -55,7 +63,7 @@ export class HouseholdPage extends BasePage {
     await this.heading.waitFor();
   }
 
-  async inviteByEmail(email: string, role: 'Owner' | 'Adult' | 'Child' | 'Guest' = 'Adult') {
+  async inviteByEmail(email: string, role: 'Adult' | 'Child' | 'Guest' = 'Adult') {
     await this.addMemberButton.click();
     await this.page.getByRole('tab', { name: /by email/i }).click();
     await this.page.getByLabel(/email address/i).fill(email);

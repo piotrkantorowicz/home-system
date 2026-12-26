@@ -4,12 +4,19 @@ import { useAuth } from 'react-oidc-context';
 import { api, checkResponse } from './client';
 import { householdQueryKeys } from './queryKeys';
 
-import type { HouseholdRole } from '../types';
+import type { Household, HouseholdRole } from '../types';
+
+export interface HouseholdState {
+  household: Household | null;
+  myPersonId: string | null;
+  /** Name of a household the caller was in until somebody else ended that membership. */
+  removedFrom?: string;
+}
 
 export function householdOptions(subject: string | undefined) {
   return queryOptions({
     queryKey: householdQueryKeys.me(subject),
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal, client }): Promise<HouseholdState> => {
       // Sync before loading the authoritative household state and admitting feature routes.
       // Signing in never joins a household by itself — only an explicit invitation accept does.
       const sync = await api.POST('/api/persons/me/sync', { signal });
@@ -17,7 +24,12 @@ export function householdOptions(subject: string | undefined) {
       const myPersonId = sync.data?.personId ?? null;
 
       const result = await api.GET('/api/households/me', { signal });
-      if (result.response.status === 404) return { household: null, myPersonId };
+      if (result.response.status === 404) {
+        // A membership that was there a moment ago and that this session did not end itself.
+        const previous = client.getQueryData<HouseholdState>(householdQueryKeys.me(subject));
+        const removedFrom = previous?.household?.name ?? previous?.removedFrom;
+        return { household: null, myPersonId, ...(removedFrom ? { removedFrom } : {}) };
+      }
       checkResponse(result);
       if (!result.data) throw new Error('Missing household response');
 
@@ -130,7 +142,16 @@ export function useHouseholdMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: mutateHousehold,
-    onSuccess: async () => {
+    onSuccess: async (_, action) => {
+      if (action.kind === 'leave' || action.kind === 'delete') {
+        // The caller's own doing: forget the membership first, so the reload does not report it.
+        const key = householdQueryKeys.anyMe();
+        await client.cancelQueries({ queryKey: key });
+        client.setQueriesData<HouseholdState>(
+          { queryKey: key },
+          (state) => state && { household: null, myPersonId: state.myPersonId },
+        );
+      }
       await client.invalidateQueries({ queryKey: householdQueryKeys.all() });
       // Shared resources may now have a different household scope.
       await client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'household' });

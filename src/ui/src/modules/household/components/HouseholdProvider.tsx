@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useHouseholdQuery } from '../api/queries';
 import { HouseholdContext } from '../hooks/useHousehold';
+import { useMembershipCheck } from '../hooks/useMembershipCheck';
 
 import type { ReactNode } from 'react';
 
@@ -12,6 +13,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const query = useHouseholdQuery();
   const { t } = useTranslation('household');
   const household = query.data?.household ?? null;
+  useMembershipCheck(household !== null);
   return (
     <HouseholdContext
       value={{

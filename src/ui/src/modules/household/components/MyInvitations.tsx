@@ -3,6 +3,7 @@ import { useToast } from '@shared/context/ToastContext';
 import { useTranslation } from 'react-i18next';
 
 import { useHouseholdMutation, useMyInvitations } from '../api/queries';
+import { errorKey } from '../utils/errorKey';
 
 export function MyInvitations() {
   const { t } = useTranslation('household');
@@ -33,7 +34,7 @@ export function MyInvitations() {
           {t('invitations_error')}
         </Banner>
       )}
-      {mutation.isError && <Banner variant="error">{t('save_error')}</Banner>}
+      {mutation.isError && <Banner variant="error">{t(errorKey(mutation.error))}</Banner>}
       <ul className="divide-border divide-y">
         {query.data?.map((invitation) => (
           <li

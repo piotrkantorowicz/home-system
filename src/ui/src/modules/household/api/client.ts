@@ -25,9 +25,20 @@ export const api = createClient<paths>({
   },
 });
 
-export function checkResponse(result: { response: Response }): void {
+/** Throws an error carrying the HTTP `status` and the problem body's `code`, when the API sent one. */
+export function checkResponse(result: { response: Response; error?: unknown }): void {
   if (!result.response.ok)
     throw Object.assign(new Error(`Household request failed (${String(result.response.status)})`), {
       status: result.response.status,
+      code: problemCode(result.error),
     });
+}
+
+function problemCode(problem: unknown): string | undefined {
+  return typeof problem === 'object' &&
+    problem !== null &&
+    'code' in problem &&
+    typeof problem.code === 'string'
+    ? problem.code
+    : undefined;
 }

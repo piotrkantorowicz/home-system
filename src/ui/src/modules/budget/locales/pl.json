@@ -248,7 +248,11 @@
   "days_left_many": "Zostało {{count}} dni",
   "days_left_other": "Zostało {{count}} dnia",
   "envelope_filter": "Filtruj koperty",
-  "envelope_filters": { "all": "Wszystkie", "over": "Ponad limit", "near": "Blisko limitu" },
+  "envelope_filters": {
+    "all": "Wszystkie",
+    "over": "Ponad limit",
+    "near": "Blisko limitu"
+  },
   "envelope_filter_empty": {
     "over": "Żadna koperta nie przekracza limitu.",
     "near": "Żadna koperta nie zbliża się do limitu."
@@ -405,5 +409,14 @@
   "import_duplicate_of_more_one": "Wygląda jak {{description}} z {{day}} i {{count}} inny. Zaznacz, aby zachować oba.",
   "import_duplicate_of_more_few": "Wygląda jak {{description}} z {{day}} i {{count}} inne. Zaznacz, aby zachować oba.",
   "import_duplicate_of_more_many": "Wygląda jak {{description}} z {{day}} i {{count}} innych. Zaznacz, aby zachować oba.",
-  "import_duplicate_of_more_other": "Wygląda jak {{description}} z {{day}} i {{count}} innego. Zaznacz, aby zachować oba."
+  "import_duplicate_of_more_other": "Wygląda jak {{description}} z {{day}} i {{count}} innego. Zaznacz, aby zachować oba.",
+  "departure": {
+    "checking": "Sprawdzanie otwartego salda w rozliczeniach…",
+    "unknown": "Nie można tu pokazać salda rozliczeń. Nierozliczone kwoty zostają w rozliczeniach.",
+    "owes": "Otwarte saldo ({{name}}), do zapłacenia:",
+    "owed": "Otwarte saldo ({{name}}), do otrzymania:",
+    "you_owes": "Otwarte saldo, masz do zapłacenia:",
+    "you_owed": "Otwarte saldo, masz do otrzymania:",
+    "stays": "Zostaje w rozliczeniach, więc pozostali domownicy nadal mogą je rozliczyć."
+  }
 }
