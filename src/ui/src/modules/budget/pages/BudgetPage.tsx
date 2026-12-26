@@ -1,4 +1,6 @@
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Badge,
   Banner,
@@ -75,7 +77,7 @@ export default function BudgetPage() {
     5,
     summary.isSuccess,
   );
-  const latestRows = latest.items;
+  const latestRows = latest.isError ? [] : latest.items;
   const currency = summary.data?.currency ?? budget.data?.currency ?? '';
   const monthLabel = formatMonth(month, i18n.language);
   const listParams = new URLSearchParams();
@@ -160,23 +162,17 @@ export default function BudgetPage() {
         <ScopeControl spending={spending} onChange={set} />
       </div>
 
-      {summary.isPending && (
+      {summary.isPending && !loadFailed(summary) && (
         <div role="status" className="space-y-3">
           <span className="sr-only">{t('loading')}</span>
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-24 w-full" />
         </div>
       )}
-      {summary.isError && (
-        <Banner
-          variant="error"
-          onRetry={() => {
-            void summary.refetch();
-          }}
-          retryLabel={t('retry')}
-        >
-          {errorStatus(summary.error) === 403 ? t('unavailable_body') : t('load_error')}
-        </Banner>
+      {errorStatus(summary.error) === 403 ? (
+        <Banner variant="error">{t('unavailable_body')}</Banner>
+      ) : (
+        <LoadError queries={[summary]} />
       )}
 
       {summary.isSuccess && (
@@ -184,9 +180,9 @@ export default function BudgetPage() {
           <Card>
             <CardContent className="space-y-4 pt-6">
               <div>
-                <p className="text-muted-foreground text-label font-semibold uppercase">
+                <h2 className="text-muted-foreground text-label font-semibold uppercase">
                   {t('spent_this_month')}
-                </p>
+                </h2>
                 <MoneyText
                   amount={summary.data.totalSpent}
                   className="text-display block font-bold"
@@ -234,6 +230,7 @@ export default function BudgetPage() {
                   />
                 </div>
               )}
+              <LoadError queries={[settlement]} title={t('settlement_title')} />
               {settleLine && (
                 <Link
                   to="/budget/settlement"
@@ -399,18 +396,8 @@ export default function BudgetPage() {
                 {t('all_expenses')}
               </Link>
             </div>
-            {latest.isPending && <Skeleton className="h-16 w-full" />}
-            {latest.isError && (
-              <Banner
-                variant="error"
-                onRetry={() => {
-                  latest.refetch();
-                }}
-                retryLabel={t('retry')}
-              >
-                {t('load_error')}
-              </Banner>
-            )}
+            {latest.isPending && !latest.isError && <Skeleton className="h-16 w-full" />}
+            <LoadError queries={[latest]} title={t('latest')} />
             {!latest.isPending && !latest.isError && latestRows.length === 0 && (
               <p className="text-text-2 text-sm">{t('no_expenses_body')}</p>
             )}

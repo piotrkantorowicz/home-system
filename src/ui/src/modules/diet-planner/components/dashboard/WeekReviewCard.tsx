@@ -2,8 +2,9 @@ import { mealsOptions } from '@modules/diet-planner/api/hooks/useMeals';
 import { consumedNutrition } from '@modules/diet-planner/utils/consumedNutrition';
 import { lastDates } from '@modules/diet-planner/utils/waterHistory';
 import { buildWeekHistory } from '@modules/diet-planner/utils/weekHistory';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
-  Banner,
   Card,
   DailyBars,
   MetricTile,
@@ -72,7 +73,7 @@ export function WeekReviewCard({ week, target, today }: WeekReviewCardProps) {
   return (
     <Card className="flex min-w-0 flex-col gap-5 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-15px font-bold">{title}</div>
+        <h2 className="text-15px font-bold">{title}</h2>
         <SegmentedControl
           label={t('dashboard.range_label')}
           options={[
@@ -92,16 +93,8 @@ export function WeekReviewCard({ week, target, today }: WeekReviewCardProps) {
           }}
         />
       </div>
-      {month && monthQuery.isError ? (
-        <Banner
-          variant="error"
-          onRetry={() => {
-            void monthQuery.refetch();
-          }}
-          retryLabel={t('dashboard.retry')}
-        >
-          {t('dashboard.data_error')}
-        </Banner>
+      {month && loadFailed(monthQuery) ? (
+        <LoadError queries={[monthQuery]} title={title} />
       ) : month && monthQuery.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : nothingLogged ? (

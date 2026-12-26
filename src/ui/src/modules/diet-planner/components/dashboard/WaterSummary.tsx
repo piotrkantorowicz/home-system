@@ -2,7 +2,9 @@ import { useHydrationConfig, useWaterIntake } from '@modules/diet-planner/api/ho
 import { useWaterActions } from '@modules/diet-planner/api/hooks/useWaterActions';
 import { DEFAULT_GLASS_ML } from '@modules/diet-planner/components/GlassRow';
 import { WaterCustomAmountPopover } from '@modules/diet-planner/components/WaterCustomAmountPopover';
-import { Banner, Button, Skeleton } from '@shared/components/ui';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
+import { Button, Skeleton } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -21,19 +23,8 @@ export function WaterSummary({ date }: { date: string }) {
   const target = config?.dailyWaterTargetMl ?? null;
   const glass = config?.glassSizeMl ?? DEFAULT_GLASS_ML;
 
-  if (configQuery.isError || intakeQuery.isError)
-    return (
-      <Banner
-        variant="error"
-        onRetry={() => {
-          void configQuery.refetch();
-          void intakeQuery.refetch();
-        }}
-        retryLabel={t('dashboard.retry')}
-      >
-        {t('dashboard.data_error')}
-      </Banner>
-    );
+  if (loadFailed(configQuery) || loadFailed(intakeQuery))
+    return <LoadError queries={[configQuery, intakeQuery]} title={t('dashboard.water_title')} />;
   if (configQuery.isPending || intakeQuery.isPending) return <Skeleton className="h-32 w-full" />;
   if (config?.trackWaterIntake === false)
     return (

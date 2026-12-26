@@ -1,6 +1,8 @@
 import { useProfile } from '@modules/diet-planner/api/hooks/useProfile';
 import { useWeightEntries } from '@modules/diet-planner/api/hooks/useWeightEntries';
 import { lastDaysRange } from '@modules/diet-planner/utils/lastDaysRange';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@shared/components/ui';
 import { cn } from '@shared/lib/utils';
 import { Loader2 } from 'lucide-react';
@@ -28,7 +30,8 @@ export function WeightHistorySection() {
   const days = RANGES.find((r) => r.id === range)?.days ?? null;
   const { data: profile } = useProfile();
   const queryRange = days === null ? {} : lastDaysRange(days);
-  const { data: entries, isLoading } = useWeightEntries(queryRange);
+  const entriesQuery = useWeightEntries(queryRange);
+  const entries = entriesQuery.isError ? undefined : entriesQuery.data;
 
   return (
     <div className="space-y-6">
@@ -101,7 +104,12 @@ export function WeightHistorySection() {
           </div>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
+          {loadFailed(entriesQuery) ? (
+            <LoadError
+              queries={[entriesQuery]}
+              title={t('weightHistory.chart_header', 'Weight trend')}
+            />
+          ) : entriesQuery.isPending ? (
             <div className="h-280px flex items-center justify-center">
               <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
             </div>

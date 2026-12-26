@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { lazy } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,6 +17,7 @@ import EnvelopesPage from './EnvelopesPage';
 
 import type { FakeHouseholdState } from '@/test/utils/householdState';
 
+import { SuspenseWrapper } from '@/app/SuspenseWrapper';
 import { server } from '@/test/mocks/server';
 import { HouseholdStateContext } from '@/test/utils/householdState';
 import { createWrapper } from '@/test/utils/queryWrapper';
@@ -200,12 +202,67 @@ describe('Budget gate', () => {
   it('offers retry when the lookup fails, not an empty or setup state', async () => {
     server.use(http.get(`${BASE}/api/budget`, () => new HttpResponse(null, { status: 500 })));
     renderAt();
-    await screen.findByText(/Could not load Budget/);
+    await screen.findByText(/The server could not load this data/);
     expect(screen.queryByRole('heading', { name: 'Set up Budget' })).not.toBeInTheDocument();
 
     server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await screen.findByRole('heading', { name: 'Envelopes' });
+  });
+
+  it('moves the focus to the heading of a page whose code loads only after Retry', async () => {
+    const code = Promise.withResolvers<{ default: () => React.JSX.Element }>();
+    const LazyPage = lazy(() => code.promise);
+    const Wrapper = createWrapper(client);
+    server.use(http.get(`${BASE}/api/budget`, () => new HttpResponse(null, { status: 500 })));
+    render(
+      <Wrapper>
+        <HouseholdStateContext value={{ ...household }}>
+          <MemoryRouter initialEntries={['/budget']}>
+            <SuspenseWrapper>
+              <Routes>
+                <Route path="/budget" element={<BudgetLayout />}>
+                  <Route index element={<LazyPage />} />
+                </Route>
+              </Routes>
+            </SuspenseWrapper>
+          </MemoryRouter>
+        </HouseholdStateContext>
+      </Wrapper>,
+    );
+    (await screen.findByRole('button', { name: 'Retry' })).focus();
+    server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(document.body).toHaveFocus();
+    });
+
+    code.resolve({ default: () => <h1>Lazy page</h1> });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Lazy page' })).toHaveFocus();
+    });
+  });
+
+  it('keeps the title and the month switch while the lookup fails', async () => {
+    server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.error()));
+    renderAt();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Check your connection/);
+    expect(screen.getByRole('heading', { level: 1, name: 'Budget' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+
+    server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByRole('heading', { name: 'Envelopes' });
+    // The month chosen beside the error is the one that opens.
+    expect(summaryParams[0]?.get('month')).toBe(shiftMonth(currentMonth(), -1));
+  });
+
+  it("shows the page's own title, without a month switch where the page has none", async () => {
+    server.use(http.get(`${BASE}/api/budget`, () => new HttpResponse(null, { status: 500 })));
+    renderAt('/budget/envelopes');
+    await screen.findByRole('alert');
+    expect(screen.getByRole('heading', { level: 1, name: 'Envelopes' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument();
   });
 
   it('drops cached Budget data when the household changes', async () => {
@@ -414,7 +471,7 @@ describe('Envelopes', () => {
       http.get(`${BASE}/api/budget/accounts`, () => new HttpResponse(null, { status: 500 })),
     );
     renderAt('/budget/envelopes');
-    await screen.findByText(/Could not load Budget/);
+    await screen.findByText(/The server could not load this data/);
     expect(screen.queryByText('No envelopes yet')).not.toBeInTheDocument();
   });
 

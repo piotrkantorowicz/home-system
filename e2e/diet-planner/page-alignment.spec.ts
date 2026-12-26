@@ -131,13 +131,13 @@ test('empty and error list states keep the page origin', async ({ page }) => {
       '/diet-planner/products',
       '**/api/v1/products?*',
       /no products found/i,
-      /failed to fetch products/i,
+      /could not load this data/i,
     ],
     [
       '/diet-planner/recipes',
       '**/api/v1/recipes?*',
       /no recipes found/i,
-      /failed to fetch recipes/i,
+      /could not load this data/i,
     ],
   ] as const) {
     // The real backend cannot produce an empty library or a failure on demand.
@@ -147,7 +147,7 @@ test('empty and error list states keep the page origin', async ({ page }) => {
     expect(await titleOrigin(page, { path, ready: empty }), `${path} empty`).toBe(expected);
     await page.unroute(api);
 
-    // The list hooks drop the status, so the query client retries this too before the banner shows.
+    // A 4xx, which the query client does not retry, so the banner shows at once.
     await page.route(api, (r) => r.fulfill({ status: 404, json: {} }));
     expect(await titleOrigin(page, { path, ready: error }), `${path} error`).toBe(expected);
     await page.unroute(api);

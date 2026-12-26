@@ -10,8 +10,9 @@ import { unitLabel } from '@modules/diet-planner/unitLabel';
 import { deleteErrorMessage } from '@modules/diet-planner/utils/deleteError';
 import { canWriteLibrary } from '@modules/diet-planner/utils/householdAccess';
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
-  Banner,
   Button,
   Dialog,
   DialogContent,
@@ -132,7 +133,7 @@ export default function ProductList() {
     queryClient.query(productOptions(id)).catch(() => undefined);
   };
 
-  const { data, isLoading, error } = useProducts({
+  const listQuery = useProducts({
     search: debouncedSearch,
     onlyMine: filter === 'mine',
     onlyIncomplete: filter === 'incomplete',
@@ -141,6 +142,8 @@ export default function ProductList() {
     page,
     pageSize,
   });
+  // Undefined in every error, so that no count, row or page number stays beside it.
+  const data = loadFailed(listQuery) ? undefined : listQuery.data;
   const deleteMutation = useDeleteProduct();
 
   const rows = (data?.items ?? []) as Row[];
@@ -162,7 +165,7 @@ export default function ProductList() {
         <div>
           <h1 className="text-26px font-bold">{t('products.title')}</h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            {t('products.subtitle_per100', { count: data?.totalCount ?? 0 })}
+            {data ? t('products.subtitle_per100', { count: data.totalCount }) : '\u00a0'}
           </p>
         </div>
         {canCreate ? (
@@ -205,9 +208,9 @@ export default function ProductList() {
         />
       </div>
 
-      {error ? <Banner variant="error">{error.message}</Banner> : null}
-
-      {isLoading ? (
+      {loadFailed(listQuery) ? (
+        <LoadError queries={[listQuery]} />
+      ) : listQuery.isPending ? (
         <Skeleton className="h-420px rounded-22px w-full" />
       ) : rows.length === 0 ? (
         <EmptyState

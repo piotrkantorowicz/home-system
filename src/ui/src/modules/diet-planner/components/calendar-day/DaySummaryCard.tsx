@@ -1,4 +1,6 @@
 import { useHydrationConfig, useWaterIntake } from '@modules/diet-planner/api/hooks/useHydration';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import { Card, CardContent } from '@shared/components/ui';
 import { cn } from '@shared/lib/utils';
 import { Droplets } from 'lucide-react';
@@ -26,8 +28,9 @@ export interface DaySummaryCardProps {
 
 export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCardProps) {
   const { t } = useTranslation();
-  const { data: hydrationConfig } = useHydrationConfig();
-  const { data: hydration } = useWaterIntake(date);
+  const configQuery = useHydrationConfig();
+  const intakeQuery = useWaterIntake(date);
+  const waterFailed = loadFailed(configQuery) || loadFailed(intakeQuery);
 
   const totals = consumedNutrition(meals)[0] ?? {
     calories: 0,
@@ -43,8 +46,8 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
   const completed = meals.filter((m) => m.status === 'Done' || m.status === 'Modified').length;
   const total = meals.length;
 
-  const waterMl = hydration?.totalMl ?? 0;
-  const waterTarget = hydrationConfig?.dailyWaterTargetMl ?? null;
+  const waterMl = intakeQuery.data?.totalMl ?? 0;
+  const waterTarget = configQuery.data?.dailyWaterTargetMl ?? null;
   const waterPct =
     waterTarget !== null && waterTarget > 0 ? Math.min((waterMl / waterTarget) * 100, 100) : 0;
 
@@ -138,14 +141,17 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
               <Droplets className="mr-1 inline-block h-3 w-3" />
               {t('day_view.summary.hydration')}
             </p>
-            <span className="tnum text-sm font-semibold">
-              {Math.round(waterMl)}
-              <span className="text-muted-foreground ml-0.5 text-xs font-normal">
-                {waterTarget === null ? '' : `/${String(Math.round(waterTarget))}`}ml
+            {waterFailed || intakeQuery.isPending ? null : (
+              <span className="tnum text-sm font-semibold">
+                {Math.round(waterMl)}
+                <span className="text-muted-foreground ml-0.5 text-xs font-normal">
+                  {waterTarget === null ? '' : `/${String(Math.round(waterTarget))}`}ml
+                </span>
               </span>
-            </span>
+            )}
           </div>
-          {waterTarget !== null && (
+          <LoadError queries={[configQuery, intakeQuery]} />
+          {!waterFailed && waterTarget !== null && (
             <div className="bg-track h-2 overflow-hidden rounded-full">
               <div
                 className="bg-water h-full transition-all"

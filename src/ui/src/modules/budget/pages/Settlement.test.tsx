@@ -241,7 +241,7 @@ describe('Settle up', () => {
   it('offers retry on a failed load instead of an empty ledger', async () => {
     status = 500;
     renderPage();
-    await screen.findByText(/Could not load Budget/);
+    await screen.findByText(/The server could not load this data/);
     expect(screen.queryByText("You're all settled up")).not.toBeInTheDocument();
     status = 200;
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));

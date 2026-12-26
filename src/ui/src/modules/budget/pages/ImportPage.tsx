@@ -1,4 +1,6 @@
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Banner,
   Button,
@@ -167,7 +169,8 @@ export default function ImportPage() {
         ]}
       />
 
-      {step.kind === 'done' ? (
+      <LoadError queries={[accounts]} />
+      {loadFailed(accounts) ? null : step.kind === 'done' ? (
         <div className="space-y-4">
           <EmptyState
             icon={FileUp}

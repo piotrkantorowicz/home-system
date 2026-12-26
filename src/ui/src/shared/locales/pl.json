@@ -70,6 +70,12 @@
       "more_hint": "Pozostałe strony, moduły i konto",
       "destinations": "Gospodarstwo i konto"
     },
+    "load_error": {
+      "forbidden": "Nie masz dostępu do tych danych.",
+      "connection": "Nie udało się połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+      "server": "Serwer nie mógł wczytać tych danych. Spróbuj ponownie za chwilę.",
+      "retry": "Spróbuj ponownie"
+    },
     "route_error": {
       "title": "Coś poszło nie tak",
       "message": "Nie udało się załadować tej strony. Spróbuj ponownie lub wróć na stronę główną.",

@@ -10,8 +10,9 @@ import {
   useShoppingList,
 } from '@modules/diet-planner/api/hooks/useShoppingList';
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
-  Banner,
   Button,
   Checkbox,
   DatePicker,
@@ -90,7 +91,8 @@ export default function ShoppingList() {
   const [appliedRange, setAppliedRange] = useState(defaultRange);
   const [rangeOpen, setRangeOpen] = useState(false);
 
-  const { data, isLoading, isError, refetch } = useShoppingList(appliedRange);
+  const listQuery = useShoppingList(appliedRange);
+  const data = loadFailed(listQuery) ? undefined : listQuery.data;
   const setCheck = useSetShoppingCheck(appliedRange);
   const clearChecks = useClearShoppingChecks(appliedRange);
 
@@ -337,17 +339,9 @@ export default function ShoppingList() {
         }
       />
 
-      {isError ? (
-        <Banner
-          variant="error"
-          onRetry={() => {
-            void refetch();
-          }}
-          retryLabel={t('shopping_list.retry')}
-        >
-          {t('shopping_list.load_failed')}
-        </Banner>
-      ) : isLoading ? (
+      {loadFailed(listQuery) ? (
+        <LoadError queries={[listQuery]} title={t('shopping_list.title')} />
+      ) : listQuery.isPending ? (
         <div className="space-y-2" aria-busy="true">
           <Skeleton className="h-[52px]" />
           <Skeleton className="h-[52px]" />

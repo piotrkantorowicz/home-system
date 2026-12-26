@@ -1,4 +1,6 @@
 import { useHousehold } from '@modules/household';
+import { loadFailed } from '@shared/api/httpError';
+import { LoadError } from '@shared/components/LoadError';
 import {
   Banner,
   Button,
@@ -113,18 +115,8 @@ export default function SettlementPage() {
             {t('repayment_needs_two')}
           </p>
         )}
-        {query.isPending && <Skeleton className="h-40 w-full" />}
-        {query.isError && (
-          <Banner
-            variant="error"
-            onRetry={() => {
-              void query.refetch();
-            }}
-            retryLabel={t('retry')}
-          >
-            {t('load_error')}
-          </Banner>
-        )}
+        {query.isPending && !loadFailed(query) && <Skeleton className="h-40 w-full" />}
+        <LoadError queries={[query]} />
         {undoMutation.isError && <Banner variant="error">{t('undo_error')}</Banner>}
 
         {query.isSuccess && (

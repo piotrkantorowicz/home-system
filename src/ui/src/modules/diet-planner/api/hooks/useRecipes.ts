@@ -71,6 +71,8 @@ export function useRecipes(params: RecipesQueryParams = {}) {
 
 export function recipeOptions(id: string) {
   return queryOptions({
+    // Suspense: offline it has to wait for the connection. An error would replace the whole page.
+    networkMode: 'online',
     queryKey: queryKeys.recipes.detail(id),
     queryFn: async (): Promise<RecipeDto | null> => {
       const response = await api.GET('/api/v1/recipes/{id}', {
