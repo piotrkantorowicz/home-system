@@ -612,31 +612,6 @@
     "delete_error": "Nie udało się usunąć posiłku",
     "person_label": "Zaplanuj dla"
   },
-  "prediction": {
-    "header": "Prognoza Wagi",
-    "desc": "Sprawdź, jak docelowe kalorie wpływają na Twoją wagę na podstawie danych biometrycznych",
-    "calorie_target_label": "Dzienny Cel Kaloryczny (kcal)",
-    "calorie_target_placeholder": "np. 2000",
-    "calorie_target_help": "Zmień wartość, aby przeliczyć prognozę w czasie rzeczywistym",
-    "no_profile": "Uzupełnij profil biometryczny powyżej, aby włączyć prognozę wagi.",
-    "enter_calories": "Wprowadź dzienny cel kaloryczny powyżej, aby zobaczyć prognozę.",
-    "incomplete_profile": "Uzupełnij profil (data urodzenia, płeć, wzrost, waga, poziom aktywności), aby włączyć prognozę.",
-    "bmr_label": "BMR",
-    "tdee_label": "TDEE",
-    "daily_deficit_label": "Dzienny Deficyt",
-    "daily_surplus_label": "Dzienna Nadwyżka",
-    "weekly_change_label": "Zmiana Tygodniowa",
-    "current_bmi_label": "Aktualne BMI",
-    "target_bmi_label": "Docelowe BMI",
-    "goal_date_label": "Szacowana Data Celu",
-    "goal_date_desc": "Szacowana data osiągnięcia docelowej wagi przy tym spożyciu kalorii",
-    "kcal_day": "kcal / dzień",
-    "kg_week": "kg / tydzień",
-    "bmi_underweight": "Niedowaga",
-    "bmi_normal": "Prawidłowa waga",
-    "bmi_overweight": "Nadwaga",
-    "bmi_obese": "Otyłość"
-  },
   "profile": {
     "nav": "Profil",
     "title": "Mój Profil",
@@ -679,9 +654,13 @@
       "energy_model": "Model energetyczny",
       "energy_model_sub": "Przeliczany codziennie",
       "daily_deficit": "Dzienny deficyt",
+      "daily_surplus": "Dzienna nadwyżka",
       "weekly_change": "Zmiana tygodniowa",
       "current_bmi": "Aktualne BMI",
-      "target_bmi": "Docelowe BMI"
+      "target_bmi": "Docelowe BMI",
+      "goal_date": "Szacowana data celu",
+      "warning_target_above": "Waga docelowa jest wyższa od aktualnej, a dzienny cel kaloryczny daje deficyt. Przy takim spożyciu nie osiągniesz celu.",
+      "warning_target_below": "Waga docelowa jest niższa od aktualnej, a dzienny cel kaloryczny daje nadwyżkę. Przy takim spożyciu nie osiągniesz celu."
     }
   },
   "sheets": {

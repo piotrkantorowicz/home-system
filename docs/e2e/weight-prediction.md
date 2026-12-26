@@ -1,15 +1,15 @@
 # weight-prediction.spec.ts — Weight prediction (Profile overview → Energy model)
 
 **Purpose**: the read-only "Energy model" card on the Profile overview page —
-BMR, TDEE, daily deficit, weekly weight change, current / target BMI, driven by
+BMR, TDEE, daily deficit or surplus, weekly weight change, current / target BMI and
+the estimated goal date, driven by
 the user's saved `dailyCalorieTarget` goal.
 
 > **#208 redesign — significant behaviour change.** The interactive
-> `WeightPredictionCard` (its own `Daily Calorie Target` input, a live
+> prediction card (its own `Daily Calorie Target` input, a live
 > "type a hypothetical number and watch BMR/TDEE recompute" calculator, an
 > "enter a calorie target" prompt, and a distinct "complete your profile"
-> 404 message) is **gone** — the component file still exists but nothing
-> imports it. What replaced it is a read-only `MetricTile` grid on
+> 404 message) is **gone**. What replaced it is a read-only `MetricTile` grid on
 > `ProfileOverview` that only renders when `goals.dailyCalorieTarget` is set
 > (via **Profile → Goals**). There is no in-place override and no explicit
 > incomplete-profile messaging any more — an unset goal or a failed
@@ -73,6 +73,6 @@ to changes in the saved calorie goal.
 ## Gaps
 
 - BMI category boundaries / colours
-- Estimated goal date (still rendered on the Identity card, not asserted)
+- Estimated goal date and the calorie/target warning (covered in Vitest, not here)
 - Real 500 error from the prediction endpoint
 - Loading state

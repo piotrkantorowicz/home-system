@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { lastDaysRange } from '../../utils/lastDaysRange';
+
 import { WeightHistorySection } from './WeightHistorySection';
 
 import { server } from '@/test/mocks/server';
@@ -68,5 +70,41 @@ describe('WeightHistorySection range', () => {
     await vi.waitFor(() => {
       expect(ranges).toContain('2025-03-29..2026-03-29');
     });
+  });
+});
+
+describe('WeightHistorySection progress', () => {
+  const API = 'http://localhost:5050/api/v1';
+  const daysAgo = (days: number) => lastDaysRange(days).from;
+  const entry = (days: number, weightKg: number) => ({
+    id: String(days),
+    date: daysAgo(days),
+    weightKg,
+    createdAt: '2026-01-01T00:00:00Z',
+  });
+
+  it('is measured from the plan start in every chart range', async () => {
+    const entries = [entry(200, 100), entry(60, 90), entry(10, 85)];
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get(`${API}/profile`, () => HttpResponse.json({ targetWeightKg: 70 })),
+      http.get(`${API}/goals`, () => HttpResponse.json({ planStartDate: daysAgo(100) })),
+      http.get(`${API}/weight-entries`, ({ request }) => {
+        const from = new URL(request.url).searchParams.get('from');
+        asked.push(from);
+        return HttpResponse.json(entries.filter((e) => from === null || e.date >= from));
+      }),
+    );
+    render(<WeightHistorySection />, { wrapper: createWrapper() });
+
+    // 100 kg at the plan start, 85 kg now, 70 kg target.
+    expect(await screen.findByText('50% complete')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: '30d' }));
+    await vi.waitFor(() => {
+      expect(asked).toContain(daysAgo(30));
+    });
+
+    expect(screen.getByText('50% complete')).toBeInTheDocument();
   });
 });

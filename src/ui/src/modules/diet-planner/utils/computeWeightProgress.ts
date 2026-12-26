@@ -13,6 +13,7 @@ export interface WeightProgressResult {
 }
 
 const MAINTAINING_THRESHOLD_KG = 0.5;
+const AT_TARGET_TOLERANCE_KG = 0.01;
 
 export function computeWeightProgress({
   start,
@@ -31,16 +32,19 @@ export function computeWeightProgress({
     direction = 'gaining';
   }
 
+  // A plan that starts at its target is complete only while the weight stays there.
+  const onTarget = Math.abs(target - current) < AT_TARGET_TOLERANCE_KG;
+
   let percentComplete: number;
   if (totalDelta === 0) {
-    percentComplete = 100;
+    percentComplete = onTarget ? 100 : 0;
   } else {
     const ratio = achievedDelta / totalDelta;
     percentComplete = Math.max(0, Math.min(100, ratio * 100));
   }
 
   // If target reached or surpassed (in the right direction), nothing remains.
-  const targetReached = totalDelta === 0 || achievedDelta / totalDelta >= 1;
+  const targetReached = totalDelta === 0 ? onTarget : achievedDelta / totalDelta >= 1;
   const kgRemaining = targetReached ? 0 : Math.abs(target - current);
 
   return { kgRemaining, percentComplete, direction };

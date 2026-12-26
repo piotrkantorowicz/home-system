@@ -277,8 +277,7 @@ What the #208 audit changed, and what it surfaced.
 ### Regressions / reductions worth a product decision
 
 - **Weight-prediction calculator removed.** The interactive "type a hypothetical
-  calorie target, watch BMR/TDEE recompute" card (`WeightPredictionCard`) is no
-  longer rendered anywhere — the component file is now dead code. Its
+  calorie target, watch BMR/TDEE recompute" card is gone. Its
   replacement (Profile → Overview "Energy model") is read-only and driven only
   by the saved goal, with no "enter a target" prompt and no distinct
   incomplete-profile message. `weight-prediction.spec.ts` shrank 9 → 6 tests.
