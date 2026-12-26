@@ -181,7 +181,9 @@ if matches "$BACKEND_RE"; then
       # One build over a solution filter: every project of the touched modules (so the Api /
       # Infrastructure projects compile even when the unit tests don't reference them), minus
       # integration-test projects that won't run anyway. Referenced projects build transitively.
-      SLNF=$(mktemp --suffix=.slnf)
+      # A folder, because the mktemp of macOS cannot add the suffix that dotnet needs.
+      SLNF_DIR=$(mktemp -d)
+      SLNF="$SLNF_DIR/verify.slnf"
       {
         printf '{ "solution": { "path": "%s/HomeSystem.slnx", "projects": [' "$ROOT"
         sep=""
@@ -195,7 +197,7 @@ if matches "$BACKEND_RE"; then
       } > "$SLNF"
       step "dotnet build ($(tr '\n' ' ' <<< "$MODULES" | sed 's#src/Modules/##g; s/ $//'))" \
         dotnet build "$SLNF" --configuration Debug --verbosity minimal --nologo
-      rm -f "$SLNF"
+      rm -rf "$SLNF_DIR"
     fi
   fi
 

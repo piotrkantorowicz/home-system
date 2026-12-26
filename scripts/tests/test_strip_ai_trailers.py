@@ -1,6 +1,7 @@
 """AI attribution is removed from commit messages; human co-authors are kept."""
 
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 import unittest
@@ -43,6 +44,33 @@ class StripAiTrailersTests(unittest.TestCase):
         for line in KEPT:
             with self.subTest(line=line):
                 self.assertIn(line, self.strip(line))
+
+    def test_text_that_is_not_utf8_is_kept(self):
+        with tempfile.TemporaryDirectory() as temp:
+            message = Path(temp) / "message"
+            text = "fix(x): subject\n\nzażółć ".encode() + b"\xb3\xf3d\x9f\n"
+            message.write_bytes(text)
+            subprocess.run(["bash", str(HOOK), str(message)], check=True)
+            self.assertEqual(text, message.read_bytes())
+
+    def test_no_other_file_is_left_next_to_the_message(self):
+        with tempfile.TemporaryDirectory() as temp:
+            message = Path(temp) / "message"
+            message.write_text(f"feat(x): subject\n\n{STRIPPED[0]}\n")
+            subprocess.run(["bash", str(HOOK), str(message)], check=True)
+            self.assertEqual([message], list(Path(temp).iterdir()))
+
+    def test_message_is_kept_when_filtering_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            grep = Path(temp) / "grep"
+            grep.write_text("#!/bin/sh\nexit 2\n")
+            grep.chmod(0o755)
+            message = Path(temp) / "message"
+            message.write_text("feat(x): subject\n")
+            env = {**os.environ, "PATH": f"{temp}:{os.environ['PATH']}"}
+            result = subprocess.run(["bash", str(HOOK), str(message)], env=env)
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual("feat(x): subject\n", message.read_text())
 
 
 if __name__ == "__main__":
