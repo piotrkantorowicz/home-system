@@ -3,6 +3,7 @@ import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18n from 'i18next';
 import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -176,6 +177,48 @@ describe('Add expense', () => {
 
     expect(within(screen.getByRole('dialog')).getByLabelText('Envelope')).toHaveValue('a2');
   });
+
+  it.each([
+    {
+      language: 'en',
+      field: 'Envelope',
+      labels: ['Everyday · shared', 'Mine · only you', 'Toys · Sam, visible to adults'],
+    },
+    {
+      language: 'pl',
+      field: 'Koperta',
+      labels: ['Everyday · wspólna', 'Mine · tylko Ty', 'Toys · Sam, widzą dorośli'],
+    },
+  ])(
+    'says who sees each envelope, own and managed apart ($language)',
+    async ({ language, field, labels }) => {
+      server.use(
+        http.get(`${BASE}/api/budget/accounts`, () =>
+          HttpResponse.json({
+            items: [shared, mine, account('a3', 'Toys', 'Personal', 'kid')],
+            totalCount: 3,
+            page: 1,
+            pageSize: 100,
+          }),
+        ),
+      );
+      await i18n.changeLanguage(language);
+      try {
+        renderAt('/budget/expenses?add=1');
+        const select = await within(await screen.findByRole('dialog')).findByRole('combobox', {
+          name: field,
+        });
+
+        expect(
+          within(select)
+            .getAllByRole('option')
+            .map((o) => o.textContent),
+        ).toEqual(labels);
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    },
+  );
 
   it('opens the form from ?add=1 (the phone tab bar action) and drops the flag on close', async () => {
     renderAt('/budget/expenses?add=1');

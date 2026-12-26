@@ -168,11 +168,19 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   const shared = !personal;
   const split = shared && values.fundingSource === 'Individual';
   const participantIds = values.participantIds ?? [];
+  const memberName = (personId: string | null | undefined) =>
+    members.find((m) => m.personId === personId)?.displayName ?? '';
   const ownerName = personal
     ? account.ownerPersonId === myPersonId
       ? t('you')
-      : (members.find((m) => m.personId === account.ownerPersonId)?.displayName ?? '')
+      : memberName(account.ownerPersonId)
     : '';
+  // Somebody else's personal envelope is listed only for a managed member, and every adult sees it.
+  const envelopeLabel = ({ name, visibility, ownerPersonId }: (typeof accounts)[number]) => {
+    if (visibility !== 'Personal') return t('envelope_shared', { name });
+    if (ownerPersonId === myPersonId) return t('envelope_personal', { name });
+    return t('envelope_managed', { name, owner: memberName(ownerPersonId) });
+  };
   const currency = budget.data?.currency ?? '';
 
   // Possible duplicates come only from the authorised list, never from a separate check.
@@ -344,9 +352,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
             <Select id="expense-envelope" {...register('accountId')}>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {t(a.visibility === 'Personal' ? 'envelope_personal' : 'envelope_shared', {
-                    name: a.name,
-                  })}
+                  {envelopeLabel(a)}
                 </option>
               ))}
             </Select>
