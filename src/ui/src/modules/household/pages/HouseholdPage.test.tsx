@@ -830,6 +830,31 @@ describe('Household UI', () => {
       expect(screen.getByText(question)).toBeInTheDocument();
     });
 
+    it.each([
+      ['a confirmed change', 'Adult'],
+      ['a change applied at once', 'Guest'],
+    ])('drops an old refusal after %s', async (_, next) => {
+      let refuse = true;
+      server.use(
+        http.put(`${BASE}/api/households/home-1/members/child/role`, () => {
+          if (!refuse) return new HttpResponse(null, { status: 204 });
+          refuse = false;
+          return HttpResponse.json({ code: 'household.member_not_found' }, { status: 422 });
+        }),
+      );
+      renderPage();
+      await userEvent.selectOptions(await screen.findByLabelText('Role for Sam'), 'Guest');
+      await screen.findByRole('alert');
+
+      await userEvent.selectOptions(screen.getByLabelText('Role for Sam'), next);
+      if (next === 'Adult') {
+        await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      }
+
+      expect(await screen.findByText(`Sam: role changed to ${next}.`)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     it('says why a change was refused', async () => {
       server.use(
         http.put(`${BASE}/api/households/home-1/members/child/role`, () =>

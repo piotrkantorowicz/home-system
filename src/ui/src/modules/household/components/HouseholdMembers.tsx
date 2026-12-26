@@ -47,6 +47,8 @@ export function HouseholdMembers({ household }: { household: Household }) {
   };
 
   const changeRole = (member: HouseholdMember, role: HouseholdRole) => {
+    // An older refusal must not stay beside a newer change, whichever way that one is made.
+    mutation.reset();
     const question = roleChangeQuestion(member.role as HouseholdRole, role);
     if (question) {
       setPending({ personId: member.personId, name: member.displayName, role, question });
@@ -132,6 +134,7 @@ export function HouseholdMembers({ household }: { household: Household }) {
                         className="text-destructive focus:text-destructive"
                         aria-label={t('remove_person', { name: member.displayName })}
                         onSelect={() => {
+                          mutation.reset();
                           setRemoving(member);
                         }}
                       >
