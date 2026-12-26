@@ -44,4 +44,7 @@ public static class HouseholdErrorCodes
 
     /// <summary>The invitation was already accepted, declined or revoked.</summary>
     public const string InvitationResolved = "household.invitation_resolved";
+
+    /// <summary>There is no such invitation for the caller: it does not exist, or is addressed to somebody else.</summary>
+    public const string InvitationNotFound = "household.invitation_not_found";
 }

@@ -112,6 +112,7 @@
     "already_in_household": "You already belong to a household.",
     "duplicate_invitation": "There is already a pending invitation for this person. Revoke it to send a new one.",
     "invitation_expired": "This invitation has expired.",
-    "invitation_resolved": "This invitation has already been answered or revoked."
+    "invitation_resolved": "This invitation has already been answered or revoked.",
+    "invitation_not_found": "This invitation is no longer available."
   }
 }

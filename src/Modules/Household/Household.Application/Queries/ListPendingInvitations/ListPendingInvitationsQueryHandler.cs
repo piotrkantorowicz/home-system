@@ -1,6 +1,7 @@
 namespace Household.Application.Queries.ListPendingInvitations;
 
 using Household.Application.Persistence;
+using Household.Domain.Exceptions;
 using Household.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Shared.Abstractions.Core.Domain;
@@ -25,7 +26,7 @@ internal sealed class ListPendingInvitationsQueryHandler(IHouseholdReadDbContext
             .AnyAsync(h => h.Id == householdId && h.Members.Any(m => m.PersonId == meId), ct);
 
         if (!isMember)
-            throw new ForbiddenException("You are not a member of this household.");
+            throw new ForbiddenException("You are not a member of this household.") { Code = HouseholdErrorCodes.NotMember };
 
         var now = clock.GetUtcNow().UtcDateTime;
 

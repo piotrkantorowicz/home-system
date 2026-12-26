@@ -13,6 +13,7 @@ const ERROR_KEYS = new Map([
   ['household.duplicate_invitation', 'errors.duplicate_invitation'],
   ['household.invitation_expired', 'errors.invitation_expired'],
   ['household.invitation_resolved', 'errors.invitation_resolved'],
+  ['household.invitation_not_found', 'errors.invitation_not_found'],
 ]);
 
 /** The translation key for a failed change. The server's own message is never shown. */

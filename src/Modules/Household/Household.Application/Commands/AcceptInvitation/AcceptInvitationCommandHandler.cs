@@ -21,10 +21,10 @@ internal sealed class AcceptInvitationCommandHandler(
 
         var invitation = await invitations.GetByIdAsync(
             HouseholdInvitationId.From(command.InvitationId), ct)
-            ?? throw new NotFoundException("Invitation", command.InvitationId);
+            ?? throw new NotFoundException("Invitation", command.InvitationId) { Code = HouseholdErrorCodes.InvitationNotFound };
 
         if (!invitation.IsAddressedTo(caller.Id, caller.Email))
-            throw new ForbiddenException("This invitation is not addressed to you.");
+            throw new ForbiddenException("This invitation is not addressed to you.") { Code = HouseholdErrorCodes.InvitationNotFound };
 
         if (await households.GetByMemberPersonIdAsync(caller.Id, ct) is not null)
             throw new HouseholdDomainException("You already belong to a household.") { Code = HouseholdErrorCodes.AlreadyInHousehold };
@@ -41,7 +41,7 @@ internal sealed class AcceptInvitationCommandHandler(
             throw new HouseholdDomainException($"This invitation is already {invitation.Status.ToString().ToLowerInvariant()}.") { Code = HouseholdErrorCodes.InvitationResolved };
 
         var household = await households.GetByIdAsync(invitation.HouseholdId, ct)
-            ?? throw new NotFoundException("Household", invitation.HouseholdId.Value);
+            ?? throw new NotFoundException("Household", invitation.HouseholdId.Value) { Code = HouseholdErrorCodes.NotFound };
 
         household.AddMember(caller.Id, invitation.Role, now, invitation.Nickname);
         invitation.Accept(now);

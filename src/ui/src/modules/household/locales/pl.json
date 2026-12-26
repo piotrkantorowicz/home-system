@@ -116,6 +116,7 @@
     "already_in_household": "Należysz już do domu.",
     "duplicate_invitation": "Dla tej osoby jest już oczekujące zaproszenie. Cofnij je, aby wysłać nowe.",
     "invitation_expired": "To zaproszenie wygasło.",
-    "invitation_resolved": "Na to zaproszenie już odpowiedziano albo zostało cofnięte."
+    "invitation_resolved": "Na to zaproszenie już odpowiedziano albo zostało cofnięte.",
+    "invitation_not_found": "To zaproszenie nie jest już dostępne."
   }
 }

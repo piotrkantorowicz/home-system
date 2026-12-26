@@ -146,6 +146,41 @@ public sealed class HouseholdErrorCodeTests : IClassFixture<HouseholdDatabaseFix
         await ShouldFailWithAsync(expired, HttpStatusCode.UnprocessableEntity, "household.invitation_expired");
     }
 
+    /// <summary>An invitation that does not exist, or that somebody else was sent.</summary>
+    [Fact]
+    public async Task AnswerOrRevoke_InvitationNotTheirs_ReturnsInvitationNotFound()
+    {
+        var owner = await HouseholdOwnerAsync();
+        var invitee = await SignedInAsync();
+        var stranger = await SignedInAsync();
+        var invitationId = await InvitationIdAsync(await InviteAsync(owner, invitee.Email));
+        var unknown = Guid.CreateVersion7();
+
+        var accept = await stranger.Client.PostAsync($"/api/households/invitations/{unknown}/accept", null, TestContext.Current.CancellationToken);
+        var decline = await stranger.Client.PostAsync($"/api/households/invitations/{unknown}/decline", null, TestContext.Current.CancellationToken);
+        var revoke = await owner.Client.DeleteAsync($"/api/households/{owner.HouseholdId}/invitations/{unknown}", TestContext.Current.CancellationToken);
+        var acceptOthers = await stranger.Client.PostAsync($"/api/households/invitations/{invitationId}/accept", null, TestContext.Current.CancellationToken);
+        var declineOthers = await stranger.Client.PostAsync($"/api/households/invitations/{invitationId}/decline", null, TestContext.Current.CancellationToken);
+
+        await ShouldFailWithAsync(accept, HttpStatusCode.NotFound, "household.invitation_not_found");
+        await ShouldFailWithAsync(decline, HttpStatusCode.NotFound, "household.invitation_not_found");
+        await ShouldFailWithAsync(revoke, HttpStatusCode.NotFound, "household.invitation_not_found");
+        await ShouldFailWithAsync(acceptOthers, HttpStatusCode.Forbidden, "household.invitation_not_found");
+        await ShouldFailWithAsync(declineOthers, HttpStatusCode.Forbidden, "household.invitation_not_found");
+    }
+
+    /// <summary>A person who is not a member cannot read the pending invitations.</summary>
+    [Fact]
+    public async Task ListInvitations_ByNonMember_ReturnsNotMember()
+    {
+        var owner = await HouseholdOwnerAsync();
+        var stranger = await SignedInAsync();
+
+        var response = await stranger.Client.GetAsync($"/api/households/{owner.HouseholdId}/invitations", TestContext.Current.CancellationToken);
+
+        await ShouldFailWithAsync(response, HttpStatusCode.Forbidden, "household.not_member");
+    }
+
     private async Task<Account> SignedInAsync()
     {
         var email = $"{Guid.CreateVersion7():N}@example.com";
