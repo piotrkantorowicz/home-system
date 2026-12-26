@@ -1,5 +1,6 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
+import { QueryClient, useQuery } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -52,10 +53,22 @@ const fixture: Household = {
 };
 let household: Household | null;
 
-function renderPage(path = '/household') {
-  const Wrapper = createWrapper();
+interface RenderOptions {
+  client?: QueryClient;
+  other?: Promise<string>;
+}
+
+/** A query of another module, which a household change waits for before it settles. */
+function OtherQuery({ load }: { load: Promise<string> }) {
+  useQuery({ queryKey: ['other'], queryFn: () => load });
+  return null;
+}
+
+function renderPage(path = '/household', { client, other }: RenderOptions = {}) {
+  const Wrapper = createWrapper(client);
   return render(
     <Wrapper>
+      {other && <OtherQuery load={other} />}
       <ToastProvider>
         <MemoryRouter initialEntries={[path]}>
           <HouseholdProvider>
@@ -408,7 +421,7 @@ describe('Household UI', () => {
   });
 
   it.each(['Leave household', 'Delete household'])(
-    'does not bring the "%s" dialog back in a new household',
+    'does not bring the "%s" dialog back once it is done',
     async (name) => {
       household = {
         ...fixture,
@@ -427,6 +440,7 @@ describe('Household UI', () => {
         }),
         http.post(`${BASE}/api/households/home-1/leave`, gone),
         http.delete(`${BASE}/api/households/home-1`, gone),
+        // The same id again, as after rejoining: only closing the dialog keeps it away then.
         http.post(`${BASE}/api/households`, () => {
           household = structuredClone(fixture);
           return new HttpResponse(null, { status: 201 });
@@ -447,6 +461,59 @@ describe('Household UI', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     },
   );
+
+  /** Leaves and creates another household while the leave has not settled yet. */
+  async function leaveAndStartAgain() {
+    const second = { ...fixture, id: 'home-2' };
+    household = {
+      ...fixture,
+      members: [...fixture.members, { ...fixture.members[0], personId: 'o2' } as never],
+    };
+    server.use(
+      http.post(`${BASE}/api/households/home-1/leave`, () => {
+        household = null;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(`${BASE}/api/households`, () => {
+        household = second;
+        return new HttpResponse(null, { status: 201 });
+      }),
+      http.get(`${BASE}/api/households/home-2/invitations`, () => HttpResponse.json([])),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const other = Promise.withResolvers<string>();
+    renderPage('/household', { client, other: other.promise });
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave household' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Get started' }));
+    await screen.findByRole('button', { name: 'Delete household', hidden: true });
+    const settle = async () => {
+      // Both the leave and the create are still waiting, so the order is the one under test.
+      expect(client.isMutating()).toBe(2);
+      other.resolve('loaded');
+      await waitFor(() => {
+        expect(client.isMutating()).toBe(0);
+      });
+    };
+    return { settle };
+  }
+
+  it('does not show the old leave dialog in a new household while the leave settles', async () => {
+    await leaveAndStartAgain();
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps a newer dialog open when the old leave settles late', async () => {
+    const { settle } = await leaveAndStartAgain();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete household' }));
+
+    await settle();
+
+    expect(screen.getByRole('dialog', { name: 'Delete household' })).toBeInTheDocument();
+  });
 
   it('accepts a pending invitation and then shows the joined household', async () => {
     household = null;

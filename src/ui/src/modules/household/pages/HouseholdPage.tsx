@@ -19,7 +19,11 @@ export default function HouseholdPage() {
   // A second observer: opening the page refetches, so another member's changes show.
   useHouseholdQuery();
   const [adding, setAdding] = useState(false);
-  const [confirm, setConfirm] = useState<'leave' | 'delete' | null>(null);
+  // Tied to its household: the dialog can outlive it while the other queries still reload.
+  const [confirm, setConfirm] = useState<{
+    kind: 'leave' | 'delete';
+    householdId: string;
+  } | null>(null);
   const owner = household?.myRole === 'Owner';
   const canAdd = owner || household?.myRole === 'Adult';
   const lastOwner =
@@ -109,7 +113,7 @@ export default function HouseholdPage() {
                 variant="outline"
                 disabled={lastOwner}
                 onClick={() => {
-                  setConfirm('leave');
+                  setConfirm({ kind: 'leave', householdId: household.id });
                 }}
               >
                 {t('leave')}
@@ -125,7 +129,7 @@ export default function HouseholdPage() {
                   variant="outline"
                   className="border-over/50 text-over hover:text-over"
                   onClick={() => {
-                    setConfirm('delete');
+                    setConfirm({ kind: 'delete', householdId: household.id });
                   }}
                 >
                   {t('delete')}
@@ -144,13 +148,16 @@ export default function HouseholdPage() {
           }}
         />
       )}
-      {confirm && household && (
+      {confirm && confirm.householdId === household?.id && (
         <ConfirmHouseholdAction
-          title={t(confirm)}
-          description={t(`${confirm}_warning`)}
-          action={{ kind: confirm, id: household.id }}
+          title={t(confirm.kind)}
+          description={t(`${confirm.kind}_warning`)}
+          action={{ kind: confirm.kind, id: confirm.householdId }}
           onClose={() => {
-            setConfirm(null);
+            // Can run late: a dialog opened since for another household stays.
+            setConfirm((current) =>
+              current?.householdId === confirm.householdId ? null : current,
+            );
           }}
         />
       )}
