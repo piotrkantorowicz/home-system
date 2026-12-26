@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 
 import { api } from '../client';
+import { errorBody } from '../errorBody';
 import { queryKeys } from '../queryKeys';
 
 import type { components } from '../generated/schema';
@@ -162,9 +163,7 @@ export function useDeleteRecipe() {
       // The problem body says where the item is still used.
       // Without a body there is no `error`, only the status.
       if (!response.response.ok) {
-        // REASON: openapi-fetch resolves on HTTP errors; the body is what the pages render.
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw response.error ?? new Error('Failed to delete recipe');
+        throw errorBody(response.error, 'Failed to delete recipe');
       }
 
       return response.data;

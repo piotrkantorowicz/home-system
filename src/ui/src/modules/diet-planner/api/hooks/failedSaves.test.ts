@@ -78,16 +78,24 @@ const saves: [name: string, useSave: () => () => Promise<unknown>][] = [
 ];
 
 describe('a save or delete that the server refused without a body', () => {
-  it.each(saves)('%s: fails', async (_name, useSave) => {
-    // With this header openapi-fetch leaves `error` empty, so only the status tells.
+  // With the header openapi-fetch leaves `error` undefined, without it the error is ''.
+  const headers = [{ 'Content-Length': '0' }, undefined];
+  const cases = saves.flatMap(([name, useSave]) =>
+    headers.map((header) => ({ name, useSave, header })),
+  );
+
+  it.each(cases)('$name, $header: fails', async ({ useSave, header }) => {
     server.use(
       http.all(
         'http://localhost:5050/api/*',
-        () => new HttpResponse(null, { status: 500, headers: { 'Content-Length': '0' } }),
+        () => new HttpResponse(null, { status: 500, ...(header && { headers: header }) }),
       ),
     );
     const { result } = renderHook(useSave, { wrapper: createWrapper() });
 
-    await expect(result.current()).rejects.toThrow(/Failed to/);
+    // Not toThrow: it also accepts a rejection with ''.
+    await expect(result.current()).rejects.toMatchObject({
+      message: expect.stringMatching(/^Failed to/) as string,
+    });
   });
 });
