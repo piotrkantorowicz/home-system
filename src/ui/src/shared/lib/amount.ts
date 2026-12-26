@@ -11,9 +11,9 @@ export type ParsedAmount =
 /** The server's `Money` types take `^\d{1,10}(\.\d{1,2})?$`, so 9999999999.99 at most. */
 const MAX_WHOLE_DIGITS = 10;
 
-// Banks and this app put an ordinary, no-break (U+00A0), narrow no-break (U+202F) or thin
-// (U+2009) space between thousands; `\s` covers them all. Only the groups of three matter.
-const SPACE = '\\s+';
+// Exactly one ordinary, no-break (U+00A0), narrow no-break (U+202F) or thin (U+2009) space: what
+// banks and this app put between thousands. A tab or a run of spaces may be two spreadsheet cells.
+const SPACE = '[ \\u00a0\\u202f\\u2009]';
 const DECIMALS = '(\\d{1,2})';
 const mark = (separator: string) => `\\s*${separator}\\s*${DECIMALS}`;
 
