@@ -2,10 +2,10 @@ namespace DietPlanner.Application.Persistence;
 
 using System.Globalization;
 
-/// <summary>How product and recipe names are ordered and searched.</summary>
+/// <summary>How product and recipe names are ordered, matched and searched.</summary>
 public static class NameText
 {
-    /// <summary>PostgreSQL collation for ordering names in a query: Polish alphabetical order.</summary>
+    /// <summary>PostgreSQL collation for names in a query: Polish alphabetical order, and case folding of every letter.</summary>
     public const string Collation = "pl-x-icu";
 
     /// <summary>The same order for names that are sorted in memory.</summary>
