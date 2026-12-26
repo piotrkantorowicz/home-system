@@ -5,6 +5,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using DietPlanner.Api;
 using DietPlanner.Application.Images;
+using DietPlanner.Application.Queries.GetMealEntries;
+using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.Application.Storage;
 using DietPlanner.Domain.Ledgers;
@@ -302,6 +304,108 @@ public sealed class RecipeImageApiTests(DatabaseFixture database, ImageStorageFi
         if (visibility == "Household")
             (await other.GetAsync($"/api/v1/recipes/{id}/image", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+
+    /// <summary>A shared diary shows a housemate only the photos of recipes they may see, planned and eaten alike.</summary>
+    [Theory]
+    [InlineData("Adult", "Household", "Household")]
+    [InlineData("Adult", "Private", "Household")]
+    [InlineData("Adult", "Household", "Private")]
+    [InlineData("Adult", "Private", "Private")]
+    [InlineData("Guest", "Private", "Household")]
+    [InlineData("Guest", "Household", "Private")]
+    public async Task Meals_ReadByHousemate_ExposePhotoOnlyOfVisibleRecipes(string role, string plannedVisibility, string actualVisibility)
+    {
+        string creator = $"creator-{Guid.CreateVersion7():N}";
+        string reader = $"reader-{Guid.CreateVersion7():N}";
+        Guid creatorId = TestAuthHandler.PersonIdFor(creator);
+        Guid readerId = TestAuthHandler.PersonIdFor(reader);
+        var householdId = Guid.CreateVersion7();
+        HouseholdContextMember[] members = [new(creatorId, "Creator", "Owner", false, creator),
+            new(readerId, "Reader", role, false, reader)];
+        _households.Contexts[creator] = new HouseholdContext(householdId, creatorId, "Owner", members);
+        _households.Contexts[reader] = new HouseholdContext(householdId, readerId, role, members);
+        using HttpClient owner = Host(creator).CreateClient();
+        using HttpClient housemate = Host(reader).CreateClient();
+        Guid planned = await CreateAsync(owner, plannedVisibility);
+        Guid actual = await CreateAsync(owner, actualVisibility);
+        RecipeImageDto plannedImage = await UploadOkAsync(owner, planned);
+        RecipeImageDto actualImage = await UploadOkAsync(owner, actual);
+        await PlanAndReplaceAsync(owner, planned, actual);
+
+        MealEntryDto own = await SingleMealAsync(owner, creatorId);
+        MealEntryDto seen = await SingleMealAsync(housemate, creatorId);
+
+        own.RecipeImage.ShouldBe(plannedImage);
+        own.ActualRecipe.ShouldNotBeNull().Image.ShouldBe(actualImage);
+        seen.RecipeImage.ShouldBe(plannedVisibility == "Private" ? null : plannedImage);
+        seen.ActualRecipe.ShouldNotBeNull().Image.ShouldBe(actualVisibility == "Private" ? null : actualImage);
+    }
+
+    /// <summary>Someone who left the household loses the photos of its recipes in their own diary too.</summary>
+    [Fact]
+    public async Task Meals_CallerLeftHousehold_LosePhotosOfItsRecipes()
+    {
+        string creator = $"creator-{Guid.CreateVersion7():N}";
+        string leaver = $"leaver-{Guid.CreateVersion7():N}";
+        Guid leaverId = TestAuthHandler.PersonIdFor(leaver);
+        var householdId = Guid.CreateVersion7();
+        HouseholdContextMember[] members = [new(TestAuthHandler.PersonIdFor(creator), "Creator", "Owner", false, creator),
+            new(leaverId, "Leaver", "Adult", false, leaver)];
+        _households.Contexts[leaver] = new HouseholdContext(householdId, leaverId, "Adult", members);
+        using HttpClient owner = Host(creator).CreateClient();
+        using HttpClient client = Host(leaver).CreateClient();
+        Guid planned = await CreateAsync(owner, "Household");
+        Guid actual = await CreateAsync(owner, "Household");
+        RecipeImageDto plannedImage = await UploadOkAsync(owner, planned);
+        RecipeImageDto actualImage = await UploadOkAsync(owner, actual);
+        await PlanAndReplaceAsync(client, planned, actual);
+        MealEntryDto before = await SingleMealAsync(client, leaverId);
+
+        _households.Contexts.Remove(leaver);
+        MealEntryDto after = await SingleMealAsync(client, leaverId);
+
+        before.RecipeImage.ShouldBe(plannedImage);
+        before.ActualRecipe.ShouldNotBeNull().Image.ShouldBe(actualImage);
+        after.RecipeImage.ShouldBeNull();
+        after.ActualRecipe.ShouldNotBeNull().Image.ShouldBeNull();
+    }
+
+    /// <summary>A meal keeps its place in the diary after its recipes are deleted, but not their photos.</summary>
+    [Fact]
+    public async Task Meals_RecipesDeleted_HaveNoPhoto()
+    {
+        string user = $"photo-{Guid.CreateVersion7():N}";
+        using HttpClient client = Host(user).CreateClient();
+        Guid planned = await CreateAsync(client);
+        Guid actual = await CreateAsync(client);
+        await UploadOkAsync(client, planned);
+        await UploadOkAsync(client, actual);
+        await PlanAndReplaceAsync(client, planned, actual);
+        (await client.DeleteAsync($"/api/v1/recipes/{planned}", Ct)).EnsureSuccessStatusCode();
+        (await client.DeleteAsync($"/api/v1/recipes/{actual}", Ct)).EnsureSuccessStatusCode();
+
+        MealEntryDto meal = await SingleMealAsync(client, TestAuthHandler.PersonIdFor(user));
+
+        meal.RecipeImage.ShouldBeNull();
+        meal.ActualRecipe.ShouldNotBeNull().Image.ShouldBeNull();
+    }
+
+    private static async Task PlanAndReplaceAsync(HttpClient client, Guid planned, Guid actual)
+    {
+        (await client.PutAsJsonAsync("/api/v1/meal-schedule",
+            new UpdateMealScheduleRequest([new MealSlotRequest(null, "Breakfast", "07:00")]), Ct)).EnsureSuccessStatusCode();
+        MealScheduleConfigDto schedule = (await client.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", Ct))!;
+        HttpResponseMessage created = await client.PostAsJsonAsync("/api/v1/meals",
+            new CreateMealEntryRequest(TestClock.Today.AddDays(-1), schedule.Slots[0].Id, planned, 1m, null, null, 0), Ct);
+        created.EnsureSuccessStatusCode();
+        Guid mealId = await created.Content.ReadFromJsonAsync<Guid>(Ct);
+        (await client.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override",
+            new OverrideMealEntryRequest(actual, []), Ct)).EnsureSuccessStatusCode();
+    }
+
+    private static async Task<MealEntryDto> SingleMealAsync(HttpClient client, Guid personId)
+        => (await client.GetFromJsonAsync<List<MealEntryDto>>($"/api/v1/meals?personId={personId}", Ct))
+            .ShouldNotBeNull().ShouldHaveSingleItem();
 
     /// <summary>Even public photos require authentication for reads and mutations.</summary>
     [Fact]

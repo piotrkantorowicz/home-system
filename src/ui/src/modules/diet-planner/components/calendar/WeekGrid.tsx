@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { MealThumbnail } from '../recipes/MealThumbnail';
+
 import type { MealEntryDto } from '@modules/diet-planner/api/hooks/useMeals';
 
 interface Slot {
@@ -371,27 +373,30 @@ function MealChip({
   const name =
     meal.status === 'Modified' && meal.actualRecipe ? meal.actualRecipe.name : meal.recipeName;
   const chipClass = cn(
-    'rounded-12px text-11-5px flex min-h-[76px] w-full flex-col justify-between gap-1 px-2.5 py-2 text-left leading-tight',
+    'rounded-12px text-11-5px flex w-full flex-col overflow-hidden text-left leading-tight',
     chipStateClass[state],
   );
   const chipBody = (
     <>
-      <span className="line-clamp-2 font-semibold break-words">{name}</span>
-      {showPerson && meal.personName !== null && (
-        <span className="text-text-2 block truncate font-medium">{meal.personName}</span>
-      )}
-      <span className="flex flex-col gap-0.5">
-        {state === 'missed' && (
-          <span className="text-warning text-11px font-bold">
-            {t('calendar.week_grid.not_logged')}
-          </span>
+      <MealThumbnail meal={meal} className="h-14 w-full" />
+      <span className="flex flex-col gap-1 px-2.5 py-2">
+        <span className="line-clamp-2 font-semibold break-words">{name}</span>
+        {showPerson && meal.personName !== null && (
+          <span className="text-text-2 block truncate font-medium">{meal.personName}</span>
         )}
-        <span className="text-text-2 tnum flex items-center gap-1 font-medium">
-          {done && <Check className="text-good size-3.5" strokeWidth={3} />}
-          {state === 'next' && (
-            <span className="text-primary font-bold">{t('calendar.week_grid.next')} ·</span>
+        <span className="flex flex-col gap-0.5">
+          {state === 'missed' && (
+            <span className="text-warning text-11px font-bold">
+              {t('calendar.week_grid.not_logged')}
+            </span>
           )}
-          {fmt.energy(num(meal.calories))}
+          <span className="text-text-2 tnum flex items-center gap-1 font-medium">
+            {done && <Check className="text-good size-3.5" strokeWidth={3} />}
+            {state === 'next' && (
+              <span className="text-primary font-bold">{t('calendar.week_grid.next')} ·</span>
+            )}
+            {fmt.energy(num(meal.calories))}
+          </span>
         </span>
       </span>
     </>

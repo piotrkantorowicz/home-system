@@ -14,6 +14,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { MealThumbnail } from '../recipes/MealThumbnail';
+
 interface TodayMealsProps {
   meals: MealEntryDto[];
   /** Daily calorie target; `null` when no goal is set. */
@@ -152,36 +154,55 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
                 <li
                   key={meal.id}
                   className={cn(
-                    'grid min-w-0 grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 border-t py-2.5 first:border-t-0',
+                    'grid min-w-0 grid-cols-[2.5rem_3rem_minmax(0,1fr)_auto] items-center gap-x-2 border-t py-2.5 first:border-t-0 sm:gap-x-3',
                     isNext && 'bg-accent -mx-2 rounded-xl border-t-0 px-2',
                   )}
                 >
                   <time
-                    className={cn('text-text-2 text-sm', isNext && 'text-primary font-semibold')}
+                    className={cn(
+                      'text-text-2 tnum text-sm',
+                      isNext && 'text-primary font-semibold',
+                    )}
                   >
                     {mealTime(meal)}
                   </time>
-                  <div className="min-w-0">
-                    <p
-                      className={cn('text-text-2 text-xs', isNext && 'text-primary font-semibold')}
-                    >
-                      {isNext
-                        ? t('dashboard.meal_slot_next', { slot: meal.mealSlotName })
-                        : meal.mealSlotName}
-                    </p>
-                    <h3 className="text-sm font-semibold break-words">{name}</h3>
-                    {isNext && (
-                      <p className="text-text-2 mt-0.5 text-xs">
-                        {t('dashboard.meal_macros', {
-                          kcal: fmt.energy(Number(meal.calories)),
-                          protein: fmt.grams(Number(meal.protein)),
-                          carbs: fmt.grams(Number(meal.carbs)),
-                          fat: fmt.grams(Number(meal.fat)),
-                        })}
+                  {/* The highlighted row has the placeholder's own colour. */}
+                  <MealThumbnail
+                    meal={meal}
+                    className={cn('size-12 rounded-lg', isNext && 'bg-card')}
+                  />
+                  <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          'text-text-2 text-xs',
+                          isNext && 'text-primary font-semibold',
+                        )}
+                      >
+                        {isNext
+                          ? t('dashboard.meal_slot_next', { slot: meal.mealSlotName })
+                          : meal.mealSlotName}
                       </p>
+                      <h3 className="text-sm font-semibold break-words">{name}</h3>
+                      {isNext && (
+                        <p className="text-text-2 mt-0.5 text-xs">
+                          {t('dashboard.meal_macros', {
+                            kcal: fmt.energy(Number(meal.calories)),
+                            protein: fmt.grams(Number(meal.protein)),
+                            carbs: fmt.grams(Number(meal.carbs)),
+                            fat: fmt.grams(Number(meal.fat)),
+                          })}
+                        </p>
+                      )}
+                    </div>
+                    {/* The next meal has its calories in the macro line. */}
+                    {!isNext && (
+                      <span className="numeral text-text-2 shrink-0 text-sm">
+                        {fmt.energy(Number(meal.calories))}
+                      </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 max-sm:-mr-2">
                     {isNext ? (
                       <Button
                         className="max-sm:hidden"
@@ -193,9 +214,6 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
                         {t('dashboard.mark_eaten')}
                       </Button>
                     ) : null}
-                    <span className={cn('numeral text-text-2 text-sm', isNext && 'sm:hidden')}>
-                      {fmt.energy(Number(meal.calories))}
-                    </span>
                     <button
                       type="button"
                       aria-pressed={consumed}

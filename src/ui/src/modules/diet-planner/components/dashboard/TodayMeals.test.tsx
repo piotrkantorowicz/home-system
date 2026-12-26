@@ -7,12 +7,22 @@ import { TodayMeals } from './TodayMeals';
 
 import type { MealEntryDto } from '@modules/diet-planner/api/hooks/useMeals';
 
+import { createPhotoWrapper, recipeImage, serveRecipePhotos } from '@/test/utils/recipePhotos';
+
 const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   resetMutate: vi.fn(),
   completeMutateAsync: vi.fn(),
 }));
 
+vi.mock('react-oidc-context', () => ({
+  useAuth: () => ({ isAuthenticated: true, user: { profile: { sub: 'user-1' } } }),
+}));
+vi.mock('@shared/api/tokenInterceptor', () => ({
+  getValidToken: vi.fn().mockResolvedValue('token'),
+  tryRenewToken: vi.fn().mockResolvedValue(null),
+  redirectToLogin: vi.fn(),
+}));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) =>
@@ -60,6 +70,7 @@ function renderCard(meals: MealEntryDto[], target: number | null = null) {
     <MemoryRouter>
       <TodayMeals meals={meals} target={target} loading={false} onAddMeal={vi.fn()} />
     </MemoryRouter>,
+    { wrapper: createPhotoWrapper() },
   );
 }
 
@@ -188,5 +199,28 @@ describe('TodayMeals', () => {
     lastToastAction().onClick();
 
     expect(mocks.resetMutate).not.toHaveBeenCalled();
+  });
+
+  it('shows the photo of the planned recipe without announcing it', async () => {
+    const requested = serveRecipePhotos();
+    renderCard([meal({ recipeId: 'planned', recipeImage })]);
+    // Decorative: the recipe's name is next to it.
+    expect(await screen.findByRole('presentation', { hidden: true })).toHaveAttribute('alt', '');
+    expect(requested).toEqual(['planned']);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('shows the photo of the recipe actually eaten', async () => {
+    const requested = serveRecipePhotos();
+    renderCard([
+      meal({
+        recipeId: 'planned',
+        recipeImage,
+        status: 'Modified',
+        actualRecipe: { id: 'eaten', name: 'Soup', image: recipeImage },
+      }),
+    ]);
+    expect(await screen.findByRole('presentation', { hidden: true })).toBeInTheDocument();
+    expect(requested).toEqual(['eaten']);
   });
 });
