@@ -3,6 +3,7 @@ namespace DietPlanner.Application.ImportPlanning;
 using DietPlanner.Application.Commands.PreviewImport;
 using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.OperationReceipts;
+using DietPlanner.Application.Persistence;
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Repositories;
 
@@ -103,6 +104,6 @@ internal sealed class ImportPreviewBuilder(IProductRepository productRepository)
             .Where(p => p.Nutrition.Calories is null || p.Nutrition.Protein is null || p.Nutrition.Carbs is null || p.Nutrition.Fat is null)
             .Select(p => p.Name));
 
-        return ([.. unknown.Order(StringComparer.OrdinalIgnoreCase)], stored);
+        return ([.. unknown.Order(NameText.Order)], stored);
     }
 }

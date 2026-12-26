@@ -29,12 +29,13 @@ internal sealed class SearchRecipesQueryHandler
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var term = query.Search.ToLowerInvariant();
+            var term = query.Search;
+            // Accents go first: under a C locale lower() leaves Ł and Ś as they are. No index serves a
+            // contains search, so this reads every row the caller can see.
             // REASON: this lambda is an EF Core expression tree — ToLower()/Contains() translate to
-            // SQL lower()/LIKE on the server; ToLowerInvariant and the StringComparison overload
-            // have no translation and would throw at runtime.
+            // SQL on the server; ToLowerInvariant and the StringComparison overload have no translation.
 #pragma warning disable CA1304, CA1311, CA1862
-            q = q.Where(r => r.Name.ToLower().Contains(term));
+            q = q.Where(r => NameText.Unaccent(r.Name).ToLower().Contains(NameText.Unaccent(term).ToLower()));
 #pragma warning restore CA1304, CA1311, CA1862
         }
 
@@ -60,7 +61,7 @@ internal sealed class SearchRecipesQueryHandler
         }
 
         var recipes = await q
-            .OrderBy(r => r.Name).ThenBy(r => r.Id)
+            .OrderBy(r => EF.Functions.Collate(r.Name, NameText.Collation)).ThenBy(r => r.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Include(r => r.Ingredients)

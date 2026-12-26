@@ -33,6 +33,10 @@ internal sealed class DietPlannerDbContext : DbContext, IUnitOfWork, IDietPlanne
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(DietPlannerDbContext).Assembly);
         modelBuilder.ApplyConfiguration(new OutboxMessageEntityConfiguration());
+        modelBuilder.HasPostgresExtension("unaccent");
+        modelBuilder.HasDbFunction(typeof(NameText).GetMethod(nameof(NameText.Unaccent))!)
+            .HasName("unaccent").IsBuiltIn()
+            .HasParameter("text").PropagatesNullability();
         base.OnModelCreating(modelBuilder);
     }
 
