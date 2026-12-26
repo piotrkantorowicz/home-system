@@ -87,9 +87,32 @@ public sealed class EatenNutritionBackfillTests
         for (int i = 0; i < 5; i++)
             await OldVersionMealAsync(db, slot, recipe, "Done", 1m);
 
-        await new EatenNutritionBackfill(db, new MealNutritionService(db)) { BatchSize = 2 }.RunAsync(Ct);
+        await new EatenNutritionBackfill(db, new MealNutritionService(db), NullLogger<EatenNutritionBackfill>.Instance) { BatchSize = 2 }.RunAsync(Ct);
 
         (await db.MealEntries.AsNoTracking().CountAsync(e => e.EatenNutrition != null, Ct)).ShouldBe(5);
+    }
+
+    /// <summary>A meal whose figures cannot be calculated gets none; the others in its batch and the next ones do.</summary>
+    [Fact]
+    public async Task Run_WithFiguresOutOfRange_SkipsOnlyThatMeal()
+    {
+        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await postgres.StartAsync(Ct);
+        await using var db = Context(postgres);
+        await db.Database.MigrateAsync(Ct);
+        var (slot, recipe, _) = await SeedLibraryAsync(db);
+        var huge = Product.Create(ProductId.New(), "Huge", new(1m, decimal.MaxValue, 1m, 1m, 1m), "g", null, null, Subject, DateTime.UnixEpoch);
+        db.Products.Add(huge);
+        await db.SaveChangesAsync(Ct);
+        Guid before = await OldVersionMealAsync(db, slot, recipe, "Done", 1m);
+        Guid skipped = await OldVersionMealAsync(db, slot, recipe, "Modified", 1m, null, (huge.Id, 1000m, "g"));
+        Guid after = await OldVersionMealAsync(db, slot, recipe, "Done", 1m);
+
+        await new EatenNutritionBackfill(db, new MealNutritionService(db), NullLogger<EatenNutritionBackfill>.Instance) { BatchSize = 2 }.RunAsync(Ct);
+
+        var filled = await db.MealEntries.AsNoTracking().Where(e => e.EatenNutrition != null).Select(e => e.Id).ToListAsync(Ct);
+        filled.Select(id => id.Value).ShouldBe([before, after], ignoreOrder: true);
+        filled.ShouldNotContain(MealEntryId.From(skipped));
     }
 
     /// <summary>
@@ -115,7 +138,7 @@ public sealed class EatenNutritionBackfillTests
         await other.Database.ExecuteSqlAsync($"UPDATE meal_entries SET status = 'Planned' WHERE id = {reset}", Ct);
 
         await using var running = Context(postgres);
-        Task run = new EatenNutritionBackfill(running, new MealNutritionService(running)).RunAsync(Ct);
+        Task run = new EatenNutritionBackfill(running, new MealNutritionService(running), NullLogger<EatenNutritionBackfill>.Instance).RunAsync(Ct);
         await WaitForBlockedSessionAsync(db, run);
         await change.CommitAsync(Ct);
         await run;
