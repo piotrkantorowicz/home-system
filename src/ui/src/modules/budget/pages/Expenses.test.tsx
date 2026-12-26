@@ -295,7 +295,7 @@ describe('Add expense', () => {
       }),
     );
     const dialog = await openAddForm();
-    await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), '1.005');
+    await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), '12.3456');
     await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
     await within(dialog).findByText('Enter a positive amount with at most two decimals.');
     expect(create).not.toHaveBeenCalled();
@@ -306,6 +306,42 @@ describe('Add expense', () => {
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Bea' }));
     await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
     await within(dialog).findByText('Choose at least one person.');
+  });
+
+  it('takes a pasted amount with a thousands separator and splits it', async () => {
+    const create = vi.fn();
+    server.use(
+      http.post(`${BASE}/api/budget/expenses`, async ({ request }) => {
+        create(await request.json());
+        return HttpResponse.json({ expenseId: 'new', revision: 1, created: true }, { status: 201 });
+      }),
+    );
+    const dialog = await openAddForm();
+    await userEvent.click(within(dialog).getByLabelText('Amount (PLN)'));
+    await userEvent.paste('1\u202f234,50');
+
+    expect(within(dialog).getAllByText('617.25')).toHaveLength(2);
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Save 1234.50' })).toBeEnabled();
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save 1234.50' }));
+
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ amount: '1234.50' });
+  });
+
+  it.each([
+    ['1.234', /Not clear which amount this is/],
+    ['10 000 000 000', /The amount is too large/],
+  ])('shows no shares for %s and says why on save', async (text, message) => {
+    const dialog = await openAddForm();
+    await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), text);
+
+    expect(within(dialog).getAllByText('–')).toHaveLength(2);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText(message)).toBeVisible();
   });
 
   it('hides funding, payer and split for a personal envelope and names the owner as payer', async () => {

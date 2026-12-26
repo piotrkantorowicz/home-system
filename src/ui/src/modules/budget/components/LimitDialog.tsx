@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 
 import { errorStatus } from '../api/client';
 import { useLimitMutation } from '../api/queries';
-import { normalizeLimit } from '../lib/money';
+import { amountErrorKey, normalizeLimit } from '../lib/money';
 
 interface LimitDialogProps {
   accountId: string;
@@ -83,7 +83,7 @@ export function LimitDialog({
             id="limit-amount"
             label={t('limit_amount', { currency })}
             hint={t('limit_hint')}
-            error={invalid ? t('limit_invalid') : undefined}
+            error={invalid ? t(amountErrorKey(amount, 'limit_invalid')) : undefined}
           >
             <Input
               id="limit-amount"

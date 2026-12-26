@@ -139,6 +139,8 @@
   "direction_Withdrawal": "Wypłata",
   "amount_in": "Kwota ({{currency}})",
   "contribution_amount_invalid": "Wpisz kwotę, np. 500,00 — większą od zera, z najwyżej dwoma miejscami po przecinku.",
+  "amount_ambiguous": "Nie wiadomo, o jaką kwotę chodzi. Tysiące wpisz bez separatora (1234 lub 1234,00), a po przecinku najwyżej dwie cyfry (1,23).",
+  "amount_too_large": "Kwota jest za duża. Największa to 9\u00a0999\u00a0999\u00a0999,99.",
   "save_contribution": "Zapisz",
   "contribution_saved": "Zapisano.",
   "contribution_save_error": "Nie udało się zapisać. Spróbuj ponownie.",

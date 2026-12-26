@@ -322,6 +322,21 @@ describe('Settle up', () => {
       expect(posted).toHaveLength(0);
     });
 
+    it.each([
+      ['1.234', /Not clear which amount this is/],
+      ['10000000000', /The amount is too large/],
+    ])('says what is wrong with %s', async (text, message) => {
+      renderPage();
+      await screen.findByText('Bea owes you');
+      await userEvent.click(screen.getByRole('button', { name: 'Record a different amount' }));
+      const amount = await screen.findByLabelText(/Amount/);
+      await userEvent.clear(amount);
+      await userEvent.type(amount, text);
+      await userEvent.click(screen.getByRole('button', { name: 'Review' }));
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(posted).toHaveLength(0);
+    });
+
     it('warns, without blocking, when the payment is more than is owed', async () => {
       renderPage();
       await screen.findByText('Bea owes you');
