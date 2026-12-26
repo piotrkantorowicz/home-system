@@ -766,6 +766,8 @@ describe('Household UI', () => {
       ['Adult', 'Owner', /Jo will become an owner and can rename or delete/],
       ['Guest', 'Owner', /Jo will become an owner/],
       ['Owner', 'Adult', /Jo will become Adult and can no longer manage the household\./],
+      ['Owner', 'Child', /become Child and can no longer manage the household, edit shared/],
+      ['Owner', 'Guest', /become Guest and can no longer manage the household, edit shared/],
       ['Adult', 'Child', /Jo will become Child and can no longer edit shared resources/],
       ['Adult', 'Guest', /Jo will become Guest and can no longer edit/],
       ['Child', 'Adult', /Jo will become Adult and can edit shared resources/],
@@ -813,16 +815,19 @@ describe('Household UI', () => {
       expect(change).not.toHaveBeenCalled();
     });
 
-    it('tells an owner who steps down that the change is about them', async () => {
+    it.each([
+      ['Adult', /You will become Adult and can no longer manage the household\. Only/],
+      ['Guest', /You will become Guest and .* shared budget\. Only another owner/],
+    ])('tells an owner who becomes %s that the change is about them', async (role, question) => {
       household = {
         ...fixture,
         members: [members[0], { ...members[1], role: 'Owner' }],
       } as Household;
       renderPage();
 
-      await userEvent.selectOptions(await screen.findByLabelText('Role for Alex'), 'Adult');
+      await userEvent.selectOptions(await screen.findByLabelText('Role for Alex'), role);
 
-      expect(screen.getByText(/You will become Adult/)).toBeInTheDocument();
+      expect(screen.getByText(question)).toBeInTheDocument();
     });
 
     it('says why a change was refused', async () => {

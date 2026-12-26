@@ -93,7 +93,9 @@
     "from_owner": "{{name}} will become {{role}} and can no longer manage the household.",
     "from_owner_self": "You will become {{role}} and can no longer manage the household. Only another owner can change this back.",
     "to_adult": "{{name}} will become {{role}} and can edit shared resources and use the household's shared budget.",
-    "from_adult": "{{name}} will become {{role}} and can no longer edit shared resources or use the household's shared budget."
+    "from_adult": "{{name}} will become {{role}} and can no longer edit shared resources or use the household's shared budget.",
+    "from_owner_and_adult": "{{name}} will become {{role}} and can no longer manage the household, edit shared resources or use the household's shared budget.",
+    "from_owner_self_and_adult": "You will become {{role}} and can no longer manage the household, edit shared resources or use the household's shared budget. Only another owner can change this back."
   },
   "role_changed": "{{name}}: role changed to {{role}}.",
   "removed_notice": "You're no longer a member of {{name}}.",

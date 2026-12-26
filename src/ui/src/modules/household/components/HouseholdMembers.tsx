@@ -17,7 +17,7 @@ import { useHousehold } from '../hooks/useHousehold';
 import { HOUSEHOLD_ROLES, NON_OWNER_ROLES } from '../types';
 import { errorKey } from '../utils/errorKey';
 import { initials } from '../utils/initials';
-import { roleChangeQuestion } from '../utils/roleChange';
+import { roleChangeKey, roleChangeQuestion } from '../utils/roleChange';
 
 import { ConfirmHouseholdAction } from './ConfirmHouseholdAction';
 import { DepartureNotices } from './DepartureNotices';
@@ -165,12 +165,10 @@ export function HouseholdMembers({ household }: { household: Household }) {
       {pending && (
         <ConfirmHouseholdAction
           title={t('role_change_title', { name: pending.name })}
-          description={t(
-            pending.question === 'from_owner' && pending.personId === myPersonId
-              ? 'role_change.from_owner_self'
-              : `role_change.${pending.question}`,
-            { name: pending.name, role: t(`roles.${pending.role}`) },
-          )}
+          description={t(roleChangeKey(pending, pending.personId === myPersonId), {
+            name: pending.name,
+            role: t(`roles.${pending.role}`),
+          })}
           action={{
             kind: 'role',
             id: household.id,

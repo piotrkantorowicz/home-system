@@ -1,7 +1,8 @@
 import { HouseholdProvider, HouseholdRequired, householdModule } from '@modules/household';
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
-import { render, screen } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Suspense } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -47,8 +48,8 @@ beforeEach(() => {
   );
 });
 
-function renderBudget() {
-  const Wrapper = createWrapper();
+function renderBudget(client?: QueryClient) {
+  const Wrapper = createWrapper(client);
   return render(
     <Wrapper>
       <ToastProvider>
@@ -71,12 +72,16 @@ function renderBudget() {
 
 describe('BudgetLayout without a budget', () => {
   it('asks once whether the person is still a member, and then offers the setup', async () => {
-    renderBudget();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderBudget(client);
 
     expect(await screen.findByRole('heading', { name: 'Set up Budget' })).toBeInTheDocument();
-    await new Promise((resolve) => setTimeout(resolve, 100));
 
-    // The first load and the one check.
+    // The first load and the one check, with nothing left running that could start another.
+    await waitFor(() => {
+      expect(householdRequests).toBe(2);
+      expect(client.isFetching()).toBe(0);
+    });
     expect(householdRequests).toBe(2);
   });
 

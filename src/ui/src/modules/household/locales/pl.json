@@ -97,7 +97,9 @@
     "from_owner": "Nowa rola ({{name}}): {{role}}. Ta osoba nie będzie już mogła zarządzać domem.",
     "from_owner_self": "Twoja nowa rola: {{role}}. Nie będziesz już zarządzać domem. Cofnąć to może tylko inny właściciel.",
     "to_adult": "Nowa rola ({{name}}): {{role}}. Ta osoba będzie mogła edytować wspólne zasoby i korzystać ze wspólnego budżetu domu.",
-    "from_adult": "Nowa rola ({{name}}): {{role}}. Ta osoba nie będzie już mogła edytować wspólnych zasobów ani korzystać ze wspólnego budżetu domu."
+    "from_adult": "Nowa rola ({{name}}): {{role}}. Ta osoba nie będzie już mogła edytować wspólnych zasobów ani korzystać ze wspólnego budżetu domu.",
+    "from_owner_and_adult": "Nowa rola ({{name}}): {{role}}. Ta osoba nie będzie już mogła zarządzać domem, edytować wspólnych zasobów ani korzystać ze wspólnego budżetu domu.",
+    "from_owner_self_and_adult": "Twoja nowa rola: {{role}}. Nie będziesz już zarządzać domem, edytować wspólnych zasobów ani korzystać ze wspólnego budżetu domu. Cofnąć to może tylko inny właściciel."
   },
   "role_changed": "{{name}}: nowa rola to {{role}}.",
   "removed_notice": "Nie należysz już do domu {{name}}.",

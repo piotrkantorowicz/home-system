@@ -17,3 +17,17 @@ export function roleChangeQuestion(
   if (from === 'Adult') return 'from_adult';
   return null;
 }
+
+/**
+ * The text of the question. An owner who becomes a Child or a Guest also loses the adult rights,
+ * and an owner who steps down is addressed directly.
+ */
+export function roleChangeKey(
+  { question, role }: { question: RoleChangeQuestion; role: HouseholdRole },
+  isSelf: boolean,
+): string {
+  if (question !== 'from_owner') return `role_change.${question}`;
+  const who = isSelf ? '_self' : '';
+  const loses = role === 'Adult' ? '' : '_and_adult';
+  return `role_change.from_owner${who}${loses}`;
+}
