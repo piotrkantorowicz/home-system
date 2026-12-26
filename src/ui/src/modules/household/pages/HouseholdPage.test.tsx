@@ -407,6 +407,47 @@ describe('Household UI', () => {
     });
   });
 
+  it.each(['Leave household', 'Delete household'])(
+    'does not bring the "%s" dialog back in a new household',
+    async (name) => {
+      household = {
+        ...fixture,
+        members: [...fixture.members, { ...fixture.members[0], personId: 'o2' } as never],
+      };
+      // Held back, so the dialog is gone from the page before the mutation finishes.
+      const reload = Promise.withResolvers<undefined>();
+      const gone = () => {
+        household = null;
+        return new HttpResponse(null, { status: 204 });
+      };
+      server.use(
+        http.get(`${BASE}/api/households/home-1/invitations`, async () => {
+          if (!household) await reload.promise;
+          return HttpResponse.json([]);
+        }),
+        http.post(`${BASE}/api/households/home-1/leave`, gone),
+        http.delete(`${BASE}/api/households/home-1`, gone),
+        http.post(`${BASE}/api/households`, () => {
+          household = structuredClone(fixture);
+          return new HttpResponse(null, { status: 201 });
+        }),
+      );
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name }));
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+      );
+      await screen.findByRole('heading', { name: 'Give your home a name' });
+      reload.resolve(undefined);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Get started' }));
+
+      // `hidden`: an open dialog would hide the page behind it from the role query.
+      await screen.findByRole('button', { name: 'Leave household', hidden: true });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    },
+  );
+
   it('accepts a pending invitation and then shows the joined household', async () => {
     household = null;
     server.use(
