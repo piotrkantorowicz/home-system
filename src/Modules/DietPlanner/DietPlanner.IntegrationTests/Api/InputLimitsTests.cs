@@ -40,9 +40,9 @@ public sealed class InputLimitsTests
             new LogWaterIntakeRequest(TestClock.Today, 250, new string('a', InputLimits.WaterNoteLength + 1)), Ct), "Note");
     }
 
-    /// <summary>Energy above what a food can hold is refused on create and update.</summary>
+    /// <summary>Energy and nutrients above what a food can hold are refused on create and update.</summary>
     [Fact]
-    public async Task Calories_AboveTheMaximum_AreRefused()
+    public async Task ProductNumbers_AboveTheMaximum_AreRefused()
     {
         var name = $"limit-{Guid.NewGuid():N}";
         var id = await CreateAsync(name);
@@ -51,6 +51,10 @@ public sealed class InputLimitsTests
             new CreateProductRequest($"{name}-2", InputLimits.MaxCaloriesPer100g + 1, null, null, null, null, "g", null, null), Ct), "Calories");
         await RefusedAsync(await _client.PutAsJsonAsync($"/api/v1/products/{id}",
             new UpdateProductRequest(name, InputLimits.MaxCaloriesPer100g + 1, null, null, null, null, "g", null, null), Ct), "Calories");
+        await RefusedAsync(await _client.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest($"{name}-3", null, InputLimits.MaxMacroGramsPer100g + 1, null, null, null, "g", null, null), Ct), "Protein");
+        await RefusedAsync(await _client.PutAsJsonAsync($"/api/v1/products/{id}",
+            new UpdateProductRequest(name, null, InputLimits.MaxMacroGramsPer100g + 1, null, null, null, "g", null, null), Ct), "Protein");
     }
 
     /// <summary>Renaming to a taken name answers like creating one: 422 on the name, not a 500.</summary>

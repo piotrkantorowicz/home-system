@@ -110,6 +110,14 @@ describe('form errors', () => {
     await waitFor(() => {
       expect(servings).toHaveAccessibleDescription('Ta liczba jest za duża.');
     });
+    fireEvent.change(servings, { target: { value: '1001' } });
+    fireEvent.change(screen.getByLabelText(/ilość/i), { target: { value: '100001' } });
+    await waitFor(() => {
+      expect(servings).toHaveAccessibleDescription('Podaj co najwyżej 1000.');
+    });
+    expect(screen.getByLabelText(/ilość/i)).toHaveAccessibleDescription(
+      'Podaj co najwyżej 100000.',
+    );
     fireEvent.change(servings, { target: { value: '-100000000000000000000' } });
     await waitFor(() => {
       expect(servings).toHaveAccessibleDescription('Podaj co najmniej 1.');

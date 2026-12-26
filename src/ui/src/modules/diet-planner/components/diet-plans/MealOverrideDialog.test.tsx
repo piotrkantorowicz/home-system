@@ -128,6 +128,12 @@ describe('MealOverrideDialog', () => {
     const hint = screen.getAllByRole('status').find((element) => element.textContent === '');
     expect(hint).toBeDefined();
 
+    await user.type(screen.getByPlaceholderText('override_dialog.amount'), '00000');
+    expect(submit).toBeDisabled();
+    expect(hint).toHaveTextContent('form_errors.max_value');
+    await user.type(screen.getByPlaceholderText('override_dialog.amount'), '{Backspace}');
+    expect(submit).toBeEnabled();
+
     await user.type(recipe, 'Oatmeal');
     expect(submit).toBeDisabled();
     expect(hint).toHaveTextContent('override_dialog.validation.incomplete');

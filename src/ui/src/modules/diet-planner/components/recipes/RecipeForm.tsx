@@ -26,6 +26,7 @@ import { translateError } from '../translateError';
 
 const REQUIRED = 'form_errors.required';
 const SELECT_PRODUCT = 'form_errors.select_product';
+const MAX_VALUE = 'form_errors.max_value';
 
 // Zod also reports a whole number that is too large to be exact here.
 const wholeNumberError = ({ code }: { code?: string }) =>
@@ -34,7 +35,10 @@ const wholeNumberError = ({ code }: { code?: string }) =>
 const ingredientSchema = z.object({
   productId: z.string().min(1, SELECT_PRODUCT),
   productName: z.string().min(1, SELECT_PRODUCT),
-  amount: z.number({ error: REQUIRED }).positive('form_errors.positive'),
+  amount: z
+    .number({ error: REQUIRED })
+    .positive('form_errors.positive')
+    .max(INPUT_LIMITS.maxAmount, MAX_VALUE),
   unit: z.string().min(1, REQUIRED),
 });
 
@@ -45,7 +49,8 @@ const recipeSchema = z.object({
   servings: z
     .number({ error: REQUIRED })
     .min(1, 'form_errors.min_value')
-    .int({ error: wholeNumberError }),
+    .int({ error: wholeNumberError })
+    .max(INPUT_LIMITS.maxRecipeServings, MAX_VALUE),
   prepTimeMinutes: z
     .number({ error: REQUIRED })
     .min(0, 'form_errors.non_negative')
@@ -320,7 +325,10 @@ export function RecipeForm({
                 />
                 {errors.servings && (
                   <p id="servings-error" className="text-destructive mt-1.5 text-sm">
-                    {translateError(t, errors.servings, { min: 1 })}
+                    {translateError(t, errors.servings, {
+                      min: 1,
+                      max: INPUT_LIMITS.maxRecipeServings,
+                    })}
                   </p>
                 )}
               </div>
@@ -442,7 +450,9 @@ export function RecipeForm({
                           id={`ingredients.${idxStr}.amount-error`}
                           className="text-destructive mt-1.5 text-sm"
                         >
-                          {translateError(t, errors.ingredients[index].amount)}
+                          {translateError(t, errors.ingredients[index].amount, {
+                            max: INPUT_LIMITS.maxAmount,
+                          })}
                         </p>
                       )}
                     </div>

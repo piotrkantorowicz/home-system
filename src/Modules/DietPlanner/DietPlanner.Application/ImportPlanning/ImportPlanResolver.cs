@@ -190,6 +190,8 @@ internal sealed class ImportPlanResolver(
 
                 if (meal.Servings is <= 0)
                     Add(Error, "validation", $"{mealPath}.servings", meal.Recipe, $"Servings of the meal on {day.Date} must be positive.", null);
+                else if (meal.Servings > InputLimits.MaxMealServings)
+                    Add(Error, "validation", $"{mealPath}.servings", meal.Recipe, $"Servings of the meal on {day.Date} must not exceed {InputLimits.MaxMealServings}.", null);
 
                 var slotName = slotNames.FirstOrDefault(n => string.Equals(n, meal.Type, StringComparison.OrdinalIgnoreCase));
                 if (slotName is null)
@@ -289,8 +291,20 @@ internal sealed class ImportPlanResolver(
                     add(Error, "validation", $"{path}.{field}", p.Name, $"{field} of '{p.Name}' is negative ({value}).", "Use a value ≥ 0, or omit it when unknown.");
             }
 
-            if (p.CaloriesPer100g > InputLimits.MaxCaloriesPer100g)
-                add(Error, "validation", $"{path}.caloriesPer100g", p.Name, $"caloriesPer100g of '{p.Name}' is above {InputLimits.MaxCaloriesPer100g} ({p.CaloriesPer100g}).", "Give the value per 100 g.");
+            foreach (var (field, value, max, hint) in new[]
+                     {
+                         ("caloriesPer100g", p.CaloriesPer100g, InputLimits.MaxCaloriesPer100g, "Give the value per 100 g."),
+                         ("proteinPer100g", p.ProteinPer100g, InputLimits.MaxMacroGramsPer100g, "Give the value per 100 g."),
+                         ("carbsPer100g", p.CarbsPer100g, InputLimits.MaxMacroGramsPer100g, "Give the value per 100 g."),
+                         ("fatPer100g", p.FatPer100g, InputLimits.MaxMacroGramsPer100g, "Give the value per 100 g."),
+                         ("fiberPer100g", p.FiberPer100g, InputLimits.MaxMacroGramsPer100g, "Give the value per 100 g."),
+                         ("densityGramsPerMl", p.DensityGramsPerMl, InputLimits.MaxDensityGramsPerMl, "Give the density in grams per millilitre."),
+                         ("gramPerPiece", p.GramPerPiece, InputLimits.MaxGramPerPiece, "Give the weight of one piece in grams."),
+                     })
+            {
+                if (value > max)
+                    add(Error, "validation", $"{path}.{field}", p.Name, $"{field} of '{p.Name}' is above {max} ({value}).", hint);
+            }
 
             if (p.Unit is not null && !UnitConverter.IsValidUnit(p.Unit))
                 add(Error, "validation", $"{path}.unit", p.Name, $"Unit '{p.Unit}' of '{p.Name}' is not supported.", SupportedUnits());
@@ -325,6 +339,8 @@ internal sealed class ImportPlanResolver(
 
             if (r.Servings is <= 0)
                 add(Error, "validation", $"{path}.servings", r.Name, $"Servings of '{r.Name}' must be positive.", null);
+            else if (r.Servings > InputLimits.MaxRecipeServings)
+                add(Error, "validation", $"{path}.servings", r.Name, $"Servings of '{r.Name}' must not exceed {InputLimits.MaxRecipeServings}.", null);
             if (r.PrepTimeMinutes is < 0)
                 add(Error, "validation", $"{path}.prepTimeMinutes", r.Name, $"Preparation time of '{r.Name}' must not be negative.", null);
 
@@ -370,6 +386,8 @@ internal sealed class ImportPlanResolver(
 
             if (ing.Amount is <= 0)
                 add(Error, "validation", $"{path}.amount", ing.Product, $"Amount of '{ing.Product}' in '{recipe.Name}' must be positive.", null);
+            else if (ing.Amount > InputLimits.MaxAmount)
+                add(Error, "validation", $"{path}.amount", ing.Product, $"Amount of '{ing.Product}' in '{recipe.Name}' must not exceed {InputLimits.MaxAmount}.", null);
             else if (ing.Amount is null)
                 add(fallback, "validation", $"{path}.amount", ing.Product,
                     strict

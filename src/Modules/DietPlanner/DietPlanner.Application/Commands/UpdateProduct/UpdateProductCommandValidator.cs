@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.UpdateProduct;
 
+using DietPlanner.Application.Commands.CreateProduct;
 using DietPlanner.Application.Households;
 using DietPlanner.Domain;
 using DietPlanner.Domain.Services;
@@ -36,8 +37,10 @@ internal sealed class UpdateProductCommandValidator : ICommandValidator<UpdatePr
         if (!VisibilityInput.IsValid(command.Visibility))
             yield return new ValidationError(nameof(command.Visibility), VisibilityInput.Error);
 
-        if (command.Calories > InputLimits.MaxCaloriesPer100g)
-            yield return new ValidationError(
-                nameof(command.Calories), $"Calories must not exceed {InputLimits.MaxCaloriesPer100g} kcal per 100 g.");
+        foreach (ValidationError error in ProductNumberRules.Validate(
+                     command.Calories, command.Protein, command.Carbs, command.Fat, command.Fiber, command.DensityGramsPerMl, command.GramPerPiece))
+        {
+            yield return error;
+        }
     }
 }

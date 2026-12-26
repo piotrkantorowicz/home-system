@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.OverrideMealEntry;
 
+using DietPlanner.Domain;
 using DietPlanner.Domain.Services;
 using Shared.Abstractions.Cqrs;
 
@@ -33,6 +34,9 @@ internal sealed class OverrideMealEntryCommandValidator : ICommandValidator<Over
             if (product.Amount <= 0)
                 yield return new ValidationError(
                     $"ActualProducts[{i}].Amount", "Amount must be positive.");
+            else if (product.Amount > InputLimits.MaxAmount)
+                yield return new ValidationError(
+                    $"ActualProducts[{i}].Amount", $"Amount must not exceed {InputLimits.MaxAmount}.");
 
             if (string.IsNullOrWhiteSpace(product.Unit))
                 yield return new ValidationError(

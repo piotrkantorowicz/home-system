@@ -40,6 +40,33 @@ public sealed class ImportPlanResolverTests
         result.Issues.ShouldContain(i => i.Path == "products[0].caloriesPer100g" && i.Severity == ImportPlanResolver.Error);
     }
 
+    /// <summary>Every other number above its limit is an import error on its own path.</summary>
+    [Fact]
+    public async Task ResolveAsync_NumbersAboveTheirLimits_AreErrors()
+    {
+        GivenSchedule("Lunch");
+        var product = ProductDef("Oats") with
+        {
+            ProteinPer100g = 101m,
+            CarbsPer100g = 101m,
+            FatPer100g = 101m,
+            FiberPer100g = 101m,
+            DensityGramsPerMl = 11m,
+            GramPerPiece = 100_001m,
+        };
+        var recipe = RecipeDef("Porridge", ("Oats", 100_001m, "g")) with { Servings = 1_001 };
+        var import = new ImportDto([product], [recipe], [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", "Porridge", 51m, null)])]);
+
+        var result = await ResolveAsync(import, strict: false);
+
+        result.Issues.Where(i => i.Severity == ImportPlanResolver.Error).Select(i => i.Path).ShouldBe(
+        [
+            "products[0].proteinPer100g", "products[0].carbsPer100g", "products[0].fatPer100g", "products[0].fiberPer100g",
+            "products[0].densityGramsPerMl", "products[0].gramPerPiece",
+            "recipes[0].servings", "recipes[0].ingredients[0].amount", "schedule[0].meals[0].servings",
+        ], ignoreOrder: true);
+    }
+
     /// <summary>A whole month of six meals a day with new catalog definitions resolves in strict mode.</summary>
     [Fact]
     public async Task ResolveAsync_StrictMonthOf186MealsWithNewCatalog_ResolvesEverything()

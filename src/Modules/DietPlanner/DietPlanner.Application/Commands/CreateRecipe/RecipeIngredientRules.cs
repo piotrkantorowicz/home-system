@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Commands.CreateRecipe;
 
+using DietPlanner.Domain;
 using DietPlanner.Domain.Services;
 using Shared.Abstractions.Cqrs;
 
@@ -20,6 +21,8 @@ internal static class RecipeIngredientRules
             var ingredient = ingredients[i];
             if (ingredient.Amount <= 0)
                 yield return new ValidationError($"Ingredients[{i}].Amount", "Ingredient amount must be positive.");
+            else if (ingredient.Amount > InputLimits.MaxAmount)
+                yield return new ValidationError($"Ingredients[{i}].Amount", $"Ingredient amount must not exceed {InputLimits.MaxAmount}.");
             if (string.IsNullOrWhiteSpace(ingredient.Unit) || !UnitConverter.IsValidUnit(ingredient.Unit))
                 yield return new ValidationError($"Ingredients[{i}].Unit", $"Unit must be one of: {string.Join(", ", UnitConverter.GetSupportedUnits())}.");
         }

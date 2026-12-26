@@ -18,4 +18,16 @@ public static class InputLimits
     public const int MaxWeightKg = 600;
     /// <summary>Highest energy per 100 g; pure fat is about 900 kcal.</summary>
     public const int MaxCaloriesPer100g = 900;
+    /// <summary>Highest protein, carbs, fat or fibre in grams per 100 g.</summary>
+    public const int MaxMacroGramsPer100g = 100;
+    /// <summary>Highest density in grams per millilitre; honey is about 1.4.</summary>
+    public const int MaxDensityGramsPerMl = 10;
+    /// <summary>Highest weight of one piece in grams.</summary>
+    public const int MaxGramPerPiece = 100_000;
+    /// <summary>Highest amount of an ingredient or an eaten product, in its own unit.</summary>
+    public const int MaxAmount = 100_000;
+    /// <summary>Highest number of servings a recipe makes.</summary>
+    public const int MaxRecipeServings = 1_000;
+    /// <summary>Highest number of servings of one meal.</summary>
+    public const int MaxMealServings = 50;
 }

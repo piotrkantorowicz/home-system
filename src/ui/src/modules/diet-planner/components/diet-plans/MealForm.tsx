@@ -1,4 +1,5 @@
 import { useMealSchedule } from '@modules/diet-planner/api/hooks/useMealSchedule';
+import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Button } from '@shared/components/ui/Button';
@@ -20,7 +21,6 @@ import { Link } from 'react-router-dom';
 import { RecipePicker } from './RecipePicker';
 
 const MIN_SERVINGS = 0.5;
-const MAX_SERVINGS = 50;
 
 export interface MealAssignee {
   /** Empty string = the caller. */
@@ -258,7 +258,7 @@ export function MealForm({
               type="number"
               required
               min={MIN_SERVINGS}
-              max={MAX_SERVINGS}
+              max={INPUT_LIMITS.maxMealServings}
               step="any"
               value={form.servings}
               aria-invalid={servingsInvalid}
@@ -276,7 +276,10 @@ export function MealForm({
             />
             {servingsInvalid && (
               <p id="servings-error" role="alert" className="text-destructive text-sm">
-                {t('meal_form.servings_range', { min: MIN_SERVINGS, max: MAX_SERVINGS })}
+                {t('meal_form.servings_range', {
+                  min: MIN_SERVINGS,
+                  max: INPUT_LIMITS.maxMealServings,
+                })}
               </p>
             )}
           </div>

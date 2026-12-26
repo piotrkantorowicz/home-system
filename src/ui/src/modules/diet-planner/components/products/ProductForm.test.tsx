@@ -62,7 +62,7 @@ describe('ProductForm units', () => {
     await userEvent.selectOptions(screen.getByLabelText('product_form.unit_label'), 'piece');
     await userEvent.click(screen.getByRole('button', { name: 'save' }));
 
-    expect(await screen.findByText('product_form.piece_required')).toBeInTheDocument();
+    expect(await screen.findByText(/^product_form.piece_required/)).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
 
     await userEvent.type(screen.getByLabelText('product_form.piece_label'), '50');
@@ -105,6 +105,30 @@ describe('ProductForm limits', () => {
     await userEvent.click(screen.getByRole('button', { name: 'save' }));
 
     expect(await screen.findByText('product_form.calories_max {"max":900}')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('shows the maximum of every other number', async () => {
+    const onSubmit = vi.fn();
+    render(<ProductForm onSubmit={onSubmit} submitLabel="save" />);
+
+    for (const [field, value] of [
+      ['calories', '1'],
+      ['protein', '101'],
+      ['carbs', '101'],
+      ['fat', '101'],
+      ['fiber', '101'],
+      ['density', '11'],
+      ['piece', '100001'],
+    ] as const) {
+      await userEvent.type(screen.getByLabelText(`product_form.${field}_label`), value);
+    }
+    await userEvent.type(screen.getByLabelText('product_form.name_label'), 'Oats');
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(await screen.findAllByText('form_errors.max_value {"max":100}')).toHaveLength(4);
+    expect(screen.getByText('form_errors.max_value {"max":10}')).toBeInTheDocument();
+    expect(screen.getByText('form_errors.max_value {"max":100000}')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

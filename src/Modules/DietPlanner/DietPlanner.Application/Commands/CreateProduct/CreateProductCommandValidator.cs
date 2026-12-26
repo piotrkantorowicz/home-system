@@ -37,9 +37,11 @@ internal sealed class CreateProductCommandValidator : ICommandValidator<CreatePr
         if (command.Calories is < 0)
             yield return new ValidationError(nameof(command.Calories), "Calories must be non-negative.");
 
-        if (command.Calories > InputLimits.MaxCaloriesPer100g)
-            yield return new ValidationError(
-                nameof(command.Calories), $"Calories must not exceed {InputLimits.MaxCaloriesPer100g} kcal per 100 g.");
+        foreach (ValidationError error in ProductNumberRules.Validate(
+                     command.Calories, command.Protein, command.Carbs, command.Fat, command.Fiber, command.DensityGramsPerMl, command.GramPerPiece))
+        {
+            yield return error;
+        }
 
         if (command.Protein is < 0)
             yield return new ValidationError(nameof(command.Protein), "Protein must be non-negative.");
