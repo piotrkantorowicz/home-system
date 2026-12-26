@@ -1,6 +1,7 @@
 namespace DietPlanner.Application.Commands.UpdateMealEntry;
 
 using DietPlanner.Application.Households;
+using DietPlanner.Application.Nutrition;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
@@ -10,6 +11,7 @@ internal sealed class UpdateMealEntryCommandHandler(
     IMealEntryRepository repository,
     IMealScheduleConfigRepository scheduleRepository,
     IRecipeRepository recipeRepository,
+    IMealNutritionService nutrition,
     IUnitOfWork unitOfWork,
     HouseholdRosterProvider households) : ICommandHandler<UpdateMealEntryCommand>
 {
@@ -37,6 +39,7 @@ internal sealed class UpdateMealEntryCommandHandler(
 
         entry.Update(command.Date, slotId, recipeId,
             command.Servings, command.Notes, command.MealTime, command.SequenceOrder);
+        await nutrition.KeepEatenFiguresAsync([entry], ct);
 
         repository.Update(entry);
         await unitOfWork.CommitAsync(ct);

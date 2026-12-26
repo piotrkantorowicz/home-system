@@ -2,6 +2,7 @@ namespace DietPlanner.Domain.Aggregates;
 
 using DietPlanner.Domain.Entities;
 using DietPlanner.Domain.Exceptions;
+using DietPlanner.Domain.Services;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
 
@@ -13,6 +14,9 @@ using Shared.Abstractions.Core.Domain;
 /// </summary>
 public sealed class MealEntry : AggregateRoot<MealEntryId>
 {
+    /// <summary>Decimals kept for <see cref="Servings"/>.</summary>
+    public const int ServingsDecimals = 2;
+
     private readonly List<MealEntryActualProduct> _actualProducts = [];
 
     private MealEntry() { }
@@ -54,7 +58,7 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
             Date = date,
             MealSlotId = mealSlotId,
             RecipeId = recipeId,
-            Servings = servings,
+            Servings = StoredAmount.Round(servings, ServingsDecimals),
             Notes = notes,
             MealTime = mealTime,
             SequenceOrder = sequenceOrder,
@@ -89,7 +93,19 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
     /// <summary>Products actually eaten, recorded by <see cref="ApplyOverride"/>; empty unless the entry is <see cref="MealEntryStatus.Modified"/>.</summary>
     public IReadOnlyCollection<MealEntryActualProduct> ActualProducts => _actualProducts.AsReadOnly();
 
-    /// <summary>Re-plans the entry; does not touch completion state.</summary>
+    /// <summary>
+    /// Unrounded figures kept from when the meal was eaten, so later product and recipe edits do not change them.
+    /// <see langword="null"/> while planned, and until <see cref="KeepEatenNutrition"/> is called after a change to what was eaten.
+    /// </summary>
+    public NutritionInfo? EatenNutrition { get; private set; }
+
+    /// <summary>Whether the meal was eaten, as planned or with an override.</summary>
+    public bool IsEaten => Status != MealEntryStatus.Planned;
+
+    /// <summary>
+    /// Re-plans the entry; does not touch completion state. Kept figures follow the edit: they scale with the servings,
+    /// and are dropped when that cannot give the new figure (another recipe, or an override that also lists products).
+    /// </summary>
     /// <param name="date">New calendar day.</param>
     /// <param name="mealSlotId">New slot.</param>
     /// <param name="recipeId">New planned recipe.</param>
@@ -110,6 +126,14 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
         ArgumentNullException.ThrowIfNull(mealSlotId);
         ArgumentNullException.ThrowIfNull(recipeId);
 
+        servings = StoredAmount.Round(servings, ServingsDecimals);
+        bool recipeChanged = Status == MealEntryStatus.Done && recipeId != RecipeId;
+        bool servingsChanged = servings != Servings && (Status == MealEntryStatus.Done || ActualRecipeId is not null);
+        if (recipeChanged || (servingsChanged && (_actualProducts.Count > 0 || Servings == 0)))
+            EatenNutrition = null;
+        else if (servingsChanged)
+            EatenNutrition = EatenNutrition?.Scale(servings / Servings);
+
         Date = date;
         MealSlotId = mealSlotId;
         RecipeId = recipeId;
@@ -119,7 +143,7 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
         SequenceOrder = sequenceOrder;
     }
 
-    /// <summary>Records that the meal was eaten exactly as planned.</summary>
+    /// <summary>Records that the meal was eaten exactly as planned. Repeating it keeps the figures of the first time.</summary>
     /// <exception cref="DietPlannerDomainException">The entry has an override; call <see cref="Reset"/> first.</exception>
     public void MarkDone()
     {
@@ -127,12 +151,30 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
             throw new DietPlannerDomainException(
                 "Cannot mark a modified meal as done. Reset the override first.");
 
+        if (Status != MealEntryStatus.Done)
+            EatenNutrition = null;
+
         Status = MealEntryStatus.Done;
+    }
+
+    /// <summary>Keeps the figures of what was eaten.</summary>
+    /// <param name="nutrition">Unrounded figures of the whole meal.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="nutrition"/> is null.</exception>
+    /// <exception cref="DietPlannerDomainException">The meal is still planned.</exception>
+    public void KeepEatenNutrition(NutritionInfo nutrition)
+    {
+        ArgumentNullException.ThrowIfNull(nutrition);
+
+        if (!IsEaten)
+            throw new DietPlannerDomainException("Only an eaten meal keeps its nutrition figures.");
+
+        EatenNutrition = nutrition;
     }
 
     /// <summary>
     /// Records that something other than the plan was eaten and moves the entry to
-    /// <see cref="MealEntryStatus.Modified"/>. Replaces any previous override.
+    /// <see cref="MealEntryStatus.Modified"/>. Replaces any previous override; repeating the same one changes nothing,
+    /// so the kept figures stay.
     /// </summary>
     /// <param name="actualRecipeId">Recipe eaten instead of the planned one, or <see langword="null"/>.</param>
     /// <param name="actualProducts">Individual products eaten (product, amount, unit); may be empty when a recipe is given.</param>
@@ -148,14 +190,15 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
             throw new DietPlannerDomainException(
                 "Override must include either a replacement recipe or at least one product.");
 
+        List<MealEntryActualProduct> eaten = [.. actualProducts.Select(p =>
+            MealEntryActualProduct.Create(MealEntryActualProductId.New(), p.ProductId, p.Amount, p.Unit))];
+        if (Status == MealEntryStatus.Modified && ActualRecipeId == actualRecipeId && HasSameLines(eaten, _actualProducts))
+            return;
+
         ActualRecipeId = actualRecipeId;
         _actualProducts.Clear();
-        foreach (var (productId, amount, unit) in actualProducts)
-        {
-            _actualProducts.Add(MealEntryActualProduct.Create(
-                MealEntryActualProductId.New(), productId, amount, unit));
-        }
-
+        _actualProducts.AddRange(eaten);
+        EatenNutrition = null;
         Status = MealEntryStatus.Modified;
     }
 
@@ -164,6 +207,16 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
     {
         ActualRecipeId = null;
         _actualProducts.Clear();
+        EatenNutrition = null;
         Status = MealEntryStatus.Planned;
+    }
+
+    // Stored lines come back in no fixed order, and old ones may hold an alias of the unit.
+    private static bool HasSameLines(List<MealEntryActualProduct> first, List<MealEntryActualProduct> second)
+    {
+        return Sorted(first).SequenceEqual(Sorted(second));
+
+        static IEnumerable<(Guid, decimal, string)> Sorted(List<MealEntryActualProduct> lines)
+            => lines.Select(l => (l.ProductId.Value, l.Amount, UnitConverter.Canonical(l.Unit))).Order();
     }
 }

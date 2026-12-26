@@ -2,6 +2,7 @@ namespace DietPlanner.UnitTests.Application.Commands;
 
 #pragma warning disable IDE0005 // REASON: InternalsVisibleTo prevents Roslyn from resolving internal test types.
 using DietPlanner.Application.Commands.OverrideMealEntry;
+using DietPlanner.Application.Nutrition;
 #pragma warning restore IDE0005
 using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Repositories;
@@ -14,13 +15,14 @@ public sealed class OverrideMealEntryCommandHandlerTests
     private readonly IMealEntryRepository _repository = Substitute.For<IMealEntryRepository>();
     private readonly IRecipeRepository _recipeRepository = Substitute.For<IRecipeRepository>();
     private readonly IProductRepository _productRepository = Substitute.For<IProductRepository>();
+    private readonly IMealNutritionService _nutrition = Substitute.For<IMealNutritionService>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly OverrideMealEntryCommandHandler _sut;
 
     /// <summary>Builds the system under test with substituted collaborators.</summary>
     public OverrideMealEntryCommandHandlerTests()
         => _sut = new OverrideMealEntryCommandHandler(
-            _repository, _recipeRepository, _productRepository, _unitOfWork, TestHouseholds.Solo());
+            _repository, _recipeRepository, _productRepository, _nutrition, _unitOfWork, TestHouseholds.Solo());
 
     private static MealEntry NewEntry(Guid personId = default)
         => MealEntry.Create(MealEntryId.New(), personId == Guid.Empty ? Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb") : personId, new DateOnly(2026, 1, 1),

@@ -2,8 +2,8 @@ namespace DietPlanner.Application.Queries.GetMealEntries;
 
 using DietPlanner.Application.Households;
 using DietPlanner.Application.Images;
+using DietPlanner.Application.Nutrition;
 using DietPlanner.Application.Persistence;
-using DietPlanner.Domain.Services;
 using DietPlanner.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Shared.Abstractions.Core.Domain;
@@ -11,7 +11,8 @@ using Shared.Abstractions.Cqrs;
 
 internal sealed class GetMealEntriesQueryHandler(
     IDietPlannerReadDbContext dbContext,
-    HouseholdRosterProvider households) : IQueryHandler<GetMealEntriesQuery, IReadOnlyList<MealEntryDto>>
+    HouseholdRosterProvider households,
+    IMealNutritionService nutrition) : IQueryHandler<GetMealEntriesQuery, IReadOnlyList<MealEntryDto>>
 {
 
     public async Task<IReadOnlyList<MealEntryDto>> HandleAsync(
@@ -53,6 +54,7 @@ internal sealed class GetMealEntriesQueryHandler(
                     CreatedAt = x.me.CreatedAt,
                     Status = x.me.Status,
                     ActualRecipeId = x.me.ActualRecipeId,
+                    EatenNutrition = x.me.EatenNutrition,
                     ActualProducts = x.me.ActualProducts
                         .Join(dbContext.Products.AsNoTracking().IgnoreQueryFilters(),
                             ap => ap.ProductId,
@@ -74,8 +76,7 @@ internal sealed class GetMealEntriesQueryHandler(
 
         if (rows.Count == 0) return [];
 
-        // Phase 2 — load ingredients for every recipe involved (planned for Planned/Done,
-        // actual for Modified) plus actual-recipe names.
+        // Phase 2 — load actual-recipe names.
         var actualRecipeIds = rows
             .Where(r => r.ActualRecipeId is not null)
             .Select(r => r.ActualRecipeId!)
@@ -99,67 +100,24 @@ internal sealed class GetMealEntriesQueryHandler(
             .Select(r => new { r.Id, r.Image })
             .ToDictionaryAsync(r => r.Id, r => RecipeImageDto.From(r.Image), ct);
 
-        var recipeIdsForMacros = rows
-            .Select(EffectiveRecipeId)
-            .Where(id => id is not null)
-            .Select(id => id!)
-            .Distinct()
-            .ToList();
-
-        var recipes = recipeIdsForMacros.Count == 0
-            ? new Dictionary<RecipeId, RecipeMacrosSource>()
-            : await dbContext.Recipes
-                .AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(r => recipeIdsForMacros.Contains(r.Id))
-                .Select(r => new RecipeMacrosSource
-                {
-                    Id = r.Id,
-                    Servings = r.Servings,
-                    Ingredients = r.Ingredients
-                        .Select(i => new IngredientMacrosSource
-                        {
-                            ProductId = i.ProductId,
-                            Amount = i.Amount,
-                            Unit = i.Unit,
-                        })
-                        .ToList(),
-                })
-                .ToDictionaryAsync(r => r.Id, ct);
-
-        var productIds = recipes.Values
-            .SelectMany(r => r.Ingredients.Select(i => i.ProductId))
-            .Concat(rows.SelectMany(r => r.ActualProducts.Select(ap => ap.ProductId)))
-            .Distinct()
-            .ToList();
-
-        var products = productIds.Count == 0
-            ? new Dictionary<ProductId, ProductMacrosSource>()
-            : await dbContext.Products
-                .AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(p => productIds.Contains(p.Id))
-                .Select(p => new ProductMacrosSource
-                {
-                    Id = p.Id,
-                    Calories = p.Nutrition.Calories,
-                    Protein = p.Nutrition.Protein,
-                    Carbs = p.Nutrition.Carbs,
-                    Fat = p.Nutrition.Fat,
-                    Fiber = p.Nutrition.Fiber,
-                    DensityGramsPerMl = p.DensityGramsPerMl,
-                    GramPerPiece = p.GramPerPiece,
-                })
-                .ToDictionaryAsync(p => p.Id, ct);
-
-        // Phase 3 — project rows into DTOs with computed macros.
+        // Phase 3 — project rows into DTOs with their macros.
+        var totals = await nutrition.GetAsync(rows.ConvertAll(ToNutritionSource), ct);
         return rows
-            .Select(row => BuildDto(row, personId, personName, actualRecipeNames, images, recipes, products))
+            .Zip(totals, (row, total) => BuildDto(row, personId, personName, actualRecipeNames, images, total))
             .ToList();
     }
 
-    private static RecipeId? EffectiveRecipeId(RowProjection row)
-        => row.Status == MealEntryStatus.Modified ? row.ActualRecipeId : row.RecipeId;
+    private static MealNutritionSource ToNutritionSource(RowProjection row) => new()
+    {
+        Date = row.Date,
+        Status = row.Status,
+        Servings = row.Servings,
+        PlannedRecipeId = row.RecipeId,
+        ActualRecipeId = row.ActualRecipeId,
+        ActualProducts = row.ActualProducts.ConvertAll(
+            ap => new MealNutritionProduct { ProductId = ap.ProductId, Amount = ap.Amount, Unit = ap.Unit }),
+        EatenNutrition = row.EatenNutrition,
+    };
 
     private static MealEntryDto BuildDto(
         RowProjection row,
@@ -167,13 +125,8 @@ internal sealed class GetMealEntriesQueryHandler(
         string? personName,
         Dictionary<RecipeId, string> actualRecipeNames,
         Dictionary<RecipeId, RecipeImageDto?> images,
-        IReadOnlyDictionary<RecipeId, RecipeMacrosSource> recipes,
-        IReadOnlyDictionary<ProductId, ProductMacrosSource> products)
+        NutritionInfo total)
     {
-        var total = RecipeNutrition(row, recipes, products);
-        if (row.Status == MealEntryStatus.Modified)
-            total = total.Add(ActualProductsNutrition(row, products));
-
         ActualRecipeDto? actualRecipe = null;
         if (row.ActualRecipeId is not null
             && actualRecipeNames.TryGetValue(row.ActualRecipeId, out var name))
@@ -211,59 +164,6 @@ internal sealed class GetMealEntriesQueryHandler(
             images.GetValueOrDefault(row.RecipeId));
     }
 
-    private static NutritionInfo RecipeNutrition(
-        RowProjection row,
-        IReadOnlyDictionary<RecipeId, RecipeMacrosSource> recipes,
-        IReadOnlyDictionary<ProductId, ProductMacrosSource> products)
-    {
-        var recipeId = EffectiveRecipeId(row);
-        if (recipeId is null || !recipes.TryGetValue(recipeId, out var recipe)) return NutritionInfo.Zero;
-
-        var multiplier = recipe.Servings > 0 ? row.Servings / recipe.Servings : 0;
-        if (multiplier == 0) return NutritionInfo.Zero;
-
-        var total = NutritionInfo.Zero;
-
-        foreach (var ing in recipe.Ingredients)
-        {
-            if (!products.TryGetValue(ing.ProductId, out var product)) continue;
-
-            var grams = UnitConverter.ConvertToGrams(
-                ing.Amount, ing.Unit, product.DensityGramsPerMl, product.GramPerPiece);
-            var factor = grams / 100m * multiplier;
-
-            total = total.Add(Scaled(product, factor));
-        }
-
-        return total;
-    }
-
-    private static NutritionInfo ActualProductsNutrition(
-        RowProjection row,
-        IReadOnlyDictionary<ProductId, ProductMacrosSource> products)
-    {
-        var total = NutritionInfo.Zero;
-        foreach (var ap in row.ActualProducts)
-        {
-            if (!products.TryGetValue(ap.ProductId, out var product)) continue;
-
-            var grams = UnitConverter.ConvertToGrams(
-                ap.Amount, ap.Unit, product.DensityGramsPerMl, product.GramPerPiece);
-            var factor = grams / 100m;
-
-            total = total.Add(Scaled(product, factor));
-        }
-
-        return total;
-    }
-
-    private static NutritionInfo Scaled(ProductMacrosSource product, decimal factor) => new(
-        (product.Calories ?? 0) * factor,
-        (product.Protein ?? 0) * factor,
-        (product.Carbs ?? 0) * factor,
-        (product.Fat ?? 0) * factor,
-        (product.Fiber ?? 0) * factor);
-
     private sealed class RowProjection
     {
         public MealEntryId Id { get; init; } = default!;
@@ -281,6 +181,7 @@ internal sealed class GetMealEntriesQueryHandler(
         public DateTime CreatedAt { get; init; }
         public MealEntryStatus Status { get; init; }
         public RecipeId? ActualRecipeId { get; init; }
+        public NutritionInfo? EatenNutrition { get; init; }
         public List<ActualProductRow> ActualProducts { get; init; } = [];
     }
 
@@ -291,31 +192,5 @@ internal sealed class GetMealEntriesQueryHandler(
         public string ProductName { get; init; } = default!;
         public decimal Amount { get; init; }
         public string Unit { get; init; } = default!;
-    }
-
-    private sealed class RecipeMacrosSource
-    {
-        public RecipeId Id { get; init; } = default!;
-        public int Servings { get; init; }
-        public List<IngredientMacrosSource> Ingredients { get; init; } = [];
-    }
-
-    private sealed class IngredientMacrosSource
-    {
-        public ProductId ProductId { get; init; } = default!;
-        public decimal Amount { get; init; }
-        public string Unit { get; init; } = default!;
-    }
-
-    private sealed class ProductMacrosSource
-    {
-        public ProductId Id { get; init; } = default!;
-        public decimal? Calories { get; init; }
-        public decimal? Protein { get; init; }
-        public decimal? Carbs { get; init; }
-        public decimal? Fat { get; init; }
-        public decimal? Fiber { get; init; }
-        public decimal? DensityGramsPerMl { get; init; }
-        public decimal? GramPerPiece { get; init; }
     }
 }
