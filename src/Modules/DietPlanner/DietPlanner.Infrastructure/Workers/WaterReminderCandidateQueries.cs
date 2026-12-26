@@ -1,7 +1,6 @@
 namespace DietPlanner.Infrastructure.Workers;
 
 using DietPlanner.Application.Workers;
-using DietPlanner.Domain.Aggregates;
 using DietPlanner.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -20,6 +19,7 @@ internal sealed class WaterReminderCandidateQueries(
     {
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(nowUtc, _timeZone));
 
+        // Without saved water settings there is no target to reach; the screens say so too.
         var rows = await (
             from settings in dbContext.DietReminderSettings.AsNoTracking()
             where settings.WaterRemindersEnabled
@@ -29,11 +29,11 @@ internal sealed class WaterReminderCandidateQueries(
             join config in dbContext.HydrationConfigs.AsNoTracking()
                 on settings.PersonId equals config.PersonId into configJoin
             from config in configJoin.DefaultIfEmpty()
-            where config == null || config.TrackWaterIntake
-            where dbContext.WaterIntakes
-                .Where(w => w.PersonId == settings.PersonId && w.Date == today)
-                .Sum(w => w.AmountMl)
-                < (config == null ? HydrationConfig.DefaultDailyWaterTargetMl : config.DailyWaterTargetMl)
+            where config == null
+                || (config.TrackWaterIntake
+                    && dbContext.WaterIntakes
+                        .Where(w => w.PersonId == settings.PersonId && w.Date == today)
+                        .Sum(w => w.AmountMl) < config.DailyWaterTargetMl)
             select new
             {
                 settings.PersonId,

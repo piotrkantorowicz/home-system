@@ -10,9 +10,6 @@ using Shared.Abstractions.Core.Domain;
 /// </summary>
 public sealed class HydrationConfig : AggregateRoot<HydrationConfigId>
 {
-    /// <summary>Daily target in millilitres for a person who has not saved one.</summary>
-    public const int DefaultDailyWaterTargetMl = 2500;
-
     private HydrationConfig() { }
 
     /// <summary>Creates the config, defaulting to 2500 ml a day in 250 ml glasses with tracking on.</summary>
@@ -27,7 +24,7 @@ public sealed class HydrationConfig : AggregateRoot<HydrationConfigId>
         HydrationConfigId id,
         Guid personId,
         DateTime now,
-        int dailyWaterTargetMl = DefaultDailyWaterTargetMl,
+        int dailyWaterTargetMl = 2500,
         int glassSizeMl = 250,
         bool trackWaterIntake = true)
     {

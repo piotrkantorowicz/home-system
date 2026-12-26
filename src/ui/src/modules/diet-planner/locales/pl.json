@@ -753,8 +753,6 @@
     "log_error": "Nie udało się zapisać spożycia wody. Spróbuj ponownie.",
     "delete_success": "Wpis usunięty",
     "delete_error": "Nie udało się usunąć wpisu. Spróbuj ponownie.",
-    "quick_title": "Nawodnienie dzisiaj",
-    "glasses_count": "{{current}} / {{target}} szklanek",
     "to_go": "Jeszcze {{amount}} L",
     "entry_water": "Woda",
     "add_glass_aria": "Dodaj szklankę ({{amount}} ml)",

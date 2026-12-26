@@ -208,8 +208,14 @@ describe('Hydration page', () => {
     expect(screen.queryByText('hydration.quick_glass')).not.toBeInTheDocument();
   });
 
-  it('shows a deep link to water settings and no progress bar without a goal', async () => {
-    server.use(config({ dailyWaterTargetMl: 0 }));
+  it.each([
+    ['a goal of zero', config({ dailyWaterTargetMl: 0 })],
+    [
+      'no saved settings',
+      http.get(`${BASE}/api/v1/hydration/config`, () => HttpResponse.json(null)),
+    ],
+  ])('links to water settings and shows no progress bar with %s', async (_, handler) => {
+    server.use(handler);
     renderPage();
 
     await waitFor(() => {

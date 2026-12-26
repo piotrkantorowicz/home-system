@@ -733,8 +733,6 @@
     "log_error": "Failed to log water intake. Please try again.",
     "delete_success": "Entry removed",
     "delete_error": "Failed to delete entry. Please try again.",
-    "quick_title": "Hydration Today",
-    "glasses_count": "{{current}} / {{target}} glasses",
     "to_go": "{{amount}} L to go",
     "entry_water": "Water",
     "add_glass_aria": "Add a glass ({{amount}} ml)",
