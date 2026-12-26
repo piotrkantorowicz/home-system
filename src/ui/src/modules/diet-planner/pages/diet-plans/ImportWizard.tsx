@@ -8,6 +8,8 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { samplePlanText, samplePlanUrl } from '../../utils/samplePlan';
+
 import type { components } from '../../api/generated/schema';
 
 type ImportDto = components['schemas']['ImportDto'];
@@ -27,54 +29,6 @@ type Step = 'upload' | 'review' | 'done';
 const num = (v: number | string | null | undefined): number =>
   typeof v === 'number' ? v : Number(v ?? 0);
 
-const sampleJson = {
-  products: [
-    {
-      name: 'Chicken Breast',
-      caloriesPer100g: 165,
-      proteinPer100g: 31,
-      carbsPer100g: 0,
-      fatPer100g: 3.6,
-      fiberPer100g: 0,
-      unit: 'g',
-    },
-    {
-      name: 'Brown Rice',
-      caloriesPer100g: 362,
-      proteinPer100g: 7.5,
-      carbsPer100g: 76,
-      fatPer100g: 2.7,
-      fiberPer100g: 3.5,
-      unit: 'g',
-    },
-  ],
-  recipes: [
-    {
-      name: 'Grilled Chicken with Rice',
-      description: 'Simple and healthy',
-      servings: 2,
-      prepTimeMinutes: 30,
-      ingredients: [
-        { product: 'Chicken Breast', amount: 300, unit: 'g' },
-        { product: 'Brown Rice', amount: 150, unit: 'g' },
-      ],
-      instructions: '1. Grill chicken. 2. Cook rice.',
-    },
-  ],
-  schedule: [
-    {
-      date: '2026-03-18',
-      meals: [{ type: 'lunch', recipe: 'Grilled Chicken with Rice', servings: 1 }],
-    },
-    {
-      date: '2026-03-19',
-      meals: [{ type: 'dinner', recipe: 'Grilled Chicken with Rice', servings: 1 }],
-    },
-  ],
-};
-const sampleText = JSON.stringify(sampleJson, null, 2);
-const SAMPLE_URL = `data:application/json;charset=utf-8,${encodeURIComponent(sampleText)}`;
-
 const byteLength = (text: string) => new Blob([text]).size;
 
 export default function ImportWizard() {
@@ -91,6 +45,8 @@ export default function ImportWizard() {
   const [parsed, setParsed] = useState<ImportDto | null>(null);
   const [validation, setValidation] = useState<ValidationState | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  // The sample is dated from today, so it is rebuilt at every use: a tab can stay open overnight.
+  const [shownSample, setShownSample] = useState(() => samplePlanText(new Date()));
 
   const validateMutation = useValidateImport();
   const importMutation = useExecuteImport();
@@ -198,6 +154,16 @@ export default function ImportWizard() {
       : first === last
         ? (fmt.dayRange(first, last).split(' – ')[0] ?? null)
         : fmt.dayRange(first, last);
+  // The calendar opens on the current week, which need not hold the imported meals.
+  const firstMealDate = schedule
+    .filter((d) => d.meals?.length)
+    .map((d) => d.date)
+    .filter((d): d is string => Boolean(d))
+    .sort()[0];
+  const planHref =
+    firstMealDate === undefined
+      ? '/diet-planner/calendar'
+      : `/diet-planner/calendar?date=${firstMealDate}`;
   const plan = validation?.plan ?? null;
   const mealEntries =
     num(plan?.mealEntriesToCreate) || schedule.reduce((sum, d) => sum + (d.meals?.length ?? 0), 0);
@@ -261,10 +227,12 @@ export default function ImportWizard() {
                   variant="outline"
                   disabled={validateMutation.isPending}
                   onClick={() => {
-                    setJsonInput(sampleText);
-                    void check(sampleText, {
+                    const sample = samplePlanText(new Date());
+                    setShownSample(sample);
+                    setJsonInput(sample);
+                    void check(sample, {
                       name: t('import_wizard.upload.sample_name'),
-                      bytes: byteLength(sampleText),
+                      bytes: byteLength(sample),
                     });
                   }}
                 >
@@ -320,17 +288,27 @@ export default function ImportWizard() {
               </div>
             </details>
 
-            <details>
+            <details
+              onToggle={() => {
+                setShownSample(samplePlanText(new Date()));
+              }}
+            >
               <summary className="text-primary min-h-11 cursor-pointer py-2 text-sm font-semibold">
                 {t('import_wizard.upload.see_format')}
               </summary>
               <div className="mt-2 flex flex-col gap-3">
                 <pre className="bg-muted max-h-280px rounded-16px text-11-5px overflow-auto p-3 font-mono leading-relaxed whitespace-pre">
-                  {sampleText}
+                  {shownSample}
                 </pre>
                 <a
-                  href={SAMPLE_URL}
+                  href={samplePlanUrl(shownSample)}
                   download="sample-plan.json"
+                  onClick={(event) => {
+                    const sample = samplePlanText(new Date());
+                    setShownSample(sample);
+                    // The download starts before React renders the new address.
+                    event.currentTarget.href = samplePlanUrl(sample);
+                  }}
                   className="text-primary inline-flex min-h-11 items-center text-sm font-semibold"
                 >
                   {t('import_wizard.upload.download_sample')}
@@ -479,7 +457,7 @@ export default function ImportWizard() {
                 {t('import_wizard.done.another')}
               </Button>
               <Button size="xl" asChild>
-                <Link to="/diet-planner/calendar">{t('import_wizard.done.open_plan')}</Link>
+                <Link to={planHref}>{t('import_wizard.done.open_plan')}</Link>
               </Button>
             </div>
           </div>
