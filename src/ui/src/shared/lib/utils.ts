@@ -72,7 +72,6 @@ const twMerge = extendTailwindMerge({
             '26px',
             '34px',
             '0-7rem',
-            '0-9rem',
             '0-95rem',
             // v3 semantic scale
             'label',

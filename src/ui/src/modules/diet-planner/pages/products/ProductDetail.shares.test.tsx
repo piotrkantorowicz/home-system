@@ -36,7 +36,7 @@ describe('ProductDetail macro shares', () => {
     [
       'pl',
       'Udział w energii',
-      'Proporcje makro według energii: białko 15%, węglowodany 67%, tłuszcz 18%',
+      'Udział makroskładników w energii: białko 15%, węglowodany 67%, tłuszcz 18%',
     ],
   ])('are by energy, and the page says so (%s)', async (language, caption, description) => {
     await i18n.changeLanguage(language);

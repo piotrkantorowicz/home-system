@@ -278,7 +278,7 @@ export function ProductForm({
               <div
                 key={k}
                 style={{
-                  width: `${String(pct(k))}%`,
+                  width: `${String(shares?.[k] ?? 0)}%`,
                   background: `var(--color-${k})`,
                 }}
               />
