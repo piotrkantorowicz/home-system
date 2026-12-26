@@ -130,6 +130,21 @@ export function snapshotsUpToOptions(
 }
 
 /**
+ * Whether a query's data is what the server says now. `status` alone is not enough: the query client
+ * may put a failed or paused background refetch back to success to keep the old data on screen.
+ */
+export function isCurrent(query: {
+  isSuccess: boolean;
+  fetchStatus: string;
+  dataUpdatedAt: number;
+  errorUpdatedAt: number;
+}): boolean {
+  return (
+    query.isSuccess && query.fetchStatus === 'idle' && query.errorUpdatedAt <= query.dataUpdatedAt
+  );
+}
+
+/**
  * The balances around `asOf` for the wallets that `needed` picks: those that may already have one on
  * that date.
  */

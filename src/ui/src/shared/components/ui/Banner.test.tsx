@@ -23,4 +23,21 @@ describe('Banner', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
+
+  it('does not submit a form it sits in when retrying', async () => {
+    const onSubmit = vi.fn((event: React.SyntheticEvent) => {
+      event.preventDefault();
+    });
+    render(
+      <form onSubmit={onSubmit}>
+        <Banner variant="error" onRetry={vi.fn()}>
+          details
+        </Banner>
+      </form>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

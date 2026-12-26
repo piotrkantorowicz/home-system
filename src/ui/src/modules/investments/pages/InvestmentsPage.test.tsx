@@ -1,8 +1,9 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18next from 'i18next';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -606,5 +607,130 @@ describe('InvestmentsPage', () => {
     await waitFor(() => {
       expect(restore).toHaveBeenCalledOnce();
     });
+  });
+});
+
+describe('InvestmentsPage archiving', () => {
+  /** Archives for real in the fake list, so the row moves as it does in the app. */
+  function serveArchive(archive: (id: string) => void) {
+    server.use(
+      http.post(`${BASE}/api/investments/wallets/:id/archive`, ({ params }) => {
+        const id = String(params.id);
+        archive(id);
+        wallets = wallets.map((w) => (w.id === id ? { ...w, isArchived: true } : w));
+        return HttpResponse.json({ ...xtb, id, isArchived: true });
+      }),
+    );
+  }
+
+  async function chooseArchive(name: string, menu = 'Actions for', item = 'Archive') {
+    await userEvent.click(await screen.findByRole('button', { name: `${menu} ${name}` }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: item }));
+    return screen.findByRole('dialog');
+  }
+
+  it('asks first, naming the wallet and saying it leaves net worth', async () => {
+    const archive = vi.fn();
+    serveArchive(archive);
+    renderPage();
+
+    const dialog = await chooseArchive('XTB main');
+
+    expect(dialog).toHaveAccessibleName('Archive XTB main?');
+    expect(dialog).toHaveAccessibleDescription(/It leaves net worth from today/);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Actions for XTB main' })).toHaveFocus();
+    });
+    expect(archive).not.toHaveBeenCalled();
+  });
+
+  it('archives that wallet on confirm and moves focus to the archived list', async () => {
+    const archive = vi.fn();
+    serveArchive(archive);
+    renderPage();
+
+    const dialog = await chooseArchive('Retirement');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+
+    expect(await screen.findByText('Wallet archived.')).toBeInTheDocument();
+    expect(archive).toHaveBeenCalledExactlyOnceWith('w2');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Archived · 2')).toHaveFocus();
+    });
+    expect(screen.getByText(/Archived wallets don't count in net worth/)).toBeInTheDocument();
+  });
+
+  it('stays open with the error when archiving fails', async () => {
+    server.use(
+      http.post(
+        `${BASE}/api/investments/wallets/w1/archive`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    renderPage();
+
+    const dialog = await chooseArchive('XTB main');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "Couldn't archive the wallet. Try again.",
+    );
+    expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeEnabled();
+  });
+
+  it('does not offer another try when the wallet is out of reach', async () => {
+    server.use(
+      http.post(
+        `${BASE}/api/investments/wallets/w1/archive`,
+        () => new HttpResponse(null, { status: 403 }),
+      ),
+    );
+    renderPage();
+
+    const dialog = await chooseArchive('XTB main');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('This wallet is no longer available to you');
+    expect(alert).not.toHaveTextContent('Try again');
+    expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeDisabled();
+  });
+
+  it('drops an old restore error once another wallet is being archived', async () => {
+    serveArchive(vi.fn());
+    server.use(
+      http.post(
+        `${BASE}/api/investments/wallets/w5/restore`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByText('Archived · 1'));
+    await userEvent.click(screen.getByRole('button', { name: 'Restore Old deposit' }));
+    await screen.findByText("Couldn't restore the wallet. Try again.");
+
+    const dialog = await chooseArchive('XTB main');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+
+    expect(await screen.findByText('Wallet archived.')).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't restore the wallet. Try again.")).not.toBeInTheDocument();
+  });
+
+  it('asks in Polish', async () => {
+    await i18next.changeLanguage('pl');
+    try {
+      renderPage();
+
+      const dialog = await chooseArchive('XTB main', 'Akcje dla', 'Archiwizuj');
+
+      expect(dialog).toHaveAccessibleName('Zarchiwizować portfel XTB main?');
+      expect(dialog).toHaveAccessibleDescription(/nie będzie liczony do majątku netto/);
+      expect(screen.getByText(/Zarchiwizowane portfele nie liczą się/)).toBeInTheDocument();
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
   });
 });
