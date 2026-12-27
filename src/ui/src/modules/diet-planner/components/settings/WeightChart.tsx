@@ -1,5 +1,6 @@
 import { linearRegression } from '@modules/diet-planner/utils/linearRegression';
 import { normalizeWeight } from '@modules/diet-planner/utils/normalizeWeight';
+import { formatDayMonth, type Lang } from '@shared/lib/format';
 import { useTranslation } from 'react-i18next';
 import {
   CartesianGrid,
@@ -26,7 +27,7 @@ interface ChartPoint {
   trend?: number;
 }
 
-function buildChartPoints(entries: WeightEntryDto[], locale: string): ChartPoint[] {
+function buildChartPoints(entries: WeightEntryDto[], lang: Lang): ChartPoint[] {
   if (entries.length === 0) return [];
 
   const sorted = entries.toSorted((a, b) => a.date.localeCompare(b.date));
@@ -42,13 +43,10 @@ function buildChartPoints(entries: WeightEntryDto[], locale: string): ChartPoint
     })),
   );
 
-  // A date without a time is read as UTC midnight, so it is formatted in UTC too.
-  const fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-
   return sorted.map((e): ChartPoint => {
     const dayIndex = (new Date(e.date).getTime() - baseTime) / dayMs;
     const point: ChartPoint = {
-      dateLabel: fmt.format(new Date(e.date)),
+      dateLabel: formatDayMonth(e.date, lang),
       dayIndex,
       actual: normalizeWeight(e.weightKg),
     };

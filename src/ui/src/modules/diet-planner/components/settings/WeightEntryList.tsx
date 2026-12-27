@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,20 +24,13 @@ export interface WeightEntryListProps {
 }
 
 export function WeightEntryList({ entries, limit = 10 }: WeightEntryListProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const fmt = useFormat();
   const toast = useToast();
   const deleteMutation = useDeleteWeightEntry();
   const [pendingDelete, setPendingDelete] = useState<WeightEntryDto | null>(null);
 
   const recent = entries.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
-
-  const fmt = new Intl.DateTimeFormat(i18n.language, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    // A date without a time is read as UTC midnight, so it is formatted in UTC too.
-    timeZone: 'UTC',
-  });
 
   const confirmDelete = async () => {
     if (!pendingDelete) return;
@@ -63,7 +57,7 @@ export function WeightEntryList({ entries, limit = 10 }: WeightEntryListProps) {
             data-testid={`weight-entry-${entry.id}`}
           >
             <div>
-              <p className="font-medium">{fmt.format(new Date(entry.date))}</p>
+              <p className="font-medium">{fmt.date(entry.date)}</p>
               <p className="text-muted-foreground text-sm">
                 {normalizeWeight(entry.weightKg).toFixed(1)} kg
               </p>

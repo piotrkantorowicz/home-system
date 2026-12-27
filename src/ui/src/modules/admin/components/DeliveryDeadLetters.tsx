@@ -1,4 +1,5 @@
 import { Banner, Pagination, Skeleton } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +10,6 @@ import {
   useRetryAllDeliveries,
   useRetryDelivery,
 } from '../api/hooks/useDeliveryDeadLetters';
-import { formatDateTime } from '../utils/format';
 
 import { DeadLetterRow } from './DeadLetterRow';
 import { DeadLetterSection } from './DeadLetterSection';
@@ -17,7 +17,8 @@ import { NothingWaiting } from './NothingWaiting';
 import { RetryAllButton } from './RetryAllButton';
 
 export function DeliveryDeadLetters() {
-  const { t, i18n } = useTranslation('admin');
+  const { t } = useTranslation('admin');
+  const { dateTime } = useFormat();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const { data, isLoading, isError, refetch } = useQuery(
@@ -69,7 +70,7 @@ export function DeliveryDeadLetters() {
                 key={d.deliveryId}
                 name={d.title}
                 detail={`${d.type} · ${d.channel} · ${d.userId}`}
-                time={formatDateTime(d.lastAttemptAt, i18n.language)}
+                time={dateTime(d.lastAttemptAt)}
                 attempts={d.attemptCount}
                 retryOf={d.retryOf}
                 error={d.failureReason}

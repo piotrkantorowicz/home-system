@@ -1,4 +1,5 @@
 import { ToastProvider } from '@shared/context/ToastContext';
+import { formatMonth } from '@shared/lib/format';
 import i18n, { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -9,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
-import { currentMonth, formatMonth, shiftMonth } from '../lib/dates';
+import { currentMonth, shiftMonth } from '../lib/dates';
 
 import BudgetPage from './BudgetPage';
 

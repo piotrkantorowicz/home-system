@@ -37,7 +37,7 @@ export default function ExpenseDetailPage() {
   const client = useQueryClient();
   const { level } = useBudgetAccess();
   const { myPersonId } = useHousehold();
-  const { money: formatMoney } = useFormat();
+  const { money: formatMoney, date: formatDate } = useFormat();
   const budget = useBudgetQuery();
   const accounts = useAccountsQuery();
   const query = useExpenseQuery(id);
@@ -90,7 +90,9 @@ export default function ExpenseDetailPage() {
       <PageHeader
         title={title}
         breadcrumb={[{ label: t('expenses'), href: `/budget/expenses${from}` }, { label: title }]}
-        subtitle={[category, account?.name, expense.occurredOn].filter(Boolean).join(' · ')}
+        subtitle={[category, account?.name, formatDate(expense.occurredOn)]
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           canChange ? (
             <Button
@@ -155,7 +157,7 @@ export default function ExpenseDetailPage() {
             {[
               [t('detail_envelope'), account?.name ?? '—'],
               [t('detail_category'), category],
-              [t('detail_date'), expense.occurredOn],
+              [t('detail_date'), formatDate(expense.occurredOn)],
               [t('recorded_by_label'), expense.addedByDisplayName],
             ].map(([label, value]) => (
               <div key={label}>

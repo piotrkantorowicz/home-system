@@ -15,6 +15,7 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { initials } from '@shared/lib/initials';
@@ -65,6 +66,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation('budget');
+  const fmt = useFormat();
   const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useExpenseMutation();
@@ -545,8 +547,8 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
               <ul className="space-y-1 text-sm">
                 {matches.map((m) => (
                   <li key={m.id}>
-                    {m.occurredOn} · {t(`categories.${m.category}`)} · {m.amount} {currency} ·{' '}
-                    {accountName(m.accountId)} · {m.addedByDisplayName}
+                    {fmt.date(m.occurredOn)} · {t(`categories.${m.category}`)} · {m.amount}{' '}
+                    {currency} · {accountName(m.accountId)} · {m.addedByDisplayName}
                   </li>
                 ))}
               </ul>

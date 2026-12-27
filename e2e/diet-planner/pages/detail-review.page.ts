@@ -39,7 +39,7 @@ export class DetailReviewPage {
     await this.page.goto('/diet-planner/calendar?view=day&date=2020-01-01');
     await this.page.getByRole('button', { name: 'Today', exact: true }).click();
     await expect(this.page).toHaveURL(/calendar\?view=day$/);
-    const today = new Date().toLocaleDateString('en', {
+    const today = new Date().toLocaleDateString('en-GB', {
       weekday: 'long',
       month: 'long',
       day: 'numeric',

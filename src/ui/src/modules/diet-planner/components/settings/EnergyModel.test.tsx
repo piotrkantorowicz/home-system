@@ -150,8 +150,8 @@ describe('EnergyModel', () => {
   });
 
   it.each([
-    ['en', 'Estimated goal date', 'March 1, 2027'],
-    ['pl', 'Szacowana data celu', '1 marca 2027'],
+    ['en', 'Estimated goal date', '1 Mar 2027'],
+    ['pl', 'Szacowana data celu', '1 mar 2027'],
   ] as const)(
     'shows the estimated goal date on the same day west of UTC (%s)',
     async (language, label, date) => {
