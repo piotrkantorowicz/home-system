@@ -2,6 +2,7 @@ namespace DietPlanner.IntegrationTests.Api;
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using DietPlanner.Api;
 using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetMealSchedule;
@@ -122,6 +123,11 @@ public sealed class MealEndpointsTests : IClassFixture<DatabaseFixture>
         var deleteResp = await client.PutAsJsonAsync("/api/v1/meal-schedule", new UpdateMealScheduleRequest([new MealSlotRequest(null, "Lunch", "12:00")]), cancellationToken: TestContext.Current.CancellationToken);
 
         deleteResp.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var problem = await deleteResp.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        problem.GetProperty("code").GetString().ShouldBe("diet_planner.meal_slot_in_use");
+        problem.GetProperty("errors").GetProperty("Slots").EnumerateArray().Select(x => x.GetGuid()).ShouldBe([slotId]);
+        var kept = await client.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", TestContext.Current.CancellationToken);
+        kept.ShouldNotBeNull().Slots.ShouldHaveSingleItem().Id.ShouldBe(slotId);
     }
 
     /// <summary><c>GET</c> meals computes non zero nutrition from recipe ingredients.</summary>
