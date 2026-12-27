@@ -88,6 +88,7 @@ const banana = {
   productName: 'Banana',
   amount: 2,
   unit: 'piece',
+  hidden: false,
 };
 
 const productsOnly: MealEntryDto = {
@@ -109,6 +110,11 @@ const texts = {
     footer: 'Planned for today: 300 kcal',
     override: 'Record what was actually eaten',
     menu: 'Actions for Oatmeal',
+    hidden: 'Private product (2 pcs), Private product (100 g)',
+    hiddenName: 'Private product',
+    product: 'Product',
+    row: 'Product',
+    save: 'Save override',
   },
   pl: {
     banana: 'Banana (2 szt.)',
@@ -116,6 +122,11 @@ const texts = {
     footer: 'Zaplanowano na dziś: 300 kcal',
     override: 'Zapisz co naprawdę zjadłeś',
     menu: 'Akcje dla: Oatmeal',
+    hidden: 'Prywatny produkt (2 szt.), Prywatny produkt (100 g)',
+    hiddenName: 'Prywatny produkt',
+    product: 'Produkt',
+    row: 'Produkt',
+    save: 'Zapisz zmianę',
   },
 } as const;
 
@@ -222,6 +233,71 @@ describe.each(['en', 'pl'] as const)('what was eaten instead (%s)', (language) =
     const chip = await screen.findByRole('button', { name: /Banana/ });
     expect(chip).toHaveTextContent(text.banana);
     expect(chip).not.toHaveTextContent('Oatmeal');
+  });
+
+  // What the server sends for another person's private products.
+  const hidden = { ...banana, productName: 'Private product', hidden: true };
+  const twoHidden: MealEntryDto = {
+    ...productsOnly,
+    actualProducts: [
+      hidden,
+      { ...hidden, id: 'line-2', productId: 'product-2', amount: 100, unit: 'g' },
+    ],
+  };
+
+  it.each(['day', 'week'] as const)(
+    "names another person's private products neutrally in the %s view",
+    async (view) => {
+      renderCalendar(view, [twoHidden]);
+
+      expect(await screen.findByText(text.hidden)).toBeInTheDocument();
+    },
+  );
+
+  it("keeps another person's private products apart and saves them unchanged", async () => {
+    let sent: unknown;
+    server.use(
+      http.patch(`${BASE}/api/v1/meals/meal-1/override`, async ({ request }) => {
+        sent = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderCalendar('day', [twoHidden]);
+    await userEvent.click(await screen.findByRole('button', { name: text.menu }));
+    await userEvent.click(screen.getByRole('menuitem', { name: text.override }));
+
+    const dialog = await screen.findByRole('dialog');
+    for (const number of [1, 2]) {
+      const group = within(dialog).getByRole('group', { name: `${text.row} ${String(number)}` });
+      expect(within(group).getByRole('combobox', { name: text.product })).toHaveValue(
+        text.hiddenName,
+      );
+    }
+    await userEvent.click(within(dialog).getByRole('button', { name: text.save }));
+
+    await waitFor(() => {
+      expect(sent).toEqual({
+        actualRecipeId: null,
+        actualProducts: [
+          { productId: 'product-1', amount: 2, unit: 'piece' },
+          { productId: 'product-2', amount: 100, unit: 'g' },
+        ],
+      });
+    });
+  });
+
+  it('says which of two hidden rows has an amount that is too large', async () => {
+    renderCalendar('day', [twoHidden]);
+    await userEvent.click(await screen.findByRole('button', { name: text.menu }));
+    await userEvent.click(screen.getByRole('menuitem', { name: text.override }));
+    const dialog = await screen.findByRole('dialog');
+    const second = within(dialog).getByRole('group', { name: `${text.row} 2` });
+
+    await userEvent.type(within(second).getByRole('spinbutton'), '000000');
+
+    expect(
+      within(dialog).getByText((content) => content.startsWith(`${text.row} 2: `)),
+    ).toBeInTheDocument();
   });
 
   it.each(['day', 'week'] as const)(

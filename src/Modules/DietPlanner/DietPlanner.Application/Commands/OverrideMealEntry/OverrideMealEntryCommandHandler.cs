@@ -55,7 +55,13 @@ internal sealed class OverrideMealEntryCommandHandler : ICommandHandler<Override
         if (productInputs.Count > 0)
         {
             var productIds = productInputs.Select(p => p.ProductId).Distinct().ToList();
-            library.DemandReadable(await _productRepository.GetByIdsAsync(productIds, ct), productIds);
+            var products = await _productRepository.GetByIdsAsync(productIds, ct);
+
+            // A line already on the entry stays valid although the caller can no longer see its product, such as another
+            // person's private one that the diary shows without a name. A deleted product is not found, so it is refused.
+            var recorded = entry.ActualProducts.Select(p => p.ProductId).ToHashSet();
+            var kept = products.Select(p => p.Id).Where(recorded.Contains);
+            library.DemandReadable(products, productIds.Except(kept));
         }
 
         entry.ApplyOverride(actualRecipeId, productInputs);
