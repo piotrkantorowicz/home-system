@@ -146,6 +146,7 @@ existing admin policy, never the everyday write grant).
 | POST | `/api/households/{id:guid}/managed-members` | CreateManagedMember | write | tbd | Household epic |
 | DELETE | `/api/households/{id:guid}/members/{personId:guid}` | RemoveHouseholdMember | destructive | tbd | Household epic |
 | PUT | `/api/households/{id:guid}/members/{personId:guid}/role` | ChangeHouseholdMemberRole | destructive | tbd | Household epic |
+| PUT | `/api/households/{id:guid}/members/{personId:guid}/name` | RenameManagedMember | write | tbd | Household epic |
 | POST | `/api/households/{id:guid}/members/{personId:guid}/convert-to-account` | ConvertManagedMemberToAccount | write | tbd | Household epic |
 | GET | `/api/households/{id:guid}/invitations` | ListPendingInvitations | read | tbd | Household epic |
 | POST | `/api/households/{id:guid}/invitations` | InvitePersonByEmail | write | tbd | Household epic |

@@ -21,6 +21,7 @@ import { roleChangeKey, roleChangeQuestion } from '../utils/roleChange';
 
 import { ConfirmHouseholdAction } from './ConfirmHouseholdAction';
 import { DepartureNotices } from './DepartureNotices';
+import { RenameMemberDialog } from './RenameMemberDialog';
 
 import type { Household, HouseholdMember, HouseholdRole } from '../types';
 import type { RoleChangeQuestion } from '../utils/roleChange';
@@ -45,6 +46,7 @@ export function HouseholdMembers({ household, onLeave }: HouseholdMembersProps) 
   const toast = useToast();
   const [pending, setPending] = useState<PendingRole | null>(null);
   const [removing, setRemoving] = useState<HouseholdMember | null>(null);
+  const [renaming, setRenaming] = useState<HouseholdMember | null>(null);
   const owner = household.myRole === 'Owner';
   const ownerCount = household.members.filter((member) => member.role === 'Owner').length;
 
@@ -136,6 +138,17 @@ export function HouseholdMembers({ household, onLeave }: HouseholdMembersProps) 
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                      {member.isManaged && (
+                        <DropdownMenuItem
+                          aria-label={t('rename_person', { name: member.displayName })}
+                          onSelect={() => {
+                            mutation.reset();
+                            setRenaming(member);
+                          }}
+                        >
+                          {t('rename')}
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem
                         className="text-destructive focus:text-destructive"
                         aria-label={
@@ -158,6 +171,15 @@ export function HouseholdMembers({ household, onLeave }: HouseholdMembersProps) 
         })}
       </ul>
       <p className="text-muted-foreground border-border border-t pt-3 text-sm">{t('role_hint')}</p>
+      {renaming && (
+        <RenameMemberDialog
+          householdId={household.id}
+          member={renaming}
+          onClose={() => {
+            setRenaming(null);
+          }}
+        />
+      )}
       {removing && (
         <ConfirmHouseholdAction
           title={t('remove_person', { name: removing.displayName })}

@@ -48,7 +48,7 @@ concerns grow, `Person` can be extracted into its own `Identity` module. Not now
 
 | Capability | Owner | Adult | Child | Guest |
 |---|---|---|---|---|
-| Invite / remove members, change roles, convert to account, rename / delete household | ✅ | — | — | — |
+| Invite / remove members, change roles, rename a managed member, convert to account, rename / delete household | ✅ | — | — | — |
 | Add a managed member | ✅ | ✅ | — | — |
 | Set an email for a new managed member (prepares account linking) | ✅ | — | — | — |
 | Read shared resources (list, plan, calendar) | ✅ | ✅ | ✅ | ✅ |
@@ -118,7 +118,7 @@ Household.Domain/
 Household.Application/
   Commands/
     CreateHousehold, RenameHousehold, DeleteHousehold
-    CreateManagedMember
+    CreateManagedMember, RenameManagedMember
     InvitePersonByEmail, RevokeInvitation, AcceptInvitation, DeclineInvitation
     SyncCurrentPerson                      # login-time person upsert
     RemoveMember, ChangeMemberRole, LeaveHousehold
