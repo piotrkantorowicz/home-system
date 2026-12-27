@@ -151,7 +151,7 @@ export function useCompleteMeal() {
 export interface UnavailableItem {
   kind: 'recipe' | 'product';
   id: string;
-  /** The recorded recipe is private to somebody else by now, so its name must not be shown. */
+  /** The recorded recipe is private to somebody else by now, or may be, so its name must not be shown. */
   hidden?: boolean;
 }
 
@@ -185,11 +185,21 @@ export function useOverrideMeal() {
         const unavailable = unavailableItem(response.error);
         if (unavailable?.kind === 'recipe') {
           // Deleted or made private since the meals were loaded: only the entry as it is now tells which.
-          await queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() });
-          unavailable.hidden = queryClient
-            .getQueriesData<MealEntry[]>({ queryKey: queryKeys.meals.all() })
-            .flatMap(([, meals]) => meals ?? [])
-            .some(({ actualRecipe }) => actualRecipe?.id === unavailable.id && actualRecipe.hidden);
+          try {
+            await queryClient.invalidateQueries(
+              { queryKey: queryKeys.meals.all() },
+              { throwOnError: true },
+            );
+            unavailable.hidden = queryClient
+              .getQueriesData<MealEntry[]>({ queryKey: queryKeys.meals.all() })
+              .flatMap(([, meals]) => meals ?? [])
+              .some(
+                ({ actualRecipe }) => actualRecipe?.id === unavailable.id && actualRecipe.hidden,
+              );
+          } catch {
+            // Not known, so the name stays out.
+            unavailable.hidden = true;
+          }
         }
         throw Object.assign(httpError('Failed to override meal', response.response), {
           unavailable,

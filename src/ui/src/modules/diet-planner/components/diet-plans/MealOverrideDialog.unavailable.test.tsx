@@ -143,6 +143,25 @@ describe('MealOverrideDialog with an item that is no longer available', () => {
     expect(screen.queryByText(/“Pancakes” is no longer available/)).not.toBeInTheDocument();
   });
 
+  it('does not name a recipe when the meals cannot be loaded again', async () => {
+    refuse('recipe', 'r1');
+    let isDown = false;
+    server.use(
+      http.get(`${BASE}/api/v1/meals`, () =>
+        isDown ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([meal]),
+      ),
+    );
+    open(meal, <MealsPage />);
+    await screen.findByText('Meals loaded');
+    isDown = true;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save override', hidden: true }));
+
+    expect(
+      await screen.findByText(/This recipe is no longer available to you/),
+    ).toBeInTheDocument();
+  });
+
   it('names a recipe picked in place of a hidden one', async () => {
     refuse('recipe', 'r2');
     server.use(
