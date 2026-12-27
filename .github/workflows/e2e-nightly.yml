@@ -52,7 +52,7 @@ env:
   COMPOSE_FILES: -f docker-compose.yml -f docker-compose.image-storage.yml
   COMPOSE_PROFILES_ARGS: --profile diet-planner --profile notifications --profile household --profile budget --profile investments
   IMAGE_BUCKET: home-system-recipe-images
-  IMAGE_ENDPOINT: http://127.0.0.1:9100
+  IMAGE_ENDPOINT: http://127.0.0.1:9110
   AWS_CLI_IMAGE: amazon/aws-cli:2.27.0
 
 jobs:

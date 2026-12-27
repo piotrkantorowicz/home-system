@@ -11,7 +11,7 @@ Docker Compose setup for shared services used across all home-system modules.
 | Authentik DB         | `postgres:16-alpine`          | internal                  | always                          |
 | Redis                | `redis:7-alpine`              | internal                  | always                          |
 | Diet Planner DB      | `postgres:16-alpine`          | 5432                      | `diet-planner`                  |
-| Recipe image storage | `rustfs/rustfs:1.0.1`         | 127.0.0.1:9100 (S3)       | explicit image-storage override |
+| Recipe image storage | `rustfs/rustfs:1.0.1`         | 127.0.0.1:9110 (S3)       | `scripts/stack.sh up photos`    |
 | Aspire dashboard     | `aspire-dashboard:13.6.2`     | 127.0.0.1:18888, 4317, 4318 | `observability`               |
 
 All services share the `home-system-shared` bridge network.
@@ -78,9 +78,14 @@ Open http://localhost:18888. The dashboard keeps data in memory only (it is gone
 and runs **without authentication**, so its ports bind to `127.0.0.1`. Use it on a dev machine only. Port 4317
 is OTLP gRPC (the API); 4318 is OTLP HTTP, which the SPA's `/otlp` dev proxy targets.
 
-## Optional private recipe image storage
+## Private recipe image storage
 
-Image storage is disabled in the API by default. Ordinary stack commands above
+`scripts/stack.sh up` starts the storage, generates the two `RECIPE_IMAGE_STORAGE_*` keys into
+`.env` when they are missing, creates the bucket and passes the settings to the API. `up photos`
+does this without the API, and `up api` includes it. An API that is already running keeps its
+settings until `down api` and `up`. The rest of this section is for doing it by hand.
+
+Image storage is disabled in the API by default. The plain Compose commands above
 do not include `docker-compose.image-storage.yml` and need no image credentials.
 An explicit override avoids Compose interpolating required secrets in an inactive
 profile. Never set this override as a default `COMPOSE_FILE`.
@@ -121,13 +126,13 @@ logs. These local development keys administer RustFS; never use root/admin keys
 for the production API.
 
 ```bash
-aws --endpoint-url http://127.0.0.1:9100 --region us-east-1 \
+aws --endpoint-url http://127.0.0.1:9110 --region us-east-1 \
   s3api create-bucket --bucket home-system-recipe-images
 
 # Inspect privacy using administrative credentials.
-aws --endpoint-url http://127.0.0.1:9100 --region us-east-1 \
+aws --endpoint-url http://127.0.0.1:9110 --region us-east-1 \
   s3api get-bucket-policy --bucket home-system-recipe-images
-aws --endpoint-url http://127.0.0.1:9100 --region us-east-1 \
+aws --endpoint-url http://127.0.0.1:9110 --region us-east-1 \
   s3api get-bucket-acl --bucket home-system-recipe-images
 ```
 
@@ -143,7 +148,7 @@ Provide these variables to the backend process, separately from Docker Compose:
 
 ```text
 DietPlanner__ImageStorage__Enabled=true
-DietPlanner__ImageStorage__Endpoint=http://127.0.0.1:9100
+DietPlanner__ImageStorage__Endpoint=http://127.0.0.1:9110
 DietPlanner__ImageStorage__Region=us-east-1
 DietPlanner__ImageStorage__Bucket=home-system-recipe-images
 DietPlanner__ImageStorage__ForcePathStyle=true
@@ -169,28 +174,28 @@ smoke_key="recipe-images/smoke-$(openssl rand -hex 16)"
 printf 'recipe image storage smoke\n' > "$smoke_dir/source"
 smoke_sha=$(sha256sum "$smoke_dir/source" | cut -d ' ' -f 1)
 
-aws --endpoint-url http://127.0.0.1:9100 --region us-east-1 s3api put-object \
+aws --endpoint-url http://127.0.0.1:9110 --region us-east-1 s3api put-object \
   --bucket home-system-recipe-images --key "$smoke_key" \
   --body "$smoke_dir/source" --content-type image/png >/dev/null
 anonymous_status=$(curl -sS -o /dev/null -w '%{http_code}' \
-  "http://127.0.0.1:9100/home-system-recipe-images/$smoke_key")
+  "http://127.0.0.1:9110/home-system-recipe-images/$smoke_key")
 test "$anonymous_status" = 403
 
 docker compose -f docker-compose.yml -f docker-compose.image-storage.yml \
   restart recipe-image-storage
 docker compose -f docker-compose.yml -f docker-compose.image-storage.yml \
   up -d --wait --wait-timeout 180 recipe-image-storage
-aws --endpoint-url http://127.0.0.1:9100 --region us-east-1 s3api get-object \
+aws --endpoint-url http://127.0.0.1:9110 --region us-east-1 s3api get-object \
   --bucket home-system-recipe-images --key "$smoke_key" "$smoke_dir/restarted" >/dev/null
 test "$smoke_sha" = "$(sha256sum "$smoke_dir/restarted" | cut -d ' ' -f 1)"
 
 docker compose -f docker-compose.yml -f docker-compose.image-storage.yml \
   up -d --force-recreate --wait --wait-timeout 180 recipe-image-storage
-aws --endpoint-url http://127.0.0.1:9100 --region us-east-1 s3api get-object \
+aws --endpoint-url http://127.0.0.1:9110 --region us-east-1 s3api get-object \
   --bucket home-system-recipe-images --key "$smoke_key" "$smoke_dir/recreated" >/dev/null
 test "$smoke_sha" = "$(sha256sum "$smoke_dir/recreated" | cut -d ' ' -f 1)"
 
-aws --endpoint-url http://127.0.0.1:9100 --region us-east-1 s3api delete-object \
+aws --endpoint-url http://127.0.0.1:9110 --region us-east-1 s3api delete-object \
   --bucket home-system-recipe-images --key "$smoke_key" >/dev/null
 rm -r -- "$smoke_dir"
 ```

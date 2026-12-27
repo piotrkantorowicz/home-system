@@ -506,6 +506,7 @@
     },
     "loading": "Loading photo…",
     "unavailable": "Photo unavailable. Recipe content remains available.",
+    "storage_off": "Photos are not available: photo storage is switched off.",
     "created_without_photo": "The recipe was saved, but without the photo. To add it, choose the photo again.",
     "saved_without_change": "The recipe was saved, but the photo was not changed.",
     "invalid_file": "Photo could not be accepted. Use a valid JPEG, PNG or static WebP up to 10 MiB and 25 megapixels.",

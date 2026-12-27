@@ -526,6 +526,7 @@
     },
     "loading": "Ładowanie zdjęcia…",
     "unavailable": "Zdjęcie niedostępne. Treść przepisu jest nadal dostępna.",
+    "storage_off": "Zdjęcia są niedostępne: przechowywanie zdjęć jest wyłączone.",
     "created_without_photo": "Przepis został zapisany, ale bez zdjęcia. Aby je dodać, wybierz zdjęcie ponownie.",
     "saved_without_change": "Przepis został zapisany, ale zdjęcie nie zostało zmienione.",
     "invalid_file": "Nie można przyjąć zdjęcia. Wybierz poprawny JPEG, PNG lub statyczny WebP do 10 MiB i 25 megapikseli.",
