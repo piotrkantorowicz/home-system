@@ -195,7 +195,7 @@ export default function InvestmentsPage() {
                 }}
                 retryLabel={t('retry')}
               >
-                {t('history_load_error')}
+                {t('net_worth_history_load_error')}
               </Banner>
             )}
             {points.length > 1 && <NetWorthChart points={points} />}

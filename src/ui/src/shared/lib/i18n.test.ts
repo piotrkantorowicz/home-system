@@ -5,6 +5,29 @@ const locales = import.meta.glob<Record<string, unknown>>(
   { eager: true, import: 'default' },
 );
 
+// As text: parsing keeps only the last of two equal keys.
+const sources = import.meta.glob<string>(['../locales/*.json', '../../modules/*/locales/*.json'], {
+  eager: true,
+  import: 'default',
+  query: '?raw',
+});
+
+/** The keys that one object of a JSON text has twice. */
+function repeatedKeys(json: string): string[] {
+  const repeated: string[] = [];
+  const open: Set<string>[] = [];
+  for (const [token, key] of json.matchAll(/"((?:[^"\\]|\\.)*)"\s*:|"(?:[^"\\]|\\.)*"|[{}]/g)) {
+    if (token === '{') open.push(new Set());
+    else if (token === '}') open.pop();
+    else if (key !== undefined) {
+      const seen = open.at(-1);
+      if (seen?.has(key)) repeated.push(key);
+      seen?.add(key);
+    }
+  }
+  return repeated;
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 const leafKeys = (content: Record<string, unknown>, prefix = ''): string[] =>
@@ -34,6 +57,15 @@ describe('module locales', () => {
       .filter(([, byShape]) => byShape.size > 1)
       .map(([key, byShape]) => `${key}: ${[...byShape.values()].join(' vs ')}`);
     expect(clashes).toEqual([]);
+  });
+
+  it('finds a key that is defined twice, but not the same key in another object', () => {
+    expect(repeatedKeys('{"a": "\\"a\\": {", "b": {"a": "1"}, "a": "2"}')).toEqual(['a']);
+    expect(repeatedKeys('{"a": {"x": "a"}, "b": {"x": "a"}}')).toEqual([]);
+  });
+
+  it.each(Object.keys(sources))('defines no key twice: %s', (file) => {
+    expect(repeatedKeys(sources[file] ?? '')).toEqual([]);
   });
 
   it('finds the locale files', () => {

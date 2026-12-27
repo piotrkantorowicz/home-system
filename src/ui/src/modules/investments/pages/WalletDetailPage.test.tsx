@@ -236,6 +236,18 @@ describe('WalletDetailPage', () => {
     expect(within(table).queryByRole('columnheader', { name: 'PLN' })).not.toBeInTheDocument();
   });
 
+  it('says that the balance history could not be loaded, not the net worth', async () => {
+    server.use(
+      http.get(
+        `${BASE}/api/investments/wallets/w1/snapshots`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText("Couldn't load the history.")).toBeInTheDocument();
+  });
+
   it('records a balance typed with a decimal comma for today', async () => {
     const put = vi.fn();
     server.use(
