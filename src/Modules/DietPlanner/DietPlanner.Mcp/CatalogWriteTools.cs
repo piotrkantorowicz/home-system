@@ -38,13 +38,13 @@ internal sealed class CatalogWriteTools
         [Description("Fibre in grams per 100 g, if known.")] decimal? fiberPer100g = null,
         [Description("Grams per millilitre, needed to measure it in volume units, if known.")] decimal? densityGramsPerMl = null,
         [Description("Grams per piece; required when the unit is piece.")] decimal? gramPerPiece = null,
-        [Description("Private or Household; Household when omitted.")] string? visibility = null,
+        [Description(McpVisibility.CreateDescription)] string? visibility = null,
         CancellationToken ct = default)
     {
         var subject = caller.AuthSubject();
         Guid id = await McpErrors.AsToolErrorsAsync(() => commands.SendAsync<CreateProductCommand, Guid>(
             new CreateProductCommand(name, caloriesPer100g, proteinPer100g, carbsPer100g, fatPer100g, fiberPer100g,
-                unit, densityGramsPerMl, gramPerPiece, visibility, subject, operationKey), ct));
+                unit, densityGramsPerMl, gramPerPiece, McpVisibility.Checked(visibility), subject, operationKey), ct));
 
         ProductDto product = await queries.SendAsync<GetProductByIdQuery, ProductDto?>(new GetProductByIdQuery(id, subject), ct)
             ?? throw new McpException($"Product {id} is no longer visible to you.");
@@ -64,14 +64,14 @@ internal sealed class CatalogWriteTools
         [Description("Short description, if any.")] string? description = null,
         [Description("Preparation steps, if any.")] string? instructions = null,
         [Description("Preparation time in minutes, if known.")] int? prepTimeMinutes = null,
-        [Description("Private or Household; Household when omitted.")] string? visibility = null,
+        [Description(McpVisibility.CreateDescription)] string? visibility = null,
         CancellationToken ct = default)
     {
         var subject = caller.AuthSubject();
         Guid id = await McpErrors.AsToolErrorsAsync(() => commands.SendAsync<CreateRecipeCommand, Guid>(
             new CreateRecipeCommand(name, description, instructions, servings, prepTimeMinutes,
                 [.. ingredients.Select(i => new CreateRecipeIngredientRequest(i.ProductId, i.Amount, i.Unit))],
-                visibility, subject, operationKey), ct));
+                McpVisibility.Checked(visibility), subject, operationKey), ct));
 
         RecipeDto recipe = await queries.SendAsync<GetRecipeByIdQuery, RecipeDto?>(new GetRecipeByIdQuery(id, subject), ct)
             ?? throw new McpException($"Recipe {id} is no longer visible to you.");
