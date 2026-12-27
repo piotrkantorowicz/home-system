@@ -32,6 +32,7 @@
   "name": "Name",
   "name_required": "Enter a name.",
   "name_limit": "Use at most 80 characters.",
+  "name_taken": "Another envelope already has this name. Archived envelopes count too.",
   "audience": "Who can see it",
   "audience_shared": "Shared",
   "audience_personal": "Personal",

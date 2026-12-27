@@ -557,6 +557,22 @@ describe('Envelopes', () => {
     await screen.findByText('Enter a name.');
   });
 
+  it('says at the name when another envelope already has it', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/accounts`, () =>
+        HttpResponse.json({ code: 'budget.duplicate_envelope_name' }, { status: 422 }),
+      ),
+    );
+    renderAt('/budget/envelopes');
+    await userEvent.click(await screen.findByRole('button', { name: 'New envelope' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'everyday');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(/Another envelope already has this name/)).toBeVisible();
+    expect(screen.getByLabelText('Name')).toBeInvalid();
+    expect(screen.getByLabelText('Name')).toHaveValue('everyday');
+  });
+
   it('renames with the expected revision', async () => {
     const rename = vi.fn();
     server.use(
