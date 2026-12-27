@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useHouseholdQuery } from '../api/queries';
 import { HouseholdContext } from '../hooks/useHousehold';
+import { useHouseholdSwitch } from '../hooks/useHouseholdSwitch';
 import { useMembershipCheck } from '../hooks/useMembershipCheck';
 
 import type { ReactNode } from 'react';
@@ -14,6 +15,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation('household');
   const household = query.data?.household ?? null;
   useMembershipCheck(household !== null);
+  useHouseholdSwitch(household?.id);
   // TanStack's own function is stable, so the compiler keeps the `refetch` below stable too.
   // Effects depend on it: a new one per render would run them again after every failed reload.
   const { refetch: reload } = query;
