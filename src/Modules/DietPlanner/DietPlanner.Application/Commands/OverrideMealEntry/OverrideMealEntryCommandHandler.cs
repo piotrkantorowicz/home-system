@@ -55,7 +55,17 @@ internal sealed class OverrideMealEntryCommandHandler : ICommandHandler<Override
         if (productInputs.Count > 0)
         {
             var productIds = productInputs.Select(p => p.ProductId).Distinct().ToList();
-            library.DemandReadable(await _productRepository.GetByIdsAsync(productIds, ct), productIds);
+            var products = await _productRepository.GetByIdsAsync(productIds, ct);
+
+            // The diary shows another person's private product without its name; saving the meal again must keep it.
+            // A deleted one is not among the products found, so it is still refused.
+            var recorded = entry.ActualProducts.Select(p => p.ProductId).ToHashSet();
+            var keptHidden = products
+                .Where(p => recorded.Contains(p.Id)
+                    && p.Visibility == Visibility.Private
+                    && p.CreatedByUserId != command.AuthSubject)
+                .Select(p => p.Id);
+            library.DemandReadable(products, productIds.Except(keptHidden));
         }
 
         entry.ApplyOverride(actualRecipeId, productInputs);

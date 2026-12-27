@@ -32,7 +32,7 @@ describe('useMeals', () => {
       http.get(`${BASE}/api/v1/meals`, async ({ request }) => {
         const url = new URL(request.url);
         if (url.searchParams.get('From') !== '2024-01-15') await new Promise(() => undefined);
-        return HttpResponse.json([{ id: 'adult-meal' }]);
+        return HttpResponse.json([{ id: 'adult-meal', actualProducts: [] }]);
       }),
     );
     const { result, rerender } = renderHook(
@@ -51,17 +51,24 @@ describe('useMeals', () => {
   });
 
   it("names another person's private recipe in the app's language", async () => {
-    const hidden = { recipeName: 'Private recipe', recipeHidden: true };
+    const hidden = { recipeName: 'Private recipe', recipeHidden: true, actualProducts: [] };
     server.use(
       http.get(`${BASE}/api/v1/meals`, () =>
         HttpResponse.json([
-          { id: 'open', recipeName: 'Soup', recipeHidden: false, actualRecipe: null },
+          {
+            id: 'open',
+            recipeName: 'Soup',
+            recipeHidden: false,
+            actualRecipe: null,
+            actualProducts: [],
+          },
           { id: 'planned', ...hidden, actualRecipe: null },
           {
             id: 'eaten',
             recipeName: 'Soup',
             recipeHidden: false,
             actualRecipe: { id: 'r2', name: 'Private recipe', image: null, hidden: true },
+            actualProducts: [],
           },
         ]),
       ),
@@ -75,6 +82,34 @@ describe('useMeals', () => {
       ['Soup', undefined],
       ['calendar.private_recipe', undefined],
       ['Soup', 'calendar.private_recipe'],
+    ]);
+  });
+
+  it("names another person's private products in the app's language", async () => {
+    const line = { amount: 1, unit: 'g' };
+    server.use(
+      http.get(`${BASE}/api/v1/meals`, () =>
+        HttpResponse.json([
+          {
+            id: 'eaten',
+            recipeName: 'Soup',
+            actualRecipe: null,
+            actualProducts: [
+              { ...line, id: 'l1', productName: 'Banana', hidden: false },
+              { ...line, id: 'l2', productName: 'Private product', hidden: true },
+            ],
+          },
+        ]),
+      ),
+    );
+    const { result } = renderHook(() => useMeals(), { wrapper: createWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.data).toHaveLength(1);
+    });
+    expect(result.current.data?.[0]?.actualProducts.map((p) => p.productName)).toEqual([
+      'Banana',
+      'calendar.private_product',
     ]);
   });
 

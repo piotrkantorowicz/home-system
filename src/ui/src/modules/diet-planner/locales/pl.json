@@ -226,6 +226,7 @@
   },
   "calendar": {
     "private_recipe": "Prywatny przepis",
+    "private_product": "Prywatny produkt",
     "title": "Plan posiłków",
     "today": "Dziś",
     "no_schedule": "Skonfiguruj plan posiłków w Profilu, aby zobaczyć tu pory posiłków.",
