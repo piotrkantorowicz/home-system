@@ -13,6 +13,8 @@ namespace Household.Infrastructure.Persistence.Migrations
         {
             // Changed by hand from false: nobody recorded who has left a household, and a person counted as new could lose
             // the data stored under their id. The app always writes the value for new people itself.
+            // The previous version does not. If it ever runs again on this schema, set the column to true for everybody
+            // before this version comes back.
             migrationBuilder.AddColumn<bool>(
                 name: "has_joined_household",
                 table: "persons",

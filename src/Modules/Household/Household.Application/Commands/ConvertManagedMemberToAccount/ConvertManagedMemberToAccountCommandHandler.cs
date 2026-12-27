@@ -20,6 +20,11 @@ internal sealed class ConvertManagedMemberToAccountCommandHandler(
         var (_, household) = await access.RequireOwnerAsync(
             command.RequestingAuthSubject, command.HouseholdId, ct);
 
+        // Creating or joining a household takes the same lock, so the account cannot get one while it is being asked.
+        var email = PersonEmail.Create(command.Email);
+        foreach (var subject in await persons.GetAuthSubjectsByEmailAsync(email, ct))
+            await persons.LockAuthSubjectAsync(subject, ct);
+
         var person = await persons.GetByIdAsync(PersonId.From(command.PersonId), ct)
             ?? throw new NotFoundException("Person", command.PersonId);
 
@@ -28,7 +33,6 @@ internal sealed class ConvertManagedMemberToAccountCommandHandler(
 
         // One account with the address signed in too early: it is asked to accept. With two managed members or two
         // accounts on one address, only chance would decide who gets this profile.
-        var email = PersonEmail.Create(command.Email);
         var others = await persons.GetOthersByEmailAsync(email, person.Id, ct);
         if (others.Count > 1 || others.Any(p => !p.IsLinked))
             throw new HouseholdDomainException("Somebody else already uses this email address.") { Code = HouseholdErrorCodes.EmailInUse };

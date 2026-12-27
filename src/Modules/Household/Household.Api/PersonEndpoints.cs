@@ -7,10 +7,12 @@ using Household.Application.Commands.DeclineProfileTakeover;
 using Household.Application.Commands.SyncCurrentPerson;
 using Household.Application.Queries.GetCurrentPerson;
 using Household.Application.Queries.ListMyTakeoverRequests;
+using Household.Domain.Exceptions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Shared.Abstractions.Cqrs;
 
 internal static class PersonEndpoints
@@ -46,20 +48,26 @@ internal static class PersonEndpoints
     private static async Task<Ok<SyncCurrentPersonResponse>> SyncCurrentPerson(
         ClaimsPrincipal user,
         ICommandDispatcher dispatcher,
+        IServiceScopeFactory scopes,
         CancellationToken ct)
     {
-        var authSubject = user.GetAuthSubject()
-            ?? throw new UnauthorizedAccessException("Missing subject claim.");
+        var command = new SyncCurrentPersonCommand(
+            Subject(user), user.GetDisplayName(), user.GetEmail(), user.GetPicture());
 
-        var personId = await dispatcher.SendAsync<SyncCurrentPersonCommand, Guid>(
-            new SyncCurrentPersonCommand(
-                authSubject,
-                user.GetDisplayName(),
-                user.GetEmail(),
-                user.GetPicture()),
-            ct);
-
-        return TypedResults.Ok(new SyncCurrentPersonResponse(personId));
+        try
+        {
+            return TypedResults.Ok(new SyncCurrentPersonResponse(
+                await dispatcher.SendAsync<SyncCurrentPersonCommand, Guid>(command, ct)));
+        }
+        catch (HouseholdDomainException ex) when (ex.Code == HouseholdErrorCodes.ChangedMeanwhile)
+        {
+            // The owner changed the managed profile that this first sign-in was about to get. Signing in must not fail for
+            // that, so look once more, in a new scope: this one still holds the profile as it was.
+            await using var scope = scopes.CreateAsyncScope();
+            return TypedResults.Ok(new SyncCurrentPersonResponse(
+                await scope.ServiceProvider.GetRequiredService<ICommandDispatcher>()
+                    .SendAsync<SyncCurrentPersonCommand, Guid>(command, ct)));
+        }
     }
 
     private static async Task<Results<Ok<CurrentPersonDto>, NotFound>> GetCurrentPerson(

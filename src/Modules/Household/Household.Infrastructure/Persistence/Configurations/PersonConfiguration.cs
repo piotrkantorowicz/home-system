@@ -61,5 +61,8 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
 
         builder.Property(x => x.CreatedAt).HasColumnName("created_at");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+
+        // Maps to PostgreSQL's xmin system column, so it needs no column of its own. See Person.Version.
+        builder.Property(x => x.Version).IsRowVersion();
     }
 }

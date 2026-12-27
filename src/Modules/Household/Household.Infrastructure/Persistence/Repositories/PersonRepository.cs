@@ -41,6 +41,13 @@ internal sealed class PersonRepository : IPersonRepository
             .Where(p => p.Id != personId && p.Email != null && p.Email.Value == email.Value)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<string>> GetAuthSubjectsByEmailAsync(PersonEmail email, CancellationToken ct = default)
+        => await _dbContext.Persons
+            .Where(p => p.AuthSubject != null && p.Email != null && p.Email.Value == email.Value)
+            .OrderBy(p => p.AuthSubject)
+            .Select(p => p.AuthSubject!) // the filter above leaves no null
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<Person>> GetTakeoverRequestsAsync(PersonId accountId, CancellationToken ct = default)
         => await _dbContext.Persons.Where(p => p.IsManaged && p.TakeoverAccountId == accountId).ToListAsync(ct);
 

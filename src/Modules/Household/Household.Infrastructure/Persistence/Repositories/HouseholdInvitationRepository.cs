@@ -21,6 +21,17 @@ internal sealed class HouseholdInvitationRepository : IHouseholdInvitationReposi
             .OrderByDescending(i => i.CreatedAt)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<HouseholdInvitation>> ListPendingForAsync(
+        PersonId personId, PersonEmail? email, CancellationToken ct = default)
+    {
+        var address = email?.Value;
+        return await _dbContext.HouseholdInvitations
+            .Where(i => i.Status == InvitationStatus.Pending
+                        && (i.TargetPersonId == personId
+                            || (address != null && i.Email != null && i.Email.Value == address)))
+            .ToListAsync(ct);
+    }
+
     public Task<bool> HasPendingForEmailInHouseholdAsync(
         HouseholdId householdId, PersonEmail email, DateTime now, CancellationToken ct = default)
         => _dbContext.HouseholdInvitations.AnyAsync(

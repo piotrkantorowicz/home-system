@@ -64,6 +64,15 @@ public interface IPersonRepository
     /// <returns>The tracked people; empty when the address is free.</returns>
     Task<IReadOnlyList<Person>> GetOthersByEmailAsync(PersonEmail email, PersonId personId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Finds the subjects of the accounts with this email, for <see cref="LockAuthSubjectAsync"/>. It loads nobody: a
+    /// person loaded before the lock would still show their state from then.
+    /// </summary>
+    /// <param name="email">The normalised address.</param>
+    /// <param name="ct">Propagates cancellation to the storage call.</param>
+    /// <returns>The subjects in a fixed order; empty when no account has the address.</returns>
+    Task<IReadOnlyList<string>> GetAuthSubjectsByEmailAsync(PersonEmail email, CancellationToken ct = default);
+
     /// <summary>Loads the managed people that wait for this account to accept taking them over.</summary>
     /// <param name="accountId">The person behind the account.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>

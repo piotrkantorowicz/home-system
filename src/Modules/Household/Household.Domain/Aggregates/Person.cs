@@ -99,6 +99,12 @@ public sealed class Person : AggregateRoot<PersonId>
     public DateTime CreatedAt { get; private set; }
     /// <summary>Time of the last profile or link change, UTC; <see langword="null"/> if never changed.</summary>
     public DateTime? UpdatedAt { get; private set; }
+    /// <summary>
+    /// Optimistic-concurrency token mapped to PostgreSQL's <c>xmin</c> system column (see <c>PersonConfiguration</c>) —
+    /// never set by domain logic. Without it, an account could still take over a profile right after the owner withdrew
+    /// the request, because each change would be saved without seeing the other.
+    /// </summary>
+    public uint Version { get; }
 
     /// <summary>Whether an Authentik account is attached.</summary>
     public bool IsLinked => AuthSubject is not null;

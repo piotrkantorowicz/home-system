@@ -189,6 +189,137 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
         (await HouseholdAsync(s.Early)).Name.ShouldBe(accepted ? "Takeover House" : "Other House");
     }
 
+    /// <summary>
+    /// The owner enters another address while the first account accepts. Whoever is saved first wins, and the other one is
+    /// told so: the profile never goes to an account that the last saved request does not name.
+    /// </summary>
+    /// <param name="ownerFirst">Whether the owner's change is saved first.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Accept_WhileTheOwnerChangesTheAddress_LetsOnlyTheFirstThrough(bool ownerFirst)
+    {
+        var s = await SetUpAsync();
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+        var newEmail = NewEmail();
+        Task<HttpResponseMessage> Convert() => ConvertAsync(s, newEmail);
+        Task<HttpResponseMessage> Accept() => AcceptAsync(s.Early, s.KidId);
+
+        var (first, second) = await RaceOnTheProfileAsync(s.KidId, ownerFirst ? Convert : Accept, ownerFirst ? Accept : Convert);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await CodeAsync(second, HttpStatusCode.UnprocessableEntity)).ShouldBe("household.changed_meanwhile");
+        (await PersonIdAsync(s.Early)).ShouldBe(ownerFirst ? s.EarlyId : s.KidId);
+        var kid = await KidAsync(s);
+        kid.IsManaged.ShouldBe(ownerFirst);
+        kid.PendingEmail.ShouldBe(ownerFirst ? newEmail : null);
+    }
+
+    /// <summary>A first sign-in that loses the profile to an owner's change still works, with a profile of its own.</summary>
+    [Fact]
+    public async Task FirstSignIn_WhileTheOwnerChangesTheAddress_StillWorks()
+    {
+        var s = await SetUpAsync();
+        var email = NewEmail();
+        var newcomer = Client(email, "Newcomer");
+        (await ConvertAsync(s, email)).EnsureSuccessStatusCode();
+
+        var (convert, sync) = await RaceOnTheProfileAsync(
+            s.KidId, () => ConvertAsync(s, NewEmail()), () => newcomer.PostAsync("/api/persons/me/sync", null, Ct));
+
+        convert.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        sync.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await sync.Content.ReadFromJsonAsync<SyncBody>(Ct))!.PersonId.ShouldNotBe(s.KidId);
+        (await KidAsync(s)).IsManaged.ShouldBeTrue();
+    }
+
+    /// <summary>A sign-in that runs next to the accept does not give the address back to the person left behind.</summary>
+    [Fact]
+    public async Task SignIn_WhileAccepting_GetsTheProfile()
+    {
+        var s = await SetUpAsync();
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+
+        var (accept, sync) = await RaceOnTheAccountAsync(
+            s.EarlyId, () => AcceptAsync(s.Early, s.KidId), () => s.Early.PostAsync("/api/persons/me/sync", null, Ct));
+
+        accept.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await sync.Content.ReadFromJsonAsync<SyncBody>(Ct))!.PersonId.ShouldBe(s.KidId);
+        await using var db = Db();
+        (await db.Persons.SingleAsync(p => p.Id == PersonId.From(s.EarlyId), Ct)).Email.ShouldBeNull();
+    }
+
+    /// <summary>In either order the owner does not end up waiting for an account that has a household.</summary>
+    /// <param name="ownerFirst">Whether the owner's request comes first.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConvertToAccount_WhileTheAccountCreatesAHousehold_LeavesNoRequestWaiting(bool ownerFirst)
+    {
+        var s = await SetUpAsync();
+        Task<HttpResponseMessage> Convert() => ConvertAsync(s);
+        Task<HttpResponseMessage> Create() => s.Early.PostAsJsonAsync("/api/households", new { name = "Own House" }, Ct);
+
+        var (first, second) = await RaceOnTheAccountAsync(s.EarlyId, ownerFirst ? Convert : Create, ownerFirst ? Create : Convert);
+
+        first.IsSuccessStatusCode.ShouldBeTrue();
+        if (ownerFirst)
+            second.IsSuccessStatusCode.ShouldBeTrue();
+        else
+            (await CodeAsync(second, HttpStatusCode.UnprocessableEntity)).ShouldBe("household.account_cannot_take_over");
+        var kid = await KidAsync(s);
+        kid.AwaitsAcceptance.ShouldBeFalse();
+        kid.PendingEmail.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// The household's own invitation is settled, whether it was sent before or after the first sign-in. One from another
+    /// household moves along with the login.
+    /// </summary>
+    /// <param name="invitedBeforeSignIn">Whether the invitation names only the address, because nobody had it yet.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Accept_SettlesTheInvitationsOfTheAccount(bool invitedBeforeSignIn)
+    {
+        var s = await SetUpAsync(inviteBeforeSignIn: invitedBeforeSignIn);
+        if (!invitedBeforeSignIn)
+            await InviteAsync(s.Owner, s.HouseholdId, s.Email);
+        var other = Client(NewEmail(), "Other Owner");
+        await PersonIdAsync(other);
+        await CreateHouseholdAsync(other, "Other House");
+        var otherInvitation = await InviteAsync(other, (await HouseholdAsync(other)).Id, s.Email);
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+
+        (await AcceptAsync(s.Early, s.KidId)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await s.Owner.GetFromJsonAsync<List<ListedInvitationBody>>($"/api/households/{s.HouseholdId}/invitations", Ct))!.ShouldBeEmpty();
+        (await s.Early.GetFromJsonAsync<List<ListedInvitationBody>>("/api/households/invitations/mine", Ct))!
+            .ShouldHaveSingleItem().Id.ShouldBe(otherInvitation);
+        (await s.Owner.DeleteAsync($"/api/households/{s.HouseholdId}/members/{s.KidId}", Ct)).EnsureSuccessStatusCode();
+        await InviteAsync(s.Owner, s.HouseholdId, s.Email);
+    }
+
+    /// <summary>Two owners can have asked one account, when its address changed in between. Accepting one ends the other.</summary>
+    [Fact]
+    public async Task Accept_WithdrawsTheOtherRequests()
+    {
+        var first = await SetUpAsync();
+        (await ConvertAsync(first)).EnsureSuccessStatusCode();
+        var second = await SetUpAsync();
+        var newEmail = NewEmail();
+        var account = _factory.CreateClientFor(await SubjectAsync(first.EarlyId), email: newEmail, name: "Early Bird");
+        (await PersonIdAsync(account)).ShouldBe(first.EarlyId);
+        (await ConvertAsync(second, newEmail)).EnsureSuccessStatusCode();
+        (await RequestsAsync(account)).Count.ShouldBe(2);
+
+        (await AcceptAsync(account, second.KidId)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var kid = await KidAsync(first);
+        kid.PendingEmail.ShouldBeNull();
+        kid.AwaitsAcceptance.ShouldBeFalse();
+    }
+
     /// <summary>Only owners learn that an account with the address exists.</summary>
     [Fact]
     public async Task AwaitsAcceptance_IsShownToOwnersOnly()
@@ -225,15 +356,57 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
     private HouseholdDbContext Db()
         => new(new DbContextOptionsBuilder<HouseholdDbContext>().UseNpgsql(_connectionString).Options);
 
-    /// <summary>Waits until so many requests queue for an advisory lock. The tests of this class have the database to themselves.</summary>
+    /// <summary>Lets two requests read the profile, then saves them in the given order.</summary>
+    private Task<(HttpResponseMessage First, HttpResponseMessage Second)> RaceOnTheProfileAsync(
+        Guid personId, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second)
+        => RaceAsync(db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM persons WHERE id = {personId} FOR UPDATE", Ct), first, second);
+
+    /// <summary>Lets two requests queue for the lock of an account in the given order.</summary>
+    private async Task<(HttpResponseMessage First, HttpResponseMessage Second)> RaceOnTheAccountAsync(
+        Guid personId, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second)
+    {
+        var subject = await SubjectAsync(personId);
+        return await RaceAsync(
+            db => db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({subject}, 0))", Ct), first, second);
+    }
+
+    private async Task<(HttpResponseMessage First, HttpResponseMessage Second)> RaceAsync(
+        Func<HouseholdDbContext, Task> takeLock, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second)
+    {
+        await using var db = Db();
+        await using var hold = await db.Database.BeginTransactionAsync(Ct);
+        await takeLock(db);
+        var firstResponse = first();
+        await WaitForBlockedRequestsAsync(db, 1);
+        var secondResponse = second();
+        await WaitForBlockedRequestsAsync(db, 2);
+        await hold.RollbackAsync(Ct);
+        return (await firstResponse, await secondResponse);
+    }
+
+    private async Task<string> SubjectAsync(Guid personId)
+    {
+        await using var db = Db();
+        return (await db.Persons.SingleAsync(p => p.Id == PersonId.From(personId), Ct)).AuthSubject.ShouldNotBeNull();
+    }
+
+    private static async Task<Guid> InviteAsync(HttpClient owner, Guid householdId, string email)
+    {
+        var invite = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email, role = "Adult" }, Ct);
+        invite.EnsureSuccessStatusCode();
+        return (await invite.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
+    }
+
+    /// <summary>Waits until so many requests queue for a lock, on a row or an account. The tests of this class have the database to themselves.</summary>
     private static async Task WaitForBlockedRequestsAsync(HouseholdDbContext db, int expected)
     {
         var waiting = 0;
         for (var attempt = 0; attempt < 100 && waiting < expected; attempt++)
         {
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_sleep(0.05)", Ct);
+            // The caller has a transaction open, in which PostgreSQL would keep showing the connections of the first look.
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_stat_clear_snapshot(), pg_sleep(0.05)", Ct);
             waiting = await db.Database
-                .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_locks WHERE locktype = 'advisory' AND NOT granted")
+                .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
                 .SingleAsync(Ct);
         }
 
@@ -246,7 +419,7 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
         => _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: name);
 
     /// <summary>An owner with a managed member, and an account that signed in before the owner entered its address.</summary>
-    private async Task<Scenario> SetUpAsync()
+    private async Task<Scenario> SetUpAsync(bool inviteBeforeSignIn = false)
     {
         var owner = Client(NewEmail(), "Owner");
         await PersonIdAsync(owner);
@@ -255,6 +428,8 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
         var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/managed-members", new { displayName = "Kiddo", email = (string?)null, role = "Child", nickname = (string?)null }, Ct);
         add.EnsureSuccessStatusCode();
         var email = NewEmail();
+        if (inviteBeforeSignIn)
+            await InviteAsync(owner, householdId, email);
         var early = Client(email);
         return new Scenario(owner, householdId, Guid.Parse(add.Headers.Location!.ToString().Split('/')[^1]), early, await PersonIdAsync(early), email);
     }
@@ -295,6 +470,8 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
     private sealed record RequestBody(Guid PersonId, string DisplayName, string HouseholdName, string Role);
 
     private sealed record InvitationBody(Guid InvitationId);
+
+    private sealed record ListedInvitationBody(Guid Id);
 
     private sealed record ProblemBody(string? Code);
 

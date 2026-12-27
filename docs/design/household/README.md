@@ -198,6 +198,14 @@ unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
   everybody from before that column it is true, since nobody knows who had left one.
 - Declining, or joining a household first, drops the email as well. If it stayed, the next new login
   with it would get the profile unasked.
+- Accepting revokes the household's own pending invitations to that account. Those of other households
+  follow the login to the profile.
+- Two changes to one person at the same time: the first one is saved, the other gets
+  `household.changed_meanwhile` (`Person.Version`, PostgreSQL's `xmin`). A first sign-in tries once more
+  instead. Whatever decides which person an account signs in as, or whether it has a household, also takes
+  the lock of that account first.
+- Going back to a version without `has_joined_household`: set it to `true` for everybody before the newer
+  version runs again. The older one leaves it `false` for people who join a household meanwhile.
 - The first sign-in looks only at managed, unlinked persons, so an account that gets the
   same email later does not hide the managed one.
 - Once they have signed in, another conversion is refused (`household.already_has_account`).
