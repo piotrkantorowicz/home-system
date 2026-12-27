@@ -1,3 +1,5 @@
+import { format } from 'date-fns';
+
 import { createApiContext } from '../../diet-planner/utils/seed';
 
 import type { Page } from '@playwright/test';
@@ -234,7 +236,8 @@ export async function seedSharedShoppingListItem(
     }
     const recipeId = (await recipe.json()) as string;
 
-    const today = new Date().toISOString().slice(0, 10);
+    // The local day: the list shows the browser's local week.
+    const today = format(new Date(), 'yyyy-MM-dd');
     const meal = await api.post('/api/v1/meals', {
       data: {
         date: today,

@@ -67,6 +67,13 @@ export class ShoppingListPage extends BasePage {
     await this.page.unroute(CHECKS_URL);
   }
 
+  /** The next attempt to send a tick, blocked or not. Call it before the action that sends it. */
+  waitForSendAttempt() {
+    return this.page.waitForRequest(
+      (request) => request.url().endsWith('/shopping-list/checks') && request.method() === 'PUT',
+    );
+  }
+
   /** The server's answer to the next tick that is sent. Call it before the action that sends it. */
   waitForSavedTick() {
     return this.page.waitForResponse(

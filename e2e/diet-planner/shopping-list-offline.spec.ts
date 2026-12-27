@@ -24,7 +24,10 @@ test('a product ticked offline survives a reload and is sent when the connection
     // Without a connection the browser cannot load the app at all, so for the reload only the
     // saving of ticks is cut off.
     await list.blockSaving();
+    // No retry is scheduled yet, so only the return of the connection can cause this attempt.
+    const attempt = list.waitForSendAttempt();
     await list.goOnline();
+    await attempt;
     await list.reload();
     await expect(list.savedLocallyMark(productName)).toBeVisible();
     await expect(list.checkbox(productName)).toBeChecked();
