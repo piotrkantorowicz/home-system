@@ -99,6 +99,7 @@ export default function HouseholdPage() {
             <h2 className="mb-1 text-lg font-semibold">{t('people')}</h2>
             <HouseholdMembers
               household={household}
+              canAdd={canAdd}
               onLeave={() => {
                 setConfirm({ kind: 'leave', householdId: household.id });
               }}

@@ -64,18 +64,39 @@ public sealed class RenameManagedMemberCommandHandlerTests
         await _uow.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
-    /// <summary>An adult is refused.</summary>
+    /// <summary>An adult may rename.</summary>
     [Fact]
-    public async Task Handle_WhenCallerIsNotOwner_Throws()
+    public async Task Handle_WhenCallerIsAdult_RenamesAndCommits()
     {
-        var adult = Person.RegisterFromLogin(PersonId.New(), "auth|adult", "Adult", null, null, TestClock.UtcNow);
-        _household.AddMember(adult.Id, HouseholdRole.Adult, TestClock.UtcNow);
-        _persons.GetByAuthSubjectAsync("auth|adult", Arg.Any<CancellationToken>()).Returns(adult);
+        AddCaller("auth|adult", HouseholdRole.Adult);
 
-        await Should.ThrowAsync<ForbiddenException>(() =>
-            _sut.HandleAsync(Command(_managed.Id.Value, "auth|adult"), TestContext.Current.CancellationToken));
+        await _sut.HandleAsync(Command(_managed.Id.Value, "auth|adult"), TestContext.Current.CancellationToken);
 
+        _managed.DisplayName.ShouldBe("Adam");
+        await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A child and a guest are refused.</summary>
+    /// <param name="role">The caller's role in the household.</param>
+    [Theory]
+    [InlineData(HouseholdRole.Child)]
+    [InlineData(HouseholdRole.Guest)]
+    public async Task Handle_WhenCallerIsChildOrGuest_Throws(HouseholdRole role)
+    {
+        AddCaller("auth|caller", role);
+
+        var error = await Should.ThrowAsync<ForbiddenException>(() =>
+            _sut.HandleAsync(Command(_managed.Id.Value, "auth|caller"), TestContext.Current.CancellationToken));
+
+        error.Code.ShouldBe(HouseholdErrorCodes.OwnerOrAdultRequired);
         _managed.DisplayName.ShouldBe("Kiddo");
         await _uow.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    private void AddCaller(string subject, HouseholdRole role)
+    {
+        var caller = Person.RegisterFromLogin(PersonId.New(), subject, "Caller", null, null, TestClock.UtcNow);
+        _household.AddMember(caller.Id, role, TestClock.UtcNow);
+        _persons.GetByAuthSubjectAsync(subject, Arg.Any<CancellationToken>()).Returns(caller);
     }
 }

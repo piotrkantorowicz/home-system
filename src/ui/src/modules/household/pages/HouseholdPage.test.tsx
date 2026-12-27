@@ -357,12 +357,28 @@ describe('Household UI', () => {
     expect(screen.queryByRole('menuitem', { name: 'Rename Sam' })).not.toBeInTheDocument();
   });
 
+  it('offers an adult only Rename for a managed member, and no menu for an account', async () => {
+    household = { ...fixture, myRole: 'Adult' };
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
+    expect(await screen.findByRole('menuitem', { name: 'Rename Sam' })).toBeInTheDocument();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Actions for Alex' })).not.toBeInTheDocument();
+  });
+
+  it.each(['Child', 'Guest'])('offers no member menu to %s members', async (role) => {
+    household = { ...fixture, myRole: role };
+    renderPage();
+    await screen.findByRole('button', { name: 'Leave household' });
+    expect(screen.queryByRole('button', { name: /^Actions for / })).not.toBeInTheDocument();
+  });
+
   it.each(['Adult', 'Child', 'Guest'])('hides owner controls from %s members', async (role) => {
     household = { ...fixture, myRole: role };
     renderPage();
     await screen.findByRole('button', { name: 'Leave household' });
     expect(screen.queryByLabelText('Role for Sam')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Actions for Sam' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete household' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Leave household' })).toBeEnabled();
   });

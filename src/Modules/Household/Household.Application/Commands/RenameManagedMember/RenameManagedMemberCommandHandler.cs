@@ -17,7 +17,7 @@ internal sealed class RenameManagedMemberCommandHandler(
     public async Task HandleAsync(RenameManagedMemberCommand command, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var (_, household) = await access.RequireOwnerAsync(
+        var (_, household) = await access.RequireOwnerOrAdultAsync(
             command.RequestingAuthSubject, command.HouseholdId, ct);
         var targetId = PersonId.From(command.PersonId);
 

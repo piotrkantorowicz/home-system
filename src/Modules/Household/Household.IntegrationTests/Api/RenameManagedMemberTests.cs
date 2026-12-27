@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Household.IntegrationTests.Infrastructure;
 
-/// <summary>Renaming a managed member over HTTP: an owner only, and only a member without a login.</summary>
+/// <summary>Renaming a managed member over HTTP: an owner or adult, and only a member without a login.</summary>
 public sealed class RenameManagedMemberTests : IClassFixture<HouseholdDatabaseFixture>, IDisposable
 {
     private readonly HouseholdApiFactory _factory;
@@ -45,15 +45,46 @@ public sealed class RenameManagedMemberTests : IClassFixture<HouseholdDatabaseFi
         (await MembersAsync(owner, householdId)).ShouldContain(m => m.PersonId == kidId && m.DisplayName == "Kiddo");
     }
 
-    /// <summary>An adult is refused and nothing changes.</summary>
+    /// <summary>An adult may rename, like they may add.</summary>
     [Fact]
-    public async Task Rename_AsAdult_Returns403()
+    public async Task Rename_AsAdult_Returns204()
     {
         var (owner, householdId) = await NewHouseholdAsync();
         var kidId = await AddKidAsync(owner, householdId);
         var adult = await JoinAsync(owner, householdId, "Adult");
 
         var response = await RenameAsync(adult, householdId, kidId, "Adam");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await MembersAsync(owner, householdId)).ShouldContain(m => m.PersonId == kidId && m.DisplayName == "Adam");
+    }
+
+    /// <summary>A child and a guest are refused and nothing changes.</summary>
+    /// <param name="role">The caller's role in the household.</param>
+    [Theory]
+    [InlineData("Child")]
+    [InlineData("Guest")]
+    public async Task Rename_AsChildOrGuest_Returns403(string role)
+    {
+        var (owner, householdId) = await NewHouseholdAsync();
+        var kidId = await AddKidAsync(owner, householdId);
+        var caller = await JoinAsync(owner, householdId, role);
+
+        var response = await RenameAsync(caller, householdId, kidId, "Adam");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await MembersAsync(owner, householdId)).ShouldContain(m => m.PersonId == kidId && m.DisplayName == "Kiddo");
+    }
+
+    /// <summary>Somebody outside the household is refused.</summary>
+    [Fact]
+    public async Task Rename_ByANonMember_Returns403()
+    {
+        var (owner, householdId) = await NewHouseholdAsync();
+        var kidId = await AddKidAsync(owner, householdId);
+        var (outsider, _) = await NewHouseholdAsync();
+
+        var response = await RenameAsync(outsider, householdId, kidId, "Adam");
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await MembersAsync(owner, householdId)).ShouldContain(m => m.PersonId == kidId && m.DisplayName == "Kiddo");
