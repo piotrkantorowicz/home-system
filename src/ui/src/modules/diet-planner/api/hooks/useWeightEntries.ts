@@ -45,7 +45,7 @@ export function useLogWeightEntry() {
       const response = await api.POST('/api/v1/weight-entries', { body: data });
 
       if (!response.response.ok || !response.data) {
-        throw new Error('Failed to log weight entry');
+        throw httpError('Failed to log weight entry', response.response);
       }
 
       return response.data;
@@ -68,7 +68,7 @@ export function useDeleteWeightEntry() {
       });
 
       if (!response.response.ok) {
-        throw new Error('Failed to delete weight entry');
+        throw httpError('Failed to delete weight entry', response.response);
       }
     },
     onSuccess: () => {
