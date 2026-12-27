@@ -5,5 +5,5 @@ namespace DietPlanner.Mcp;
 /// </summary>
 /// <param name="RecipeId">Id of the recipe.</param>
 /// <param name="Name">Its name; also the import reuse key.</param>
-/// <param name="Visibility"><c>Private</c> or <c>Household</c>.</param>
+/// <param name="Visibility">Who besides the caller can see it: <c>Private</c>, <c>Household</c> or <c>Public</c>.</param>
 public sealed record CreatedRecipeDto(Guid RecipeId, string Name, string Visibility);
