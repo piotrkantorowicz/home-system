@@ -54,16 +54,22 @@ interface CheckVariables {
   isChecked: boolean;
   /** What the row showed when it was ticked; the tick covers no more than this. */
   amount?: number | undefined;
+  /** What the row's meals had already used up by then; a tick sent later still covers the right ones. */
+  eatenAmount?: number | undefined;
 }
 
 /** A row as the server will report it after this tick, so optimistic and unsaved ticks agree with it. */
 export function applyCheck(
   item: ShoppingListItemDto,
-  check: Pick<CheckVariables, 'isChecked' | 'amount'> | undefined,
+  check: Pick<CheckVariables, 'isChecked' | 'amount' | 'eatenAmount'> | undefined,
 ): ShoppingListItemDto {
   if (!check?.isChecked) return { ...item, isChecked: false, checkedAmount: null };
   if (check.amount === undefined) return { ...item, isChecked: true, checkedAmount: null };
-  const bought = Math.max(check.amount, Number(item.checkedAmount ?? 0));
+  const eatenNow = Number(item.eatenAmount ?? 0);
+  // Meals eaten since the tick used up their part of it. Two decimals, as the API has.
+  const left = Math.round((check.amount + (check.eatenAmount ?? eatenNow) - eatenNow) * 100) / 100;
+  const bought = Math.max(left, Number(item.checkedAmount ?? 0));
+  if (bought <= 0) return { ...item, isChecked: false, checkedAmount: null };
   return { ...item, isChecked: Number(item.totalAmount) <= bought, checkedAmount: bought };
 }
 
@@ -91,7 +97,13 @@ export function useShoppingList(params: ShoppingListParams) {
 
 export async function putShoppingCheck(params: ShoppingListParams, v: CheckVariables) {
   const { response } = await api.PUT('/api/v1/meals/shopping-list/checks', {
-    body: { from: params.from, to: params.to, ...v, amount: v.amount ?? null },
+    body: {
+      from: params.from,
+      to: params.to,
+      ...v,
+      amount: v.amount ?? null,
+      eatenAmount: v.eatenAmount ?? null,
+    },
   });
   if (!response.ok) throw httpError('Failed to save shopping check', response);
 }

@@ -19,7 +19,7 @@ public sealed class ShoppingCheck
     /// <param name="unit">The unit the row is summed in.</param>
     /// <param name="checkedByPersonId">Who ticked it.</param>
     /// <param name="checkedAtUtc">When, UTC.</param>
-    /// <param name="checkedAmount">How much was bought, in <paramref name="unit"/>, or <see langword="null"/> when unknown.</param>
+    /// <param name="checkedAmount">How much the tick covers in <paramref name="unit"/>, meals already eaten included, or <see langword="null"/> when unknown.</param>
     /// <exception cref="ArgumentNullException"><paramref name="productId"/> is null.</exception>
     public static ShoppingCheck Create(
         Guid scopeId, DateOnly? from, DateOnly? to, ProductId productId, string unit, Guid checkedByPersonId, DateTime checkedAtUtc, decimal? checkedAmount = null)
@@ -57,6 +57,6 @@ public sealed class ShoppingCheck
     public Guid CheckedByPersonId { get; private init; }
     /// <summary>When it was ticked, UTC.</summary>
     public DateTime CheckedAt { get; private init; }
-    /// <summary>How much was bought; <see langword="null"/> (ticks older than the column) covers any amount.</summary>
+    /// <summary>How much the tick covers, meals of the range already eaten included; <see langword="null"/> (ticks older than the column) covers any amount.</summary>
     public decimal? CheckedAmount { get; private init; }
 }

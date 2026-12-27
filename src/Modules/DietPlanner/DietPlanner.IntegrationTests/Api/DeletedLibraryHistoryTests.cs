@@ -39,16 +39,19 @@ public sealed class DeletedLibraryHistoryTests : IDisposable
         var slotId = (await client.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", Ct))!.Slots[0].Id;
         var mealId = await PostAsync(client, "/api/v1/meals",
             new CreateMealEntryRequest(TestClock.Today, slotId, recipeId, 2m, null, null, 0, null));
-        // The nutrition summary counts eaten meals only.
+        // The nutrition summary counts eaten meals only, the shopping list the others.
+        await PostAsync(client, "/api/v1/meals",
+            new CreateMealEntryRequest(TestClock.Today.AddDays(1), slotId, recipeId, 2m, null, null, 0, null));
         (await client.PatchAsync($"/api/v1/meals/{mealId}/complete", null, Ct)).EnsureSuccessStatusCode();
         _factory.Clock.Advance(TimeSpan.FromDays(2));
         var range = $"from={TestClock.Today:yyyy-MM-dd}&to={TestClock.Today:yyyy-MM-dd}";
+        var uneaten = $"from={TestClock.Today:yyyy-MM-dd}&to={TestClock.Today.AddDays(1):yyyy-MM-dd}";
 
         (await client.DeleteAsync($"/api/v1/recipes/{recipeId}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await client.DeleteAsync($"/api/v1/products/{productId}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var meal = (await client.GetFromJsonAsync<IReadOnlyList<MealEntryDto>>($"/api/v1/meals?{range}", Ct))!.ShouldHaveSingleItem();
         var day = (await client.GetFromJsonAsync<IReadOnlyList<DailyNutritionDto>>($"/api/v1/meals/nutrition-summary?{range}", Ct))!.ShouldHaveSingleItem();
-        var item = (await client.GetFromJsonAsync<IReadOnlyList<ShoppingListItemDto>>($"/api/v1/meals/shopping-list?{range}", Ct))!.ShouldHaveSingleItem();
+        var item = (await client.GetFromJsonAsync<IReadOnlyList<ShoppingListItemDto>>($"/api/v1/meals/shopping-list?{uneaten}", Ct))!.ShouldHaveSingleItem();
 
         meal.RecipeName.ShouldBe("History Porridge");
         day.Calories.ShouldBe(400m);

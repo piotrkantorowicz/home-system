@@ -15,6 +15,9 @@ internal sealed class SetShoppingCheckCommandValidator : ICommandValidator<SetSh
         if (command.Amount <= 0)
             yield return new ValidationError(nameof(command.Amount), "Amount must be positive.");
 
+        if (command.EatenAmount < 0)
+            yield return new ValidationError(nameof(command.EatenAmount), "EatenAmount must not be negative.");
+
         if (command.From > command.To)
             yield return new ValidationError(nameof(command.From), "From must not be after To.");
     }

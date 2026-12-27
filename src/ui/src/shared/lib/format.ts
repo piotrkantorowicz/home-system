@@ -243,12 +243,32 @@ export function formatQuantity(
   decimals?: number,
 ): string {
   if (!finite(amount)) return NO_VALUE;
+  const parts = quantityParts(amount, rawUnit, prefs, decimals);
+  return `${parts.amount} ${parts.unit}`;
+}
+
+/** The two halves of `formatQuantity`, for a table with a column for each. */
+export function quantityParts(
+  amount: number,
+  rawUnit: ProductUnit,
+  prefs: FormatPrefs,
+  decimals?: number,
+): { amount: string; unit: string } {
   const unit = canonicalUnit(rawUnit);
   if (unit === 'Gram' && Math.abs(amount) >= 1000)
-    return `${grouped(amount / 1000, prefs, 0, 2)} kg`;
+    return { amount: grouped(amount / 1000, prefs, 0, 2), unit: 'kg' };
   if (unit === 'Milliliter' && Math.abs(amount) >= 1000)
-    return `${grouped(amount / 1000, prefs, 0, 2)} L`;
-  return `${grouped(amount, prefs, 0, decimals ?? (unit === 'Piece' ? 2 : 1))} ${unitLabel(unit, amount, prefs.lang)}`;
+    return { amount: grouped(amount / 1000, prefs, 0, 2), unit: 'L' };
+  return {
+    // One decimal would show less than 0.05 g or ml as 0.
+    amount: grouped(
+      amount,
+      prefs,
+      0,
+      decimals ?? (unit === 'Piece' || Math.abs(amount) < 0.05 ? 2 : 1),
+    ),
+    unit: unitLabel(unit, amount, prefs.lang),
+  };
 }
 
 /** A recorded amount as it was entered: stored decimals kept, no switch to kg or L. */

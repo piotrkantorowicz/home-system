@@ -49,7 +49,7 @@ public static class MealEndpoints
         group.MapGet("/shopping-list", GetShoppingList)
             .WithName("GetShoppingList")
             .WithSummary("Get the household's aggregated shopping list for planned meals in a date range")
-            .WithDescription("Aggregates the ingredients of every household member's planned meals (each recipe scaled by servings) across the date range and groups them by product and unit. Falls back to the caller's own meals when they have no household. Overrides (ActualRecipeId/ActualProducts) are intentionally ignored — shopping lists operate on planned meals.");
+            .WithDescription("Aggregates the ingredients of every household member's meals still to be eaten (each recipe scaled by servings) across the date range into one row per product, in g, ml or piece. A product has more rows only when its density or weight per piece is needed to convert and not known. Falls back to the caller's own meals when they have no household. Meals already eaten, as planned or with an override, are left out.");
 
         group.MapPost("/", CreateMealEntry)
             .WithName("CreateMealEntry")
@@ -154,7 +154,7 @@ public static class MealEndpoints
         await dispatcher.SendAsync(
             new SetShoppingCheckCommand(
                 GetPersonId(user), PersonalDataClaims.GetAuthSubject(user),
-                request.From, request.To, request.ProductId, request.Unit, request.IsChecked, request.Amount), ct);
+                request.From, request.To, request.ProductId, request.Unit, request.IsChecked, request.Amount, request.EatenAmount), ct);
         return TypedResults.NoContent();
     }
 
@@ -308,7 +308,8 @@ public sealed record MealDateRangeParams(
 /// <param name="Unit">The unit of the row.</param>
 /// <param name="IsChecked"><see langword="true"/> to mark bought, <see langword="false"/> to clear it.</param>
 /// <param name="Amount">The row's total amount when ticking; the row returns once more is needed. Omitted, the tick covers any amount.</param>
-public sealed record SetShoppingCheckRequest(DateOnly? From, DateOnly? To, Guid ProductId, string Unit, bool IsChecked, decimal? Amount = null);
+/// <param name="EatenAmount">The row's eaten amount when ticking, so that a tick sent later still covers the right meals.</param>
+public sealed record SetShoppingCheckRequest(DateOnly? From, DateOnly? To, Guid ProductId, string Unit, bool IsChecked, decimal? Amount = null, decimal? EatenAmount = null);
 
 /// <summary>
 /// Body of meal entry creation.

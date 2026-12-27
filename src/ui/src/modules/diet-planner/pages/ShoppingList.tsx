@@ -32,37 +32,17 @@ import {
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useOnline } from '@shared/hooks/useOnline';
+import { usePreferences } from '@shared/hooks/usePreferences';
 import { cn } from '@shared/lib/utils';
 import { CalendarDays, Clipboard, Download, Ellipsis, FileJson, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { mealAccess } from '../utils/householdAccess';
+import { shoppingRanges } from '../utils/week';
 
+import type { DateRange } from '../utils/week';
 import type { ShoppingListItemDto } from '@modules/diet-planner/api/hooks/useShoppingList';
-
-function formatLocalDate(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${String(year)}-${month}-${day}`;
-}
-
-function getDefaultRange() {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const day = today.getDay();
-  const diff = today.getDate() - day + (day === 0 ? -6 : 1);
-  const weekStart = new Date(today);
-  weekStart.setDate(diff);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekEnd.getDate() + 6);
-  return { from: formatLocalDate(weekStart), to: formatLocalDate(weekEnd) };
-}
-
-function formatAmount(value: number) {
-  return Math.abs(value % 1) < 0.005 ? value.toFixed(0) : value.toFixed(2);
-}
 
 function downloadBlob(filename: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -86,17 +66,18 @@ function csvEscape(value: string) {
 export default function ShoppingList() {
   const { t } = useTranslation();
   const toast = useToast();
-  const { quantity, dayRange } = useFormat();
+  const { quantity, quantityParts, dayRange } = useFormat();
+  const { prefs } = usePreferences();
   const { household, myRole, myPersonId } = useHousehold();
   // The server lets those tick who may plan their own meals.
   const canTick = mealAccess(myRole, myPersonId ?? undefined, undefined).canPlan;
   const Row = canTick ? 'label' : 'div';
   const online = useOnline();
-  const defaultRange = getDefaultRange();
+  const ranges = shoppingRanges(new Date(), prefs.weekStart);
 
-  const [draftFrom, setDraftFrom] = useState(defaultRange.from);
-  const [draftTo, setDraftTo] = useState(defaultRange.to);
-  const [appliedRange, setAppliedRange] = useState(defaultRange);
+  const [draftFrom, setDraftFrom] = useState(ranges.initial.from);
+  const [draftTo, setDraftTo] = useState(ranges.initial.to);
+  const [appliedRange, setAppliedRange] = useState(ranges.initial);
   const [rangeOpen, setRangeOpen] = useState(false);
 
   const listQuery = useShoppingList(appliedRange);
@@ -117,30 +98,39 @@ export default function ShoppingList() {
   const bought = items.filter((i) => i.isChecked);
   const rangeInvalid = !draftFrom || !draftTo || draftFrom > draftTo;
 
-  const handleApply = () => {
-    if (rangeInvalid) return;
-    setAppliedRange({ from: draftFrom, to: draftTo });
+  const applyRange = (range: DateRange) => {
+    setDraftFrom(range.from);
+    setDraftTo(range.to);
+    setAppliedRange(range);
     setRangeOpen(false);
   };
 
+  const handleApply = () => {
+    if (!rangeInvalid) applyRange({ from: draftFrom, to: draftTo });
+  };
+
   const toggle = (item: ShoppingListItemDto, isChecked: boolean) => {
-    const amount = isChecked ? Number(item.totalAmount) : undefined;
-    setCheck.mutateAsync({ productId: item.productId, unit: item.unit, isChecked, amount }).then(
-      () => {
-        local.clear(item.productId, item.unit);
-      },
-      (error: unknown) => {
-        // It would be refused again, so it is not kept for later.
-        if (isForbidden(error)) {
+    const covered = isChecked
+      ? { amount: Number(item.totalAmount), eatenAmount: Number(item.eatenAmount ?? 0) }
+      : undefined;
+    setCheck
+      .mutateAsync({ productId: item.productId, unit: item.unit, isChecked, ...covered })
+      .then(
+        () => {
           local.clear(item.productId, item.unit);
-          toast.error(t('common.forbidden_action'));
-          return;
-        }
-        local.set(item.productId, item.unit, amount ?? false);
-        // Offline, the banner and the mark on the row say it already.
-        if (navigator.onLine) toast.error(t('shopping_list.saved_locally_toast'));
-      },
-    );
+        },
+        (error: unknown) => {
+          // It would be refused again, so it is not kept for later.
+          if (isForbidden(error)) {
+            local.clear(item.productId, item.unit);
+            toast.error(t('common.forbidden_action'));
+            return;
+          }
+          local.set(item.productId, item.unit, covered ?? false);
+          // Offline, the banner and the mark on the row say it already.
+          if (navigator.onLine) toast.error(t('shopping_list.saved_locally_toast'));
+        },
+      );
   };
 
   const uncheckAll = () => {
@@ -155,9 +145,9 @@ export default function ShoppingList() {
   };
 
   const handleCopy = async () => {
-    if (items.length === 0) return;
-    const text = items
-      .map((item) => `${item.productName} — ${formatAmount(Number(item.totalAmount))} ${item.unit}`)
+    if (todo.length === 0) return;
+    const text = todo
+      .map((item) => `${item.productName} — ${quantity(Number(item.totalAmount), item.unit)}`)
       .join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -168,19 +158,16 @@ export default function ShoppingList() {
   };
 
   const handleExportCsv = () => {
-    if (items.length === 0) return;
+    if (todo.length === 0) return;
     const header = [
       t('shopping_list.product'),
       t('shopping_list.amount'),
       t('shopping_list.unit'),
     ].join(',');
-    const rows = items.map((item) =>
-      [
-        csvEscape(item.productName),
-        formatAmount(Number(item.totalAmount)),
-        csvEscape(item.unit),
-      ].join(','),
-    );
+    const rows = todo.map((item) => {
+      const { amount, unit } = quantityParts(Number(item.totalAmount), item.unit);
+      return [item.productName, amount, unit].map(csvEscape).join(',');
+    });
     downloadBlob(
       `shopping-list-${appliedRange.from}_${appliedRange.to}.csv`,
       [header, ...rows].join('\n'),
@@ -267,6 +254,27 @@ export default function ShoppingList() {
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-64 space-y-3">
+                <div
+                  role="group"
+                  aria-label={t('shopping_list.quick_ranges')}
+                  className="grid gap-2"
+                >
+                  {(['thisWeek', 'nextWeek', 'next7Days'] as const).map((key) => (
+                    <Button
+                      key={key}
+                      variant="outline"
+                      size="sm"
+                      aria-pressed={
+                        ranges[key].from === appliedRange.from && ranges[key].to === appliedRange.to
+                      }
+                      onClick={() => {
+                        applyRange(ranges[key]);
+                      }}
+                    >
+                      {t(`shopping_list.range.${key}`)}
+                    </Button>
+                  ))}
+                </div>
                 <div>
                   <Label>{t('shopping_list.from')}</Label>
                   <DatePicker
@@ -299,7 +307,7 @@ export default function ShoppingList() {
             </Popover>
             <Button
               variant="outline"
-              disabled={items.length === 0}
+              disabled={todo.length === 0}
               onClick={() => {
                 void handleCopy();
               }}
@@ -321,7 +329,7 @@ export default function ShoppingList() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
-                  disabled={items.length === 0}
+                  disabled={todo.length === 0}
                   onSelect={handleExportCsv}
                   data-testid="shopping-list-export-csv"
                 >
