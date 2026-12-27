@@ -1,4 +1,5 @@
 import { useRecipe, useShareRecipe } from '@modules/diet-planner/api/hooks/useRecipes';
+import { saveErrorKey } from '@shared/api/httpError';
 import { Banner } from '@shared/components/ui/Banner';
 import { Button } from '@shared/components/ui/Button';
 import { useToast } from '@shared/context/ToastContext';
@@ -45,7 +46,7 @@ export function PrivateRecipeHint({ recipeId, onFocusLost }: PrivateRecipeHintPr
                 t(
                   sharesPrivateProduct(error)
                     ? 'recipe_form.private_product_error'
-                    : 'meal_form.private_recipe_share_error',
+                    : saveErrorKey(error, 'meal_form.private_recipe_share_error'),
                 ),
               );
             },

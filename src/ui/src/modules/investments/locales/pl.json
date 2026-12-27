@@ -1,4 +1,6 @@
 {
+  "unavailable_title": "Inwestycje są niedostępne",
+  "unavailable_body": "Twoja rola w domu nie obejmuje inwestycji.",
   "investments_nav": "Inwestycje",
   "investments_description": "Portfele i majątek netto",
   "net_worth_nav": "Majątek netto",

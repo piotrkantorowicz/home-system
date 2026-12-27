@@ -1,5 +1,6 @@
 import { Banner, Button } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useTranslation } from 'react-i18next';
 
 import { useCopyLimitsMutation } from '../api/queries';
@@ -27,6 +28,7 @@ export function CopyLimitsOffer({
   previousEnvelopes,
 }: CopyLimitsOfferProps) {
   const { t, i18n } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   // The toast is the hook's: the refetch removes this offer before a per-call callback would run.
   const mutation = useCopyLimitsMutation((count) => {
@@ -43,7 +45,9 @@ export function CopyLimitsOffer({
           previous: formatMonth(shiftMonth(month, -1), i18n.language),
         })}
       </p>
-      {mutation.isError && <Banner variant="error">{t('copy_limits_error')}</Banner>}
+      {mutation.isError && (
+        <Banner variant="error">{saveErrorText(mutation.error, t('copy_limits_error'))}</Banner>
+      )}
       <Button
         variant="outline"
         size="sm"

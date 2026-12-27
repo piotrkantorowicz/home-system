@@ -1,5 +1,6 @@
 import { Banner, Button, Field, Input, Select } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,6 +21,7 @@ export interface RecordContributionFormProps {
 /** Record money put into or taken out of a wallet; several per date are allowed. */
 export function RecordContributionForm({ wallet }: RecordContributionFormProps) {
   const { t } = useTranslation('investments');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useContributionMutation();
   const today = todayInWarsaw();
@@ -67,7 +69,9 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
 
   const failure = mutation.isError && mutation.submittedAt !== outdated && (
     <Banner variant="error">
-      {t(errorStatus(mutation.error) === 422 ? 'contribution_refused' : 'contribution_save_error')}
+      {errorStatus(mutation.error) === 422
+        ? t('contribution_refused')
+        : saveErrorText(mutation.error, t('contribution_save_error'))}
     </Banner>
   );
 

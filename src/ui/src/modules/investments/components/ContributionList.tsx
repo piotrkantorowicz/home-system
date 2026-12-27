@@ -11,6 +11,7 @@ import {
   Pagination,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { cn } from '@shared/lib/utils';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -31,6 +32,7 @@ export interface ContributionListProps {
 /** The wallet's deposits and withdrawals, newest first, with its invested capital and gain. */
 export function ContributionList({ wallet }: ContributionListProps) {
   const { t, i18n } = useTranslation('investments');
+  const saveErrorText = useSaveErrorText();
   const { money } = useFormat();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -89,7 +91,11 @@ export function ContributionList({ wallet }: ContributionListProps) {
           {t('contributions_load_error')}
         </Banner>
       )}
-      {mutation.isError && <Banner variant="error">{t('contribution_delete_error')}</Banner>}
+      {mutation.isError && (
+        <Banner variant="error">
+          {saveErrorText(mutation.error, t('contribution_delete_error'))}
+        </Banner>
+      )}
       {query.isSuccess && items.length === 0 && (
         <p className="text-muted-foreground">
           {t(wallet.isArchived ? 'no_contributions_archived' : 'no_contributions')}

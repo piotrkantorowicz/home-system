@@ -187,5 +187,6 @@ describe('Calendar — household person filter', () => {
     expect(await screen.findByText('Oatmeal')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'meal_form.add_title' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Oatmeal/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'calendar.import' })).not.toBeInTheDocument();
   });
 });

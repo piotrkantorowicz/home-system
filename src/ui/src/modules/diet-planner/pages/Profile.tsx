@@ -7,11 +7,14 @@ import {
   MealScheduleForm,
   WeightHistorySection,
 } from '@modules/diet-planner/components/settings';
+import { useHousehold } from '@modules/household';
 import { PageContainer } from '@shared/components/ui';
 import { centerInScroller } from '@shared/lib/centerInScroller';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router-dom';
+
+import { mealAccess } from '../utils/householdAccess';
 
 // Legacy `?section=` deep links map onto the tab hashes.
 const LEGACY_SECTION_ANCHOR: Record<string, string> = {
@@ -26,6 +29,8 @@ const LEGACY_SECTION_ANCHOR: Record<string, string> = {
 
 export default function Profile() {
   const { t } = useTranslation();
+  const { myRole, myPersonId } = useHousehold();
+  const { canLog } = mealAccess(myRole, myPersonId ?? undefined, undefined);
   const { search, hash } = useLocation();
   const legacy = new URLSearchParams(search).get('section');
 
@@ -63,7 +68,10 @@ export default function Profile() {
   const sections = [
     profileTab,
     { id: 'goals', label: t('profile.tab_goals'), body: <GoalsForm /> },
-    { id: 'meal-times', label: t('profile.tab_meal_times'), body: <MealScheduleForm /> },
+    // The server refuses a guest's meal times.
+    ...(canLog
+      ? [{ id: 'meal-times', label: t('profile.tab_meal_times'), body: <MealScheduleForm /> }]
+      : []),
     { id: 'water', label: t('profile.tab_water'), body: <HydrationConfigForm /> },
     { id: 'reminders', label: t('profile.tab_reminders'), body: <DietReminderSettingsForm /> },
   ];

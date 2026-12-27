@@ -1,6 +1,7 @@
 import { Banner, Button, Field, Input, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { cn } from '@shared/lib/utils';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +25,7 @@ const NOTE_MAX = 200;
 /** One screen to record this month's balance for any subset of wallets, in one request. */
 export default function CheckInPage() {
   const { t, i18n } = useTranslation('investments');
+  const saveErrorText = useSaveErrorText();
   const { money } = useFormat();
   const toast = useToast();
   const navigate = useNavigate();
@@ -207,7 +209,7 @@ export default function CheckInPage() {
                 })
               : rejected
                 ? t('check_in_rejected')
-                : t('balance_save_error')}
+                : saveErrorText(mutation.error, t('balance_save_error'))}
           </Banner>
         )}
         <div className="flex justify-end">

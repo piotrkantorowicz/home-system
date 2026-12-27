@@ -36,7 +36,9 @@ import type { NetWorthScope, Wallet } from '../types';
 export default function InvestmentsPage() {
   const { t } = useTranslation('investments');
   const toast = useToast();
-  const { members, myPersonId } = useHousehold();
+  const { members, myPersonId, myRole } = useHousehold();
+  // The API shows a child only their own wallets, so a household total would read as a real 0.
+  const adult = myRole === 'Owner' || myRole === 'Adult';
   const query = useWalletsQuery();
   const mutation = useWalletMutation();
   const [editing, setEditing] = useState<Wallet | 'new' | null>(null);
@@ -45,7 +47,7 @@ export default function InvestmentsPage() {
   const archivedSummary = useRef<HTMLElement>(null);
   const focusArchived = useRef(false);
   const [params, setParams] = useSearchParams();
-  const scope: NetWorthScope = params.get('scope') === 'mine' ? 'mine' : 'household';
+  const scope: NetWorthScope = !adult || params.get('scope') === 'mine' ? 'mine' : 'household';
   const netWorth = useNetWorthQuery(scope);
   const range = HISTORY_RANGES.find((r) => r === params.get('range')) ?? '1y';
   const history = useNetWorthHistoryQuery(scope, range);
@@ -146,21 +148,23 @@ export default function InvestmentsPage() {
         }
       />
       <div className="space-y-8">
-        <div role="group" aria-label={t('scope')} className="flex gap-2">
-          {NET_WORTH_SCOPES.map((value) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={scope === value ? 'default' : 'outline'}
-              aria-pressed={scope === value}
-              onClick={() => {
-                setParam('scope', value, 'household');
-              }}
-            >
-              {t(`scope_${value}`)}
-            </Button>
-          ))}
-        </div>
+        {adult && (
+          <div role="group" aria-label={t('scope')} className="flex gap-2">
+            {NET_WORTH_SCOPES.map((value) => (
+              <Button
+                key={value}
+                size="sm"
+                variant={scope === value ? 'default' : 'outline'}
+                aria-pressed={scope === value}
+                onClick={() => {
+                  setParam('scope', value, 'household');
+                }}
+              >
+                {t(`scope_${value}`)}
+              </Button>
+            ))}
+          </div>
+        )}
         {netWorth.isError && (
           <Banner
             variant="error"

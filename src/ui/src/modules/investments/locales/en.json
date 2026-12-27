@@ -1,4 +1,6 @@
 {
+  "unavailable_title": "Investments are not available",
+  "unavailable_body": "Your household role does not include Investments.",
   "investments_nav": "Investments",
   "investments_description": "Wallets and net worth",
   "net_worth_nav": "Net worth",

@@ -384,6 +384,14 @@ describe('Import statement', () => {
     expect(screen.getByLabelText('Paid from')).toBeInTheDocument();
   });
 
+  it('says that the permission is missing when the import is refused', async () => {
+    importResponse = () => new HttpResponse(null, { status: 403 });
+    await previewStatement();
+    await userEvent.click(screen.getByRole('button', { name: 'Import 1 expense' }));
+
+    expect(await screen.findByText('You do not have permission to do this.')).toBeVisible();
+  });
+
   it('shows a rejected row under that row and writes nothing', async () => {
     importResponse = () =>
       HttpResponse.json(

@@ -12,6 +12,7 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +54,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation('investments');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useWalletMutation();
   const loadWallet = useLoadWallet();
@@ -66,6 +68,10 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   const { members, myPersonId, myRole } = useHousehold();
   const adult = myRole === 'Owner' || myRole === 'Adult';
   const editing = shown !== undefined;
+  // Only adults share. A wallet a child shared earlier keeps that choice until they make it private.
+  const visibilities = WALLET_VISIBILITIES.filter(
+    (value) => adult || value === 'Private' || value === shown?.visibility,
+  );
   const visibilityLocked = editing && !shown.canChangeVisibility;
   // Without the current values there is nothing safe to save.
   const blocked = reload !== null && reload.state !== 'shown';
@@ -288,7 +294,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
                 ? { disabled: true, defaultValue: shown.visibility }
                 : register('visibility'))}
             >
-              {WALLET_VISIBILITIES.map((value) => (
+              {visibilities.map((value) => (
                 <option key={value} value={value}>
                   {t(`visibility_${value}`)}
                 </option>
@@ -313,7 +319,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
             !nameTaken &&
             // These three have the notice above.
             !(editing && [403, 404, 409].includes(errorStatus(mutation.error) ?? 0)) && (
-              <Banner variant="error">{t('save_error')}</Banner>
+              <Banner variant="error">{saveErrorText(mutation.error, t('save_error'))}</Banner>
             )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onClose}>
