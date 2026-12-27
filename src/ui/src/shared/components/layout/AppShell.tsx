@@ -9,6 +9,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { BottomTabBar } from './BottomTabBar';
 import { CommandPalette } from './CommandPalette';
 import { Header } from './Header';
+import { OfflineBanner } from './OfflineBanner';
 import { PageTitle } from './PageTitle';
 import { Sidebar } from './Sidebar';
 import { getActiveModule, isSwitcherModule, LAST_MODULE_STORAGE_KEY } from './navModel';
@@ -56,6 +57,7 @@ export function AppShell() {
 
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header />
+        <OfflineBanner />
         <main
           id={MAIN_CONTENT_ID}
           tabIndex={-1}

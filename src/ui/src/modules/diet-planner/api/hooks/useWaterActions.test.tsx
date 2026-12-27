@@ -49,6 +49,19 @@ describe('useWaterActions', () => {
     expect(result.current.pendingKeys.size).toBe(0);
     expect(mocks.success).toHaveBeenCalledTimes(2);
   });
+  it('says that nothing was saved because the device is offline', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    mocks.log.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { result } = renderHook(() => useWaterActions('2026-09-03'));
+    act(() => {
+      result.current.add(250);
+    });
+    await waitFor(() => {
+      expect(mocks.error).toHaveBeenCalledWith('hydration.offline_error');
+    });
+    expect(result.current.pendingKeys.size).toBe(0);
+    onLine.mockRestore();
+  });
   it('undo deletes exactly the returned ID and reports deletion failure', async () => {
     mocks.log.mockResolvedValue('new-entry');
     mocks.remove.mockRejectedValue(new Error('offline'));
