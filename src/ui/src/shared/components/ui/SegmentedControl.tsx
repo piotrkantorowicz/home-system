@@ -1,5 +1,6 @@
+import { centerInScroller } from '@shared/lib/centerInScroller';
 import { cn } from '@shared/lib/utils';
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { tabId, tabPanelId } from './tabIds';
 
@@ -31,6 +32,14 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const groupName = useId();
   const tabs = tabsId !== undefined;
+  const scrollerRef = useRef<HTMLDivElement>(null);
+
+  // Options that do not fit scroll sideways; the selected one must not start off-screen.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const selected = scroller?.querySelector<HTMLElement>('[tabindex="0"]');
+    if (scroller && selected) centerInScroller(scroller, selected);
+  }, [value]);
 
   const move = (dir: -1 | 1) => {
     const index = options.findIndex((o) => o.value === value);
@@ -59,9 +68,13 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div
+      ref={scrollerRef}
       role={tabs ? 'tablist' : 'radiogroup'}
       aria-label={label}
-      className={cn('border-border bg-card flex gap-0.5 rounded-md border p-1', className)}
+      className={cn(
+        'border-border bg-card flex max-w-full gap-0.5 overflow-x-auto rounded-md border p-1',
+        className,
+      )}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -93,8 +106,7 @@ export function SegmentedControl<T extends string>({
               }
             }}
             className={cn(
-              'text-meta focus-visible:ring-ring rounded-9px px-3.5 py-[7px] transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none',
-              tabs && 'whitespace-nowrap',
+              'text-meta focus-visible:ring-ring rounded-9px shrink-0 px-3.5 py-[7px] whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none',
               active
                 ? 'bg-highlight text-highlight-ink font-semibold'
                 : 'text-muted-foreground hover:text-foreground font-medium',

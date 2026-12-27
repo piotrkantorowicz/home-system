@@ -114,6 +114,20 @@ describe('SegmentedControl', () => {
     },
   );
 
+  it('scrolls the selected option into the middle when the row is too narrow', () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.textContent === 'Month' ? new DOMRect(400, 0, 100) : new DOMRect(0, 0, 300);
+      });
+    render(
+      <SegmentedControl options={[...options]} value="month" onChange={vi.fn()} label="Range" />,
+    );
+
+    expect(screen.getByRole('radiogroup', { name: 'Range' }).scrollLeft).toBe(300);
+    rect.mockRestore();
+  });
+
   it('puts the highlight on the selected option only', () => {
     render(
       <SegmentedControl options={[...options]} value="week" onChange={vi.fn()} label="Range" />,
