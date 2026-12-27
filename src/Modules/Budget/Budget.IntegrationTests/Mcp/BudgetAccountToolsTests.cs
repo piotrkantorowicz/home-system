@@ -6,6 +6,7 @@ using global::Budget.Application.Queries.GetAccount;
 using global::Budget.Application.Queries.ListLimits;
 using global::Budget.Mcp;
 using ModelContextProtocol;
+using ModelContextProtocol.Client;
 
 /// <summary>#662 — envelope and monthly-limit tools over MCP: lifecycle, revisions, visibility and scope enforced.</summary>
 public sealed class BudgetAccountToolsTests : IClassFixture<BudgetDatabaseFixture>
@@ -24,6 +25,9 @@ public sealed class BudgetAccountToolsTests : IClassFixture<BudgetDatabaseFixtur
     }
 
     private static T Parse<T>(string json) => JsonSerializer.Deserialize<T>(json, JsonSerializerOptions.Web)!;
+
+    private static Task<string> SetLimitAsync(McpClient client, Guid account, string month, string amount)
+        => BudgetMcpHost.CallAsync(client, "set_limit", new() { ["accountId"] = account, ["month"] = month, ["amount"] = amount });
 
     /// <summary>Create, rename, archive and restore an envelope; each step needs the current revision.</summary>
     [Fact]
@@ -77,6 +81,61 @@ public sealed class BudgetAccountToolsTests : IClassFixture<BudgetDatabaseFixtur
         after.ShouldBeEmpty();
     }
 
+    /// <summary>Only missing limits are copied and counted; a limit already set stays, and a repeat copies nothing.</summary>
+    [Fact]
+    public async Task CopyPreviousLimits_KeepsExistingLimitsAndReportsTheCount()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var everyday = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+
+        await using var client = await _mcp.ConnectAsync(BudgetMcpHost.Subject(h.Owner), string.Join(' ', BudgetMcp.Scopes));
+        var trips = Parse<AccountDto>(await BudgetMcpHost.CallAsync(client, "create_account",
+            new() { ["name"] = "Trips", ["visibility"] = "Household" })).Id;
+        await SetLimitAsync(client, everyday, "2026-09", "100.00");
+        await SetLimitAsync(client, trips, "2026-09", "200.00");
+        await SetLimitAsync(client, everyday, "2026-10", "150.00");
+
+        var arguments = new Dictionary<string, object?> { ["month"] = "2026-10", ["scope"] = "shared" };
+        var copied = Parse<CopiedLimitsResult>(await BudgetMcpHost.CallAsync(client, "copy_previous_limits", arguments));
+        var repeated = Parse<CopiedLimitsResult>(await BudgetMcpHost.CallAsync(client, "copy_previous_limits", arguments));
+        var listed = Parse<List<MonthlyLimitDto>>(await BudgetMcpHost.CallAsync(client, "list_limits", new() { ["month"] = "2026-10" }));
+
+        copied.CopiedCount.ShouldBe(1);
+        copied.Limits.Select(l => (l.AccountId, l.Amount)).ShouldBe([(trips, "200.00")]);
+        repeated.CopiedCount.ShouldBe(0);
+        repeated.Limits.ShouldBeEmpty();
+        listed.Select(l => (l.AccountId, l.Amount)).ShouldBe([(everyday, "150.00"), (trips, "200.00")], ignoreOrder: true);
+    }
+
+    /// <summary>A child copies their own limits but not shared ones or another person's; a guest copies nothing.</summary>
+    [Fact]
+    public async Task CopyPreviousLimits_FollowsTheRoleRules()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var child = await _scenario.MemberAsync(h, "Child");
+        var guest = await _scenario.MemberAsync(h, "Guest");
+        var shared = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+
+        await using var owner = await _mcp.ConnectAsync(BudgetMcpHost.Subject(h.Owner), string.Join(' ', BudgetMcp.Scopes));
+        await using var kid = await _mcp.ConnectAsync(BudgetMcpHost.Subject(child.Client), string.Join(' ', BudgetMcp.Scopes));
+        await using var visitor = await _mcp.ConnectAsync(BudgetMcpHost.Subject(guest.Client), string.Join(' ', BudgetMcp.Scopes));
+        var pocket = Parse<AccountDto>(await BudgetMcpHost.CallAsync(kid, "create_account",
+            new() { ["name"] = "Pocket", ["visibility"] = "Personal" })).Id;
+        await SetLimitAsync(owner, shared, "2026-09", "100.00");
+        await SetLimitAsync(kid, pocket, "2026-09", "5.00");
+
+        await BudgetMcpHost.CallExpectingErrorAsync(kid, "copy_previous_limits", new() { ["month"] = "2026-10", ["scope"] = "shared" });
+        await BudgetMcpHost.CallExpectingErrorAsync(kid, "copy_previous_limits",
+            new() { ["month"] = "2026-10", ["scope"] = "personal", ["ownerPersonId"] = h.OwnerPersonId });
+        await BudgetMcpHost.CallExpectingErrorAsync(visitor, "copy_previous_limits", new() { ["month"] = "2026-10", ["scope"] = "personal" });
+        var own = Parse<CopiedLimitsResult>(await BudgetMcpHost.CallAsync(kid, "copy_previous_limits",
+            new() { ["month"] = "2026-10", ["scope"] = "personal" }));
+        var sharedAfter = Parse<List<MonthlyLimitDto>>(await BudgetMcpHost.CallAsync(owner, "list_limits", new() { ["month"] = "2026-10" }));
+
+        own.Limits.Single().AccountId.ShouldBe(pocket);
+        sharedAfter.ShouldNotContain(l => l.AccountId == shared);
+    }
+
     /// <summary>Another household's envelope and a non-member get errors, never data or a write.</summary>
     [Fact]
     public async Task AccountTools_ForOtherHouseholdAndNonMember_ReturnErrors()
@@ -108,7 +167,7 @@ public sealed class BudgetAccountToolsTests : IClassFixture<BudgetDatabaseFixtur
             new Dictionary<string, object?> { ["accountId"] = account, ["month"] = "2026-10", ["amount"] = "1" },
             cancellationToken: TestContext.Current.CancellationToken).AsTask());
 
-        tools.ShouldNotContain(t => t.Name == "create_account" || t.Name == "set_limit" || t.Name == "clear_limit");
+        tools.ShouldNotContain(t => t.Name == "create_account" || t.Name == "set_limit" || t.Name == "clear_limit" || t.Name == "copy_previous_limits");
         tools.ShouldContain(t => t.Name == "list_limits");
         call.Message.ShouldContain("forbidden", Case.Insensitive);
     }

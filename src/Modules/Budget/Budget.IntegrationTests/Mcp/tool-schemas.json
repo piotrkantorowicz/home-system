@@ -71,6 +71,47 @@
     "_meta": null
   },
   {
+    "name": "copy_previous_limits",
+    "title": null,
+    "description": "Copies the previous month's limits into a month, for the active envelopes of one scope that have no limit there yet. Never changes an existing limit and does not add unspent money. Returns how many were copied and only those limits; repeating the call copies nothing more. The shared scope is for owners and adults.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "month": {
+          "description": "The month to fill, YYYY-MM; limits come from the month before it.",
+          "type": "string"
+        },
+        "scope": {
+          "description": "shared (household envelopes) or personal.",
+          "type": "string"
+        },
+        "ownerPersonId": {
+          "description": "Personal only: owner person id, for a member the caller manages; the caller when omitted. Omit for shared.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "default": null
+        }
+      },
+      "required": [
+        "month",
+        "scope"
+      ]
+    },
+    "outputSchema": null,
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "icons": null,
+    "_meta": null
+  },
+  {
     "name": "create_account",
     "title": null,
     "description": "Creates an envelope in the caller's household budget. Not idempotent: after a lost response, check get_budget_context before calling again. Household envelopes are for owners and adults; personal ones belong to the caller or a member the caller manages.",

@@ -232,6 +232,7 @@
       "update_wallet": "Change a wallet",
       "archive_account": "Archive an envelope",
       "clear_limit": "Remove a spending limit",
+      "copy_previous_limits": "Copy last month's spending limits",
       "create_account": "Add an envelope",
       "create_expense": "Add an expense",
       "execute_expense_import": "Import expenses",
