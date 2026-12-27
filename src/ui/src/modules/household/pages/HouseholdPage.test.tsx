@@ -1016,6 +1016,49 @@ describe('Household UI', () => {
       expect(accept).toHaveBeenCalledOnce();
     });
 
+    it('says that it is loading, because the form to create a household is already there', async () => {
+      let answer: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      server.use(
+        http.get(REQUESTS, async () => {
+          await held;
+          return HttpResponse.json(requests);
+        }),
+      );
+      renderPage();
+      expect(
+        await screen.findByText('Checking for a profile prepared for you…'),
+      ).toBeInTheDocument();
+
+      answer();
+      expect(await screen.findByText('Sam in Our home, as Child')).toBeInTheDocument();
+      expect(
+        screen.queryByText('Checking for a profile prepared for you…'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('is declined once on a fast second click', async () => {
+      const decline = vi.fn();
+      server.use(
+        http.post(`${REQUESTS}/child/decline`, () => {
+          decline();
+          requests = [];
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderPage();
+      const button = await screen.findByRole('button', { name: 'Decline' });
+      act(() => {
+        button.click();
+        button.click();
+      });
+
+      expect(await screen.findByText('Profile declined.')).toBeInTheDocument();
+      expect(decline).toHaveBeenCalledOnce();
+    });
+
     it('can be declined', async () => {
       server.use(
         http.post(`${REQUESTS}/child/decline`, () => {

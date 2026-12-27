@@ -1,5 +1,6 @@
 import { Banner, Button } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -14,11 +15,13 @@ export function TakeoverRequests() {
   const toast = useToast();
   const query = useTakeoverRequests();
   const decline = useHouseholdMutation();
+  const singleFlight = useSingleFlight();
   const [accepting, setAccepting] = useState<NonNullable<typeof query.data>[number] | null>(null);
 
-  // Most people have none, so loading shows nothing. A failed request stays visible: whoever creates a
-  // household without knowing can no longer take over the profile.
-  if (query.isPending || (query.isSuccess && query.data.length === 0)) return null;
+  // Loading and a failed request stay visible: whoever creates a household without knowing can no longer
+  // take over the profile. Most people have none, so the panel itself waits for the answer.
+  if (query.isPending) return <p role="status">{t('takeover_loading')}</p>;
+  if (query.isSuccess && query.data.length === 0) return null;
 
   return (
     <section className="bg-card border-border max-w-xl space-y-4 rounded-xl border p-6 shadow-sm">
@@ -57,14 +60,16 @@ export function TakeoverRequests() {
                 size="sm"
                 disabled={decline.isPending}
                 onClick={() => {
-                  decline
-                    .mutateAsync({ kind: 'decline-takeover', personId: request.personId })
-                    .then(
-                      () => {
-                        toast.success(t('takeover_declined'));
-                      },
-                      () => undefined, // shown through decline.isError
-                    );
+                  void singleFlight(() =>
+                    decline
+                      .mutateAsync({ kind: 'decline-takeover', personId: request.personId })
+                      .then(
+                        () => {
+                          toast.success(t('takeover_declined'));
+                        },
+                        () => undefined, // shown through decline.isError
+                      ),
+                  );
                 }}
               >
                 {t('decline')}
