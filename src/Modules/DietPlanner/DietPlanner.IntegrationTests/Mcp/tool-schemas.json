@@ -784,7 +784,7 @@
   {
     "name": "get_meal_entries",
     "title": null,
-    "description": "Lists the caller's planned and eaten meals between two dates (inclusive, at most 31 days), ordered by date and slot. Use it to find occupied slots before planning.",
+    "description": "Lists the caller's planned and eaten meals between two dates (inclusive, at most 31 days), ordered by date and slot. Use it to find occupied slots before planning. A Modified meal lists what was eaten instead in actualRecipeId and actualProducts; send those back to override_meal to keep them when changing that meal.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1120,7 +1120,7 @@
   {
     "name": "override_meal",
     "title": null,
-    "description": "Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again unless it was deleted.",
+    "description": "Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal: to change part of it, read the meal with get_meal_entries and send its actualRecipeId and every actualProducts line that should stay (productId, amount, unit) with the changes. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again, also one shown as \"Private product\", unless it was deleted.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1130,7 +1130,7 @@
           "format": "uuid"
         },
         "actualRecipeId": {
-          "description": "Recipe eaten instead of the planned one, from search_recipes; omit when only products were eaten.",
+          "description": "Recipe eaten instead of the planned one, from search_recipes, or the actualRecipeId the meal already has; omit when only products were eaten.",
           "type": [
             "string",
             "null"
@@ -1139,7 +1139,7 @@
           "default": null
         },
         "actualProducts": {
-          "description": "Products eaten; may be empty when a recipe is given.",
+          "description": "Every product eaten, those already recorded on the meal included; may be empty when a recipe is given.",
           "type": [
             "array",
             "null"
@@ -1151,7 +1151,7 @@
             ],
             "properties": {
               "productId": {
-                "description": "A product the caller can see, from search_products or create_product.",
+                "description": "A product the caller can see, from search_products or create_product, or one already recorded on this meal, from actualProducts in get_meal_entries.",
                 "type": "string",
                 "format": "uuid"
               },

@@ -10,6 +10,7 @@ using DietPlanner.IntegrationTests.Infrastructure;
 using DietPlanner.Mcp;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
+using ModelContextProtocol.Client;
 using Shared.Infrastructure.Web;
 
 /// <summary>
@@ -66,6 +67,62 @@ public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFix
         mine.ActualProducts.ShouldHaveSingleItem().Amount.ShouldBe(80m);
         (mine.Calories, mine.Protein, mine.Carbs, mine.Fat, mine.Fiber).ShouldBe((theirs.Calories, theirs.Protein, theirs.Carbs, theirs.Fat, theirs.Fiber));
         neither.ShouldContain("either a replacement recipe or at least one product");
+    }
+
+    /// <summary>
+    /// With nothing but the diary output, an agent changes one product and keeps the rest, including one whose author
+    /// made it private in the meantime. A product it cannot see is still refused when it is not on the meal.
+    /// </summary>
+    [Fact]
+    public async Task OverrideMeal_FromDiaryOutput_KeepsRecordedProducts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (me, author) = ($"mc-keep-{_tag}", _mcp.Rest($"mc-author-{_tag}"));
+        var (meals, product) = await SetUpAsync(me);
+        var recorded = await PublicProductAsync(author, $"Secret bar {_tag}");
+        var other = await PublicProductAsync(author, $"Secret drink {_tag}");
+        (await _mcp.Rest(me).PatchAsJsonAsync($"/api/v1/meals/{meals[0]}/override",
+            new OverrideMealEntryRequest(null, [new ActualProductRequest(product, 40m, "g"), new ActualProductRequest(recorded, 50m, "g")]), ct))
+            .EnsureSuccessStatusCode();
+        await MakePrivateAsync(author, recorded, $"Secret bar {_tag}");
+        await MakePrivateAsync(author, other, $"Secret drink {_tag}");
+        await using var client = await _mcp.ConnectAsync(me, WriteScopes);
+
+        var before = await DiaryMealAsync(client, meals[0]);
+        var changed = before.ActualProducts.Select(p => p.ProductId == product ? p with { Amount = 75m } : p).ToList();
+        await McpTestHost.CallAsync<MealStatusDto>(client, "override_meal", Resend(meals[0], changed));
+        var once = await DiaryMealAsync(client, meals[0]);
+        await McpTestHost.CallAsync<MealStatusDto>(client, "override_meal", Resend(meals[0], changed));
+        var twice = await DiaryMealAsync(client, meals[0]);
+        var refused = await McpTestHost.CallExpectingErrorAsync(
+            client, "override_meal", Resend(meals[0], [.. changed, new EatenProductDto(other, "Private product", 10m, "g")]));
+
+        before.ActualProducts.ShouldContain(new EatenProductDto(recorded, "Private product", 50m, "g"));
+        once.ActualProducts.ShouldBe(
+            [new EatenProductDto(product, $"Stew {_tag} base", 75m, "g"), new EatenProductDto(recorded, "Private product", 50m, "g")], ignoreOrder: true);
+        twice.ActualProducts.ShouldBe(once.ActualProducts, ignoreOrder: true);
+        twice.Calories.ShouldBe(once.Calories);
+        refused.ShouldContain("not found", Case.Insensitive);
+        (await DiaryMealAsync(client, meals[0])).ActualProducts.ShouldBe(once.ActualProducts, ignoreOrder: true);
+    }
+
+    /// <summary>The replacement recipe comes back with its id, so it can be kept while a product is added.</summary>
+    [Fact]
+    public async Task OverrideMeal_FromDiaryOutput_KeepsReplacementRecipe()
+    {
+        var me = $"mc-recipe-{_tag}";
+        var (meals, product) = await SetUpAsync(me);
+        await using var client = await _mcp.ConnectAsync(me, WriteScopes);
+        var recipe = (await DiaryMealAsync(client, meals[0])).RecipeId;
+        await McpTestHost.CallAsync<MealStatusDto>(client, "override_meal", new() { ["mealId"] = meals[0], ["actualRecipeId"] = recipe });
+
+        var args = Override(meals[0], product, 40m);
+        args["actualRecipeId"] = (await DiaryMealAsync(client, meals[0])).ActualRecipeId;
+        await McpTestHost.CallAsync<MealStatusDto>(client, "override_meal", args);
+        var meal = await DiaryMealAsync(client, meals[0]);
+
+        meal.ActualRecipeId.ShouldBe(recipe);
+        meal.ActualProducts.ShouldHaveSingleItem().Amount.ShouldBe(40m);
     }
 
     /// <summary>Reset discards completion and override data; repeating it changes nothing.</summary>
@@ -182,6 +239,24 @@ public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFix
 
     private static Dictionary<string, object?> Override(Guid meal, Guid product, decimal grams)
         => new() { ["mealId"] = meal, ["actualProducts"] = new[] { new { productId = product, amount = grams, unit = "g" } } };
+
+    private static Dictionary<string, object?> Resend(Guid meal, IEnumerable<EatenProductDto> products)
+        => new() { ["mealId"] = meal, ["actualProducts"] = products.Select(p => new { productId = p.ProductId, amount = p.Amount, unit = p.Unit }).ToArray() };
+
+    private static async Task<DiaryMealDto> DiaryMealAsync(McpClient client, Guid id)
+        => (await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", new() { ["from"] = Day, ["to"] = Day })).Single(m => m.Id == id);
+
+    private static async Task<Guid> PublicProductAsync(HttpClient author, string name)
+    {
+        var response = await author.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest(name, 100m, null, null, null, null, "g", null, null, "Public"), TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task MakePrivateAsync(HttpClient author, Guid id, string name)
+        => (await author.PutAsJsonAsync($"/api/v1/products/{id}",
+            new UpdateProductRequest(name, 100m, null, null, null, null, "g", null, null, "Private"), TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
     private static Dictionary<string, JsonElement> Json(Dictionary<string, object?> args)
         => args.ToDictionary(a => a.Key, a => JsonSerializer.SerializeToElement(a.Value));

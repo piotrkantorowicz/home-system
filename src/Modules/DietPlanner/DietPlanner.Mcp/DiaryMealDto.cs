@@ -1,6 +1,5 @@
 namespace DietPlanner.Mcp;
 
-using System.Globalization;
 using DietPlanner.Application.Queries.GetMealEntries;
 
 /// <summary>
@@ -18,8 +17,9 @@ using DietPlanner.Application.Queries.GetMealEntries;
 /// <param name="MealTime">Time overriding the slot default, if set.</param>
 /// <param name="SequenceOrder">Order among meals in the same slot, if set.</param>
 /// <param name="Status"><c>Planned</c> (not eaten yet), <c>Done</c> (eaten as planned) or <c>Modified</c> (eaten with changes).</param>
+/// <param name="ActualRecipeId">Recipe actually eaten when it differs from the plan; <c>override_meal</c> takes it back.</param>
 /// <param name="ActualRecipeName">Recipe actually eaten when it differs from the plan.</param>
-/// <param name="ActualProducts">Products actually eaten for a <c>Modified</c> meal, as "name amount unit"; empty otherwise.</param>
+/// <param name="ActualProducts">Products actually eaten for a <c>Modified</c> meal; empty otherwise.</param>
 /// <param name="Calories">Energy in kcal; for <c>Modified</c> meals from what was actually eaten. Unknown product values count as zero.</param>
 /// <param name="Protein">Protein in grams.</param>
 /// <param name="Carbs">Carbohydrates in grams.</param>
@@ -38,8 +38,9 @@ public sealed record DiaryMealDto(
     TimeOnly? MealTime,
     int? SequenceOrder,
     string Status,
+    Guid? ActualRecipeId,
     string? ActualRecipeName,
-    IReadOnlyList<string> ActualProducts,
+    IReadOnlyList<EatenProductDto> ActualProducts,
     decimal Calories,
     decimal Protein,
     decimal Carbs,
@@ -49,5 +50,6 @@ public sealed record DiaryMealDto(
     internal static DiaryMealDto From(MealEntryDto m)
         => new(m.Id, m.Date, m.MealSlotId, m.MealSlotName, m.MealSlotSortOrder, m.RecipeId, m.RecipeName, m.Servings, m.Notes,
             m.MealTime, m.SequenceOrder, m.Status,
-            m.ActualRecipe?.Name, [.. m.ActualProducts.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.ProductName} {p.Amount:0.###} {p.Unit}"))], m.Calories, m.Protein, m.Carbs, m.Fat, m.Fiber);
+            m.ActualRecipe?.Id, m.ActualRecipe?.Name,
+            [.. m.ActualProducts.Select(p => new EatenProductDto(p.ProductId, p.ProductName, p.Amount, p.Unit))], m.Calories, m.Protein, m.Carbs, m.Fat, m.Fiber);
 }
