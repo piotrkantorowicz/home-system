@@ -52,6 +52,39 @@ export function matchesLimitFilter(
   return !status.isOver && status.percent >= NEAR_LIMIT_PERCENT;
 }
 
+export interface OrderableEnvelope {
+  accountId: string;
+  name: string;
+  spent: string;
+  limit: string | null;
+}
+
+/** The overview row's element id, to tell whether an envelope is on the page. */
+export const envelopeRowId = (accountId: string) => `overview-envelope-${accountId}`;
+
+/** Position on the overview: over the limit, near it, with spending, then the rest. */
+function importance(envelope: OrderableEnvelope): number {
+  if (matchesLimitFilter(envelope, 'over')) return 0;
+  if (matchesLimitFilter(envelope, 'near')) return 1;
+  return sumMinor([envelope.spent]) === 0n ? 3 : 2;
+}
+
+/**
+ * Envelopes in overview order, by name in the app's language inside each group. Those with no
+ * spending and no limit come apart, as the overview collapses them.
+ */
+export function orderEnvelopes<T extends OrderableEnvelope>(envelopes: T[], language: string) {
+  const byName = new Intl.Collator(language);
+  const sorted = envelopes.toSorted(
+    (a, b) =>
+      importance(a) - importance(b) ||
+      byName.compare(a.name, b.name) ||
+      a.accountId.localeCompare(b.accountId),
+  );
+  const isEmpty = (e: T) => e.limit === null && sumMinor([e.spent]) === 0n;
+  return { listed: sorted.filter((e) => !isEmpty(e)), empty: sorted.filter(isEmpty) };
+}
+
 export interface LimitedEnvelope {
   isArchived: boolean;
   limit: string | null;
