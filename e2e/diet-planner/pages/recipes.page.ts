@@ -128,8 +128,11 @@ export class RecipesPage extends BasePage {
     return this.recipeCardFor(name).getByText(visibility, { exact: true });
   }
 
-  async expectRecipeNotVisible(name: string) {
-    await expect(this.recipeCardFor(name)).not.toBeVisible({ timeout: 5000 });
+  /** Searches for the name and waits for the empty state: a list that still loads has no cards either. */
+  async expectRecipeNotFound(name: string) {
+    await this.searchFor(name);
+    await expect(this.page.getByText('No recipes found')).toBeVisible();
+    await expect(this.recipeCardFor(name)).toBeHidden();
   }
 
   // ── Row actions ────────────────────────────────────────────────────────────────

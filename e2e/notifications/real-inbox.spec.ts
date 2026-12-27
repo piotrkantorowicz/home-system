@@ -155,6 +155,7 @@ test('real preferences and meal-missed inbox support single and bulk read', asyn
     await notifications.readRemaining(slotName);
     await notifications.expectUnreadCount(total - 3);
     await page.reload();
+    await expect(notifications.rows(slotName)).toHaveCount(3);
     await expect(notifications.unreadRows(slotName)).toHaveCount(0);
     await notifications.expectUnreadCount(total - 3);
   } finally {
