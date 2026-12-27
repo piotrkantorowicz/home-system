@@ -12,6 +12,7 @@ import { HouseholdMembers } from '../components/HouseholdMembers';
 import { HouseholdNameForm } from '../components/HouseholdNameForm';
 import { MyInvitations } from '../components/MyInvitations';
 import { PendingInvitations } from '../components/PendingInvitations';
+import { TakeoverRequests } from '../components/TakeoverRequests';
 import { useHousehold } from '../hooks/useHousehold';
 
 export default function HouseholdPage() {
@@ -67,6 +68,7 @@ export default function HouseholdPage() {
               {t('removed_notice', { name: data.removedFrom })}
             </Banner>
           )}
+          <TakeoverRequests />
           <MyInvitations />
           <Card className="max-w-xl space-y-5 p-6">
             <House className="text-foreground size-10" aria-hidden="true" />

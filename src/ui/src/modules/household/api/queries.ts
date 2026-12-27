@@ -87,6 +87,22 @@ export function useMyInvitations(enabled: boolean) {
   return useQuery({ ...myInvitationsOptions(auth.user?.profile.sub), enabled });
 }
 
+export function takeoverRequestsOptions(subject: string | undefined) {
+  return queryOptions({
+    queryKey: householdQueryKeys.takeoverRequests(subject),
+    queryFn: async ({ signal }) => {
+      const result = await api.GET('/api/persons/me/takeover-requests', { signal });
+      checkResponse(result);
+      return result.data ?? [];
+    },
+  });
+}
+
+export function useTakeoverRequests() {
+  const auth = useAuth();
+  return useQuery(takeoverRequestsOptions(auth.user?.profile.sub));
+}
+
 type HouseholdAction =
   | { kind: 'create'; name: string }
   | { kind: 'rename'; id: string; name: string }
@@ -99,7 +115,9 @@ type HouseholdAction =
   | { kind: 'invite'; id: string; email: string; role: HouseholdRole }
   | { kind: 'revoke'; id: string; invitationId: string }
   | { kind: 'accept-invitation'; invitationId: string }
-  | { kind: 'decline-invitation'; invitationId: string };
+  | { kind: 'decline-invitation'; invitationId: string }
+  | { kind: 'accept-takeover'; personId: string }
+  | { kind: 'decline-takeover'; personId: string };
 
 async function mutateHousehold(action: HouseholdAction) {
   const result = await (() => {
@@ -109,6 +127,12 @@ async function mutateHousehold(action: HouseholdAction) {
       const verb = action.kind === 'accept-invitation' ? 'accept' : 'decline';
       return api.POST(`/api/households/invitations/{invitationId}/${verb}`, {
         params: { path: { invitationId: action.invitationId } },
+      });
+    }
+    if (action.kind === 'accept-takeover' || action.kind === 'decline-takeover') {
+      const verb = action.kind === 'accept-takeover' ? 'accept' : 'decline';
+      return api.POST(`/api/persons/me/takeover-requests/{personId}/${verb}`, {
+        params: { path: { personId: action.personId } },
       });
     }
     const params = { path: { id: action.id } };

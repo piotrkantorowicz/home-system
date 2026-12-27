@@ -26,13 +26,14 @@ internal sealed class ConvertManagedMemberToAccountCommandHandler(
         if (!household.HasMember(person.Id))
             throw new HouseholdDomainException("That person is not a member of this household.") { Code = HouseholdErrorCodes.MemberNotFound };
 
-        // Whoever has the address already signs in as that person, so it would never lead to this member. With two
-        // managed members on one address, only chance would decide which of them the sign-in takes over.
+        // One account with the address signed in too early: it is asked to accept. With two managed members or two
+        // accounts on one address, only chance would decide who gets this profile.
         var email = PersonEmail.Create(command.Email);
-        if (await persons.IsEmailUsedByAnotherAsync(email, person.Id, ct))
+        var others = await persons.GetOthersByEmailAsync(email, person.Id, ct);
+        if (others.Count > 1 || others.Any(p => !p.IsLinked))
             throw new HouseholdDomainException("Somebody else already uses this email address.") { Code = HouseholdErrorCodes.EmailInUse };
 
-        person.MarkPendingAccountLink(email, now);
+        person.MarkPendingAccountLink(email, now, others.SingleOrDefault());
 
         await unitOfWork.CommitAsync(ct);
     }

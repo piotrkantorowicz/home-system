@@ -11,6 +11,7 @@ function member(personId: string, role: string, isManaged = false): HouseholdMem
     nickname: null,
     isManaged,
     pendingEmail: null,
+    awaitsAcceptance: false,
   };
 }
 

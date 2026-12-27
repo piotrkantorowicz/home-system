@@ -87,23 +87,16 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         convert.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    /// <summary>An address that belongs to an account or to another managed member is refused, in any letter case.</summary>
-    /// <param name="ofAnotherManagedMember">Whether another managed member has the address, instead of an account.</param>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ConvertToAccount_WhenAnotherPersonHasTheEmail_IsRefused(bool ofAnotherManagedMember)
+    /// <summary>An address that another managed member waits for is refused, in any letter case.</summary>
+    [Fact]
+    public async Task ConvertToAccount_WhenAnotherManagedMemberHasTheEmail_IsRefused()
     {
         var ct = TestContext.Current.CancellationToken;
         var owner = await OwnerWithHouseholdAsync();
         var household = await HouseholdOfAsync(owner);
         var kid = await AddKidAsync(owner, household.Id);
         var email = $"{Guid.NewGuid():N}@x.com";
-        if (ofAnotherManagedMember)
-            (await ConvertAsync(owner, household.Id, await AddKidAsync(owner, household.Id), email)).EnsureSuccessStatusCode();
-        else
-            (await _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: "Taken")
-                .PostAsync("/api/persons/me/sync", null, ct)).EnsureSuccessStatusCode();
+        (await ConvertAsync(owner, household.Id, await AddKidAsync(owner, household.Id), email)).EnsureSuccessStatusCode();
 
         var convert = await ConvertAsync(owner, household.Id, kid, email.ToUpperInvariant());
 

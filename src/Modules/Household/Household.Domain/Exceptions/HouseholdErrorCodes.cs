@@ -39,6 +39,12 @@ public static class HouseholdErrorCodes
     /// <summary>The person addressed signs in with an account of their own, so there is nothing to prepare.</summary>
     public const string AlreadyHasAccount = "household.already_has_account";
 
+    /// <summary>The address belongs to an account that is or was in a household, so it cannot take over a profile.</summary>
+    public const string AccountCannotTakeOver = "household.account_cannot_take_over";
+
+    /// <summary>The caller has no such request to take over a profile: it was withdrawn, or somebody else was asked.</summary>
+    public const string TakeoverRequestNotFound = "household.takeover_request_not_found";
+
     /// <summary>The caller already belongs to a household.</summary>
     public const string AlreadyInHousehold = "household.already_in_household";
 

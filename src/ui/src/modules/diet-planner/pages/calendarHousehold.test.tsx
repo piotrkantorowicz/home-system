@@ -27,6 +27,7 @@ const me: HouseholdMember = {
   nickname: null,
   isManaged: false,
   pendingEmail: null,
+  awaitsAcceptance: false,
 };
 const kid: HouseholdMember = {
   personId: 'kid-1',
@@ -36,6 +37,7 @@ const kid: HouseholdMember = {
   nickname: null,
   isManaged: true,
   pendingEmail: null,
+  awaitsAcceptance: false,
 };
 
 function todayStr() {

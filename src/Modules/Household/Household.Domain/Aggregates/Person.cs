@@ -67,6 +67,7 @@ public sealed class Person : AggregateRoot<PersonId>
             Email = email,
             AvatarUrl = null,
             IsManaged = true,
+            HasJoinedHousehold = true,
             CreatedAt = now,
         };
 
@@ -84,6 +85,16 @@ public sealed class Person : AggregateRoot<PersonId>
     public string? AvatarUrl { get; private set; }
     /// <summary>True while the person has no login of their own and is maintained by an adult.</summary>
     public bool IsManaged { get; private set; }
+    /// <summary>
+    /// Whether the person is, or ever was, a member of a household. Personal data can only be written in one, so
+    /// <see langword="false"/> means that nothing is stored under this person's id.
+    /// </summary>
+    public bool HasJoinedHousehold { get; private set; }
+    /// <summary>
+    /// The person behind an existing account that was asked to take over this managed profile and has to accept;
+    /// <see langword="null"/> when the first sign-in with <see cref="Email"/> takes it over.
+    /// </summary>
+    public PersonId? TakeoverAccountId { get; private set; }
     /// <summary>Creation time, UTC.</summary>
     public DateTime CreatedAt { get; private set; }
     /// <summary>Time of the last profile or link change, UTC; <see langword="null"/> if never changed.</summary>
@@ -138,13 +149,15 @@ public sealed class Person : AggregateRoot<PersonId>
     /// <summary>
     /// Records the email a managed person's future login will be matched against, so an
     /// adult can hand a child (or anyone) a real account without losing history. The link
-    /// completes on that person's first sign-in — see <see cref="LinkAuthSubject"/>.
+    /// completes on that person's first sign-in — see <see cref="LinkAuthSubject"/> — or, when an account
+    /// has the address already, once that account accepts: see <see cref="TakeOverWith"/>.
     /// </summary>
     /// <param name="email">The address the future login must present.</param>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
+    /// <param name="existingAccount">The person who has the address already and must accept, if there is one.</param>
     /// <exception cref="ArgumentNullException"><paramref name="email"/> is null.</exception>
     /// <exception cref="HouseholdDomainException">The person is not managed, or is already linked.</exception>
-    public void MarkPendingAccountLink(PersonEmail email, DateTime now)
+    public void MarkPendingAccountLink(PersonEmail email, DateTime now, Person? existingAccount = null)
     {
         ArgumentNullException.ThrowIfNull(email);
 
@@ -154,7 +167,10 @@ public sealed class Person : AggregateRoot<PersonId>
         if (IsLinked)
             throw new HouseholdDomainException("This person is already linked to an account.") { Code = HouseholdErrorCodes.AlreadyHasAccount };
 
+        existingAccount?.EnsureCanTakeOver();
+
         Email = email;
+        TakeoverAccountId = existingAccount?.Id;
         UpdatedAt = now;
     }
 
@@ -169,7 +185,38 @@ public sealed class Person : AggregateRoot<PersonId>
             return;
 
         Email = null;
+        TakeoverAccountId = null;
         UpdatedAt = now;
+    }
+
+    /// <summary>Records that the person became a member of a household. It stays recorded after they leave.</summary>
+    public void RecordHouseholdMembership() => HasJoinedHousehold = true;
+
+    /// <summary>
+    /// Moves the login of the account that was asked to this managed person, who keeps their id, role and history. The
+    /// account's own person stays behind without login and address.
+    /// </summary>
+    /// <param name="account">The person who accepts; must be the one in <see cref="TakeoverAccountId"/>.</param>
+    /// <param name="now">Current time, UTC; supplied by the caller.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="account"/> is null.</exception>
+    /// <exception cref="HouseholdDomainException">Somebody else was asked, or the account may hold data of its own.</exception>
+    public void TakeOverWith(Person account, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        if (!IsManaged || TakeoverAccountId != account.Id || account.AuthSubject is not { } subject)
+            throw new HouseholdDomainException("This account was not asked to take over that profile.") { Code = HouseholdErrorCodes.TakeoverRequestNotFound };
+
+        account.EnsureCanTakeOver();
+
+        // A copy: the storage refuses one address object that two people share.
+        var email = PersonEmail.CreateOrNull(account.Email?.Value);
+        account.AuthSubject = null;
+        account.Email = null;
+        account.UpdatedAt = now;
+
+        LinkAuthSubject(subject, now);
+        RefreshProfile(account.DisplayName, email, account.AvatarUrl, now);
     }
 
     /// <summary>Links a managed person to the Authentik account that just signed in as them and raises <see cref="PersonLinkedToAccountDomainEvent"/>.</summary>
@@ -186,8 +233,15 @@ public sealed class Person : AggregateRoot<PersonId>
 
         AuthSubject = authSubject;
         IsManaged = false;
+        TakeoverAccountId = null;
         UpdatedAt = now;
         RaiseDomainEvent(new PersonLinkedToAccountDomainEvent(Id, authSubject));
+    }
+
+    private void EnsureCanTakeOver()
+    {
+        if (HasJoinedHousehold)
+            throw new HouseholdDomainException("An account that has been in a household can hold data of its own and cannot take over a profile.") { Code = HouseholdErrorCodes.AccountCannotTakeOver };
     }
 
     private static string NormaliseDisplayName(string displayName, string? fallback)

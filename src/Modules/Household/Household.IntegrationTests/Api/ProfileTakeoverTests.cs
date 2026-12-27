@@ -1,0 +1,306 @@
+namespace Household.IntegrationTests.Api;
+
+using System.Net;
+using System.Net.Http.Json;
+using Household.Domain.ValueObjects;
+using Household.Infrastructure.Persistence;
+using Household.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+/// <summary>
+/// #1241 — somebody who signed in before the owner entered their address takes over the managed profile once they accept.
+/// </summary>
+public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixture>, IDisposable
+{
+    private const string Requests = "/api/persons/me/takeover-requests";
+
+    private readonly HouseholdApiFactory _factory;
+    private readonly string _connectionString;
+
+    /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
+    /// <param name="fixture">The shared fixture for this collection.</param>
+    public ProfileTakeoverTests(HouseholdDatabaseFixture fixture)
+    {
+        _connectionString = fixture.ConnectionString;
+        _factory = new HouseholdApiFactory(_connectionString);
+    }
+
+    /// <summary>Disposes the application factory created for this test instance.</summary>
+    public void Dispose() => _factory.Dispose();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>Nothing changes until the person accepts; then the login gets the profile with its id and role.</summary>
+    [Fact]
+    public async Task Accept_GivesTheLoginTheManagedProfile()
+    {
+        var s = await SetUpAsync();
+        (await ConvertAsync(s)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await PersonIdAsync(s.Early)).ShouldBe(s.EarlyId);
+        var waiting = await KidAsync(s);
+        waiting.IsManaged.ShouldBeTrue();
+        waiting.PendingEmail.ShouldBe(s.Email);
+        waiting.AwaitsAcceptance.ShouldBeTrue();
+        (await RequestsAsync(s.Early)).ShouldHaveSingleItem().ShouldBe(new RequestBody(s.KidId, "Kiddo", "Takeover House", "Child"));
+
+        (await AcceptAsync(s.Early, s.KidId)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await PersonIdAsync(s.Early)).ShouldBe(s.KidId);
+        var kid = await KidAsync(s);
+        kid.ShouldBe(new MemberBody(s.KidId, "Early Bird", "Child", IsManaged: false, PendingEmail: null, AwaitsAcceptance: false));
+        (await s.Early.GetAsync("/api/households/me", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await RequestsAsync(s.Early)).ShouldBeEmpty();
+        await using var db = Db();
+        var left = await db.Persons.SingleAsync(p => p.Id == PersonId.From(s.EarlyId), Ct);
+        left.AuthSubject.ShouldBeNull();
+        left.Email.ShouldBeNull();
+    }
+
+    /// <summary>While one account is asked, a new login with the same address gets a profile of its own and cannot accept.</summary>
+    [Fact]
+    public async Task SecondLoginWithTheSameEmail_NeverGetsTheProfile()
+    {
+        var s = await SetUpAsync();
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+
+        var second = Client(s.Email);
+
+        (await PersonIdAsync(second)).ShouldNotBe(s.KidId);
+        (await RequestsAsync(second)).ShouldBeEmpty();
+        (await CodeAsync(await AcceptAsync(second, s.KidId), HttpStatusCode.NotFound)).ShouldBe("household.takeover_request_not_found");
+        (await AcceptAsync(s.Early, s.KidId)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>After a refusal the address is forgotten, so no later login gets the profile unasked. The owner may ask again.</summary>
+    [Fact]
+    public async Task Decline_FreesTheAddress_AndTheOwnerCanAskAgain()
+    {
+        var s = await SetUpAsync();
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+
+        (await s.Early.PostAsync($"{Requests}/{s.KidId}/decline", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var kid = await KidAsync(s);
+        kid.PendingEmail.ShouldBeNull();
+        kid.AwaitsAcceptance.ShouldBeFalse();
+        (await CodeAsync(await AcceptAsync(s.Early, s.KidId), HttpStatusCode.NotFound)).ShouldBe("household.takeover_request_not_found");
+        (await ConvertAsync(s)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await RequestsAsync(s.Early)).Count.ShouldBe(1);
+        (await s.Early.PostAsync($"{Requests}/{s.KidId}/decline", null, Ct)).EnsureSuccessStatusCode();
+        (await PersonIdAsync(Client(s.Email))).ShouldNotBe(s.KidId);
+    }
+
+    /// <summary>When the owner enters another address, or removes the member, the earlier account can no longer accept.</summary>
+    /// <param name="remove">Whether the member is removed, instead of getting another address.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Accept_AfterTheOwnerWithdrewTheRequest_IsRefused(bool remove)
+    {
+        var s = await SetUpAsync();
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+        (await (remove
+            ? s.Owner.DeleteAsync($"/api/households/{s.HouseholdId}/members/{s.KidId}", Ct)
+            : ConvertAsync(s, NewEmail()))).EnsureSuccessStatusCode();
+
+        (await RequestsAsync(s.Early)).ShouldBeEmpty();
+        (await CodeAsync(await AcceptAsync(s.Early, s.KidId), HttpStatusCode.NotFound)).ShouldBe("household.takeover_request_not_found");
+        (await PersonIdAsync(s.Early)).ShouldBe(s.EarlyId);
+    }
+
+    /// <summary>An account in a household cannot be asked, nor one that left it: its meals and logs would be cut off.</summary>
+    /// <param name="leave">Whether the household is gone again.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConvertToAccount_WithAnAccountThatHasBeenInAHousehold_IsRefused(bool leave)
+    {
+        var s = await SetUpAsync();
+        await CreateHouseholdAsync(s.Early);
+        if (leave)
+            (await s.Early.DeleteAsync($"/api/households/{(await HouseholdAsync(s.Early)).Id}", Ct)).EnsureSuccessStatusCode();
+
+        (await CodeAsync(await ConvertAsync(s), HttpStatusCode.UnprocessableEntity)).ShouldBe("household.account_cannot_take_over");
+
+        (await KidAsync(s)).PendingEmail.ShouldBeNull();
+    }
+
+    /// <summary>Joining a household first, by creating one or by an invitation, ends the request on both sides.</summary>
+    /// <param name="byInvitation">Whether the account accepts an invitation, instead of creating a household.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Accept_AfterTheAccountJoinedAHousehold_IsRefused(bool byInvitation)
+    {
+        var s = await SetUpAsync();
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+        if (byInvitation)
+        {
+            // The address leads to the account, not to the managed member that waits for it.
+            var invite = await s.Owner.PostAsJsonAsync($"/api/households/{s.HouseholdId}/invitations", new { email = s.Email, role = "Adult" }, Ct);
+            invite.EnsureSuccessStatusCode();
+            var id = (await invite.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
+            (await s.Early.PostAsync($"/api/households/invitations/{id}/accept", null, Ct)).EnsureSuccessStatusCode();
+        }
+        else
+        {
+            await CreateHouseholdAsync(s.Early);
+        }
+
+        (await CodeAsync(await AcceptAsync(s.Early, s.KidId), HttpStatusCode.UnprocessableEntity)).ShouldBe("household.already_in_household");
+        (await PersonIdAsync(s.Early)).ShouldBe(s.EarlyId);
+        (await KidAsync(s)).PendingEmail.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// Accepting while the account gets a household of its own: both wait for the same lock, so the second one sees what the
+    /// first did. Otherwise the login could move away from a person who has just become an owner.
+    /// </summary>
+    /// <param name="byInvitation">Whether the account accepts an invitation, instead of creating a household.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Accept_WhileTheAccountJoinsAHousehold_LetsOnlyOneThrough(bool byInvitation)
+    {
+        var s = await SetUpAsync();
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+        var other = Client(NewEmail(), "Other Owner");
+        await PersonIdAsync(other);
+        await CreateHouseholdAsync(other, "Other House");
+        var invite = await other.PostAsJsonAsync($"/api/households/{(await HouseholdAsync(other)).Id}/invitations", new { email = s.Email, role = "Adult" }, Ct);
+        var invitationId = (await invite.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
+
+        await using var db = Db();
+        var subject = (await db.Persons.SingleAsync(p => p.Id == PersonId.From(s.EarlyId), Ct)).AuthSubject;
+        await using var hold = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({subject}, 0))", Ct);
+        var accept = AcceptAsync(s.Early, s.KidId);
+        var join = byInvitation
+            ? s.Early.PostAsync($"/api/households/invitations/{invitationId}/accept", null, Ct)
+            : s.Early.PostAsJsonAsync("/api/households", new { name = "Other House" }, Ct);
+        await WaitForBlockedRequestsAsync(db, 2);
+        await hold.RollbackAsync(Ct);
+        var results = await Task.WhenAll(accept, join);
+
+        results.Count(r => r.IsSuccessStatusCode).ShouldBe(1);
+        var accepted = results[0].IsSuccessStatusCode;
+        (await PersonIdAsync(s.Early)).ShouldBe(accepted ? s.KidId : s.EarlyId);
+        (await HouseholdAsync(s.Early)).Name.ShouldBe(accepted ? "Takeover House" : "Other House");
+    }
+
+    /// <summary>Only owners learn that an account with the address exists.</summary>
+    [Fact]
+    public async Task AwaitsAcceptance_IsShownToOwnersOnly()
+    {
+        var s = await SetUpAsync();
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+        var email = NewEmail();
+        var adult = Client(email);
+        await PersonIdAsync(adult);
+        var invite = await s.Owner.PostAsJsonAsync($"/api/households/{s.HouseholdId}/invitations", new { email, role = "Adult" }, Ct);
+        var id = (await invite.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
+        (await adult.PostAsync($"/api/households/invitations/{id}/accept", null, Ct)).EnsureSuccessStatusCode();
+
+        (await HouseholdAsync(adult)).Members.ShouldAllBe(m => !m.AwaitsAcceptance && m.PendingEmail == null);
+    }
+
+    /// <summary>Nobody knows whether an account from before the migration was in a household, so all count as if they were.</summary>
+    [Fact]
+    public async Task Migration_CountsEveryExistingPersonAsAFormerMember()
+    {
+        await using var db = Db();
+        await db.Database.ExecuteSqlRawAsync("CREATE DATABASE before_takeover", Ct);
+        var connection = new Npgsql.NpgsqlConnectionStringBuilder(_connectionString) { Database = "before_takeover" }.ConnectionString;
+        await using var old = new HouseholdDbContext(new DbContextOptionsBuilder<HouseholdDbContext>().UseNpgsql(connection).Options);
+        await old.Database.MigrateAsync("AddOutboxTraceParent", Ct);
+        await old.Database.ExecuteSqlRawAsync(
+            "INSERT INTO persons (id, auth_subject, display_name, is_managed, created_at) VALUES (gen_random_uuid(), 'auth|old', 'Old', false, now())", Ct);
+
+        await old.Database.MigrateAsync(Ct);
+
+        (await old.Persons.SingleAsync(Ct)).HasJoinedHousehold.ShouldBeTrue();
+    }
+
+    private HouseholdDbContext Db()
+        => new(new DbContextOptionsBuilder<HouseholdDbContext>().UseNpgsql(_connectionString).Options);
+
+    /// <summary>Waits until so many requests queue for an advisory lock. The tests of this class have the database to themselves.</summary>
+    private static async Task WaitForBlockedRequestsAsync(HouseholdDbContext db, int expected)
+    {
+        var waiting = 0;
+        for (var attempt = 0; attempt < 100 && waiting < expected; attempt++)
+        {
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_sleep(0.05)", Ct);
+            waiting = await db.Database
+                .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_locks WHERE locktype = 'advisory' AND NOT granted")
+                .SingleAsync(Ct);
+        }
+
+        waiting.ShouldBe(expected);
+    }
+
+    private static string NewEmail() => $"{Guid.NewGuid():N}@x.com";
+
+    private HttpClient Client(string email, string name = "Early Bird")
+        => _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: name);
+
+    /// <summary>An owner with a managed member, and an account that signed in before the owner entered its address.</summary>
+    private async Task<Scenario> SetUpAsync()
+    {
+        var owner = Client(NewEmail(), "Owner");
+        await PersonIdAsync(owner);
+        await CreateHouseholdAsync(owner, "Takeover House");
+        var householdId = (await HouseholdAsync(owner)).Id;
+        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/managed-members", new { displayName = "Kiddo", email = (string?)null, role = "Child", nickname = (string?)null }, Ct);
+        add.EnsureSuccessStatusCode();
+        var email = NewEmail();
+        var early = Client(email);
+        return new Scenario(owner, householdId, Guid.Parse(add.Headers.Location!.ToString().Split('/')[^1]), early, await PersonIdAsync(early), email);
+    }
+
+    private static async Task CreateHouseholdAsync(HttpClient client, string name = "Own House")
+        => (await client.PostAsJsonAsync("/api/households", new { name }, Ct)).EnsureSuccessStatusCode();
+
+    private static async Task<Guid> PersonIdAsync(HttpClient client)
+    {
+        var sync = await client.PostAsync("/api/persons/me/sync", null, Ct);
+        sync.EnsureSuccessStatusCode();
+        return (await sync.Content.ReadFromJsonAsync<SyncBody>(Ct))!.PersonId;
+    }
+
+    private static Task<HttpResponseMessage> ConvertAsync(Scenario s, string? email = null)
+        => s.Owner.PostAsJsonAsync($"/api/households/{s.HouseholdId}/members/{s.KidId}/convert-to-account", new { email = email ?? s.Email }, Ct);
+
+    private static Task<HttpResponseMessage> AcceptAsync(HttpClient client, Guid personId)
+        => client.PostAsync($"{Requests}/{personId}/accept", null, Ct);
+
+    private static async Task<List<RequestBody>> RequestsAsync(HttpClient client)
+        => (await client.GetFromJsonAsync<List<RequestBody>>(Requests, Ct))!;
+
+    private static async Task<HouseholdBody> HouseholdAsync(HttpClient client)
+        => (await client.GetFromJsonAsync<HouseholdBody>("/api/households/me", Ct))!;
+
+    private static async Task<MemberBody> KidAsync(Scenario s)
+        => (await HouseholdAsync(s.Owner)).Members.Single(m => m.PersonId == s.KidId);
+
+    private static async Task<string?> CodeAsync(HttpResponseMessage response, HttpStatusCode expected)
+    {
+        response.StatusCode.ShouldBe(expected);
+        return (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code;
+    }
+
+    private sealed record Scenario(HttpClient Owner, Guid HouseholdId, Guid KidId, HttpClient Early, Guid EarlyId, string Email);
+
+    private sealed record RequestBody(Guid PersonId, string DisplayName, string HouseholdName, string Role);
+
+    private sealed record InvitationBody(Guid InvitationId);
+
+    private sealed record ProblemBody(string? Code);
+
+    private sealed record HouseholdBody(Guid Id, string Name, List<MemberBody> Members);
+
+    private sealed record MemberBody(Guid PersonId, string DisplayName, string Role, bool IsManaged, string? PendingEmail, bool AwaitsAcceptance);
+
+    private sealed record SyncBody(Guid PersonId);
+}
