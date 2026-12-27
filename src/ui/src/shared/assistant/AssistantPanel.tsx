@@ -328,7 +328,7 @@ function Entry({ entry, busy, live, onDecide }: EntryProps) {
         )}
         {entry.document && (
           <span className="text-muted-foreground flex items-center gap-1 text-xs">
-            <FileText className="size-3.5" />
+            <FileText className="size-3.5 shrink-0" />
             <span className="min-w-0 wrap-anywhere">
               {t('assistant.document_attached', { name: entry.document })}
             </span>
