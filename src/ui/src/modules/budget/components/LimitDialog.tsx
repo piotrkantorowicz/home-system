@@ -26,6 +26,8 @@ interface LimitDialogProps {
   onClose: () => void;
   /** A conflict: reload the latest summary (the caller refetches and closes this dialog). */
   onReload: () => void;
+  /** Runs before focus returns to what opened the dialog; prevent the event to send it elsewhere. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 export function LimitDialog({
@@ -36,6 +38,7 @@ export function LimitDialog({
   limit,
   onClose,
   onReload,
+  onCloseAutoFocus,
 }: LimitDialogProps) {
   const { t } = useTranslation('budget');
   const toast = useToast();
@@ -57,7 +60,10 @@ export function LimitDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent aria-describedby="limit-description">
+      <DialogContent
+        aria-describedby="limit-description"
+        {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
+      >
         <DialogTitle>{t('limit_title', { name: accountName, month })}</DialogTitle>
         <DialogDescription id="limit-description">{t('limit_description')}</DialogDescription>
         <form

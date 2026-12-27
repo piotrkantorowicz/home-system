@@ -22,6 +22,7 @@ const PANEL_PAGE_SIZE = 10;
 
 export function NotificationsPanel() {
   const { t } = useTranslation('notifications');
+  const { t: tShared } = useTranslation();
   const [open, setOpen] = useState(false);
   const { data, isLoading, isError, refetch } = useNotifications({
     page: 1,
@@ -134,7 +135,7 @@ export function NotificationsPanel() {
             onClick={close}
             className="text-primary focus-visible:ring-primary hover:underline focus-visible:ring-2 focus-visible:outline-none"
           >
-            {t('panel.preferences_link')} →
+            {tShared('common.shell.settings')} →
           </Link>
         </footer>
       </SheetContent>

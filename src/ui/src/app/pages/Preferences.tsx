@@ -45,18 +45,17 @@ export default function Preferences() {
 
   const profile = auth.user?.profile;
   const displayName = profile?.name ?? profile?.preferred_username ?? profile?.email ?? 'User';
-  const provider = profile?.iss ?? '';
 
   return (
     <PageContainer className="animate-fade-in flex flex-col gap-6">
       <div>
-        <h1 className="text-26px font-bold">{t('preferences.title')}</h1>
+        <h1 className="text-26px font-bold">{t('common.shell.settings')}</h1>
         <p className="text-muted-foreground mt-1 text-sm">{t('preferences.subtitle')}</p>
         <Link
           to="/diet-planner/profile"
           className="text-primary focus-visible:ring-ring mt-2 inline-block rounded text-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
         >
-          {t('preferences.diet_settings')} →
+          {t('common.diet_settings')} →
         </Link>
       </div>
 
@@ -239,9 +238,6 @@ export default function Preferences() {
               <div className="text-13-5px truncate font-bold">{displayName}</div>
               {profile?.email ? (
                 <div className="text-muted-foreground text-11-5px truncate">{profile.email}</div>
-              ) : null}
-              {provider ? (
-                <div className="text-muted-foreground text-11px truncate">{provider}</div>
               ) : null}
             </div>
           </div>

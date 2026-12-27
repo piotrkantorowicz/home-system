@@ -125,6 +125,7 @@ async function editedMeal(change: () => Promise<void> = () => Promise.resolve())
           mealSlotSortOrder: 0,
           recipeId: 'recipe-1',
           recipeName: 'Oatmeal',
+          actualProducts: [],
           servings: 1,
           notes: null,
           mealTime: '08:15:00',

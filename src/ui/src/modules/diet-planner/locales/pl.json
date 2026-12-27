@@ -226,9 +226,10 @@
   },
   "calendar": {
     "private_recipe": "Prywatny przepis",
+    "private_product": "Prywatny produkt",
     "title": "Plan posiłków",
     "today": "Dziś",
-    "no_schedule": "Skonfiguruj plan posiłków w Profilu, aby zobaczyć tu pory posiłków.",
+    "no_schedule": "Ustaw pory posiłków w ustawieniach diety, aby zobaczyć je tutaj.",
     "view_label": "Widok",
     "view": {
       "week": "Tydzień"
@@ -330,7 +331,7 @@
     "fiber": "Błonnik"
   },
   "nutrition_page": {
-    "title": "Podsumowanie Żywienia",
+    "title": "Żywienie",
     "subtitle": "Śledź spożycie składników odżywczych w dowolnym zakresie dat",
     "from": "Od",
     "to": "Do",
@@ -388,7 +389,7 @@
   },
   "shopping_list": {
     "more_needed": "Dokup jeszcze {{more}}, kupione: {{bought}}",
-    "title": "Lista Zakupów",
+    "title": "Lista zakupów",
     "subtitle": "Z posiłków zaplanowanych {{range}}",
     "shared_with": "Udostępniona: {{household}}",
     "from": "Od",
@@ -657,7 +658,6 @@
     "save_btn": "Zapisz Profil",
     "save_success": "Profil zapisany pomyślnie!",
     "save_error": "Nie udało się zapisać profilu. Spróbuj ponownie.",
-    "settings_title": "Ustawienia",
     "settings_subtitle": "Profil, cele, pory posiłków, woda i przypomnienia",
     "tabs": "Sekcje ustawień",
     "tab_profile": "Profil",
@@ -731,11 +731,8 @@
     "suggested": "Nie masz jeszcze zapisanych ustawień wody. To wartości proponowane: zapisz je, aby z nich korzystać.",
     "title": "Woda",
     "subtitle": "Śledź dzienne spożycie wody i zarządzaj ustawieniami nawodnienia",
-    "today_section": "Dzisiejsze Spożycie Wody",
-    "progress_label": "Dzisiejszy postęp",
     "progress_aria": "Dzisiejszy postęp nawodnienia",
     "goal_reached": "✓ Cel osiągnięty",
-    "remaining": "Pozostało {{amount}} ml",
     "quick_add_header": "Szybkie Dodawanie",
     "quick_add_desc": "Szybko zapisz spożycie wody",
     "add_glass": "+1 szklanka ({{amount}} ml)",
@@ -750,7 +747,6 @@
     "entries_header": "Wpisy",
     "no_entries": "Brak wpisów na dzisiaj",
     "delete_entry_aria": "Usuń wpis",
-    "settings_section": "Ustawienia Nawodnienia",
     "settings_header": "Konfiguracja",
     "settings_desc": "Dostosuj dzienny cel wodny i rozmiar szklanki",
     "daily_target_label": "Dzienny Cel Wodny (ml)",
@@ -815,17 +811,9 @@
     "saving": "Zapisywanie...",
     "loading": "Ładowanie...",
     "diet_planner": "Planista Diety",
-    "dashboard": "Pulpit",
     "products": "Produkty",
     "recipes": "Przepisy",
-    "calendar": "Kalendarz",
-    "goals": "Cele",
-    "nutrition": "Żywienie",
-    "hydration": "Nawodnienie",
-    "import_plan": "Importuj Plan",
-    "profile": "Profil",
-    "profile_settings": "Profil i Ustawienia",
-    "settings": "Ustawienia"
+    "calendar": "Kalendarz"
   },
   "mobile_tabs": {
     "dashboard": "Dziś",

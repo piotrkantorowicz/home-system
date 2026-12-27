@@ -77,7 +77,7 @@ export function createRouter() {
             },
             {
               path: '/settings/app',
-              handle: { titleKey: 'preferences.title' },
+              handle: { titleKey: 'common.shell.settings' },
               element: (
                 <SuspenseWrapper>
                   <Preferences />

@@ -1,4 +1,5 @@
 import { getModules, NAV_GROUP_SETTINGS } from '@shared/lib/module-registry';
+import { matchPath, parsePath } from 'react-router-dom';
 
 /** localStorage key AppShell writes to on every navigation, and RootRedirect
  * reads from to send `/` back to the module last actually visited. */
@@ -16,7 +17,7 @@ export function readLastModule(): string | null {
   }
 }
 
-import type { AppModule } from '@shared/lib/module-registry';
+import type { AppModule, NavItem } from '@shared/lib/module-registry';
 import type { TFunction } from 'i18next';
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -28,6 +29,22 @@ export interface RailNavItem {
   Badge?: ComponentType;
   /** Exact-match the route (index / module-root links). */
   end: boolean;
+  /** See {@link NavItem.activePaths}. */
+  activePaths?: readonly string[];
+}
+
+export interface NavTarget {
+  href: string;
+  end: boolean;
+  activePaths?: readonly string[] | undefined;
+}
+
+/** Whether the page at `pathname` belongs to the menu item. The query and hash of `href` do not count. */
+export function isNavItemActive(pathname: string, { href, end, activePaths = [] }: NavTarget) {
+  return (
+    matchPath({ path: parsePath(href).pathname ?? '/', end }, pathname) !== null ||
+    activePaths.some((path) => matchPath({ path, end: false }, pathname) !== null)
+  );
 }
 
 export interface NavGroup {
@@ -60,10 +77,7 @@ export interface FooterDestination {
 function toRailNavItem(
   t: TFunction,
   mod: AppModule,
-  href: string,
-  icon: LucideIcon,
-  translationKey: string,
-  Badge?: ComponentType,
+  { href, icon, translationKey, Badge, activePaths }: NavItem,
 ): RailNavItem {
   return {
     href,
@@ -71,6 +85,7 @@ function toRailNavItem(
     label: t(translationKey),
     end: href === mod.basePath,
     ...(Badge ? { Badge } : {}),
+    ...(activePaths ? { activePaths } : {}),
   };
 }
 
@@ -185,7 +200,7 @@ export function getSectionGroups(
   for (const nav of mod.navItems.filter((n) => isNavItemVisible(n, householdRole))) {
     if (nav.group === NAV_GROUP_SETTINGS) continue;
 
-    const item = toRailNavItem(t, mod, nav.href, nav.icon, nav.translationKey, nav.Badge);
+    const item = toRailNavItem(t, mod, nav);
     const key = nav.group ?? null;
     let idx = groupIndex.get(key);
     if (idx === undefined) {

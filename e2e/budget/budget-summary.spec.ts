@@ -1,5 +1,7 @@
 import { test, expect } from '../diet-planner/fixtures';
 
+import { BudgetOverviewPage } from './pages/budget-overview.page';
+
 // Each worker owns its own household, so budget state never crosses workers.
 test.describe('Budget monthly summary', () => {
   test('a zero limit reports overspending in words but never blocks an expense', async ({
@@ -16,6 +18,7 @@ test.describe('Budget monthly summary', () => {
     await expect(page.getByRole('radio', { name: 'Shared' })).toBeChecked();
 
     // A limit of zero is a real limit (unlike "No limit").
+    await new BudgetOverviewPage(page).showEmptyEnvelopes();
     await page.getByRole('button', { name: /^(Set|Change) limit for Everyday$/ }).click();
     const limit = page.getByRole('dialog');
     await limit.getByLabel(/^Limit/).fill('0');

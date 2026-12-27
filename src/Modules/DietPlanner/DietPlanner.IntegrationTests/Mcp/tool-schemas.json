@@ -1120,7 +1120,7 @@
   {
     "name": "override_meal",
     "title": null,
-    "description": "Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal. The day's nutrition then counts what was actually eaten. Recipes and products must be ones the caller can see.",
+    "description": "Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again unless it was deleted.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1877,12 +1877,12 @@
   {
     "name": "update_meal_schedule",
     "title": null,
-    "description": "Replaces the caller's meal slots (1-8, in display order), creating the schedule on first use. Send every slot that should stay with its id from get_diet_context; a slot without an id is new, and a slot left out is removed. Removing a slot that still has meals in the diary is refused; delete or move those meals first.",
+    "description": "Replaces the caller's meal slots (1-8, shown in order of their time), creating the schedule on first use. Send every slot that should stay with its id from get_diet_context; a slot without an id is new, and a slot left out is removed. Removing a slot that still has meals in the diary is refused; delete or move those meals first.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "slots": {
-          "description": "The complete list of slots, in display order.",
+          "description": "The complete list of slots, in any order.",
           "type": "array",
           "items": {
             "type": "object",

@@ -15,8 +15,8 @@ using Shared.Abstractions.Core.Domain;
 public sealed record MealSlotUpsert(MealSlotId? Id, string Name, TimeOnly DefaultTime);
 
 /// <summary>
-/// A user's daily meal structure: between 1 and 8 ordered <see cref="MealSlot"/>s, each with a
-/// default time. One config per user. Meal entries reference slots by id, so removing a slot is
+/// A user's daily meal structure: between 1 and 8 <see cref="MealSlot"/>s, each with a default time,
+/// ordered by that time; slots at the same time keep the order they were given in. One config per user. Meal entries reference slots by id, so removing a slot is
 /// only allowed when nothing references it — see <see cref="ComputeRemovedSlots"/>.
 /// </summary>
 public sealed class MealScheduleConfig : AggregateRoot<MealScheduleConfigId>
@@ -25,10 +25,10 @@ public sealed class MealScheduleConfig : AggregateRoot<MealScheduleConfigId>
 
     private MealScheduleConfig() { }
 
-    /// <summary>Creates a user's schedule with brand-new slots in the given order.</summary>
+    /// <summary>Creates a user's schedule with brand-new slots, ordered by default time.</summary>
     /// <param name="id">Identifier for the new config.</param>
     /// <param name="personId">Person identifier of the owner; required.</param>
-    /// <param name="slots">Name and default time of each slot, in display order; 1 to 8 entries.</param>
+    /// <param name="slots">Name and default time of each slot; 1 to 8 entries.</param>
     /// <exception cref="DietPlannerDomainException">The user id is blank, the slot count is out of range, or a slot name is blank.</exception>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
     public static MealScheduleConfig Create(
@@ -49,9 +49,10 @@ public sealed class MealScheduleConfig : AggregateRoot<MealScheduleConfigId>
             CreatedAt = now
         };
 
-        for (var i = 0; i < slots.Count; i++)
+        // OrderBy is stable: slots at the same time keep their given order.
+        foreach (var (position, slot) in slots.OrderBy(s => s.DefaultTime).Index())
         {
-            config._slots.Add(MealSlot.Create(MealSlotId.New(), slots[i].Name, slots[i].DefaultTime, i));
+            config._slots.Add(MealSlot.Create(MealSlotId.New(), slot.Name, slot.DefaultTime, position));
         }
 
         return config;
@@ -88,9 +89,9 @@ public sealed class MealScheduleConfig : AggregateRoot<MealScheduleConfigId>
 
     /// <summary>
     /// Applies the diff: updates kept slots in place (preserving id), adds new slots,
-    /// removes slots that are absent from the upsert list.
+    /// removes slots that are absent from the upsert list. The result is ordered by default time.
     /// </summary>
-    /// <param name="upserts">The desired slot list, in display order; 1 to 8 entries.</param>
+    /// <param name="upserts">The desired slot list; 1 to 8 entries.</param>
     /// <exception cref="DietPlannerDomainException">The slot count is out of range, an id does not belong to this schedule, or a slot name is empty.</exception>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
     public void ApplyUpdate(IReadOnlyList<MealSlotUpsert> upserts, DateTime now)
@@ -108,17 +109,16 @@ public sealed class MealScheduleConfig : AggregateRoot<MealScheduleConfigId>
 
         _slots.RemoveAll(s => !keptIds.Contains(s.Id));
 
-        for (var i = 0; i < upserts.Count; i++)
+        foreach (var (position, upsert) in upserts.OrderBy(u => u.DefaultTime).Index())
         {
-            var upsert = upserts[i];
             if (upsert.Id is null)
             {
-                _slots.Add(MealSlot.Create(MealSlotId.New(), upsert.Name, upsert.DefaultTime, i));
+                _slots.Add(MealSlot.Create(MealSlotId.New(), upsert.Name, upsert.DefaultTime, position));
             }
             else
             {
                 var existing = _slots.First(s => s.Id == upsert.Id);
-                existing.Update(upsert.Name, upsert.DefaultTime, i);
+                existing.Update(upsert.Name, upsert.DefaultTime, position);
             }
         }
 

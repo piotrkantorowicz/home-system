@@ -88,6 +88,7 @@ const modules = [
         href: '/budget/expenses',
         icon,
         translationKey: 'nav.expenses',
+        activePaths: ['/budget/import'],
         mobileTab: true,
       },
       {
@@ -98,7 +99,13 @@ const modules = [
         mobileTab: true,
         householdRoles: ['Owner', 'Adult'],
       },
-      { name: 'Envelopes', href: '/budget/envelopes', icon, translationKey: 'nav.envelopes' },
+      {
+        name: 'Envelopes',
+        href: '/budget/envelopes#list',
+        icon,
+        translationKey: 'nav.envelopes',
+        activePaths: ['/budget/archive'],
+      },
     ],
   },
   {
@@ -242,6 +249,29 @@ describe('BottomTabBar', () => {
       'page',
     );
   });
+
+  it('marks the parent tab on a sub-page outside its own address', () => {
+    renderBar('/budget/import');
+    expect(screen.getByRole('link', { name: 'nav.expenses' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it.each(['/budget/envelopes', '/budget/archive'])(
+    'marks More, and the item in its sheet, on %s',
+    async (pathname) => {
+      renderBar(pathname);
+      const more = screen.getByRole('button', { name: 'common.shell.more' });
+      expect(more).toHaveAttribute('aria-current', 'page');
+      await userEvent.click(more);
+      const sheet = await screen.findByRole('dialog');
+      expect(within(sheet).getByRole('link', { name: 'nav.envelopes' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    },
+  );
 
   it('marks More active on the settings page', () => {
     renderBar('/settings/app');
