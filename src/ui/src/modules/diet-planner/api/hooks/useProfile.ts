@@ -36,6 +36,7 @@ export function useCreateProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (data: ProfileRequest) => {
       const response = await api.POST('/api/v1/profile', { body: data });
 
@@ -56,6 +57,7 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (data: ProfileRequest) => {
       const response = await api.PUT('/api/v1/profile', { body: data });
 

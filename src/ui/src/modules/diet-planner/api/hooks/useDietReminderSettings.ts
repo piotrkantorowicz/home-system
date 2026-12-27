@@ -35,6 +35,7 @@ export function useUpdateDietReminderSettings() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (data: DietReminderSettingsRequest) => {
       const response = await api.PUT('/api/v1/diet-reminder-settings', { body: data });
 

@@ -163,6 +163,7 @@ export function useCreateProduct() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (productData: components['schemas']['CreateProductRequest']) => {
       const response = await api.POST('/api/v1/products', {
         body: productData,
@@ -185,6 +186,7 @@ export function useUpdateProduct(id: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (productData: components['schemas']['UpdateProductRequest']) => {
       const response = await api.PUT('/api/v1/products/{id}', {
         params: {
@@ -211,6 +213,7 @@ export function useDeleteProduct() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async ({ id }: { id: string }) => {
       const response = await api.DELETE('/api/v1/products/{id}', {
         params: {

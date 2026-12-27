@@ -41,6 +41,7 @@ export function useLogWeightEntry() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (data: LogWeightEntryRequest): Promise<LogWeightEntryResponse> => {
       const response = await api.POST('/api/v1/weight-entries', { body: data });
 
@@ -62,6 +63,7 @@ export function useDeleteWeightEntry() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (id: string): Promise<void> => {
       const response = await api.DELETE('/api/v1/weight-entries/{id}', {
         params: { path: { id } },

@@ -97,6 +97,7 @@ export function useUpdateHydrationConfig() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (data: UpdateHydrationConfigData) => {
       // REASON: /api/v1/hydration/config is not in the generated openapi schema — regenerate schema to remove this cast
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access

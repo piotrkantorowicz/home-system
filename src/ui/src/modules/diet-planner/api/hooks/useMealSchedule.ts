@@ -39,6 +39,7 @@ export function useUpdateMealSchedule(personId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (data: UpdateMealScheduleRequest) => {
       const response = await api.PUT('/api/v1/meal-schedule', {
         params: { query: personId !== undefined ? { personId } : {} },

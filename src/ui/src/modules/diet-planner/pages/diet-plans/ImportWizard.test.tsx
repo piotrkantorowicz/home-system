@@ -165,17 +165,20 @@ describe('ImportWizard', () => {
     ).toBeInTheDocument();
   });
 
-  it('turns a validation server failure into a retryable error', async () => {
-    server.use(
-      http.post(`${BASE}/api/v1/meals/validate`, () =>
-        HttpResponse.json({ title: 'boom' }, { status: 500 }),
-      ),
-    );
+  it.each([
+    {
+      failure: 'a server failure',
+      answer: () => HttpResponse.json({ title: 'boom' }, { status: 500 }),
+    },
+    { failure: 'a lost connection', answer: () => HttpResponse.error() },
+  ])('turns $failure while checking into a retryable error', async ({ answer }) => {
+    server.use(http.post(`${BASE}/api/v1/meals/validate`, answer));
     renderWizard();
 
     await userEvent.upload(screen.getByLabelText('import_wizard.upload.choose_file'), planFile());
 
     expect(await screen.findByText('import_wizard.review.cannot_proceed')).toBeInTheDocument();
+    expect(screen.getByText('import_wizard.review.error_hint')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /review.import_meals/ })).toBeDisabled();
   });
 
