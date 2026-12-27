@@ -6,6 +6,8 @@ import { householdQueryKeys } from './queryKeys';
 
 import type { Household, HouseholdRole } from '../types';
 
+const MEMBERSHIP_CHECK_MS = 5 * 60_000;
+
 export interface HouseholdState {
   household: Household | null;
   myPersonId: string | null;
@@ -43,6 +45,9 @@ export function useHouseholdQuery() {
   return useQuery({
     ...householdOptions(auth.user?.profile.sub),
     enabled: auth.isAuthenticated,
+    // Someone who was removed can still tick the shopping list, in their own scope. No request is
+    // refused then, so only asking again tells them. A hidden tab does not ask.
+    refetchInterval: ({ state }) => (state.data?.household ? MEMBERSHIP_CHECK_MS : false),
   });
 }
 
