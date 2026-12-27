@@ -170,7 +170,7 @@ entries:
       name: "home-system-mcp: diet read"
     attrs:
       scope_name: "mcp:diet:read"
-      description: "Read your diet planner data"
+      description: "Read your diet planner: profile, goals, products, recipes, meals, weight, water and shopping list"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -187,7 +187,7 @@ entries:
       name: "home-system-mcp: diet write"
     attrs:
       scope_name: "mcp:diet:write"
-      description: "Create products and recipes"
+      description: "Create, change and delete products, recipes, meals, weight and water entries, and change your profile, goals, meal times, reminders and shopping list"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -204,7 +204,7 @@ entries:
       name: "home-system-mcp: diet import"
     attrs:
       scope_name: "mcp:diet:import"
-      description: "Import monthly meal plans"
+      description: "Import meal plans, with their new products and recipes"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -221,7 +221,7 @@ entries:
       name: "home-system-mcp: investments read"
     attrs:
       scope_name: "mcp:investments:read"
-      description: "Read your investment wallets and net worth"
+      description: "Read your investment wallets, balances, deposits, withdrawals and net worth"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -238,7 +238,7 @@ entries:
       name: "home-system-mcp: investments write"
     attrs:
       scope_name: "mcp:investments:write"
-      description: "Manage your investment wallets and balances"
+      description: "Create, change, archive and restore investment wallets, and record and delete balances, deposits and withdrawals"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -255,7 +255,7 @@ entries:
       name: "home-system-mcp: budget read"
     attrs:
       scope_name: "mcp:budget:read"
-      description: "Read your budget envelopes, expenses and summaries"
+      description: "Read your budget envelopes, limits, expenses, settlements and summaries"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -272,7 +272,7 @@ entries:
       name: "home-system-mcp: budget write"
     attrs:
       scope_name: "mcp:budget:write"
-      description: "Record expenses and manage your budget"
+      description: "Record, change and void expenses, record and void repayments, and create, rename, archive and restore envelopes and set or clear their limits"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
