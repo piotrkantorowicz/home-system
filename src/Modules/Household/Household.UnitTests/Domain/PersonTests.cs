@@ -122,4 +122,49 @@ public sealed class PersonTests
             () => person.MarkPendingAccountLink(PersonEmail.Create("n@b.com"), TestClock.UtcNow))
             .Message.ShouldContain("Only a managed person");
     }
+
+    /// <summary><c>Rename</c> trims the new name and stamps updated at.</summary>
+    [Fact]
+    public void Rename_WhenManaged_TrimsAndStampsUpdatedAt()
+    {
+        var person = Person.CreateManaged(PersonId.New(), "Adm", null, TestClock.UtcNow);
+
+        person.Rename("  Adam  ", TestClock.UtcNow);
+
+        person.DisplayName.ShouldBe("Adam");
+        person.UpdatedAt.ShouldBe(TestClock.UtcNow);
+    }
+
+    /// <summary>With the same name: <c>Rename</c> does not stamp updated at.</summary>
+    [Fact]
+    public void Rename_WhenUnchanged_DoesNotStampUpdatedAt()
+    {
+        var person = Person.CreateManaged(PersonId.New(), "Adam", null, TestClock.UtcNow);
+
+        person.Rename("Adam ", TestClock.UtcNow);
+
+        person.UpdatedAt.ShouldBeNull();
+    }
+
+    /// <summary>With a blank name: <c>Rename</c> throws and keeps the old name.</summary>
+    [Fact]
+    public void Rename_WhenBlank_Throws()
+    {
+        var person = Person.CreateManaged(PersonId.New(), "Adam", null, TestClock.UtcNow);
+
+        Should.Throw<HouseholdDomainException>(() => person.Rename("  ", TestClock.UtcNow));
+
+        person.DisplayName.ShouldBe("Adam");
+    }
+
+    /// <summary>A person with a login keeps the name their account gives them.</summary>
+    [Fact]
+    public void Rename_WhenNotManaged_Throws()
+    {
+        var person = Person.RegisterFromLogin(PersonId.New(), "s", "Name", null, null, TestClock.UtcNow);
+
+        Should.Throw<HouseholdDomainException>(() => person.Rename("Other", TestClock.UtcNow));
+
+        person.DisplayName.ShouldBe("Name");
+    }
 }

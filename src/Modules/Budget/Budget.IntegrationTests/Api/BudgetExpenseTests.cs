@@ -83,6 +83,25 @@ public sealed class BudgetExpenseTests : IClassFixture<BudgetDatabaseFixture>
         expense.Shares.OrderBy(s => s.PersonId).First().Amount.ShouldBe("33.34");
     }
 
+    /// <summary>An expense stored under a managed member's old name is read with the new one.</summary>
+    [Fact]
+    public async Task ManagedMemberRenamed_ExpenseShowsTheNewName()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        // Only adults take part in a shared expense, and a managed member may be one.
+        var added = await h.Owner.PostAsJsonAsync($"/api/households/{h.Id}/managed-members", new { displayName = "Nan", role = "Adult" }, Ct);
+        added.EnsureSuccessStatusCode();
+        var managed = Guid.Parse(added.Headers.Location!.ToString().Split('/')[^1]);
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var created = await CreatedAsync(h.Owner, Body(account, funding: "Individual", paidBy: h.OwnerPersonId, participants: [h.OwnerPersonId, managed]));
+
+        (await h.Owner.PutAsJsonAsync($"/api/households/{h.Id}/members/{managed}/name", new { displayName = "Adam" }, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var expense = await GetAsync(h.Owner, created.ExpenseId);
+
+        expense.Shares.Single(s => s.PersonId == managed).PersonDisplayName.ShouldBe("Adam");
+    }
+
     /// <summary>Household funds give no personal credit and no shares.</summary>
     [Fact]
     public async Task HouseholdFunds_HaveNoPayerOrShares()
