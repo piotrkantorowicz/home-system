@@ -381,6 +381,20 @@ describe("Copying last month's limits", () => {
     expect(await button()).toBeEnabled();
   });
 
+  it('neither offers a copy nor reports an error in the first month the API accepts', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if ((params.get('month') ?? '') < '2000-01') return new HttpResponse(null, { status: 400 });
+        return summaryFor([envelopeSummary(shared, 0, null)], params);
+      }),
+    );
+    renderAt('/budget?month=2000-01');
+
+    await noButton();
+    expect(screen.queryByRole('button', { name: 'Retry: December 1999' })).not.toBeInTheDocument();
+  });
+
   it('says when the month before did not load, and offers the copy after a retry', async () => {
     let failing = true;
     server.use(
