@@ -281,6 +281,18 @@ export function useSummaryQuery(
   });
 }
 
+/** One month's personal summary of each given person, in their order. */
+export function useMemberSummariesQueries(month: string, owners: string[]) {
+  const auth = useAuth();
+  const { household } = useHousehold();
+  return useQueries({
+    queries: owners.map((owner) => ({
+      ...summaryOptions(auth.user?.profile.sub, household?.id, month, 'personal', owner),
+      enabled: auth.isAuthenticated && !!household,
+    })),
+  });
+}
+
 /** The month summaries for a range, one request each, sharing the overview's cache. */
 export function useSummariesQuery(months: string[], scope: SummaryScope, owner: string | null) {
   const auth = useAuth();

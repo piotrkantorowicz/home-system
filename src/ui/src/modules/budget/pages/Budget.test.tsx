@@ -340,6 +340,75 @@ describe('Envelopes', () => {
     expect(screen.queryByText('Only you can see these')).not.toBeInTheDocument();
   });
 
+  describe('with an envelope of a managed member', () => {
+    const allowance = { ...personal, id: 'a5', name: 'Sam allowance', ownerPersonId: 'kid' };
+    let kidSummary: () => Response;
+
+    beforeEach(() => {
+      accounts = [shared, personal, allowance];
+      kidSummary = () =>
+        HttpResponse.json({
+          month: currentMonth(),
+          scope: 'Personal',
+          currency: 'PLN',
+          totalSpent: '10.00',
+          expenseCount: 4,
+          envelopes: [envelopeSummary(allowance, 4, '50.00')],
+          categories: [],
+        });
+      server.use(
+        http.get(`${BASE}/api/budget/summary`, ({ request }) =>
+          new URL(request.url).searchParams.get('ownerPersonId') === 'kid'
+            ? kidSummary()
+            : undefined,
+        ),
+      );
+    });
+
+    const row = async () => {
+      const item = (await screen.findByText('Sam allowance')).closest('li');
+      if (!item) throw new Error('no row');
+      return item;
+    };
+
+    it('shows its count and limit, and changes the limit', async () => {
+      const put = vi.fn();
+      server.use(
+        http.put(`${BASE}/api/budget/accounts/a5/limits/${currentMonth()}`, async ({ request }) => {
+          put(await request.json());
+          return HttpResponse.json({});
+        }),
+      );
+      renderAt('/budget/envelopes');
+
+      const item = await row();
+      expect(await within(item).findByText(/4 expenses in .* · .*50\.00/)).toBeInTheDocument();
+      await openMenu('Sam allowance', 'Change limit');
+      const amount = await screen.findByLabelText('Limit (PLN)');
+      await userEvent.clear(amount);
+      await userEvent.type(amount, '80');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => {
+        expect(put).toHaveBeenCalledWith({ amount: '80', expectedRevision: 2 });
+      });
+    });
+
+    it('says whose figures did not load and keeps the other rows', async () => {
+      kidSummary = () => new HttpResponse(null, { status: 500 });
+      renderAt('/budget/envelopes');
+
+      expect(await screen.findByText('Envelopes: Sam')).toBeInTheDocument();
+      expect(await screen.findByText(/3 expenses in /)).toBeInTheDocument();
+      expect(within(await row()).queryByText(/expenses? in /)).not.toBeInTheDocument();
+
+      kidSummary = () => HttpResponse.json({ envelopes: [envelopeSummary(allowance, 4, null)] });
+      await userEvent.click(screen.getByRole('button', { name: /Envelopes: Sam/ }));
+      expect(await within(await row()).findByText(/4 expenses in /)).toBeInTheDocument();
+      expect(screen.queryByText('Envelopes: Sam')).not.toBeInTheDocument();
+    });
+  });
+
   it('creates a shared envelope and explains who can see it', async () => {
     const create = vi.fn();
     server.use(
