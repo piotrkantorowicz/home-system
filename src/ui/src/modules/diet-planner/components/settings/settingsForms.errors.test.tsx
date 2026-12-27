@@ -255,7 +255,7 @@ const REMINDERS = {
   waterWindowEnd: '21:00:00',
   weeklySummaryEnabled: true,
   weeklySummaryDayOfWeek: 0,
-  weeklySummaryTimeOfDay: '08:00:00',
+  weeklySummaryTimeOfDay: '09:30:00',
   goalAlertsEnabled: true,
 };
 
@@ -406,7 +406,7 @@ describe('reminders: errors next to the field', () => {
     await waitFor(() => {
       expect(writes).toEqual([{ ...REMINDERS, weeklySummaryEnabled: false }]);
     });
-    expect(screen.getByLabelText('Time of day')).toHaveValue('08:00');
+    expect(screen.getByLabelText('Time of day')).toHaveValue('09:30');
   });
 
   it('takes the summary time message away once the summary is turned off', async () => {
