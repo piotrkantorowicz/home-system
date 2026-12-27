@@ -3,6 +3,7 @@ namespace DietPlanner.Application.Queries.GetShoppingList;
 using DietPlanner.Application.Households;
 using DietPlanner.Application.Persistence;
 using DietPlanner.Domain.Ledgers;
+using DietPlanner.Domain.Services;
 using DietPlanner.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Shared.Abstractions.Cqrs;
@@ -22,6 +23,7 @@ internal sealed class GetShoppingListQueryHandler(
         var entries = await dbContext.MealEntries
             .AsNoTracking()
             .Where(me => personIds.Contains(me.PersonId)
+                && me.Status == MealEntryStatus.Planned
                 && (query.From == null || me.Date >= query.From)
                 && (query.To == null || me.Date <= query.To))
             .Select(me => new EntryProjection
@@ -68,7 +70,10 @@ internal sealed class GetShoppingListQueryHandler(
             .Select(p => new ProductProjection
             {
                 Id = p.Id,
-                Name = p.Name
+                Name = p.Name,
+                DefaultUnit = p.DefaultUnit,
+                DensityGramsPerMl = p.DensityGramsPerMl,
+                GramPerPiece = p.GramPerPiece
             })
             .ToDictionaryAsync(p => p.Id, ct);
 
@@ -84,8 +89,11 @@ internal sealed class GetShoppingListQueryHandler(
 
             foreach (var ingredient in recipe.Ingredients)
             {
-                var key = (ingredient.ProductId, ingredient.Unit);
-                var contribution = ingredient.Amount * multiplier;
+                if (!products.TryGetValue(ingredient.ProductId, out var product)) continue;
+
+                var (contribution, unit) = ShoppingUnit.ToRow(
+                    ingredient.Amount * multiplier, ingredient.Unit, product.DefaultUnit, product.DensityGramsPerMl, product.GramPerPiece);
+                var key = (ingredient.ProductId, unit);
                 totals[key] = totals.TryGetValue(key, out var current)
                     ? current + contribution
                     : contribution;
@@ -103,10 +111,9 @@ internal sealed class GetShoppingListQueryHandler(
             .ToDictionary(c => (c.ProductId, c.Unit), c => c.CheckedAmount);
 
         return totals
-            .Where(kvp => products.ContainsKey(kvp.Key.ProductId))
             .Select(kvp =>
             {
-                var total = Math.Round(kvp.Value, 2);
+                var total = StoredAmount.Round(kvp.Value, 2);
                 var isTicked = checkedRows.TryGetValue(kvp.Key, out var bought);
                 return new ShoppingListItemDto(
                     kvp.Key.ProductId.Value,
@@ -145,5 +152,8 @@ internal sealed class GetShoppingListQueryHandler(
     {
         public ProductId Id { get; init; } = default!;
         public string Name { get; init; } = default!;
+        public string DefaultUnit { get; init; } = default!;
+        public decimal? DensityGramsPerMl { get; init; }
+        public decimal? GramPerPiece { get; init; }
     }
 }

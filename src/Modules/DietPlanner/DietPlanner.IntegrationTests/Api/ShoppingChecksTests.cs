@@ -44,12 +44,15 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
     }
 
     /// <summary>Plans one meal per (unit, amount) line, all of one new product, and returns the product id.</summary>
-    private static async Task<Guid> PlanAsync(HttpClient client, DateOnly date, params (string Unit, decimal Amount)[] lines)
+    private static Task<Guid> PlanAsync(HttpClient client, DateOnly date, params (string Unit, decimal Amount)[] lines)
+        => PlanAsync(client, date, null, lines);
+
+    private static async Task<Guid> PlanAsync(HttpClient client, DateOnly date, decimal? density, params (string Unit, decimal Amount)[] lines)
     {
         (await client.PutAsJsonAsync("/api/v1/meal-schedule", new UpdateMealScheduleRequest([new MealSlotRequest(null, "Breakfast", "07:00")]), Ct))
             .EnsureSuccessStatusCode();
         var slotId = (await client.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", Ct))!.Slots[0].Id;
-        var product = await client.PostAsJsonAsync("/api/v1/products", new CreateProductRequest($"chk-{Guid.NewGuid():N}", 100m, 5m, 10m, 2m, 1m, "g", null, null), Ct);
+        var product = await client.PostAsJsonAsync("/api/v1/products", new CreateProductRequest($"chk-{Guid.NewGuid():N}", 100m, 5m, 10m, 2m, 1m, "g", density, null), Ct);
         product.EnsureSuccessStatusCode();
         var productId = Guid.Parse((await product.Content.ReadAsStringAsync(Ct)).Trim('"'));
 
@@ -214,6 +217,49 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
         var item = (await ListAsync(owner, day, day)).Single();
         item.IsChecked.ShouldBeTrue();
         item.CheckedAmount.ShouldBeNull();
+    }
+
+    /// <summary>With the density known, a product planned in g and ml is one row, and its tick outlives a meal in the other unit.</summary>
+    [Fact]
+    public async Task List_WhenUnitsConvert_SumsOneRowAndKeepsItsTick()
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var product = await PlanAsync(owner, day, 1.03m, ("g", 100m));
+        await TickAsync(owner, day, day, product, "g", true, 100m);
+
+        await MealAsync(owner, day, await RecipeAsync(owner, product, "ml", 200m));
+
+        var item = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        (item.TotalAmount, item.Unit, item.CheckedAmount, item.IsChecked).ShouldBe((306m, "g", 100m, false));
+    }
+
+    /// <summary>An amount too small for two decimals still gives a row that can be ticked.</summary>
+    [Fact]
+    public async Task List_WithATinyAmount_NeverShowsZero()
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var product = await PlanAsync(owner, day, 0.01m, ("ml", 0.1m));
+
+        var item = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+
+        item.TotalAmount.ShouldBe(0.01m);
+        (await TickAsync(owner, day, day, product, item.Unit, true, item.TotalAmount)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>A meal marked eaten is no longer on the list; what is still planned stays.</summary>
+    [Fact]
+    public async Task List_WhenAMealIsEaten_LeavesItOut()
+    {
+        var (owner, member, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var product = await PlanAsync(owner, day, ("g", 100m));
+        var eaten = await MealAsync(owner, day, await RecipeAsync(owner, product, "g", 50m));
+
+        (await owner.PatchAsync($"/api/v1/meals/{eaten}/complete", null, Ct)).EnsureSuccessStatusCode();
+
+        (await ListAsync(member, day, day)).ShouldHaveSingleItem().TotalAmount.ShouldBe(100m);
     }
 
     /// <summary>A blank unit or an inverted range is a validation error.</summary>

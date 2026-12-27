@@ -49,7 +49,7 @@ public static class MealEndpoints
         group.MapGet("/shopping-list", GetShoppingList)
             .WithName("GetShoppingList")
             .WithSummary("Get the household's aggregated shopping list for planned meals in a date range")
-            .WithDescription("Aggregates the ingredients of every household member's planned meals (each recipe scaled by servings) across the date range and groups them by product and unit. Falls back to the caller's own meals when they have no household. Overrides (ActualRecipeId/ActualProducts) are intentionally ignored — shopping lists operate on planned meals.");
+            .WithDescription("Aggregates the ingredients of every household member's meals still to be eaten (each recipe scaled by servings) across the date range into one row per product, in g, ml or piece. A product has more rows only when its density or weight per piece is needed to convert and not known. Falls back to the caller's own meals when they have no household. Meals already eaten, as planned or with an override, are left out.");
 
         group.MapPost("/", CreateMealEntry)
             .WithName("CreateMealEntry")
