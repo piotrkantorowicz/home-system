@@ -5,6 +5,9 @@ import { api, checkResponse } from './client';
 import { householdQueryKeys } from './queryKeys';
 
 import type { Household, HouseholdRole } from '../types';
+import type { QueryClient } from '@tanstack/react-query';
+
+const MEMBERSHIP_CHECK_MS = 5 * 60_000;
 
 export interface HouseholdState {
   household: Household | null;
@@ -43,6 +46,9 @@ export function useHouseholdQuery() {
   return useQuery({
     ...householdOptions(auth.user?.profile.sub),
     enabled: auth.isAuthenticated,
+    // Someone who was removed can still tick the shopping list, in their own scope. No request is
+    // refused then, so only asking again tells them. A hidden tab does not ask.
+    refetchInterval: ({ state }) => (state.data?.household ? MEMBERSHIP_CHECK_MS : false),
   });
 }
 
@@ -150,6 +156,11 @@ async function mutateHousehold(action: HouseholdAction) {
   return result.data;
 }
 
+/** Loads what the other modules show again: shared resources may now have a different household scope. */
+export function invalidateOtherModules(client: QueryClient) {
+  return client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'household' });
+}
+
 export function useHouseholdMutation() {
   const client = useQueryClient();
   return useMutation({
@@ -165,8 +176,7 @@ export function useHouseholdMutation() {
         );
       }
       await client.invalidateQueries({ queryKey: householdQueryKeys.all() });
-      // Shared resources may now have a different household scope.
-      await client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'household' });
+      await invalidateOtherModules(client);
     },
   });
 }
