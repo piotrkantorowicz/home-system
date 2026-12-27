@@ -78,13 +78,25 @@ test.describe('Household invitations', () => {
         .filter({ hasText: productName });
       // click, not check(): ticking moves the row from "to buy" to "bought" (a new
       // element), and check() verifies the state on the element it clicked.
+      // The row flips before the server has saved the tick, so the owner waits for the answer.
+      const ticked = inviteePage.waitForResponse(
+        (response) =>
+          response.url().endsWith('/shopping-list/checks') && response.request().method() === 'PUT',
+      );
       await inviteeRow.getByRole('checkbox').click();
       await expect(inviteeRow.getByRole('checkbox')).toBeChecked();
+      expect((await ticked).ok()).toBe(true);
       await page.reload();
       const ownerRow = page.getByTestId('shopping-list-row').filter({ hasText: productName });
       await expect(ownerRow.getByRole('checkbox')).toBeChecked();
+      const cleared = page.waitForResponse(
+        (response) =>
+          response.url().includes('/shopping-list/checks?') &&
+          response.request().method() === 'DELETE',
+      );
       await page.getByTestId('shopping-list-uncheck-all').click();
       await expect(ownerRow.getByRole('checkbox')).not.toBeChecked();
+      expect((await cleared).ok()).toBe(true);
     } finally {
       // Cleanup: the invitee leaves so the next run starts from a clean slate.
       await ensureNoHousehold(inviteePage);
@@ -318,8 +330,7 @@ test.describe('Library visibility', () => {
       // Household is the default, so its card carries no badge; only Private/Public are flagged.
       await expect(guestRecipes.visibilityBadgeFor(householdRecipe, 'Private')).toBeHidden();
 
-      await guestRecipes.searchFor(privateRecipe);
-      await guestRecipes.expectRecipeNotVisible(privateRecipe);
+      await guestRecipes.expectRecipeNotFound(privateRecipe);
     } finally {
       await ensureNoHousehold(inviteePage);
       await inviteeContext.close();
