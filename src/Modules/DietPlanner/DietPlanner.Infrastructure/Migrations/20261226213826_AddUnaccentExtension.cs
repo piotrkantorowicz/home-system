@@ -17,6 +17,7 @@ namespace DietPlanner.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // The extension stays on purpose: Npgsql never drops one, and other objects may use it.
             migrationBuilder.AlterDatabase()
                 .OldAnnotation("Npgsql:PostgresExtension:unaccent", ",,");
         }

@@ -11,6 +11,7 @@ using DietPlanner.Application.Queries.GetShoppingList;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.Infrastructure.Persistence;
+using DietPlanner.Infrastructure.Persistence.Repositories;
 using DietPlanner.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -188,6 +189,142 @@ public sealed class PolishNamesTests : IClassFixture<DatabaseFixture>
     [Fact]
     public async Task CLocaleDatabase_MigratedByItsOwner_SearchesAndSorts()
     {
+        var connectionString = await CreateCLocaleDatabaseAsync();
+
+        await using var factory = new DietPlannerWebApplicationFactory(connectionString, disposeAfterTest: false);
+        using var me = factory.CreateClient();
+        foreach (var product in new[] { "Żurek", "Łosoś", "Mak" })
+            await ProductAsync(me, product);
+
+        (await ProductNamesAsync(me, "sortBy=name")).ShouldBe(["Łosoś", "Mak", "Żurek"]);
+        (await ProductNamesAsync(me, $"search={Uri.EscapeDataString("łosoś")}")).ShouldBe(["Łosoś"]);
+        (await ProductNamesAsync(me, "search=zurek")).ShouldBe(["Żurek"]);
+    }
+
+    /// <summary>An import that names catalog items with capital Polish letters reuses them; accents still tell names apart.</summary>
+    [Fact]
+    public async Task CLocaleDatabase_ImportReusesPolishNamesAndKeepsAccentsApart()
+    {
+        await using var factory = new DietPlannerWebApplicationFactory(await CreateCLocaleDatabaseAsync(), disposeAfterTest: false);
+        using var me = factory.CreateClient();
+        var salmon = await ProductAsync(me, "Łosoś");
+        await ProductAsync(me, "ŻYTO");
+        await RecipeAsync(me, "Śledź po żydowsku", salmon);
+
+        // The exact stored name, another case of it, and the same letters without accents.
+        var result = await ImportAsync(me, new ImportDto(
+            [Product("Łosoś"), Product("żyto"), Product("Losos")],
+            [
+                new ImportRecipeDto("Śledź po żydowsku", null, null, 1, null, [new ImportIngredientDto("Łosoś", 100m, "g")]),
+                new ImportRecipeDto("Sałatka", null, null, 1, null,
+                    [new ImportIngredientDto("Łosoś", 100m, "g"), new ImportIngredientDto("żyto", 50m, "g"), new ImportIngredientDto("Losos", 10m, "g")])
+            ],
+            [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", "ŚLEDŹ PO ŻYDOWSKU", 1m, null)])]));
+
+        result.ShouldBe(new ImportStatsDto(1, 2, 1, 1, 1));
+        (await ProductNamesAsync(me, "sortBy=name")).ShouldBe(["Losos", "Łosoś", "ŻYTO"], ignoreOrder: true);
+        var salad = (await me.GetFromJsonAsync<PagedList<RecipeDto>>($"/api/v1/recipes?search={Uri.EscapeDataString("Sałatka")}", Ct))!.Items.Single();
+        // The amounts tell the lines apart: each one must use the product spelled as the line spells it.
+        salad.Ingredients.OrderByDescending(i => i.Amount).Select(i => i.ProductName).ShouldBe(["Łosoś", "ŻYTO", "Losos"]);
+    }
+
+    /// <summary>One plan that spells a new name in two cases creates one product and one recipe, which a later plan reuses.</summary>
+    [Fact]
+    public async Task CLocaleDatabase_ImportWithOneNameInTwoCases_CreatesItOnceAndReusesIt()
+    {
+        await using var factory = new DietPlannerWebApplicationFactory(await CreateCLocaleDatabaseAsync(), disposeAfterTest: false);
+        using var me = factory.CreateClient();
+
+        var result = await ImportAsync(me, new ImportDto(
+            [Product("Łosoś"), Product("ŁOSOŚ")],
+            [
+                new ImportRecipeDto("Żurek", null, null, 1, null, [new ImportIngredientDto("łosoś", 100m, "g")]),
+                new ImportRecipeDto("ŻUREK", null, null, 1, null, [new ImportIngredientDto("Łosoś", 100m, "g")])
+            ],
+            [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", "żurek", 1m, null)])]));
+
+        var again = await ImportAsync(me, new ImportDto(
+            [Product("łosoś")],
+            [new ImportRecipeDto("żUREK", null, null, 1, null, [new ImportIngredientDto("ŁOSOŚ", 100m, "g")])],
+            [new ImportScheduleDto("2026-10-02", [new ImportMealDto("Lunch", "ŻUREK", 1m, null)])]));
+
+        result.ShouldBe(new ImportStatsDto(1, 0, 1, 0, 1));
+        again.ShouldBe(new ImportStatsDto(0, 1, 0, 1, 1));
+    }
+
+    /// <summary>The lookup by name returns items equal ignoring case only, although <c>upper()</c> also turns ß into SS.</summary>
+    [Fact]
+    public async Task CLocaleDatabase_LookupByNames_ReturnsOnlyNamesEqualIgnoringCase()
+    {
+        var connectionString = await CreateCLocaleDatabaseAsync();
+        await using var factory = new DietPlannerWebApplicationFactory(connectionString, disposeAfterTest: false);
+        using var me = factory.CreateClient();
+        foreach (var name in new[] { "Łosoś", "Straße" })
+            await RecipeAsync(me, name, await ProductAsync(me, name));
+        await using var db = new DietPlannerDbContext(new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(connectionString).Options);
+        string[] wanted = ["ŁOSOŚ", "STRASSE"];
+
+        var products = await new ProductRepository(db).GetByNamesAsync(wanted, TestAuthHandler.TestUserId, Ct);
+        var recipes = await new RecipeRepository(db).GetByNamesAsync(wanted, TestAuthHandler.TestUserId, Ct);
+
+        products.Select(p => p.Name).ShouldBe(["Łosoś"]);
+        recipes.Select(r => r.Name).ShouldBe(["Łosoś"]);
+    }
+
+    /// <summary>Paging over products and recipes with equal names returns each of them once, in id order.</summary>
+    [Theory]
+    [InlineData("products")]
+    [InlineData("recipes")]
+    public async Task Paging_OverEqualNames_ReturnsEachItemOnce(string resource)
+    {
+        var name = $"Żurek {Guid.NewGuid():N}";
+        var ids = new List<Guid>();
+        for (var i = 0; i < 5; i++)
+        {
+            // A name is unique per owner, so every copy has its own.
+            var owner = NewUser();
+            var product = await ProductAsync(owner, name);
+            ids.Add(resource == "products" ? product : await RecipeAsync(owner, name, product));
+        }
+
+        await PublishAsync(resource, ids);
+        var me = NewUser();
+
+        var paged = new List<Guid>();
+        for (var page = 1; page <= 3; page++)
+        {
+            var body = await me.GetFromJsonAsync<JsonElement>(
+                $"/api/v1/{resource}?search={Uri.EscapeDataString(name)}&page={page}&pageSize=2", Ct);
+            paged.AddRange(body.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid()));
+        }
+
+        paged.ShouldBe(ids.Order());
+    }
+
+    /// <summary>
+    /// Makes the items visible to everyone, rewriting the rows from the highest id down, so that the table's own
+    /// order is not the expected one.
+    /// </summary>
+    private async Task PublishAsync(string resource, List<Guid> ids)
+    {
+        await using var connection = new NpgsqlConnection(_db.ConnectionString);
+        await connection.OpenAsync(Ct);
+        foreach (var id in ids.OrderDescending())
+            await ExecuteAsync(connection, $"UPDATE {resource} SET visibility = 'Public' WHERE id = '{id}'");
+    }
+
+    private static ImportProductDto Product(string name) => new(name, 100m, 10m, 10m, 10m, 1m, "g", null, null);
+
+    private static async Task<ImportStatsDto> ImportAsync(HttpClient client, ImportDto import)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/meals/import", import, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<ImportResultDto>(Ct))!.Stats;
+    }
+
+    /// <summary>A database with the C locale next to the fixture's own, migrated by an owner that is not a superuser.</summary>
+    private async Task<string> CreateCLocaleDatabaseAsync()
+    {
         var name = $"owner_{Guid.NewGuid():N}";
         await using (var admin = new NpgsqlConnection(_db.ConnectionString))
         {
@@ -206,14 +343,7 @@ public sealed class PolishNamesTests : IClassFixture<DatabaseFixture>
         await using (var db = new DietPlannerDbContext(options))
             await db.Database.MigrateAsync(Ct);
 
-        await using var factory = new DietPlannerWebApplicationFactory(connectionString, disposeAfterTest: false);
-        using var me = factory.CreateClient();
-        foreach (var product in new[] { "Żurek", "Łosoś", "Mak" })
-            await ProductAsync(me, product);
-
-        (await ProductNamesAsync(me, "sortBy=name")).ShouldBe(["Łosoś", "Mak", "Żurek"]);
-        (await ProductNamesAsync(me, $"search={Uri.EscapeDataString("łosoś")}")).ShouldBe(["Łosoś"]);
-        (await ProductNamesAsync(me, "search=zurek")).ShouldBe(["Żurek"]);
+        return connectionString;
     }
 
     private static async Task ExecuteAsync(NpgsqlConnection connection, string sql)
