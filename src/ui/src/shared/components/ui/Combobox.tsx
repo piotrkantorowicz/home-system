@@ -148,6 +148,7 @@ export function Combobox({
                       id={optionId(option)}
                       tabIndex={-1}
                       aria-selected={option.id === selectedId}
+                      data-highlighted={option.id === activeId || undefined}
                       className={cn(
                         'hover:bg-accent/50 flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors',
                         option.id === selectedId && 'font-semibold',
