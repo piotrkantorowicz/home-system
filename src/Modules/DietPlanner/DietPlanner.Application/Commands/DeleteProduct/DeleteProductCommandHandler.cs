@@ -25,10 +25,12 @@ internal sealed class DeleteProductCommandHandler(
         access.DemandEdit(product.CreatedByUserId, product.Visibility, "Product", command.Id);
 
         // The query filter leaves deleted recipes out. Eaten-product records do not block: the diary,
-        // nutrition and shopping queries still resolve a soft-deleted product.
+        // nutrition, shopping and recipe queries still resolve a soft-deleted product. For the same reason
+        // only recipes of the caller's current household block: nobody in it can change any other recipe.
         // ponytail: check-then-delete, a recipe saved in between slips through; lock if it matters.
+        string[] creators = [command.UserId, .. access.HouseholdSubjects];
         var usedIn = await db.Recipes.AsNoTracking()
-            .Where(r => r.Ingredients.Any(i => i.ProductId == product.Id))
+            .Where(r => creators.Contains(r.CreatedByUserId) && r.Ingredients.Any(i => i.ProductId == product.Id))
             .OrderBy(r => EF.Functions.Collate(r.Name, NameText.Collation))
             .Select(r => new { r.Name, r.CreatedByUserId, r.Visibility })
             .ToListAsync(ct);

@@ -4,13 +4,16 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using DietPlanner.Api;
+using DietPlanner.Application.Commands.PreviewImport;
 using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Shared.Abstractions.Core.Pagination;
+using Shared.Abstractions.Cqrs;
 
 /// <summary>
 /// #230 — recipes and products carry a visibility: <c>Private</c> (creator only), <c>Household</c>
@@ -219,35 +222,109 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         allowed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
-    /// <summary>Another household's use of a public item blocks the delete without naming its recipe or dates.</summary>
+    /// <summary>Another household's use of a public item does not block the delete, and their recipe and planned meal read the same afterwards.</summary>
     [Fact]
-    public async Task DELETE_PublicItemUsedElsewhere_RefusedWithoutDetails()
+    public async Task DELETE_PublicItemUsedElsewhere_SucceedsAndTheirsStayTheSame()
     {
         var hh = await SetUpAsync();
         var productId = await CreateProductAsync(hh.Owner, "Public");
-        var recipeId = await CreateRecipeAsync(hh.Owner, await CreateProductAsync(hh.Owner, null), "Public");
+        var recipeId = await CreateRecipeAsync(hh.Owner, await CreateProductAsync(hh.Owner, "Public"), "Public");
         var theirs = await CreateRecipeAsync(hh.Outsider, productId, "Private");
-        var theirName = (await GetAsync<RecipeDto>(hh.Outsider, $"/api/v1/recipes/{theirs}")).Name;
-        var theirSlot = await PutScheduleAsync(hh.Outsider);
-        // Two meals on one day count as one other use, like the dates the caller does see.
-        await PlanAsync(hh.Outsider, theirSlot, recipeId, TestClock.Today.AddDays(2));
-        await PlanAsync(hh.Outsider, theirSlot, recipeId, TestClock.Today.AddDays(2));
+        await PlanAsync(hh.Outsider, await PutScheduleAsync(hh.Outsider), recipeId, TestClock.Today.AddDays(2));
+        string[] urls = [$"/api/v1/recipes/{theirs}", "/api/v1/meals"];
+        var before = await ReadAllAsync(hh.Outsider, urls);
 
         var product = await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct);
         var recipe = await hh.Owner.DeleteAsync($"/api/v1/recipes/{recipeId}", Ct);
-        var productBody = await product.Content.ReadAsStringAsync(Ct);
-        var recipeBody = await recipe.Content.ReadAsStringAsync(Ct);
-        // Once their recipe is deleted it no longer holds the product.
-        (await hh.Outsider.DeleteAsync($"/api/v1/recipes/{theirs}", Ct)).EnsureSuccessStatusCode();
-        var released = await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct);
 
-        product.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        productBody.ShouldNotContain(theirName);
-        productBody.ShouldContain("other uses: 1");
-        recipe.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        recipeBody.ShouldNotContain(TestClock.Today.AddDays(2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-        recipeBody.ShouldContain("other uses: 1");
-        released.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        product.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        recipe.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAllAsync(hh.Outsider, urls)).ShouldBe(before);
+    }
+
+    /// <summary>A former member's recipe does not block the product, and keeps its ingredient and figures after the delete.</summary>
+    [Fact]
+    public async Task DELETE_ProductUsedByFormerMember_SucceedsAndTheirRecipeStaysTheSame()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductAsync(hh.Owner, "Public", protein: 20m);
+        var theirs = await CreateRecipeAsync(hh.Adult, productId, "Household");
+        var whileMember = await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct);
+        await LeaveAsync(hh.Adult);
+        string[] urls = [$"/api/v1/recipes/{theirs}", "/api/v1/recipes?onlyMine=true", "/api/v1/recipes?onlyMine=true&onlyHighProtein=true"];
+        var before = await ReadAllAsync(hh.Adult, urls);
+
+        var afterLeaving = await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct);
+
+        whileMember.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        before.ShouldAllBe(body => body.Contains("lib-prod-"));
+        afterLeaving.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAllAsync(hh.Adult, urls)).ShouldBe(before);
+    }
+
+    /// <summary>A housemate's private recipe still blocks the product; the refusal counts it without naming it.</summary>
+    [Fact]
+    public async Task DELETE_ProductInHousematesPrivateRecipe_RefusedWithoutItsName()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductAsync(hh.Owner, null);
+        var theirs = await CreateRecipeAsync(hh.Adult, productId, "Private");
+        var theirName = (await GetAsync<RecipeDto>(hh.Adult, $"/api/v1/recipes/{theirs}")).Name;
+
+        var refused = await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct);
+        var body = await refused.Content.ReadAsStringAsync(Ct);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        body.ShouldContain("other uses: 1");
+        body.ShouldNotContain(theirName);
+    }
+
+    /// <summary>Without a household, the caller's own recipe still blocks its product.</summary>
+    [Fact]
+    public async Task DELETE_ProductWithoutHousehold_RefusedByOwnRecipe()
+    {
+        var hh = await SetUpAsync();
+        await LeaveAsync(hh.Adult);
+        var productId = await CreateProductAsync(hh.Adult, null);
+        await CreateRecipeAsync(hh.Adult, productId, null);
+
+        var response = await hh.Adult.DeleteAsync($"/api/v1/products/{productId}", Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    /// <summary>An import that plans a former member's recipe lists its deleted product when the nutrition is unknown.</summary>
+    [Fact]
+    public async Task ImportPreview_RecipeWithDeletedProduct_ListsItsUnknownNutrition()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductWithoutNutritionAsync(hh.Owner, "Public");
+        var recipeId = await CreateRecipeAsync(hh.Adult, productId, null);
+        await LeaveAsync(hh.Adult);
+        (await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct)).EnsureSuccessStatusCode();
+        var recipe = await GetAsync<RecipeDto>(hh.Adult, $"/api/v1/recipes/{recipeId}");
+
+        var preview = await PreviewPlanOfAsync(recipe.Name, recipe.CreatedByUserId);
+
+        preview.ProductsWithUnknownNutrition.ShouldBe([recipe.Ingredients.Single().ProductName]);
+        preview.ProductsWithUnknownNutrition.Single().ShouldStartWith("lib-prod-");
+    }
+
+    /// <summary>The import preview shows a housemate's private product under the same name as the recipe page.</summary>
+    [Fact]
+    public async Task ImportPreview_HousematesPrivateProduct_IsShownAsOnTheRecipePage()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductWithoutNutritionAsync(hh.Owner, "Household");
+        var recipeId = await CreateRecipeAsync(hh.Adult, productId, null);
+        (await hh.Owner.PutAsJsonAsync($"/api/v1/products/{productId}",
+            new UpdateProductRequest($"lib-prod-{Guid.NewGuid():N}", null, null, null, null, null, "g", null, null, "Private"), Ct)).EnsureSuccessStatusCode();
+        var recipe = await GetAsync<RecipeDto>(hh.Adult, $"/api/v1/recipes/{recipeId}");
+
+        var preview = await PreviewPlanOfAsync(recipe.Name, recipe.CreatedByUserId);
+
+        recipe.Ingredients.Single().ProductName.ShouldBe("Private product");
+        preview.ProductsWithUnknownNutrition.ShouldBe(["Private product"]);
     }
 
     /// <summary>A Guest only reads the library: creating a product is 403.</summary>
@@ -410,10 +487,46 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         return client;
     }
 
-    private static async Task<Guid> CreateProductAsync(HttpClient client, string? visibility)
+    private async Task<ImportPreviewDto> PreviewPlanOfAsync(string recipeName, string subject)
+    {
+        using var scope = _fx.Factory.Services.CreateScope();
+        var import = new ImportDto([], [], [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", recipeName, 1m, null)])]);
+        return await scope.ServiceProvider.GetRequiredService<ICommandDispatcher>()
+            .SendAsync<PreviewImportCommand, ImportPreviewDto>(new PreviewImportCommand(import, subject, Guid.NewGuid()), Ct);
+    }
+
+    private static async Task<Guid> CreateProductWithoutNutritionAsync(HttpClient client, string visibility)
     {
         var response = await client.PostAsJsonAsync("/api/v1/products",
-            new CreateProductRequest($"lib-prod-{Guid.NewGuid():N}", 100m, 5m, 10m, 2m, 1m, "g", null, null, visibility), Ct);
+            new CreateProductRequest($"lib-prod-{Guid.NewGuid():N}", null, null, null, null, null, "g", null, null, visibility), Ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Guid>(Ct);
+    }
+
+    private static async Task LeaveAsync(HttpClient client)
+    {
+        var householdId = (await client.GetFromJsonAsync<IdBody>("/api/households/me", Ct))!.Id;
+        (await client.PostAsync($"/api/households/{householdId}/leave", null, Ct)).EnsureSuccessStatusCode();
+    }
+
+    private static async Task<string[]> ReadAllAsync(HttpClient client, string[] urls)
+    {
+        var bodies = new List<string>();
+        foreach (var url in urls)
+        {
+            var response = await client.GetAsync(url, Ct);
+            var body = await response.Content.ReadAsStringAsync(Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
+            bodies.Add(body);
+        }
+
+        return [.. bodies];
+    }
+
+    private static async Task<Guid> CreateProductAsync(HttpClient client, string? visibility, decimal protein = 5m)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest($"lib-prod-{Guid.NewGuid():N}", 100m, protein, 10m, 2m, 1m, "g", null, null, visibility), Ct);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<Guid>(Ct);
     }

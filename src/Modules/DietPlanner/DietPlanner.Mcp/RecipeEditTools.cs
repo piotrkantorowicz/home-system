@@ -53,7 +53,7 @@ internal sealed class RecipeEditTools
     }
 
     [McpServerTool(Name = "delete_recipe", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Deletes a recipe the caller may edit (their own, or a household recipe as an adult of that household), with the same rules as the app. Refused while a meal today or later uses it (move or delete those meals first). Otherwise it disappears from search and can no longer be planned; past meals keep showing it. There is no undo: confirm with the user first. Repeating the call after a successful delete reports not found; the recipe is already gone.")]
+    [Description("Deletes a recipe the caller may edit (their own, or a household recipe as an adult of that household), with the same rules as the app. Refused while a meal of somebody in the caller's household uses it today or later (move or delete those meals first). Otherwise it disappears from search and can no longer be opened or planned; past meals, and planned meals of other people, keep its name and nutrition. There is no undo: confirm with the user first. Repeating the call after a successful delete reports not found; the recipe is already gone.")]
     public static async Task<DeletedItemDto> DeleteRecipe(
         McpCaller caller,
         ICommandDispatcher commands,
