@@ -35,7 +35,7 @@ internal sealed class RecipeEditTools
         [Description("Short description, if any.")] string? description = null,
         [Description("Preparation steps, if any.")] string? instructions = null,
         [Description("Preparation time in minutes, if known.")] int? prepTimeMinutes = null,
-        [Description("Private or Household; omit to keep the current one. Only the creator may change it.")] string? visibility = null,
+        [Description(McpVisibility.UpdateDescription)] string? visibility = null,
         CancellationToken ct = default)
     {
         var subject = caller.AuthSubject();
@@ -43,7 +43,7 @@ internal sealed class RecipeEditTools
         {
             await commands.SendAsync(new UpdateRecipeCommand(recipeId, name, description, instructions, servings, prepTimeMinutes,
                 [.. ingredients.Select(i => new CreateRecipeIngredientRequest(i.ProductId, i.Amount, i.Unit))],
-                visibility, subject), ct);
+                McpVisibility.Checked(visibility), subject), ct);
             return true;
         });
 

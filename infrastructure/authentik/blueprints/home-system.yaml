@@ -187,7 +187,7 @@ entries:
       name: "home-system-mcp: diet write"
     attrs:
       scope_name: "mcp:diet:write"
-      description: "Create, change and delete products, recipes, meals, weight and water entries, change your profile, goals, meal times, reminders and water settings, and set or clear the ticks on your household's shopping list"
+      description: "Create, change and delete products, recipes, meals, weight and water entries, change your profile, goals, meal times, reminders and water settings, and set or clear the ticks on your household's shopping list. Your household can see your meals, and new products and recipes unless they are made private. Changes to a public product or recipe are visible to everyone who uses the app"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -204,7 +204,7 @@ entries:
       name: "home-system-mcp: diet import"
     attrs:
       scope_name: "mcp:diet:import"
-      description: "Import meal plans, with their new products and recipes"
+      description: "Import meal plans, with their new products and recipes. Your household can see them"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -238,7 +238,7 @@ entries:
       name: "home-system-mcp: investments write"
     attrs:
       scope_name: "mcp:investments:write"
-      description: "Create, change, archive and restore investment wallets, record, correct and delete balances, and record and delete deposits and withdrawals"
+      description: "Create, change, archive and restore investment wallets, record, correct and delete balances, and record and delete deposits and withdrawals. Owners and adults of your household can see shared wallets and everything recorded in them"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -272,7 +272,7 @@ entries:
       name: "home-system-mcp: budget write"
     attrs:
       scope_name: "mcp:budget:write"
-      description: "Record, change and void expenses, record and void repayments, and create, rename, archive and restore envelopes and set or clear their limits"
+      description: "Record, change and void expenses, record and void repayments, and create, rename, archive and restore envelopes and set or clear their limits. Owners and adults of your household can see what is written to household envelopes"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
@@ -289,7 +289,7 @@ entries:
       name: "home-system-mcp: budget import"
     attrs:
       scope_name: "mcp:budget:import"
-      description: "Import bank statements into your budget"
+      description: "Import bank statements into your budget. Owners and adults of your household can see what is written to household envelopes"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.

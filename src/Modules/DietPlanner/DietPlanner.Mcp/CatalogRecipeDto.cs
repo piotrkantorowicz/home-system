@@ -12,7 +12,7 @@ using DietPlanner.Application.Queries.SearchRecipes;
 /// <param name="Servings">Portions the ingredient amounts yield.</param>
 /// <param name="PrepTimeMinutes">Preparation time, if known.</param>
 /// <param name="IsOwner">True when the caller created it.</param>
-/// <param name="Visibility"><c>Private</c> or <c>Household</c>.</param>
+/// <param name="Visibility">Who besides the creator can see it: <c>Private</c>, <c>Household</c> or <c>Public</c>.</param>
 /// <param name="Ingredients">Ingredient lines for the whole recipe.</param>
 /// <param name="NutritionPerServing">Totals per serving from the ingredients' known nutrition; products with unknown values contribute nothing.</param>
 public sealed record CatalogRecipeDto(
