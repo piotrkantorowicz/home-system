@@ -33,6 +33,9 @@ public static class HouseholdErrorCodes
     /// <summary>The person addressed belongs to another household.</summary>
     public const string PersonInOtherHousehold = "household.person_in_other_household";
 
+    /// <summary>Somebody else already has the email address a managed member should sign in with.</summary>
+    public const string EmailInUse = "household.email_in_use";
+
     /// <summary>The caller already belongs to a household.</summary>
     public const string AlreadyInHousehold = "household.already_in_household";
 

@@ -20,6 +20,7 @@ import { initials } from '../utils/initials';
 import { roleChangeKey, roleChangeQuestion } from '../utils/roleChange';
 
 import { ConfirmHouseholdAction } from './ConfirmHouseholdAction';
+import { ConvertMemberDialog } from './ConvertMemberDialog';
 import { DepartureNotices } from './DepartureNotices';
 import { RenameMemberDialog } from './RenameMemberDialog';
 
@@ -49,6 +50,7 @@ export function HouseholdMembers({ household, canAdd, onLeave }: HouseholdMember
   const [pending, setPending] = useState<PendingRole | null>(null);
   const [removing, setRemoving] = useState<HouseholdMember | null>(null);
   const [renaming, setRenaming] = useState<HouseholdMember | null>(null);
+  const [converting, setConverting] = useState<HouseholdMember | null>(null);
   const owner = household.myRole === 'Owner';
   const ownerCount = household.members.filter((member) => member.role === 'Owner').length;
 
@@ -102,8 +104,10 @@ export function HouseholdMembers({ household, canAdd, onLeave }: HouseholdMember
                   {member.nickname ?? member.displayName}
                   {you ? <span className="text-text-2 font-normal"> {t('you')}</span> : null}
                 </p>
-                <p className="text-muted-foreground text-sm">
-                  {t(member.isManaged ? 'managed_label' : 'account_label')}
+                <p className="text-muted-foreground text-sm break-words">
+                  {member.pendingEmail
+                    ? t('pending_label', { email: member.pendingEmail })
+                    : t(member.isManaged ? 'managed_label' : 'account_label')}
                 </p>
               </div>
               <div className="ms-auto flex items-center gap-2">
@@ -152,6 +156,17 @@ export function HouseholdMembers({ household, canAdd, onLeave }: HouseholdMember
                           {t('rename')}
                         </DropdownMenuItem>
                       )}
+                      {owner && member.isManaged && (
+                        <DropdownMenuItem
+                          aria-label={t('convert_person', { name: member.displayName })}
+                          onSelect={() => {
+                            mutation.reset();
+                            setConverting(member);
+                          }}
+                        >
+                          {t('convert')}
+                        </DropdownMenuItem>
+                      )}
                       {owner && (
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
@@ -182,6 +197,15 @@ export function HouseholdMembers({ household, canAdd, onLeave }: HouseholdMember
           member={renaming}
           onClose={() => {
             setRenaming(null);
+          }}
+        />
+      )}
+      {converting && (
+        <ConvertMemberDialog
+          householdId={household.id}
+          member={converting}
+          onClose={() => {
+            setConverting(null);
           }}
         />
       )}

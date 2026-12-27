@@ -59,6 +59,7 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         var kiddo = members!.Single(m => m.PersonId == managedPersonId);
         kiddo.Role.ShouldBe("Child");
         kiddo.IsManaged.ShouldBeFalse();
+        kiddo.PendingEmail.ShouldBeNull();
     }
 
     /// <summary>By a non owner: <c>ConvertToAccount</c> is forbidden.</summary>
@@ -79,9 +80,152 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         convert.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    /// <summary>An address that belongs to an account or to another managed member is refused, in any letter case.</summary>
+    /// <param name="ofAnotherManagedMember">Whether another managed member has the address, instead of an account.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConvertToAccount_WhenAnotherPersonHasTheEmail_IsRefused(bool ofAnotherManagedMember)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        var kid = await AddKidAsync(owner, household.Id);
+        var email = $"{Guid.NewGuid():N}@x.com";
+        if (ofAnotherManagedMember)
+            (await ConvertAsync(owner, household.Id, await AddKidAsync(owner, household.Id), email)).EnsureSuccessStatusCode();
+        else
+            (await _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: "Taken")
+                .PostAsync("/api/persons/me/sync", null, ct)).EnsureSuccessStatusCode();
+
+        var convert = await ConvertAsync(owner, household.Id, kid, email.ToUpperInvariant());
+
+        convert.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await convert.Content.ReadFromJsonAsync<ProblemBody>(ct))!.Code.ShouldBe("household.email_in_use");
+        (await HouseholdOfAsync(owner)).Members.Single(m => m.PersonId == kid).PendingEmail.ShouldBeNull();
+    }
+
+    /// <summary>Until the first sign-in an owner may save the same address again, or correct it.</summary>
+    [Fact]
+    public async Task ConvertToAccount_BeforeTheFirstSignIn_CanBeRepeatedAndCorrected()
+    {
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        var kid = await AddKidAsync(owner, household.Id);
+        var typo = $"{Guid.NewGuid():N}@x.com";
+        var right = $"{Guid.NewGuid():N}@x.com";
+
+        (await ConvertAsync(owner, household.Id, kid, typo)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ConvertAsync(owner, household.Id, kid, typo)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ConvertAsync(owner, household.Id, kid, right)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await HouseholdOfAsync(owner)).Members.Single(m => m.PersonId == kid).PendingEmail.ShouldBe(right);
+    }
+
+    /// <summary>A profile that is gone for good must not keep its address, nor be taken over by a later sign-in.</summary>
+    /// <param name="deleteHousehold">Whether the household is deleted, instead of the member removed.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PendingEmail_IsFreeAgain_WhenTheProfileIsGone(bool deleteHousehold)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        var gone = await AddKidAsync(owner, household.Id);
+        var email = $"{Guid.NewGuid():N}@x.com";
+        (await ConvertAsync(owner, household.Id, gone, email)).EnsureSuccessStatusCode();
+        if (deleteHousehold)
+        {
+            (await owner.DeleteAsync($"/api/households/{household.Id}", ct)).EnsureSuccessStatusCode();
+            (await owner.PostAsJsonAsync("/api/households", new { name = "Second House" }, ct)).EnsureSuccessStatusCode();
+            household = await HouseholdOfAsync(owner);
+        }
+        else
+        {
+            (await owner.DeleteAsync($"/api/households/{household.Id}/members/{gone}", ct)).EnsureSuccessStatusCode();
+        }
+
+        var again = await AddKidAsync(owner, household.Id);
+        (await ConvertAsync(owner, household.Id, again, email)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var kid = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: "Kiddo");
+        var sync = await kid.PostAsync("/api/persons/me/sync", null, ct);
+        (await sync.Content.ReadFromJsonAsync<SyncBody>(ct))!.PersonId.ShouldBe(again);
+    }
+
+    /// <summary>The address is shown to owners only, on both routes that list members.</summary>
+    /// <param name="role">The role of the member who looks.</param>
+    [Theory]
+    [InlineData("Adult")]
+    [InlineData("Child")]
+    [InlineData("Guest")]
+    public async Task PendingEmail_IsShownToOwnersOnly(string role)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        var kid = await AddKidAsync(owner, household.Id);
+        var email = $"{Guid.NewGuid():N}@x.com";
+        (await ConvertAsync(owner, household.Id, kid, email)).EnsureSuccessStatusCode();
+        var other = await JoinAsync(owner, household.Id, role);
+
+        (await HouseholdOfAsync(owner)).Members.Single(m => m.PersonId == kid).PendingEmail.ShouldBe(email);
+        (await MembersAsync(owner, household.Id, ct)).Single(m => m.PersonId == kid).PendingEmail.ShouldBe(email);
+        (await HouseholdOfAsync(other)).Members.ShouldAllBe(m => m.PendingEmail == null);
+        (await MembersAsync(other, household.Id, ct)).ShouldAllBe(m => m.PendingEmail == null);
+    }
+
+    /// <summary>The email of somebody with an account is never part of the member list.</summary>
+    [Fact]
+    public async Task PendingEmail_OfAMemberWithAnAccount_IsNotShown()
+    {
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        await JoinAsync(owner, household.Id, "Adult");
+
+        var members = (await HouseholdOfAsync(owner)).Members;
+
+        members.Count.ShouldBe(2);
+        members.ShouldAllBe(m => m.PendingEmail == null);
+    }
+
+    private static async Task<MyHouseholdBody> HouseholdOfAsync(HttpClient client)
+        => (await client.GetFromJsonAsync<MyHouseholdBody>("/api/households/me", TestContext.Current.CancellationToken))!;
+
+    private static async Task<List<MemberBody>> MembersAsync(HttpClient client, Guid householdId, CancellationToken ct)
+        => (await client.GetFromJsonAsync<List<MemberBody>>($"/api/households/{householdId}/members", ct))!;
+
+    private static async Task<Guid> AddKidAsync(HttpClient owner, Guid householdId)
+    {
+        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/managed-members", new { displayName = "Kiddo", email = (string?)null, role = "Child", nickname = (string?)null }, TestContext.Current.CancellationToken);
+        add.EnsureSuccessStatusCode();
+        return Guid.Parse(add.Headers.Location!.ToString().Split("/")[^1]);
+    }
+
+    private static Task<HttpResponseMessage> ConvertAsync(HttpClient owner, Guid householdId, Guid personId, string email)
+        => owner.PostAsJsonAsync($"/api/households/{householdId}/members/{personId}/convert-to-account", new { email }, TestContext.Current.CancellationToken);
+
+    private async Task<HttpClient> JoinAsync(HttpClient owner, Guid householdId, string role)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var email = $"{Guid.NewGuid():N}@x.com";
+        var client = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: role);
+        (await client.PostAsync("/api/persons/me/sync", null, ct)).EnsureSuccessStatusCode();
+        var invite = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email, role }, ct);
+        invite.EnsureSuccessStatusCode();
+        var invitationId = (await invite.Content.ReadFromJsonAsync<InvitationBody>(ct))!.InvitationId;
+        (await client.PostAsync($"/api/households/invitations/{invitationId}/accept", null, ct)).EnsureSuccessStatusCode();
+        return client;
+    }
+
+    private sealed record InvitationBody(Guid InvitationId);
+
+    private sealed record ProblemBody(string? Code);
+
     private sealed record MyHouseholdBody(Guid Id, string Name, string MyRole, List<MemberBody> Members);
 
-    private sealed record MemberBody(Guid PersonId, string DisplayName, string Role, bool IsManaged);
+    private sealed record MemberBody(Guid PersonId, string DisplayName, string Role, bool IsManaged, string? PendingEmail);
 
     private sealed record SyncBody(Guid PersonId);
 

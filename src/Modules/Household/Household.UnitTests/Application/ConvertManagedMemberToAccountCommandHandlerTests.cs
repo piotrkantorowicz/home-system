@@ -57,9 +57,28 @@ public sealed class ConvertManagedMemberToAccountCommandHandlerTests
         var stranger = Person.CreateManaged(PersonId.New(), "Stranger", null, TestClock.UtcNow);
         _persons.GetByIdAsync(stranger.Id, Arg.Any<CancellationToken>()).Returns(stranger);
 
-        await Should.ThrowAsync<ForbiddenException>(() =>
+        var error = await Should.ThrowAsync<HouseholdDomainException>(() =>
             _sut.HandleAsync(Command(stranger.Id.Value), TestContext.Current.CancellationToken));
 
+        error.Code.ShouldBe(HouseholdErrorCodes.MemberNotFound);
+        await _uow.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>An address that somebody else already has is refused: the sign-in would never reach this member.</summary>
+    [Fact]
+    public async Task Handle_WhenAnotherPersonHasTheEmail_Throws()
+    {
+        var managed = Person.CreateManaged(PersonId.New(), "Kiddo", null, TestClock.UtcNow);
+        _household.AddMember(managed.Id, HouseholdRole.Child, TestClock.UtcNow);
+        _persons.GetByIdAsync(managed.Id, Arg.Any<CancellationToken>()).Returns(managed);
+        _persons.IsEmailUsedByAnotherAsync(PersonEmail.Create("kiddo@x.com"), managed.Id, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var error = await Should.ThrowAsync<HouseholdDomainException>(() =>
+            _sut.HandleAsync(Command(managed.Id.Value), TestContext.Current.CancellationToken));
+
+        error.Code.ShouldBe(HouseholdErrorCodes.EmailInUse);
+        managed.Email.ShouldBeNull();
         await _uow.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 

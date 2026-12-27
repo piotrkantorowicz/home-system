@@ -24,6 +24,9 @@ internal sealed class PersonRepository : IPersonRepository
     public Task<Person?> GetByEmailAsync(PersonEmail email, CancellationToken ct = default)
         => _dbContext.Persons.FirstOrDefaultAsync(p => p.Email != null && p.Email.Value == email.Value, ct);
 
+    public Task<bool> IsEmailUsedByAnotherAsync(PersonEmail email, PersonId personId, CancellationToken ct = default)
+        => _dbContext.Persons.AnyAsync(p => p.Id != personId && p.Email != null && p.Email.Value == email.Value, ct);
+
     public async Task AddAsync(Person person, CancellationToken ct = default)
         => await _dbContext.Persons.AddAsync(person, ct);
 }

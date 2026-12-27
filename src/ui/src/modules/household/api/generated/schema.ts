@@ -1381,6 +1381,7 @@ export interface components {
             role: string;
             nickname: null | string;
             isManaged: boolean;
+            pendingEmail: null | string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;

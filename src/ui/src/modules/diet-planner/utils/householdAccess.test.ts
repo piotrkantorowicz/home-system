@@ -3,7 +3,15 @@ import { mealAccess, plannableMembers } from './householdAccess';
 import type { HouseholdMember } from '@modules/household';
 
 function member(personId: string, role: string, isManaged = false): HouseholdMember {
-  return { personId, displayName: personId, avatarUrl: null, role, nickname: null, isManaged };
+  return {
+    personId,
+    displayName: personId,
+    avatarUrl: null,
+    role,
+    nickname: null,
+    isManaged,
+    pendingEmail: null,
+  };
 }
 
 const me = member('me', 'Adult');

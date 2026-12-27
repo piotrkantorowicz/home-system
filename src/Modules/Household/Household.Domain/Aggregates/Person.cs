@@ -158,6 +158,20 @@ public sealed class Person : AggregateRoot<PersonId>
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Forgets the email a managed person's future login would be matched against, because the profile is given up. The
+    /// address is then free for another profile, and a later sign-in cannot take this one over. A no-op for a linked person.
+    /// </summary>
+    /// <param name="now">Current time, UTC; supplied by the caller.</param>
+    public void CancelPendingAccountLink(DateTime now)
+    {
+        if (!IsManaged || Email is null)
+            return;
+
+        Email = null;
+        UpdatedAt = now;
+    }
+
     /// <summary>Links a managed person to the Authentik account that just signed in as them and raises <see cref="PersonLinkedToAccountDomainEvent"/>.</summary>
     /// <param name="authSubject">The Authentik subject claim; required.</param>
     /// <exception cref="ArgumentException"><paramref name="authSubject"/> is blank.</exception>

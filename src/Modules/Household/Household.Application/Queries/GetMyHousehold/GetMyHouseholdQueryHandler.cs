@@ -28,7 +28,7 @@ internal sealed class GetMyHouseholdQueryHandler : IQueryHandler<GetMyHouseholdQ
         if (household is null)
             return null;
 
-        var members = await MemberProjection.LoadAsync(_db, household.Members, ct);
+        var members = await MemberProjection.LoadAsync(_db, household.Members, meId, ct);
         var myRole = household.Members.Single(m => m.PersonId == meId).Role;
 
         return new MyHouseholdDto(household.Id.Value, household.Name, myRole.ToString(), members);

@@ -14,14 +14,24 @@ internal static class MemberProjection
     public static async Task<IReadOnlyList<HouseholdMemberDto>> LoadAsync(
         IHouseholdReadDbContext db,
         IEnumerable<HouseholdMember> members,
+        PersonId callerId,
         CancellationToken ct)
     {
         var memberList = members.ToList();
+        // Only an owner sets the address, so nobody else gets to see it.
+        var callerIsOwner = memberList.Any(m => m.PersonId == callerId && m.Role == HouseholdRole.Owner);
         var personIds = memberList.Select(m => m.PersonId).ToList();
 
         var persons = await db.Persons.AsNoTracking()
             .Where(p => personIds.Contains(p.Id))
-            .Select(p => new { p.Id, p.DisplayName, p.AvatarUrl, p.IsManaged })
+            .Select(p => new
+            {
+                p.Id,
+                p.DisplayName,
+                p.AvatarUrl,
+                p.IsManaged,
+                PendingEmail = callerIsOwner && p.IsManaged && p.Email != null ? p.Email.Value : null,
+            })
             .ToDictionaryAsync(p => p.Id, ct);
 
         return memberList
@@ -34,7 +44,8 @@ internal static class MemberProjection
                     person?.AvatarUrl,
                     m.Role.ToString(),
                     m.Nickname,
-                    person?.IsManaged ?? false);
+                    person?.IsManaged ?? false,
+                    person?.PendingEmail);
             })
             .OrderByDescending(m => m.Role == nameof(HouseholdRole.Owner))
             .ThenBy(m => m.DisplayName)

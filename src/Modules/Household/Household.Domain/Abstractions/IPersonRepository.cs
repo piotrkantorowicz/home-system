@@ -35,6 +35,15 @@ public interface IPersonRepository
     /// <returns>The tracked person, or <see langword="null"/>.</returns>
     Task<Person?> GetByEmailAsync(PersonEmail email, CancellationToken ct = default);
 
+    /// <summary>
+    /// Whether anybody but <paramref name="personId"/> has this email. Several people can have the same one, because a
+    /// new account registers a new person, so <see cref="GetByEmailAsync"/> does not answer this.
+    /// </summary>
+    /// <param name="email">The normalised address.</param>
+    /// <param name="personId">The person who may have it.</param>
+    /// <param name="ct">Propagates cancellation to the storage call.</param>
+    Task<bool> IsEmailUsedByAnotherAsync(PersonEmail email, PersonId personId, CancellationToken ct = default);
+
     /// <summary>Stages a new person; it is written when the unit of work commits.</summary>
     /// <param name="person">The person to add.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
