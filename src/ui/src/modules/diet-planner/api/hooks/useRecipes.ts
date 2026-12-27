@@ -104,6 +104,7 @@ export function useCreateRecipe() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (recipeData: components['schemas']['CreateRecipeRequest']) => {
       const response = await api.POST('/api/v1/recipes', {
         body: recipeData,
@@ -129,6 +130,7 @@ export function useUpdateRecipe(id: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (recipeData: components['schemas']['UpdateRecipeRequest']) => {
       const response = await api.PUT('/api/v1/recipes/{id}', {
         params: {
@@ -158,9 +160,16 @@ export function useShareRecipe(id: string) {
   const update = useUpdateRecipe(id);
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async () => {
       // The update replaces the whole recipe, so it must not send back a cached, older one.
-      const recipe = await queryClient.query({ ...recipeOptions(id), staleTime: 0 });
+      const recipe = await queryClient.query({
+        ...recipeOptions(id),
+        staleTime: 0,
+        // Without a connection it fails at once; waiting for one, the recipe would be shared later.
+        networkMode: 'always',
+        retry: false,
+      });
       // The query turns a 404 into null.
       if (!recipe) throw httpError('Recipe not found', { status: 404 });
       // Shared elsewhere in the meantime, maybe with everyone: do not narrow that.
@@ -189,6 +198,7 @@ export function useDeleteRecipe() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async ({ id }: { id: string }) => {
       const response = await api.DELETE('/api/v1/recipes/{id}', {
         params: {

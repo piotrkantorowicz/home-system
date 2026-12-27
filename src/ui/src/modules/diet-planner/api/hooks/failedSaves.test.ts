@@ -1,6 +1,10 @@
+import { queryClient } from '@shared/api/queryClient';
+import { onlineManager, useQuery } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { queryKeys } from '../queryKeys';
 
 import { useUpdateDietReminderSettings } from './useDietReminderSettings';
 import { useCreateGoals, useUpdateGoals } from './useGoals';
@@ -19,6 +23,7 @@ import {
 } from './useMeals';
 import { useCreateProduct, useDeleteProduct, useUpdateProduct } from './useProducts';
 import { useCreateProfile, useUpdateProfile } from './useProfile';
+import { useChangeRecipeImage } from './useRecipeImage';
 import { useCreateRecipe, useDeleteRecipe, useShareRecipe, useUpdateRecipe } from './useRecipes';
 import { useClearShoppingChecks, useSetShoppingCheck } from './useShoppingList';
 import { useDeleteWeightEntry, useLogWeightEntry } from './useWeightEntries';
@@ -250,6 +255,13 @@ const others: typeof saves = [
       return () => m.mutateAsync();
     },
   ],
+  [
+    'remove a photo',
+    () => {
+      const m = useChangeRecipeImage('u1');
+      return () => m.mutateAsync({ id: 'r1', file: null });
+    },
+  ],
 ];
 
 describe('a save or delete that the server refused without a body', () => {
@@ -298,4 +310,129 @@ describe('a save or delete that was refused', () => {
 
     await expect(result.current()).rejects.toMatchObject({ status: 404 });
   });
+});
+
+// The real query client, because how it treats a lost connection is what is tested.
+describe('a save or delete without a connection', () => {
+  let requests: string[];
+  let answer: () => Response;
+
+  beforeEach(() => {
+    requests = [];
+    answer = () => HttpResponse.error();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.all('http://localhost:5050/api/*', ({ request }) => {
+        requests.push(request.method);
+        return answer();
+      }),
+    );
+  });
+
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    queryClient.clear();
+    vi.restoreAllMocks();
+  });
+
+  it.each([...saves, ...others])('%s: fails at once and is not sent later', async (_, useSave) => {
+    const { result } = renderHook(useSave, { wrapper: createWrapper(queryClient) });
+    onlineManager.setOnline(false);
+    const failed = vi.fn();
+    result.current().catch(failed);
+    await vi.waitFor(() => {
+      expect(failed).toHaveBeenCalled();
+    });
+
+    requests = [];
+    answer = () => new HttpResponse(null, { status: 204 });
+    onlineManager.setOnline(true);
+    await queryClient.resumePausedMutations();
+    expect(requests.filter((method) => method !== 'GET')).toEqual([]);
+  });
+
+  it('does not share a recipe later when the connection drops while it is read', async () => {
+    const { result } = renderHook(() => useShareRecipe('r1'), {
+      wrapper: createWrapper(queryClient),
+    });
+    answer = () => {
+      onlineManager.setOnline(false);
+      return HttpResponse.error();
+    };
+    const failed = vi.fn();
+    result.current.mutateAsync().catch(failed);
+    await vi.waitFor(() => {
+      expect(requests).toEqual(['GET']);
+    });
+
+    answer = () => HttpResponse.json({ id: 'r1', visibility: 'Private', ingredients: [] });
+    onlineManager.setOnline(true);
+    await vi.waitFor(() => {
+      expect(failed).toHaveBeenCalled();
+    });
+    expect(requests).not.toContain('PUT');
+  });
+
+  it('keeps a save made online pending until the lists are loaded again', async () => {
+    let load: (() => void) | undefined;
+    let isFirst = true;
+    const loadMeals = () => {
+      if (!isFirst)
+        return new Promise(
+          (resolve) =>
+            (load = () => {
+              resolve([]);
+            }),
+        );
+      isFirst = false;
+      return Promise.resolve([]);
+    };
+    const { result } = renderHook(
+      () => {
+        const meals = useQuery({ queryKey: queryKeys.meals.all(), queryFn: loadMeals });
+        return { meals, override: useOverrideMeal() };
+      },
+      { wrapper: createWrapper(queryClient) },
+    );
+    await vi.waitFor(() => {
+      expect(result.current.meals.isSuccess).toBe(true);
+    });
+    answer = () => new HttpResponse(null, { status: 204 });
+    const saved = vi.fn();
+    void result.current.override.mutateAsync({ id: 'm1', data: {} as never }).then(saved);
+
+    await vi.waitFor(() => {
+      expect(load).toBeDefined();
+    });
+    expect(saved).not.toHaveBeenCalled();
+    load?.();
+    await vi.waitFor(() => {
+      expect(saved).toHaveBeenCalled();
+    });
+  });
+
+  it.each(saves.filter(([name]) => /goals|(complete|override|reset) a meal/.test(name)))(
+    '%s: does not wait for the lists when the connection drops after the answer',
+    async (_, useSave) => {
+      const loadLists = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+      const { result } = renderHook(
+        () => {
+          useQuery({ queryKey: queryKeys.goals.detail(), queryFn: loadLists });
+          useQuery({ queryKey: queryKeys.meals.all(), queryFn: loadLists });
+          return useSave();
+        },
+        { wrapper: createWrapper(queryClient) },
+      );
+      answer = () => {
+        onlineManager.setOnline(false);
+        return new HttpResponse(null, { status: 204 });
+      };
+      const saved = vi.fn();
+      void result.current().then(saved);
+
+      await vi.waitFor(() => {
+        expect(saved).toHaveBeenCalled();
+      });
+    },
+  );
 });

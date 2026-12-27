@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '../client';
 import { queryKeys } from '../queryKeys';
+import { refreshAfterSave } from '../refreshAfterSave';
 
 import type { components } from '../generated/schema';
 
@@ -88,6 +89,7 @@ export function useCreateMeal() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (data: CreateMealEntryRequest): Promise<MealEntry> => {
       const response = await api.POST('/api/v1/meals', { body: data });
       if (!response.response.ok) throw httpError('Failed to create meal entry', response.response);
@@ -105,6 +107,7 @@ export function useUpdateMeal() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async ({
       id,
       data,
@@ -131,6 +134,7 @@ export function useCompleteMeal() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (id: string): Promise<void> => {
       const response = await api.PATCH('/api/v1/meals/{id}/complete', {
         params: { path: { id } },
@@ -138,10 +142,10 @@ export function useCompleteMeal() {
       if (!response.response.ok) throw httpError('Failed to complete meal', response.response);
     },
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.nutritionSummary.all() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.all() }),
+      await refreshAfterSave(queryClient, [
+        queryKeys.meals.all(),
+        queryKeys.nutritionSummary.all(),
+        queryKeys.shoppingList.all(),
       ]);
     },
   });
@@ -170,6 +174,7 @@ export function useOverrideMeal() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async ({
       id,
       data,
@@ -208,10 +213,10 @@ export function useOverrideMeal() {
     },
     // Awaited: the dialog opens from the cached entry, which must be the saved one.
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.nutritionSummary.all() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.all() }),
+      await refreshAfterSave(queryClient, [
+        queryKeys.meals.all(),
+        queryKeys.nutritionSummary.all(),
+        queryKeys.shoppingList.all(),
       ]);
     },
   });
@@ -221,6 +226,7 @@ export function useResetMeal() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (id: string): Promise<void> => {
       const response = await api.PATCH('/api/v1/meals/{id}/reset', {
         params: { path: { id } },
@@ -228,10 +234,10 @@ export function useResetMeal() {
       if (!response.response.ok) throw httpError('Failed to reset meal', response.response);
     },
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.nutritionSummary.all() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.all() }),
+      await refreshAfterSave(queryClient, [
+        queryKeys.meals.all(),
+        queryKeys.nutritionSummary.all(),
+        queryKeys.shoppingList.all(),
       ]);
     },
   });
@@ -241,6 +247,7 @@ export function useBulkCompleteMeals() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async ({
       date,
       personId,
@@ -267,6 +274,7 @@ export function useDeleteMeal() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (id: string): Promise<void> => {
       const response = await api.DELETE('/api/v1/meals/{id}', {
         params: { path: { id } },
@@ -303,6 +311,7 @@ export function useNutritionSummary(params: { from: string; to: string }) {
 
 export function useValidateImport() {
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (importData: components['schemas']['ImportDto']) => {
       const response = await api.POST('/api/v1/meals/validate', {
         body: importData,
@@ -325,6 +334,7 @@ export function useExecuteImport() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (importData: components['schemas']['ImportDto']) => {
       const response = await api.POST('/api/v1/meals/import', {
         body: importData,

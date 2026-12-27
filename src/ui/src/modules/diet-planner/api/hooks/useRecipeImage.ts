@@ -76,6 +76,7 @@ export function useChangeRecipeImage(scope: string | null) {
     };
   }, [scope]);
   return useMutation({
+    networkMode: 'always',
     // The scope may change while the request runs: remember the one it started in.
     onMutate: () => scope,
     mutationFn: async ({ id, file }: RecipeImageChange) => {

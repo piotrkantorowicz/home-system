@@ -3,6 +3,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 
 import { api } from '../client';
 import { queryKeys } from '../queryKeys';
+import { refreshAfterSave } from '../refreshAfterSave';
 
 export interface Goal {
   id: string;
@@ -57,6 +58,7 @@ export function useCreateGoals() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (data: GoalData) => {
       // REASON: /api/v1/goals is not yet in the generated openapi schema — regenerate schema to remove this cast
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
@@ -72,7 +74,7 @@ export function useCreateGoals() {
       return response.data ?? null;
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.goals.detail() });
+      await refreshAfterSave(queryClient, [queryKeys.goals.detail()]);
     },
   });
 }
@@ -81,6 +83,7 @@ export function useUpdateGoals() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (data: GoalData) => {
       // REASON: /api/v1/goals is not yet in the generated openapi schema — regenerate schema to remove this cast
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
@@ -96,7 +99,7 @@ export function useUpdateGoals() {
       return response.data ?? null;
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.goals.detail() });
+      await refreshAfterSave(queryClient, [queryKeys.goals.detail()]);
     },
   });
 }
