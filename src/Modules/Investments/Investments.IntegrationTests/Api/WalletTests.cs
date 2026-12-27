@@ -261,6 +261,56 @@ public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>
         afterRestore.Items.ShouldHaveSingleItem().IsArchived.ShouldBeFalse();
     }
 
+    /// <summary>#980 — a name the caller already sees is refused, ignoring case and outer spaces, archived or not.</summary>
+    [Theory]
+    [InlineData("Żółty", false)]
+    [InlineData(" żółty ", false)]
+    [InlineData("ŻÓŁTY", true)]
+    public async Task Create_NameInUse_Returns422WithCode(string name, bool archived)
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var first = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Żółty");
+        if (archived)
+            (await h.Owner.PostAsync($"/api/investments/wallets/{first.Id}/archive", null, Ct)).EnsureSuccessStatusCode();
+
+        var response = await InvestmentsScenario.PostWalletAsync(h.Owner, name, "Private");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("investments.duplicate_wallet_name");
+    }
+
+    /// <summary>#980 — renaming onto another wallet is refused; changing the case of its own name is not.</summary>
+    [Fact]
+    public async Task Update_NameInUse_Returns422ButOwnNameIsFine()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        await InvestmentsScenario.CreateWalletAsync(h.Owner, "Main");
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Other");
+
+        var taken = await PutAsync(h.Owner, wallet.Id, new { name = "main", visibility = "Shared", version = wallet.Version });
+        var own = await PutAsync(h.Owner, wallet.Id, new { name = "OTHER", visibility = "Shared", version = wallet.Version });
+
+        taken.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        own.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// #980 — another adult's private name can be reused, so the answer does not reveal that it exists. Wallets that
+    /// then share a name can still change their visibility.
+    /// </summary>
+    [Fact]
+    public async Task Create_NameOfAnotherAdultsPrivateWallet_Succeeds()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var adult = await _scenario.MemberAsync(h, "Adult");
+        var hidden = await InvestmentsScenario.CreateWalletAsync(adult.Client, "Surprise", "Private");
+
+        await InvestmentsScenario.CreateWalletAsync(h.Owner, "Surprise");
+        var shared = await PutAsync(adult.Client, hidden.Id, new { name = "Surprise", visibility = "Shared", version = hidden.Version });
+
+        shared.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     /// <summary>Unknown enum values and numeric enum values are rejected.</summary>
     [Theory]
     [InlineData("Crypto", "PLN")]
@@ -274,4 +324,6 @@ public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    private sealed record ProblemBody(string? Code);
 }

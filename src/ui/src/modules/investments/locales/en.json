@@ -11,6 +11,7 @@
   "name": "Name",
   "name_required": "Enter a name.",
   "name_limit": "Use at most 80 characters.",
+  "name_taken": "Another wallet already has this name. Archived wallets count too.",
   "institution": "Institution",
   "kind": "Kind",
   "currency": "Currency",

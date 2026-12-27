@@ -11,6 +11,7 @@
   "name": "Nazwa",
   "name_required": "Podaj nazwę.",
   "name_limit": "Użyj najwyżej 80 znaków.",
+  "name_taken": "Inny portfel ma już tę nazwę. Liczą się też portfele w archiwum.",
   "institution": "Instytucja",
   "kind": "Rodzaj",
   "currency": "Waluta",

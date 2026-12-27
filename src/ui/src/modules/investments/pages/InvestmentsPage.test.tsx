@@ -529,6 +529,23 @@ describe('InvestmentsPage', () => {
     expect(await screen.findByText('Enter a name.')).toBeInTheDocument();
   });
 
+  it('says at the name when another wallet already has it', async () => {
+    server.use(
+      http.post(`${BASE}/api/investments/wallets`, () =>
+        HttpResponse.json({ code: 'investments.duplicate_wallet_name' }, { status: 422 }),
+      ),
+    );
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add wallet' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'xtb main');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(/Another wallet already has this name/)).toBeVisible();
+    expect(screen.getByLabelText('Name')).toBeInvalid();
+    expect(screen.getByLabelText('Name')).toHaveValue('xtb main');
+  });
+
   it('edits name and visibility with the version; owner, institution, kind and currency are read-only', async () => {
     const update = vi.fn();
     server.use(
