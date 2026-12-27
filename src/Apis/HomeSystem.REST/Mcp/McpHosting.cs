@@ -113,6 +113,8 @@ internal static class McpHosting
         builder.Services.AddMcpServer()
             .WithHttpTransport(transport => transport.Stateless = true)
             .AddAuthorizationFilters()
+            // Outside the call logging, so that still records the exception as the outcome.
+            .WithRequestFilters(filters => filters.AddCallToolFilter(McpExpectedErrors.Filter))
             .WithRequestFilters(filters => filters.AddCallToolFilter(McpCallLogging.Filter))
             .AddModuleTools();
     }

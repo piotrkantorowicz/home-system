@@ -186,7 +186,7 @@ internal sealed class LoggingCommandDispatcherDecorator : ICommandDispatcher
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Command {CommandName} failed after {ElapsedMs}ms", name, sw.ElapsedMilliseconds);
+            LogFailure(ex, name, sw.ElapsedMilliseconds); // Error only for a fault, see below
             throw;
         }
     }
@@ -205,7 +205,7 @@ internal sealed class LoggingCommandDispatcherDecorator : ICommandDispatcher
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Command {CommandName} failed after {ElapsedMs}ms", name, sw.ElapsedMilliseconds);
+            LogFailure(ex, name, sw.ElapsedMilliseconds); // Error only for a fault, see below
             throw;
         }
     }
@@ -238,12 +238,16 @@ internal sealed class LoggingQueryDispatcherDecorator : IQueryDispatcher
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Query {QueryName} failed after {ElapsedMs}ms", name, sw.ElapsedMilliseconds);
+            LogFailure(ex, name, sw.ElapsedMilliseconds); // Error only for a fault, see below
             throw;
         }
     }
 }
 ```
+
+`LogFailure` asks `CqrsOutcome.Of(exception)`, the classification that spans and metrics use too. Only `error` is
+logged at Error with the exception. Expected outcomes (validation, not found, forbidden, conflict, domain rule,
+cancelled) are logged at Information with the outcome name, without the exception or its message.
 
 ### Validation Decorator
 

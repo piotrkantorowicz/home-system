@@ -3,6 +3,7 @@ namespace Shared.Infrastructure.Cqrs.Decorators;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Shared.Abstractions.Cqrs;
+using Shared.Infrastructure.Cqrs.Telemetry;
 
 internal sealed partial class LoggingCommandDispatcherDecorator : ICommandDispatcher
 {
@@ -27,7 +28,7 @@ internal sealed partial class LoggingCommandDispatcherDecorator : ICommandDispat
         }
         catch (Exception ex)
         {
-            LogFailed(ex, name, sw.ElapsedMilliseconds);
+            LogFailure(ex, name, sw.ElapsedMilliseconds);
             throw;
         }
     }
@@ -46,9 +47,19 @@ internal sealed partial class LoggingCommandDispatcherDecorator : ICommandDispat
         }
         catch (Exception ex)
         {
-            LogFailed(ex, name, sw.ElapsedMilliseconds);
+            LogFailure(ex, name, sw.ElapsedMilliseconds);
             throw;
         }
+    }
+
+    // An expected outcome is the caller's to act on; its message may hold user content, so only the outcome is logged.
+    private void LogFailure(Exception exception, string commandName, long elapsedMs)
+    {
+        var outcome = CqrsOutcome.Of(exception);
+        if (outcome == CqrsOutcome.Error)
+            LogFailed(exception, commandName, elapsedMs);
+        else
+            LogRejected(commandName, outcome, elapsedMs);
     }
 
     [LoggerMessage(EventId = 0, Level = LogLevel.Information, Message = "Executing command {CommandName}")]
@@ -56,6 +67,9 @@ internal sealed partial class LoggingCommandDispatcherDecorator : ICommandDispat
 
     [LoggerMessage(EventId = 0, Level = LogLevel.Information, Message = "Command {CommandName} executed in {ElapsedMs}ms")]
     private partial void LogExecuted(string commandName, long elapsedMs);
+
+    [LoggerMessage(EventId = 0, Level = LogLevel.Information, Message = "Command {CommandName} ended with {Outcome} after {ElapsedMs}ms")]
+    private partial void LogRejected(string commandName, string outcome, long elapsedMs);
 
     [LoggerMessage(EventId = 0, Level = LogLevel.Error, Message = "Command {CommandName} failed after {ElapsedMs}ms")]
     private partial void LogFailed(Exception exception, string commandName, long elapsedMs);
