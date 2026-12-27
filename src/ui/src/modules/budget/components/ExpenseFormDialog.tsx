@@ -208,6 +208,9 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   const hint = useExpensesQuery(hintFilters ?? {}, hintFilters !== null);
   const hintKey = JSON.stringify(hintFilters);
   const matches = hintFilters && hint.isSuccess ? hint.data.items : [];
+  // The amount saved by "Save and add another". Said inside the form: a toast lies outside the dialog, so
+  // tapping it would close the form, and on a phone it covers the buttons.
+  const [added, setAdded] = useState<string | null>(null);
   const [decision, setDecision] = useState<{ key: string; kind: 'keep' | 'skip' } | null>(null);
   const decided = decision?.key === hintKey ? decision.kind : null;
   const checking = hintFilters !== null && hint.isPending;
@@ -264,6 +267,8 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
         participantIds: split ? data.participantIds : [],
         description: note.length > 0 ? note : null,
       };
+      const submitted = getValues();
+      setAdded(null);
       const reason = data.reason.trim();
       const key = requestId.idFor(JSON.stringify([input, reason, expense?.id, expense?.revision]));
       mutation.mutate(
@@ -280,16 +285,25 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
         {
           onSuccess: () => {
             requestId.reset();
-            toast.success(t(editing ? 'expense_corrected' : 'expense_added'));
             if (!editing) rememberEnvelope(myPersonId, input.accountId);
             if (!another) {
+              toast.success(t(editing ? 'expense_corrected' : 'expense_added'));
               onClose();
               return;
             }
+            setAdded(minorToDecimal(toMinor(input.amount)));
             setDecision(null);
+            // Whatever was changed while the save ran belongs to the next expense, so it stays.
+            const now = getValues();
+            const untouched = JSON.stringify(now) === JSON.stringify(submitted);
             // First the focus: reset drops the field refs until the next render.
-            setFocus('amount');
-            reset({ ...data, amount: '', description: '', category: DEFAULT_CATEGORY });
+            if (untouched) setFocus('amount');
+            reset({
+              ...now,
+              amount: now.amount === submitted.amount ? '' : now.amount,
+              description: now.description === submitted.description ? '' : now.description,
+              category: now.category === submitted.category ? DEFAULT_CATEGORY : now.category,
+            });
           },
         },
       );
@@ -304,6 +318,10 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
       }}
     >
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-2 md:px-6">
+        {/* Always mounted, so that a screen reader hears the text when it comes. */}
+        <p role="status" className="text-sm font-semibold empty:sr-only">
+          {added !== null && t('expense_added_next', { amount: added, currency })}
+        </p>
         <Field
           id="expense-amount"
           label={t('amount_label')}

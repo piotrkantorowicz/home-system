@@ -103,6 +103,7 @@
   "go_to_envelopes": "Go to envelopes",
   "save_without_checking": "Save without checking",
   "expense_added": "Expense added.",
+  "expense_added_next": "Added {{amount}} {{currency}}. Enter the next expense.",
   "expense_corrected": "Expense corrected.",
   "expense_voided": "Expense voided.",
   "expense_save_error": "Could not save. Your input is kept — try again.",

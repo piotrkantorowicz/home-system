@@ -1,9 +1,13 @@
 import { test, expect } from '../diet-planner/fixtures';
 
-import { ensureBudget } from './utils/seed';
+import { archiveTrackedEnvelopes, createEnvelope, ensureBudget } from './utils/seed';
 
 // Each worker owns its own household, so budget state never crosses workers.
 test.describe('Budget expenses', () => {
+  test.afterEach(async ({ page }) => {
+    await archiveTrackedEnvelopes(page);
+  });
+
   test('owner adds, corrects and voids an expense; a similar one is flagged first', async ({
     page,
   }) => {
@@ -68,17 +72,23 @@ test.describe('Budget expenses', () => {
 
   test('several receipts go into one envelope without choosing it again', async ({ page }) => {
     const cents = String(10 + (Date.now() % 89));
+    const name = `Trip ${String(Date.now())}`;
 
     await page.goto('/budget');
     await ensureBudget(page);
+    // Its own envelope: the clean-up voids what is in it, so a later run sees no similar expense.
+    const envelopeId = await createEnvelope(page, name, 'Household');
     await page.goto('/budget/expenses');
     await page.getByRole('button', { name: 'Add expense' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByText('Household account', { exact: true }).click();
+    await dialog.getByLabel('Envelope').selectOption({ label: `${name} · shared` });
     await dialog.getByLabel(/^Amount/).fill(`201.${cents}`);
     await dialog.getByRole('button', { name: 'Save and add another' }).click();
 
-    // The form is ready for the next one: empty amount with the focus, same payer.
+    // The form is ready for the next one: empty amount with the focus, same envelope.
+    await expect(dialog.getByText(`Added 201.${cents} PLN`)).toBeVisible();
+    await expect(dialog.getByLabel('Envelope')).toHaveValue(envelopeId);
     await expect(dialog.getByLabel(/^Amount/)).toHaveValue('');
     await expect(dialog.getByLabel(/^Amount/)).toBeFocused();
     await dialog.getByLabel(/^Amount/).fill(`202.${cents}`);

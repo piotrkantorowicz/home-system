@@ -107,6 +107,7 @@
   "go_to_envelopes": "Przejdź do kopert",
   "save_without_checking": "Zapisz bez sprawdzania",
   "expense_added": "Dodano wydatek.",
+  "expense_added_next": "Dodano {{amount}} {{currency}}. Wpisz kolejny wydatek.",
   "expense_corrected": "Poprawiono wydatek.",
   "expense_voided": "Anulowano wydatek.",
   "expense_save_error": "Nie udało się zapisać. Dane zostały zachowane — spróbuj ponownie.",
