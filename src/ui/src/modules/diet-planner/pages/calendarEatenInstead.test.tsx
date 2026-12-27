@@ -185,6 +185,15 @@ describe.each(['en', 'pl'] as const)('what was eaten instead (%s)', (language) =
     );
   });
 
+  it.each(['day', 'week'] as const)('shows it as recorded in the %s view too', async (view) => {
+    renderCalendar(view, [
+      { ...productsOnly, actualProducts: [{ ...banana, amount: 0.04, unit: 'kg' }] },
+    ]);
+
+    const amount = language === 'pl' ? '0,04' : '0.04';
+    expect(await screen.findByText(`Banana (${amount} kg)`)).toBeInTheDocument();
+  });
+
   it('names a replacement recipe together with the products', () => {
     renderToday([recipeAndProducts]);
 
