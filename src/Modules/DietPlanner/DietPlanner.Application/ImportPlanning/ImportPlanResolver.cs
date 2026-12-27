@@ -372,6 +372,7 @@ internal sealed class ImportPlanResolver(
     {
         var resolved = new List<ResolvedIngredient>();
         var ingredients = recipe.Ingredients ?? [];
+        var listed = new HashSet<ProductId>();
 
         for (var j = 0; j < ingredients.Count; j++)
         {
@@ -401,6 +402,9 @@ internal sealed class ImportPlanResolver(
                 add(Error, "validation", $"{path}.unit", ing.Product, $"Unit '{ing.Unit}' of '{ing.Product}' in '{recipe.Name}' is not supported.", SupportedUnits());
 
             var productId = ResolveReference(productIds, existingProducts, ing.Product, $"{path}.product", "Product", fallback, p => p.Id, add);
+            // By product, not by name: names that differ only in case are the same product.
+            if (productId is not null && !listed.Add(productId))
+                add(Error, "conflict", $"{path}.product", ing.Product, $"Recipe '{recipe.Name}' lists '{ing.Product}' more than once.", "Put the whole amount on one line.");
             if (productId is not null && ing.Amount is not <= 0 && !string.IsNullOrWhiteSpace(ing.Unit))
                 resolved.Add(new ResolvedIngredient(productId, ing.Amount ?? LegacyDefaultAmount, ing.Unit));
         }

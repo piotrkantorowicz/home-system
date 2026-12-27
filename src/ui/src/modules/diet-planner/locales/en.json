@@ -1008,6 +1008,7 @@
     "max_value": "Enter {{max}} or less.",
     "too_long": "Use at most {{max}} characters.",
     "select_product": "Select a product from the list.",
+    "product_listed_twice": "This product is already in the list. Put the whole amount on one line.",
     "ingredient_required": "Add at least one ingredient.",
     "date_future": "The date cannot be in the future.",
     "invalid_option": "Select an option from the list."
