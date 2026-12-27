@@ -216,6 +216,43 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
         kid.PendingEmail.ShouldBe(ownerFirst ? newEmail : null);
     }
 
+    /// <summary>
+    /// Accepting an invitation withdraws the request, so it can lose to the owner's change of the profile. The invitation
+    /// is still open then, and the answer must not say that it was resolved.
+    /// </summary>
+    [Fact]
+    public async Task AcceptInvitation_WhileTheOwnerChangesTheAddress_CanBeTriedAgain()
+    {
+        var s = await SetUpAsync();
+        var invitationId = await InviteAsync(s.Owner, s.HouseholdId, s.Email);
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+        Task<HttpResponseMessage> Join() => s.Early.PostAsync($"/api/households/invitations/{invitationId}/accept", null, Ct);
+
+        var (convert, join) = await RaceOnTheProfileAsync(s.KidId, () => ConvertAsync(s, NewEmail()), Join);
+
+        convert.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await CodeAsync(join, HttpStatusCode.UnprocessableEntity)).ShouldBe("household.changed_meanwhile");
+        (await Join()).IsSuccessStatusCode.ShouldBeTrue();
+    }
+
+    /// <summary>Accepting a profile settles invitations, so it can lose to an owner who revokes one. The request still waits.</summary>
+    [Fact]
+    public async Task Accept_WhileAnInvitationIsRevoked_CanBeTriedAgain()
+    {
+        var s = await SetUpAsync();
+        var invitationId = await InviteAsync(s.Owner, s.HouseholdId, s.Email);
+        (await ConvertAsync(s)).EnsureSuccessStatusCode();
+
+        var (revoke, accept) = await RaceAsync(
+            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM household_invitations WHERE id = {invitationId} FOR UPDATE", Ct),
+            () => s.Owner.DeleteAsync($"/api/households/{s.HouseholdId}/invitations/{invitationId}", Ct),
+            () => AcceptAsync(s.Early, s.KidId));
+
+        revoke.IsSuccessStatusCode.ShouldBeTrue();
+        (await CodeAsync(accept, HttpStatusCode.UnprocessableEntity)).ShouldBe("household.changed_meanwhile");
+        (await AcceptAsync(s.Early, s.KidId)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
     /// <summary>A first sign-in that loses the profile to an owner's change still works, with a profile of its own.</summary>
     [Fact]
     public async Task FirstSignIn_WhileTheOwnerChangesTheAddress_StillWorks()

@@ -5,6 +5,7 @@ using Household.Domain.Abstractions;
 using Household.Domain.Aggregates;
 using Household.Domain.Exceptions;
 using Household.Domain.ValueObjects;
+using Microsoft.EntityFrameworkCore;
 using Shared.Abstractions.Core.Domain;
 using Shared.Abstractions.Cqrs;
 
@@ -38,7 +39,15 @@ internal sealed class AcceptProfileTakeoverCommandHandler(
         foreach (var other in requests.Where(p => p != profile))
             other.CancelPendingAccountLink(now);
 
-        await unitOfWork.CommitAsync(ct);
+        try
+        {
+            await unitOfWork.CommitAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // An invitation was revoked meanwhile. The request itself still waits, so the caller can simply try again.
+            throw new HouseholdDomainException("Somebody else changed this at the same time. Refresh and try again.") { Code = HouseholdErrorCodes.ChangedMeanwhile };
+        }
     }
 
     /// <summary>

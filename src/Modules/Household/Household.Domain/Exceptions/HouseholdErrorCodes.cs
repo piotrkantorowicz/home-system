@@ -45,7 +45,7 @@ public static class HouseholdErrorCodes
     /// <summary>The caller has no such request to take over a profile: it was withdrawn, or somebody else was asked.</summary>
     public const string TakeoverRequestNotFound = "household.takeover_request_not_found";
 
-    /// <summary>Another request changed the same person or invitation first; nothing was saved.</summary>
+    /// <summary>Another request changed the same data first; nothing was saved, and trying again can work.</summary>
     public const string ChangedMeanwhile = "household.changed_meanwhile";
 
     /// <summary>The caller already belongs to a household.</summary>
