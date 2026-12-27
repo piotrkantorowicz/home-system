@@ -106,6 +106,11 @@ function ui(path = '/budget') {
   );
 }
 
+// An envelope with no spending and no limit is out of sight until asked for.
+const showEmpty = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: /^(Show|Pokaż) \d+/ }));
+};
+
 function renderPage(path?: string) {
   const Wrapper = createWrapper(client);
   return render(
@@ -199,6 +204,7 @@ describe('Overview', () => {
     ];
     renderPage();
     await screen.findByText('Fun');
+    await showEmpty();
     expect(screen.getByText(/No limit/)).toBeInTheDocument();
     expect(screen.getAllByText('0.00 left').length).toBeGreaterThan(0);
     expect(screen.getByText('0.00 of 0.00')).toBeInTheDocument();
@@ -348,6 +354,7 @@ describe('Limit dialog', () => {
       }),
     );
     renderPage();
+    await showEmpty();
     await userEvent.click(await screen.findByRole('button', { name: 'Set limit for Everyday' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Limit (PLN)'), '0');
@@ -371,6 +378,7 @@ describe('Limit dialog', () => {
       }),
     );
     renderPage();
+    await showEmpty();
     await userEvent.click(await screen.findByRole('button', { name: 'Set limit for Everyday' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Limit (PLN)'), '12.3456');
@@ -394,6 +402,7 @@ describe('Limit dialog', () => {
     await i18n.changeLanguage(lang);
     try {
       renderPage();
+      await showEmpty();
       await userEvent.click(
         await screen.findByRole('button', { name: /(Set limit for|limit).*Everyday/i }),
       );
@@ -461,6 +470,225 @@ describe('Limit dialog', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Reload' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe('Envelope order and empty envelopes', () => {
+  const named = (name: string, spent: string, limit: string | null) =>
+    envelope({ accountId: name, name, spent, limit, limitRevision: limit === null ? null : 1 });
+  const section = () => screen.getByRole('region', { name: /Envelopes|Koperty/ });
+  const shownNames = () =>
+    within(section())
+      .queryAllByRole('listitem')
+      .map((li) => li.querySelector('p')?.textContent)
+      .filter(Boolean);
+  const toggle = (name: string | RegExp) => screen.findByRole('button', { name });
+  const mixed = () => [
+    named('Books', '0.00', null),
+    named('Car', '3.00', null),
+    named('Dining', '9.00', '10.00'),
+    named('Fun', '0.00', '10.00'),
+    named('Gifts', '0.00', null),
+    named('Home', '12.00', '10.00'),
+  ];
+
+  it('puts the important envelopes first and hides the empty ones behind a button', async () => {
+    envelopes = mixed();
+    renderPage();
+    const button = await toggle('Show 2 empty');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(shownNames()).toEqual(['Home', 'Dining', 'Car', 'Fun']);
+
+    await userEvent.click(button);
+
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveAccessibleName('Hide 2 empty');
+    expect(shownNames()).toEqual(['Home', 'Dining', 'Car', 'Fun', 'Books', 'Gifts']);
+    // What follows the button in reading and tab order is what it has revealed.
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Set limit for Books' })).toHaveFocus();
+  });
+
+  it.each([
+    [1, 'Pokaż 1 pustą kopertę', 'Ukryj 1 pustą kopertę'],
+    [2, 'Pokaż 2 puste koperty', 'Ukryj 2 puste koperty'],
+    [5, 'Pokaż 5 pustych kopert', 'Ukryj 5 pustych kopert'],
+  ])('counts %i empty envelopes in Polish', async (count, show, hide) => {
+    await i18n.changeLanguage('pl');
+    try {
+      envelopes = Array.from({ length: count }, (_, i) => named(`K${String(i)}`, '0.00', null));
+      renderPage();
+      const button = await toggle(show);
+      await userEvent.click(button);
+      expect(button).toHaveAccessibleName(hide);
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  it('says that nothing happened yet when every envelope is empty', async () => {
+    envelopes = [named('Books', '0.00', null)];
+    renderPage();
+    await toggle('Show 1 empty');
+    expect(screen.getByText('No spending or limits this month.')).toBeInTheDocument();
+    expect(screen.queryByText('No envelopes here yet.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Envelopes with a limit/)).not.toBeInTheDocument();
+    expect(screen.queryByText('0.00 left')).not.toBeInTheDocument();
+  });
+
+  it('shows no limit summary when no envelope has a limit', async () => {
+    envelopes = [named('Car', '3.00', null)];
+    renderPage();
+    await screen.findByText('Car');
+    expect(screen.queryByText(/Envelopes with a limit/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ left$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /empty/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the limit summary for a limit of zero', async () => {
+    envelopes = [named('Car', '0.00', '0.00')];
+    renderPage();
+    expect(await screen.findByText(/Envelopes with a limit/)).toBeInTheDocument();
+  });
+
+  it('has no button for empty envelopes under a limit filter', async () => {
+    envelopes = mixed();
+    renderPage('/budget?show=near');
+    await screen.findByText('Dining');
+    expect(shownNames()).toEqual(['Dining']);
+    expect(screen.queryByRole('button', { name: /empty/ })).not.toBeInTheDocument();
+  });
+
+  it('places an archived envelope by its figures, like any other', async () => {
+    envelopes = [
+      named('Car', '3.00', null),
+      { ...named('Old trip', '2.00', null), isArchived: true },
+      { ...named('Zoo', '12.00', '10.00'), isArchived: true },
+      named('Dining', '9.00', '10.00'),
+      named('Toys', '1.00', null),
+    ];
+    renderPage();
+    await screen.findByText('Car');
+    expect(shownNames()).toEqual(['ZooArchived', 'Dining', 'Car', 'Old tripArchived', 'Toys']);
+  });
+
+  it('shows no limit summary when only an archived envelope has a limit', async () => {
+    envelopes = [{ ...named('Old trip', '0.00', '10.00'), isArchived: true }];
+    renderPage();
+    expect(await screen.findByText('0.00 of 10.00')).toBeInTheDocument();
+    expect(screen.queryByText(/Envelopes with a limit/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the copy offer in a month where every envelope is empty', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const month = new URL(request.url).searchParams.get('month');
+        return HttpResponse.json({
+          month,
+          scope: 'Shared',
+          currency: 'PLN',
+          totalSpent: '0.00',
+          envelopes: [named('Books', '0.00', month === currentMonth() ? null : '5.00')],
+          categories: [],
+        });
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByRole('button', { name: "Copy last month's limits" }),
+    ).toBeInTheDocument();
+    await toggle('Show 1 empty');
+    expect(screen.queryByText(/Envelopes with a limit/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the error for last month beside envelopes that are all empty', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const month = new URL(request.url).searchParams.get('month');
+        if (month !== currentMonth()) return new HttpResponse(null, { status: 500 });
+        return HttpResponse.json({
+          month,
+          scope: 'Shared',
+          currency: 'PLN',
+          totalSpent: '0.00',
+          envelopes: [named('Books', '0.00', null)],
+          categories: [],
+        });
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByRole('button', {
+        name: `Retry: ${formatMonth(shiftMonth(currentMonth(), -1), 'en')}`,
+      }),
+    ).toBeInTheDocument();
+    await toggle('Show 1 empty');
+  });
+
+  it("orders a managed member's envelopes the same way", async () => {
+    envelopes = mixed();
+    renderPage('/budget?scope=personal&owner=kid');
+    await toggle('Show 2 empty');
+    expect(shownNames()).toEqual(['Home', 'Dining', 'Car', 'Fun']);
+  });
+
+  it('keeps the order when a refetch returns the same envelopes in another order', async () => {
+    envelopes = mixed();
+    renderPage();
+    await userEvent.click(await toggle('Show 2 empty'));
+    const before = shownNames();
+
+    envelopes = mixed().toReversed();
+    summaryParams = [];
+    await client.invalidateQueries();
+
+    expect(summaryParams.length).toBeGreaterThan(0);
+    expect(shownNames()).toEqual(before);
+  });
+
+  const saveLimit = (limit: string | null) => {
+    const after = () => {
+      envelopes = [named('Books', '0.00', limit), named('Car', '3.00', null)];
+    };
+    server.use(
+      http.put(`${BASE}/api/budget/accounts/Books/limits/${currentMonth()}`, () => {
+        after();
+        return HttpResponse.json({});
+      }),
+      http.delete(`${BASE}/api/budget/accounts/Books/limits/${currentMonth()}`, () => {
+        after();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+  };
+
+  it('keeps focus on an envelope that moves up because it got a limit', async () => {
+    envelopes = [named('Books', '0.00', null), named('Car', '3.00', null)];
+    saveLimit('10.00');
+    renderPage();
+    await userEvent.click(await toggle('Show 1 empty'));
+    await userEvent.click(screen.getByRole('button', { name: 'Set limit for Books' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Limit (PLN)'), '10');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Change limit for Books' })).toHaveFocus();
+    });
+    expect(screen.queryByRole('button', { name: /empty/ })).not.toBeInTheDocument();
+  });
+
+  it('moves focus to the button when clearing a limit hides the envelope', async () => {
+    envelopes = [named('Books', '0.00', '10.00'), named('Car', '3.00', null)];
+    saveLimit(null);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Change limit for Books' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Clear limit' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Show 1 empty' })).toHaveFocus();
     });
   });
 });
