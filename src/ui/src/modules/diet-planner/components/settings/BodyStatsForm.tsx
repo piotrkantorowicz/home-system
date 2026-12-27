@@ -162,13 +162,14 @@ export function BodyStatsForm({ onSuccess }: BodyStatsFormProps) {
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <Label>{t('profile.date_of_birth')}</Label>
+              <Label id="date-of-birth-label">{t('profile.date_of_birth')}</Label>
               <Controller
                 name="dateOfBirth"
                 control={control}
                 render={({ field }) => (
                   <DatePicker
                     testId="date-of-birth-picker"
+                    labelledBy="date-of-birth-label"
                     describedBy={errors.dateOfBirth && 'dateOfBirth-error'}
                     value={field.value}
                     onChange={field.onChange}

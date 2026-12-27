@@ -350,6 +350,24 @@ describe('CheckInPage', () => {
     });
   });
 
+  it.each([
+    ['the field is left', (date: HTMLElement) => fireEvent.blur(date)],
+    ['Enter is pressed', (date: HTMLElement) => fireEvent.keyDown(date, { key: 'Enter' })],
+  ])('says that a date is wrong once %s, not while it is typed', async (_, finish) => {
+    serveHistory(vi.fn());
+    renderPage();
+
+    await chooseDate('0002-08-01');
+    const date = screen.getByLabelText('Date');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // Not toBeInvalid(): `min` and `max` alone satisfy that.
+    expect(date).toHaveAttribute('aria-invalid', 'false');
+
+    finish(date);
+    expect(date).toHaveAttribute('aria-invalid', 'true');
+    expect(date).toHaveAccessibleDescription(screen.getByRole('alert').textContent);
+  });
+
   it.each(['2026-08-31', '2026-08-01'])(
     'says there is no earlier balance, not none at all, on %s',
     async (date) => {

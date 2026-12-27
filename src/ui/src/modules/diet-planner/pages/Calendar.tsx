@@ -430,13 +430,13 @@ export default function Calendar() {
               })}
         </h2>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             {members.length > 1 && (
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <span aria-hidden="true" className="text-muted-foreground text-sm">
                   {t('calendar.person_for')}
                 </span>
-                <div className="w-44">
+                <div className="w-44 min-w-0">
                   <Select
                     aria-label={t('calendar.person_filter')}
                     value={personId ?? myPersonId ?? ''}

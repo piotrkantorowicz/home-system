@@ -250,6 +250,7 @@ export default function ImportPage() {
                 id="import-file"
                 type="file"
                 accept=".csv,text/csv"
+                aria-invalid={tooLarge}
                 onChange={(event) => {
                   setFile(event.target.files?.[0] ?? null);
                   setStep({ kind: 'upload' });

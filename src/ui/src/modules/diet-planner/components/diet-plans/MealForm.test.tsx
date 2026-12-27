@@ -36,7 +36,11 @@ const family: MealAssignee[] = [
   { value: 'kid-1', name: 'Kid' },
 ];
 
-function renderForm(props: { assignees?: MealAssignee[]; mode?: 'create' | 'edit' }) {
+function renderForm(props: {
+  assignees?: MealAssignee[];
+  mode?: 'create' | 'edit';
+  initialDate?: string;
+}) {
   const Wrapper = createWrapper();
   render(
     <Wrapper>
@@ -252,5 +256,14 @@ describe('MealForm — recipe and servings', () => {
 
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('MealForm — date', () => {
+  it('is named by its label and the chosen day', () => {
+    renderForm({ initialDate: '2026-12-27' });
+    expect(
+      screen.getByRole('button', { name: 'meal_form.date_label 27 Dec 2026' }),
+    ).toBeInTheDocument();
   });
 });

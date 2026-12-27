@@ -92,6 +92,9 @@ describe('BodyStatsForm', () => {
       await renderProfile();
 
       expect(screen.getByTestId('date-of-birth-picker')).toHaveTextContent('Wybierz datę');
+      expect(screen.getByTestId('date-of-birth-picker')).toHaveAccessibleName(
+        'Data Urodzenia Wybierz datę',
+      );
     } finally {
       localStorage.removeItem('home-system-lang');
     }

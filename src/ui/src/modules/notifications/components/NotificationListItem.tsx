@@ -56,10 +56,10 @@ export function NotificationListItem({
           <Icon aria-hidden className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2">
+          <span className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span
               className={cn(
-                'text-foreground truncate text-sm',
+                'text-foreground min-w-0 text-sm wrap-break-word',
                 isUnread ? 'font-bold' : 'font-medium',
               )}
             >

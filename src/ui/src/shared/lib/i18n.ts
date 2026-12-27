@@ -76,8 +76,12 @@ export function initI18n(modules: readonly AppModule[]) {
     react: { useSuspense: false },
   });
 
+  // Screen readers pick their voice by it.
+  document.documentElement.lang = defaultLang;
+
   i18n.on('languageChanged', (lng) => {
     localStorage.setItem(STORAGE_KEY, lng);
+    document.documentElement.lang = lng;
   });
 }
 

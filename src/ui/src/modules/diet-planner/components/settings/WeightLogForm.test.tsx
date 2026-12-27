@@ -48,6 +48,7 @@ describe('WeightLogForm dates', () => {
     render(<WeightLogForm />, { wrapper: createWrapper() });
     const picker = screen.getByTestId('weight-date-picker');
     expect(picker).toHaveAttribute('data-value', '2026-07-15');
+    expect(picker).toHaveAccessibleName('Date 15 Jul 2026');
 
     await submitWeight();
 
