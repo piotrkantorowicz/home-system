@@ -358,6 +358,67 @@
       "weeklySummaryEnabled": "Weekly summary",
       "weeklySummaryTimeOfDay": "Weekly summary time",
       "weightKg": "Weight (kg)"
+    },
+    "values": {
+      "activityLevel": {
+        "Sedentary": "Sedentary",
+        "LightlyActive": "Lightly Active",
+        "ModeratelyActive": "Moderately Active",
+        "VeryActive": "Very Active",
+        "ExtraActive": "Extra Active"
+      },
+      "category": {
+        "Groceries": "Groceries",
+        "Housing": "Housing",
+        "Utilities": "Utilities",
+        "Transport": "Transport",
+        "Health": "Health",
+        "Leisure": "Leisure",
+        "Education": "Education",
+        "Other": "Other"
+      },
+      "direction": {
+        "Deposit": "Deposit",
+        "Withdrawal": "Withdrawal"
+      },
+      "fundingSource": {
+        "Individual": "A person's own money",
+        "HouseholdFunds": "Household funds"
+      },
+      "gender": {
+        "Male": "Male",
+        "Female": "Female",
+        "Other": "Other"
+      },
+      "kind": {
+        "Brokerage": "Brokerage",
+        "IKE": "IKE",
+        "IKZE": "IKZE",
+        "PPK": "PPK",
+        "TreasuryBonds": "Treasury bonds",
+        "Savings": "Savings",
+        "Cash": "Cash"
+      },
+      "scope": {
+        "shared": "Shared",
+        "personal": "Personal"
+      },
+      "visibility": {
+        "Private": "Private",
+        "Household": "Household",
+        "Public": "Public",
+        "Shared": "Shared with the household",
+        "Personal": "Personal"
+      },
+      "weeklySummaryDayOfWeek": {
+        "Sunday": "Sunday",
+        "Monday": "Monday",
+        "Tuesday": "Tuesday",
+        "Wednesday": "Wednesday",
+        "Thursday": "Thursday",
+        "Friday": "Friday",
+        "Saturday": "Saturday"
+      }
     }
   }
 }
