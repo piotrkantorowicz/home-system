@@ -90,8 +90,10 @@ public sealed class ConvertManagedMemberToAccountCommandHandlerTests
         _household.AddMember(linked.Id, HouseholdRole.Adult, TestClock.UtcNow);
         _persons.GetByIdAsync(linked.Id, Arg.Any<CancellationToken>()).Returns(linked);
 
-        await Should.ThrowAsync<HouseholdDomainException>(() =>
+        var error = await Should.ThrowAsync<HouseholdDomainException>(() =>
             _sut.HandleAsync(Command(linked.Id.Value), TestContext.Current.CancellationToken));
+
+        error.Code.ShouldBe(HouseholdErrorCodes.AlreadyHasAccount);
     }
 
     /// <summary>When caller is not owner: <c>Handle</c> throws.</summary>

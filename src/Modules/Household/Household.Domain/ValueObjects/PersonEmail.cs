@@ -8,6 +8,9 @@ using Household.Domain.Exceptions;
 /// </summary>
 public sealed record PersonEmail
 {
+    /// <summary>The longest address that can be stored.</summary>
+    public const int MaxLength = 320;
+
     private PersonEmail(string value) => Value = value;
 
     /// <summary>The normalised address: trimmed and lower-cased.</summary>

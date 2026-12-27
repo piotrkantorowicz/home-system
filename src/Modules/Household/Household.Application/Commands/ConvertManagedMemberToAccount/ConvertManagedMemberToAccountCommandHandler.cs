@@ -26,8 +26,8 @@ internal sealed class ConvertManagedMemberToAccountCommandHandler(
         if (!household.HasMember(person.Id))
             throw new HouseholdDomainException("That person is not a member of this household.") { Code = HouseholdErrorCodes.MemberNotFound };
 
-        // Signing in looks for the account's own person first, and then for any person with the email. An address that
-        // somebody else has would therefore never lead to this member, or only by chance.
+        // Whoever has the address already signs in as that person, so it would never lead to this member. With two
+        // managed members on one address, only chance would decide which of them the sign-in takes over.
         var email = PersonEmail.Create(command.Email);
         if (await persons.IsEmailUsedByAnotherAsync(email, person.Id, ct))
             throw new HouseholdDomainException("Somebody else already uses this email address.") { Code = HouseholdErrorCodes.EmailInUse };

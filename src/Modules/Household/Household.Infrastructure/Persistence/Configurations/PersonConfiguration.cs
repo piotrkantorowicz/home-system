@@ -34,7 +34,7 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         {
             email.Property(e => e.Value)
                 .IsRequired()
-                .HasMaxLength(320)
+                .HasMaxLength(PersonEmail.MaxLength)
                 .HasColumnName("email");
 
             email.HasIndex(e => e.Value)

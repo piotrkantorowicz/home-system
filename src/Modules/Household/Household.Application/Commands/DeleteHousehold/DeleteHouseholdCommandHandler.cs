@@ -17,8 +17,9 @@ internal sealed class DeleteHouseholdCommandHandler(
         var (_, household) = await access.RequireOwnerAsync(
             command.RequestingAuthSubject, command.HouseholdId, ct);
 
-        foreach (var member in household.Members)
-            (await persons.GetByIdAsync(member.PersonId, ct))?.CancelPendingAccountLink(now);
+        var pending = await persons.GetPendingAccountLinksAsync([.. household.Members.Select(m => m.PersonId)], ct);
+        foreach (var person in pending)
+            person.CancelPendingAccountLink(now);
 
         households.Remove(household);
         await unitOfWork.CommitAsync(ct);

@@ -149,10 +149,10 @@ public sealed class Person : AggregateRoot<PersonId>
         ArgumentNullException.ThrowIfNull(email);
 
         if (!IsManaged)
-            throw new HouseholdDomainException("Only a managed person can be converted to a real account.");
+            throw new HouseholdDomainException("Only a managed person can be converted to a real account.") { Code = HouseholdErrorCodes.AlreadyHasAccount };
 
         if (IsLinked)
-            throw new HouseholdDomainException("This person is already linked to an account.");
+            throw new HouseholdDomainException("This person is already linked to an account.") { Code = HouseholdErrorCodes.AlreadyHasAccount };
 
         Email = email;
         UpdatedAt = now;

@@ -3,6 +3,7 @@ namespace Household.Application.Commands.CreateManagedMember;
 using Household.Application.Common;
 using Household.Domain.Abstractions;
 using Household.Domain.Aggregates;
+using Household.Domain.Exceptions;
 using Household.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
 using Shared.Abstractions.Cqrs;
@@ -24,11 +25,12 @@ internal sealed class CreateManagedMemberCommandHandler(
         if (!string.IsNullOrWhiteSpace(command.Email) && household.RoleOf(caller.Id) != HouseholdRole.Owner)
             throw new ForbiddenException("Only an owner can set an email for a managed member.");
 
-        var person = Person.CreateManaged(
-            PersonId.New(),
-            command.DisplayName,
-            PersonEmail.CreateOrNull(command.Email),
-            now);
+        var personId = PersonId.New();
+        var email = PersonEmail.CreateOrNull(command.Email);
+        if (email is not null && await persons.IsEmailUsedByAnotherAsync(email, personId, ct))
+            throw new HouseholdDomainException("Somebody else already uses this email address.") { Code = HouseholdErrorCodes.EmailInUse };
+
+        var person = Person.CreateManaged(personId, command.DisplayName, email, now);
 
         await persons.AddAsync(person, ct);
         household.AddMember(person.Id, command.Role, now, command.Nickname);

@@ -36,6 +36,9 @@ public static class HouseholdErrorCodes
     /// <summary>Somebody else already has the email address a managed member should sign in with.</summary>
     public const string EmailInUse = "household.email_in_use";
 
+    /// <summary>The person addressed signs in with an account of their own, so there is nothing to prepare.</summary>
+    public const string AlreadyHasAccount = "household.already_has_account";
+
     /// <summary>The caller already belongs to a household.</summary>
     public const string AlreadyInHousehold = "household.already_in_household";
 

@@ -1,5 +1,6 @@
 namespace Household.Application.Commands.ConvertManagedMemberToAccount;
 
+using Household.Domain.ValueObjects;
 using Shared.Abstractions.Cqrs;
 
 internal sealed class ConvertManagedMemberToAccountCommandValidator
@@ -18,5 +19,7 @@ internal sealed class ConvertManagedMemberToAccountCommandValidator
 
         if (string.IsNullOrWhiteSpace(command.Email))
             yield return new ValidationError(nameof(command.Email), "An email address is required.");
+        else if (command.Email.Trim().Length > PersonEmail.MaxLength)
+            yield return new ValidationError(nameof(command.Email), $"An email address has at most {PersonEmail.MaxLength} characters.");
     }
 }

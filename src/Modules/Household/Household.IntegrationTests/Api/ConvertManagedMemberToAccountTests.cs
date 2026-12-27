@@ -2,7 +2,10 @@ namespace Household.IntegrationTests.Api;
 
 using System.Net;
 using System.Net.Http.Json;
+using Household.Domain.ValueObjects;
+using Household.Infrastructure.Persistence;
 using Household.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 /// <summary>
 /// #220 — a managed member converted to an account keeps the same <c>PersonId</c> (and so
@@ -11,11 +14,15 @@ using Household.IntegrationTests.Infrastructure;
 public sealed class ConvertManagedMemberToAccountTests : IClassFixture<HouseholdDatabaseFixture>, IDisposable
 {
     private readonly HouseholdApiFactory _factory;
+    private readonly string _connectionString;
 
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="fixture">The shared fixture for this collection.</param>
     public ConvertManagedMemberToAccountTests(HouseholdDatabaseFixture fixture)
-        => _factory = new HouseholdApiFactory(fixture.ConnectionString);
+    {
+        _connectionString = fixture.ConnectionString;
+        _factory = new HouseholdApiFactory(_connectionString);
+    }
 
     /// <summary>Disposes the application factory created for this test instance.</summary>
     public void Dispose() => _factory.Dispose();
@@ -103,6 +110,76 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         convert.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await convert.Content.ReadFromJsonAsync<ProblemBody>(ct))!.Code.ShouldBe("household.email_in_use");
         (await HouseholdOfAsync(owner)).Members.Single(m => m.PersonId == kid).PendingEmail.ShouldBeNull();
+    }
+
+    /// <summary>Creating a managed member with an address follows the same rule as adding the address later.</summary>
+    [Fact]
+    public async Task CreateManagedMember_WhenAnotherPersonHasTheEmail_IsRefused()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        var email = $"{Guid.NewGuid():N}@x.com";
+        await SignInAsync(email);
+
+        var create = await CreateKidAsync(owner, household.Id, email);
+
+        create.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await create.Content.ReadFromJsonAsync<ProblemBody>(ct))!.Code.ShouldBe("household.email_in_use");
+        (await HouseholdOfAsync(owner)).Members.Count.ShouldBe(1);
+    }
+
+    /// <summary>An account can get the address after the owner entered it. It must not hide the managed member.</summary>
+    [Fact]
+    public async Task FirstSignIn_WhenAnAccountHasTheSameEmail_StillTakesOverTheProfile()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        var kid = await AddKidAsync(owner, household.Id);
+        var email = $"{Guid.NewGuid():N}@x.com";
+        await SignInAsync(email);
+        // Written directly, because the API refuses this order. It makes a lookup by email alone meet the account first.
+        await using (var db = new HouseholdDbContext(new DbContextOptionsBuilder<HouseholdDbContext>().UseNpgsql(_connectionString).Options))
+        {
+            var person = await db.Persons.SingleAsync(p => p.Id == PersonId.From(kid), ct);
+            person.MarkPendingAccountLink(PersonEmail.Create(email), DateTime.UnixEpoch);
+            await db.SaveChangesAsync(ct);
+        }
+
+        (await SignInAsync(email)).ShouldBe(kid);
+    }
+
+    /// <summary>Once the person has signed in, the refusal says why.</summary>
+    [Fact]
+    public async Task ConvertToAccount_AfterTheFirstSignIn_SaysThatTheyHaveAnAccount()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        var kid = await AddKidAsync(owner, household.Id);
+        var email = $"{Guid.NewGuid():N}@x.com";
+        (await ConvertAsync(owner, household.Id, kid, email)).EnsureSuccessStatusCode();
+        (await SignInAsync(email)).ShouldBe(kid);
+
+        var convert = await ConvertAsync(owner, household.Id, kid, $"{Guid.NewGuid():N}@x.com");
+
+        convert.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await convert.Content.ReadFromJsonAsync<ProblemBody>(ct))!.Code.ShouldBe("household.already_has_account");
+    }
+
+    /// <summary>An address that does not fit the column is a bad request, on both routes that take one.</summary>
+    [Fact]
+    public async Task PendingEmail_WhenTooLong_IsABadRequest()
+    {
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        var kid = await AddKidAsync(owner, household.Id);
+        var tooLong = $"{new string('a', 315)}@x.com";
+
+        (await ConvertAsync(owner, household.Id, kid, tooLong)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CreateKidAsync(owner, household.Id, tooLong)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ConvertAsync(owner, household.Id, kid, tooLong[1..])).StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     /// <summary>Until the first sign-in an owner may save the same address again, or correct it.</summary>
@@ -198,9 +275,22 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
 
     private static async Task<Guid> AddKidAsync(HttpClient owner, Guid householdId)
     {
-        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/managed-members", new { displayName = "Kiddo", email = (string?)null, role = "Child", nickname = (string?)null }, TestContext.Current.CancellationToken);
+        var add = await CreateKidAsync(owner, householdId, email: null);
         add.EnsureSuccessStatusCode();
         return Guid.Parse(add.Headers.Location!.ToString().Split("/")[^1]);
+    }
+
+    private static Task<HttpResponseMessage> CreateKidAsync(HttpClient owner, Guid householdId, string? email)
+        => owner.PostAsJsonAsync($"/api/households/{householdId}/managed-members", new { displayName = "Kiddo", email, role = "Child", nickname = (string?)null }, TestContext.Current.CancellationToken);
+
+    /// <summary>Signs in, as a new account unless a subject is given, and returns the id of the person.</summary>
+    private async Task<Guid> SignInAsync(string email, string? subject = null)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = _factory.CreateClientFor(subject ?? $"auth|{Guid.NewGuid():N}", email: email, name: "Somebody");
+        var sync = await client.PostAsync("/api/persons/me/sync", null, ct);
+        sync.EnsureSuccessStatusCode();
+        return (await sync.Content.ReadFromJsonAsync<SyncBody>(ct))!.PersonId;
     }
 
     private static Task<HttpResponseMessage> ConvertAsync(HttpClient owner, Guid householdId, Guid personId, string email)
