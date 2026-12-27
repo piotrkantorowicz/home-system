@@ -31,9 +31,9 @@ internal sealed class HouseholdDbContext : DbContext, IHouseholdUnitOfWork, IHou
         {
             await SaveChangesAsync(ct);
         }
-        catch (DbUpdateConcurrencyException ex) when (ex.Entries.Any(e => e.Entity is Person))
+        catch (DbUpdateConcurrencyException ex) when (ex.Entries.All(e => e.Entity is not HouseholdInvitation))
         {
-            // Here and not in each handler: every command that changes a person can lose this race. What a changed
+            // Here and not in each handler: every command that changes a person, or removes a member or a household, can lose this race. What a changed
             // invitation means depends on the command, so that one is left to the handler.
             throw new HouseholdDomainException("Somebody else changed this at the same time. Refresh and try again.") { Code = HouseholdErrorCodes.ChangedMeanwhile };
         }
