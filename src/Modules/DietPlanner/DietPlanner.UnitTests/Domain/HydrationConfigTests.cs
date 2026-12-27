@@ -6,19 +6,16 @@ using DietPlanner.Domain.ValueObjects;
 /// <summary>Unit tests for <c>HydrationConfig</c> domain rules: in-memory only, no infrastructure and no mocks.</summary>
 public sealed class HydrationConfigTests
 {
-    /// <summary>With valid data: <c>Create</c> creates config with defaults.</summary>
+    /// <summary>With valid data: <c>Create</c> keeps the id and the owner.</summary>
     [Fact]
-    public void Create_WithValidData_CreatesConfigWithDefaults()
+    public void Create_WithValidData_KeepsIdAndOwner()
     {
         var id = HydrationConfigId.New();
 
-        var config = HydrationConfig.Create(id, Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"), TestClock.UtcNow);
+        var config = HydrationConfig.Create(id, Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"), TestClock.UtcNow, 2500, 250, true);
 
         config.Id.ShouldBe(id);
         config.PersonId.ShouldBe(Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"));
-        config.DailyWaterTargetMl.ShouldBe(2500);
-        config.GlassSizeMl.ShouldBe(250);
-        config.TrackWaterIntake.ShouldBeTrue();
     }
 
     /// <summary>With custom values: <c>Create</c> creates config.</summary>
@@ -36,7 +33,7 @@ public sealed class HydrationConfigTests
     [Fact]
     public void Create_WithMissingPersonId_ThrowsArgumentException()
     {
-        var act = () => HydrationConfig.Create(HydrationConfigId.New(), Guid.Empty, TestClock.UtcNow);
+        var act = () => HydrationConfig.Create(HydrationConfigId.New(), Guid.Empty, TestClock.UtcNow, 2500, 250, true);
 
         act.ShouldThrow<ArgumentException>();
     }
@@ -45,7 +42,7 @@ public sealed class HydrationConfigTests
     [Fact]
     public void Update_WithNewValues_UpdatesConfig()
     {
-        var config = HydrationConfig.Create(HydrationConfigId.New(), Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"), TestClock.UtcNow);
+        var config = HydrationConfig.Create(HydrationConfigId.New(), Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"), TestClock.UtcNow, 2500, 250, true);
 
         config.Update(3000, 300, false, TestClock.UtcNow);
 

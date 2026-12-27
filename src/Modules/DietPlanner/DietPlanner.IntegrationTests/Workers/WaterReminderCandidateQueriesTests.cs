@@ -52,7 +52,7 @@ public sealed class WaterReminderCandidateQueriesTests(DatabaseFixture db) : ICl
         context.DietReminderSettings.Add(DietReminderSettings.Create(DietReminderSettingsId.New(), personId, Now));
         if (targetMl is { } target)
             context.HydrationConfigs.Add(HydrationConfig.Create(
-                HydrationConfigId.New(), personId, Now, target, trackWaterIntake: tracking));
+                HydrationConfigId.New(), personId, Now, target, glassSizeMl: 250, trackWaterIntake: tracking));
         context.WaterIntakes.AddRange(drinks.Select(d =>
             WaterIntake.Create(WaterIntakeId.New(), personId, d.Date, d.AmountMl, note: null, Now)));
         await context.SaveChangesAsync(ct);
