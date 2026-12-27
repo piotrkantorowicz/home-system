@@ -6,7 +6,6 @@ using Investments.Application.Queries.ListContributions;
 using Investments.Application.Queries.ListSnapshots;
 using Investments.Application.Queries.ListWallets;
 using Microsoft.AspNetCore.Authorization;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Shared.Abstractions.Core.Pagination;
 using Shared.Abstractions.Cqrs;
@@ -80,8 +79,8 @@ internal sealed class WalletTools
     private static void EnsurePage(int page, int pageSize)
     {
         if (page < 1)
-            throw new McpException("page must be 1 or greater.");
+            throw McpErrors.Failure("invalid", "page must be 1 or greater.");
         if (pageSize is < 1 or > MaxPageSize)
-            throw new McpException($"pageSize must be between 1 and {MaxPageSize}.");
+            throw McpErrors.Failure("invalid", $"pageSize must be between 1 and {MaxPageSize}.");
     }
 }

@@ -81,7 +81,8 @@ esac
 matches() { [[ "$MODE" == all ]] || grep -Eq "$1" <<< "$FILES"; }
 
 BACKEND_RE='^(src/(Apis|Modules|Shared)/|Directory\.(Build|Packages)\.props|HomeSystem\.slnx|\.editorconfig)'
-FRONTEND_RE='^src/ui/'
+# The UI names every assistant tool, and its test reads the backend's tool catalogs (as frontend-ci.yml does).
+FRONTEND_RE='^(src/ui/|src/Modules/[^/]+/[^/]+\.IntegrationTests/Mcp/tool-schemas\.json$|src/Modules/[^/]+/[^/]+\.Mcp/[^/]+\.csproj$)'
 E2E_RE='^e2e/'
 
 NAMES=(); STATUSES=()

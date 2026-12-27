@@ -4,7 +4,6 @@ using System.ComponentModel;
 using DietPlanner.Application.Commands.ClearShoppingChecks;
 using DietPlanner.Application.Commands.SetShoppingCheck;
 using Microsoft.AspNetCore.Authorization;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Shared.Abstractions.Cqrs;
 using Shared.Infrastructure.Web;
@@ -32,7 +31,7 @@ internal sealed class ShoppingTools
     {
         DiaryTools.EnsureRange(from, to);
         if (isChecked && amount is null)
-            throw new McpException("amount is required when ticking: send the row's totalAmount.");
+            throw McpErrors.Failure("invalid", "amount is required when ticking: send the row's totalAmount.");
         await McpErrors.AsToolErrorsAsync(async () =>
         {
             await commands.SendAsync(new SetShoppingCheckCommand(caller.PersonId(), caller.AuthSubject(), from, to, productId, unit, isChecked, amount), ct);

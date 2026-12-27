@@ -1,0 +1,29 @@
+import type { TFunction } from 'i18next';
+
+/** A tool name is `verb_object`; anything else is not looked up, as `.` and `:` mean something to i18next. */
+const TOOL_NAME = /^[a-z]+(_[a-z]+)+$/;
+
+/** The codes the server sends with a failed tool; see `tool_result` in the assistant design. */
+const REASONS = [
+  'invalid',
+  'not_found',
+  'forbidden',
+  'conflict',
+  'rule',
+  'rejected',
+  'not_available',
+  'unexpected',
+];
+
+/** What a tool does, in the user's language. */
+export function actionName(t: TFunction, tool: string): string {
+  return TOOL_NAME.test(tool)
+    ? t([`assistant.tools.${tool}`, 'assistant.other_action'])
+    : t('assistant.other_action');
+}
+
+/** Why a step failed; the general text when there is no code, or one this build does not know. */
+export function failureReason(t: TFunction, reason: string | undefined): string {
+  const code = reason !== undefined && REASONS.includes(reason) ? reason : 'unexpected';
+  return t(`assistant.reason.${code}`);
+}

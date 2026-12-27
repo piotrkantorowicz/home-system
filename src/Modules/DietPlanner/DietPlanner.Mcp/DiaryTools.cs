@@ -4,9 +4,9 @@ using System.ComponentModel;
 using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetNutritionSummary;
 using Microsoft.AspNetCore.Authorization;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Shared.Abstractions.Cqrs;
+using Shared.Infrastructure.Web;
 
 /// <summary>
 /// The caller's own meal diary over an explicit date range of at most 31 days, through the same
@@ -50,8 +50,8 @@ internal sealed class DiaryTools
     internal static void EnsureRange(DateOnly from, DateOnly to)
     {
         if (to < from)
-            throw new McpException("to must not be before from.");
+            throw McpErrors.Failure("invalid", "to must not be before from.");
         if (to.DayNumber - from.DayNumber + 1 > MaxDays)
-            throw new McpException($"The range covers {to.DayNumber - from.DayNumber + 1} days; at most {MaxDays} are allowed.");
+            throw McpErrors.Failure("invalid", $"The range covers {to.DayNumber - from.DayNumber + 1} days; at most {MaxDays} are allowed.");
     }
 }
