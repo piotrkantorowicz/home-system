@@ -24,7 +24,13 @@ import {
 import { useCreateProduct, useDeleteProduct, useUpdateProduct } from './useProducts';
 import { useCreateProfile, useUpdateProfile } from './useProfile';
 import { useChangeRecipeImage } from './useRecipeImage';
-import { useCreateRecipe, useDeleteRecipe, useShareRecipe, useUpdateRecipe } from './useRecipes';
+import {
+  useCreateRecipe,
+  useDeleteRecipe,
+  useRecipe,
+  useShareRecipe,
+  useUpdateRecipe,
+} from './useRecipes';
 import { useClearShoppingChecks, useSetShoppingCheck } from './useShoppingList';
 import { useDeleteWeightEntry, useLogWeightEntry } from './useWeightEntries';
 
@@ -370,6 +376,35 @@ describe('a save or delete without a connection', () => {
     await vi.waitFor(() => {
       expect(failed).toHaveBeenCalled();
     });
+    expect(requests).not.toContain('PUT');
+  });
+
+  it('does not share a recipe later when the page already waits to load it again', async () => {
+    const recipe = { id: 'r1', visibility: 'Private', ingredients: [] };
+    answer = () => HttpResponse.json(recipe);
+    const { result } = renderHook(
+      () => ({ recipe: useRecipe('r1'), share: useShareRecipe('r1') }),
+      { wrapper: createWrapper(queryClient) },
+    );
+    await vi.waitFor(() => {
+      expect(result.current.recipe.isSuccess).toBe(true);
+    });
+    answer = () => HttpResponse.error();
+    onlineManager.setOnline(false);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all() });
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryState(queryKeys.recipes.detail('r1'))?.fetchStatus).toBe('paused');
+    });
+    const failed = vi.fn();
+    result.current.share.mutateAsync().catch(failed);
+    await vi.waitFor(() => {
+      expect(failed).toHaveBeenCalled();
+    });
+    expect(result.current.recipe.data).toEqual(recipe);
+
+    answer = () => HttpResponse.json(recipe);
+    onlineManager.setOnline(true);
+    await queryClient.resumePausedMutations();
     expect(requests).not.toContain('PUT');
   });
 

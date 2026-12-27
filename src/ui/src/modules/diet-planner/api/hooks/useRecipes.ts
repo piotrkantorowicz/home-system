@@ -162,6 +162,8 @@ export function useShareRecipe(id: string) {
   return useMutation({
     networkMode: 'always',
     mutationFn: async () => {
+      // The read below would join a load that already waits for the connection, and wait with it.
+      await queryClient.cancelQueries({ queryKey: queryKeys.recipes.detail(id), exact: true });
       // The update replaces the whole recipe, so it must not send back a cached, older one.
       const recipe = await queryClient.query({
         ...recipeOptions(id),
