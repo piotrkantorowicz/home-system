@@ -30,7 +30,10 @@ describe('RecipeForm', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'recipe_form.create_btn' }));
 
-    expect(await screen.findByText('form_errors.required {"max":200}')).toBeInTheDocument();
+    expect(await screen.findByText('form_errors.required {"max":200}')).toHaveRole('alert');
+    expect(screen.getByLabelText('recipe_form.name_label')).toHaveAccessibleDescription(
+      'form_errors.required {"max":200}',
+    );
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

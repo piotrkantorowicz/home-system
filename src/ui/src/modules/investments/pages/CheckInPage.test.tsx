@@ -350,6 +350,19 @@ describe('CheckInPage', () => {
     });
   });
 
+  it('says that a date is wrong once the field is left, not while it is typed', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+
+    await chooseDate('0002-08-01');
+    const date = screen.getByLabelText('Date');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.blur(date);
+    expect(date).toBeInvalid();
+    expect(date).toHaveAccessibleDescription(screen.getByRole('alert').textContent);
+  });
+
   it.each(['2026-08-31', '2026-08-01'])(
     'says there is no earlier balance, not none at all, on %s',
     async (date) => {

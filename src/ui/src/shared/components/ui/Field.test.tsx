@@ -31,10 +31,13 @@ describe('Field', () => {
     );
     const { rerender } = render(form());
     expect(screen.getByLabelText('Limit')).toHaveAccessibleDescription('Per month');
+    const hint = screen.getByText('Per month');
 
     rerender(form('Enter an amount'));
     expect(screen.getByLabelText('Limit')).toHaveAccessibleDescription('Enter an amount');
     expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount');
+    // A new element: a changed role on the old one may not be announced.
+    expect(screen.getByRole('alert')).not.toBe(hint);
     expect(screen.getByLabelText('Other')).not.toHaveAccessibleDescription();
   });
 

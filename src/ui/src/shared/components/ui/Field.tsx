@@ -36,12 +36,13 @@ export function Field({ id, label, error, hint, labelClassName, className, child
       <FieldMessageContext value={messageId === null ? null : { controlId: id, messageId }}>
         {children}
       </FieldMessageContext>
+      {/* The keys keep them apart: an alert made out of the hint's element may stay silent. */}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-destructive text-label mt-1">
+        <p key="error" id={`${id}-error`} role="alert" className="text-destructive text-label mt-1">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-muted-foreground text-label mt-1">
+        <p key="hint" id={`${id}-hint`} className="text-muted-foreground text-label mt-1">
           {hint}
         </p>
       ) : null}
