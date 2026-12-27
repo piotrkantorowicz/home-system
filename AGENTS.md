@@ -51,7 +51,7 @@ infrastructure/
 ### Local stack
 
 ```bash
-scripts/stack.sh up [infra|api|ui|telemetry ...]   # start and wait until ready; no part = all
+scripts/stack.sh up [infra|photos|api|ui|telemetry ...]   # start and wait until ready; no part = all
 scripts/stack.sh status
 scripts/stack.sh down                              # the data stays; `reset` deletes it
 ```
