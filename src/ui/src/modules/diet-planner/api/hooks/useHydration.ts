@@ -146,6 +146,8 @@ export function useLogWaterIntake() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Offline it fails and says so; paused, the button would stay disabled without a word.
+    networkMode: 'always',
     mutationFn: async (data: LogWaterIntakeData) => {
       // REASON: /api/v1/hydration/intake is not in the generated openapi schema — regenerate schema to remove this cast
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
@@ -169,6 +171,8 @@ export function useDeleteWaterIntake() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Offline it fails and says so; paused, the button would stay disabled without a word.
+    networkMode: 'always',
     mutationFn: async ({ id, date }: { id: string; date: string }) => {
       // REASON: /api/v1/hydration/intake/{id} is not in the generated openapi schema — regenerate schema to remove this cast
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access

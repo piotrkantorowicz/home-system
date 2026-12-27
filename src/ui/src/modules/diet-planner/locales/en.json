@@ -405,6 +405,7 @@
     "uncheck_all": "Uncheck all",
     "check_failed": "Could not save that change. It was not saved.",
     "saved_locally": "Saved on this device",
+    "waiting_to_sync": "Waiting to sync",
     "saved_locally_toast": "Could not reach the shared list. Saved on this device only."
   },
   "import_wizard": {
@@ -739,6 +740,7 @@
     "settings_save_error": "Failed to save settings. Please try again.",
     "log_success": "+{{amount}}ml logged",
     "log_error": "Failed to log water intake. Please try again.",
+    "offline_error": "You are offline, so this was not saved. Try again when the connection is back.",
     "delete_success": "Entry removed",
     "delete_error": "Failed to delete entry. Please try again.",
     "to_go": "{{amount}} L to go",
