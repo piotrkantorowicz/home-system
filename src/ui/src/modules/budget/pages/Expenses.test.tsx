@@ -153,6 +153,7 @@ beforeEach(() => {
   initI18n([budgetModule]);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   household.myRole = 'Owner';
+  window.localStorage.clear();
   listItems = [];
   listStatus = 200;
   listParams = [];
@@ -226,6 +227,219 @@ describe('Add expense', () => {
       }
     },
   );
+
+  describe('several in a row', () => {
+    const holidays = account('a4', 'Holidays', 'Household');
+    let created: { clientRequestId: string }[];
+
+    beforeEach(() => {
+      created = [];
+      server.use(
+        http.get(`${BASE}/api/budget/accounts`, () =>
+          HttpResponse.json({
+            items: [shared, mine, holidays],
+            totalCount: 3,
+            page: 1,
+            pageSize: 100,
+          }),
+        ),
+        http.post(`${BASE}/api/budget/expenses`, async ({ request }) => {
+          created.push((await request.json()) as { clientRequestId: string });
+          return HttpResponse.json(
+            { expenseId: 'new', revision: 1, created: true },
+            { status: 201 },
+          );
+        }),
+      );
+    });
+
+    it('stays open after Save and add another, with the date and envelope kept', async () => {
+      const dialog = await openAddForm();
+      const amount = within(dialog).getByLabelText('Amount (PLN)');
+      await userEvent.selectOptions(within(dialog).getByLabelText('Envelope'), 'a4');
+      await userEvent.clear(within(dialog).getByLabelText('Purchase date'));
+      await userEvent.type(within(dialog).getByLabelText('Purchase date'), '2026-10-05');
+      await userEvent.type(within(dialog).getByLabelText('What for'), 'Tickets');
+      await userEvent.type(amount, '10');
+      const another = within(dialog).getByRole('button', { name: 'Save and add another' });
+      await waitFor(() => {
+        expect(another).toBeEnabled();
+      });
+      await userEvent.click(another);
+
+      await waitFor(() => {
+        expect(amount).toHaveValue('');
+      });
+      expect(amount).toHaveFocus();
+      expect(within(dialog).getByLabelText('What for')).toHaveValue('');
+      await userEvent.type(amount, '20');
+      const save = within(dialog).getByRole('button', { name: SAVE });
+      await waitFor(() => {
+        expect(save).toBeEnabled();
+      });
+      await userEvent.click(save);
+
+      await waitFor(() => {
+        expect(dialog).not.toBeInTheDocument();
+      });
+      expect(created).toMatchObject([
+        { accountId: 'a4', occurredOn: '2026-10-05', amount: '10', description: 'Tickets' },
+        { accountId: 'a4', occurredOn: '2026-10-05', amount: '20', description: null },
+      ]);
+      expect(created[0]?.clientRequestId).not.toBe(created[1]?.clientRequestId);
+    });
+
+    const addAnother = async (dialog: HTMLElement, amount: string) => {
+      await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), amount);
+      const another = within(dialog).getByRole('button', { name: 'Save and add another' });
+      await waitFor(() => {
+        expect(another).toBeEnabled();
+      });
+      await userEvent.click(another);
+    };
+
+    it('confirms inside the form, where a tap does not close it', async () => {
+      const dialog = await openAddForm();
+      await addAnother(dialog, '10');
+
+      const text = 'Added 10.00 PLN. Enter the next expense.';
+      await userEvent.click(await within(dialog).findByText(text));
+      expect(dialog).toBeInTheDocument();
+      expect(screen.queryByText('Expense added.')).not.toBeInTheDocument();
+    });
+
+    it.each(['25', '10'])(
+      'takes %s as the next amount when typed while the save runs',
+      async (next) => {
+        server.use(
+          http.post(`${BASE}/api/budget/expenses`, async () => {
+            await delay(300);
+            return HttpResponse.json(
+              { expenseId: 'new', revision: 1, created: true },
+              { status: 201 },
+            );
+          }),
+        );
+        const dialog = await openAddForm();
+        await addAnother(dialog, '10');
+        // The sent amount is selected, so typing replaces it.
+        await userEvent.keyboard(next);
+        expect(within(dialog).queryByText(/^Added/)).not.toBeInTheDocument();
+
+        await within(dialog).findByText(/^Added 10\.00 PLN/);
+        expect(within(dialog).getByLabelText('Amount (PLN)')).toHaveValue(next);
+      },
+    );
+
+    it('keeps what was typed for the next expense while the save ran', async () => {
+      const request: { finish?: () => void } = {};
+      const saving = new Promise<void>((resolve) => {
+        request.finish = resolve;
+      });
+      server.use(
+        http.post(`${BASE}/api/budget/expenses`, async () => {
+          await saving;
+          return HttpResponse.json(
+            { expenseId: 'new', revision: 1, created: true },
+            { status: 201 },
+          );
+        }),
+      );
+      const dialog = await openAddForm();
+      await userEvent.type(within(dialog).getByLabelText('What for'), 'Tickets');
+      await addAnother(dialog, '10');
+      const amount = within(dialog).getByLabelText('Amount (PLN)');
+      await userEvent.clear(amount);
+      await userEvent.type(amount, '25');
+      await userEvent.selectOptions(within(dialog).getByLabelText('Envelope'), 'a4');
+      request.finish?.();
+
+      await within(dialog).findByText(/^Added 10\.00 PLN/);
+      expect(amount).toHaveValue('25');
+      expect(within(dialog).getByLabelText('Envelope')).toHaveValue('a4');
+      expect(within(dialog).getByLabelText('What for')).toHaveValue('');
+    });
+
+    it('keeps the payer and the split for the next expense', async () => {
+      const dialog = await openAddForm();
+      await userEvent.click(within(dialog).getByRole('radio', { name: /Bea/ }));
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Alex' }));
+      await addAnother(dialog, '10');
+      await within(dialog).findByText(/^Added 10\.00 PLN/);
+      await addAnother(dialog, '20');
+      await within(dialog).findByText(/^Added 20\.00 PLN/);
+
+      const people = { paidByPersonId: 'bea', participantIds: ['bea'] };
+      expect(created).toMatchObject([people, people]);
+    });
+
+    it('keeps everything when the save fails', async () => {
+      server.use(
+        http.post(`${BASE}/api/budget/expenses`, () => new HttpResponse(null, { status: 500 })),
+      );
+      const dialog = await openAddForm();
+      await userEvent.type(within(dialog).getByLabelText('What for'), 'Tickets');
+      await addAnother(dialog, '10');
+
+      expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Amount (PLN)')).toHaveValue('10');
+      expect(within(dialog).getByLabelText('What for')).toHaveValue('Tickets');
+      expect(within(dialog).queryByText(/^Added/)).not.toBeInTheDocument();
+    });
+
+    it("ignores another person's last envelope", async () => {
+      window.localStorage.setItem('home-system-budget-envelope:bea', 'a4');
+      const dialog = await openAddForm();
+
+      expect(within(dialog).getByLabelText('Envelope')).toHaveValue('a1');
+    });
+
+    it('starts the next expense in the envelope used last', async () => {
+      const dialog = await openAddForm();
+      await userEvent.selectOptions(within(dialog).getByLabelText('Envelope'), 'a4');
+      await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), '10');
+      const save = within(dialog).getByRole('button', { name: SAVE });
+      await waitFor(() => {
+        expect(save).toBeEnabled();
+      });
+      await userEvent.click(save);
+      await waitFor(() => {
+        expect(dialog).not.toBeInTheDocument();
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+      const next = await screen.findByRole('dialog');
+      expect(within(next).getByLabelText('Envelope')).toHaveValue('a4');
+    });
+
+    it('ignores the envelope used last when it is not in the scope on screen', async () => {
+      window.localStorage.setItem('home-system-budget-envelope:me', 'a2');
+      const dialog = await openAddForm();
+
+      expect(within(dialog).getByLabelText('Envelope')).toHaveValue('a1');
+    });
+  });
+
+  it('explains that an envelope is needed when there is none to choose', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, () =>
+        HttpResponse.json({
+          items: [{ ...shared, isArchived: true }],
+          totalCount: 1,
+          page: 1,
+          pageSize: 100,
+        }),
+      ),
+    );
+    const dialog = await openAddForm();
+
+    expect(await within(dialog).findByText('No envelope to use')).toBeVisible();
+    expect(within(dialog).getByRole('link', { name: 'Go to envelopes' })).toHaveAttribute(
+      'href',
+      '/budget/envelopes',
+    );
+    expect(within(dialog).queryByLabelText('Envelope')).not.toBeInTheDocument();
+  });
 
   it('opens the form from ?add=1 (the phone tab bar action) and drops the flag on close', async () => {
     renderAt('/budget/expenses?add=1');
@@ -518,7 +732,10 @@ describe('Duplicate hint', () => {
     const dialog = await openAddForm();
     await fillAmount(dialog);
     await within(dialog).findByText('1 similar expense already exists');
-    const warning = within(dialog).getByRole('status');
+    const warning = within(dialog)
+      .getAllByRole('status')
+      .find((region) => within(region).queryByRole('button', { name: 'Cancel' }));
+    if (!warning) throw new Error('The warning offers no Cancel');
     await userEvent.click(within(warning).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -1035,10 +1252,16 @@ describe('Expense detail', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
     await within(dialog).findByText('Enter a reason.');
     await userEvent.type(within(dialog).getByLabelText('Reason'), 'typo');
+    window.localStorage.setItem('home-system-budget-envelope:me', 'a2');
     await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
     await waitFor(() => {
       expect(update).toHaveBeenCalledTimes(1);
     });
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+    // A correction says nothing about where the next expense goes.
+    expect(window.localStorage.getItem('home-system-budget-envelope:me')).toBe('a2');
     expect(update.mock.calls[0]?.[0]).toMatchObject({
       expectedRevision: 1,
       reason: 'typo',
