@@ -1,5 +1,6 @@
 import { useHousehold } from '@modules/household';
 import {
+  onlineManager,
   queryOptions,
   useMutation,
   useQueries,
@@ -22,6 +23,7 @@ import type {
   Wallet,
   WalletVisibility,
 } from '../types';
+import type { QueryClient } from '@tanstack/react-query';
 
 export function walletsOptions(subject: string | undefined, householdId: string | undefined) {
   return queryOptions({
@@ -180,6 +182,17 @@ export function useCheckInHistoryQueries(
   });
 }
 
+/**
+ * Refreshes everything after a save, which stays pending until then: when only the answer got lost,
+ * the lists show what was saved before the form can send it again. Offline there is nothing to wait
+ * for, and the queries refetch by themselves on reconnect. It goes with `networkMode: 'always'`:
+ * paused, a save would be sent later without the person asking.
+ */
+function refreshAfterSave(client: QueryClient) {
+  if (!onlineManager.isOnline()) return undefined;
+  return client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
+}
+
 export type SnapshotAction =
   | { kind: 'record'; walletId: string; asOf: string; amount: string; note: string | null }
   | { kind: 'delete'; walletId: string; asOf: string };
@@ -201,9 +214,8 @@ export function useSnapshotMutation() {
   return useMutation({
     mutationFn: mutateSnapshot,
     // The wallet's latest balance and the history both change.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
-    },
+    networkMode: 'always',
+    onSettled: () => refreshAfterSave(client),
   });
 }
 
@@ -271,9 +283,8 @@ export function useContributionMutation() {
   return useMutation({
     mutationFn: mutateContribution,
     // Invested and gain change in the net worth and its history too.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
-    },
+    networkMode: 'always',
+    onSettled: () => refreshAfterSave(client),
   });
 }
 
@@ -414,8 +425,7 @@ export function useCheckInMutation() {
       }
       return result.data;
     },
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
-    },
+    networkMode: 'always',
+    onSettled: () => refreshAfterSave(client),
   });
 }
