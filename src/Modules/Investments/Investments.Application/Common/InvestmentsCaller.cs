@@ -11,8 +11,14 @@ using Investments.Domain.ValueObjects;
 /// <param name="Members">The household roster as of this request.</param>
 internal sealed record InvestmentsCaller(Guid HouseholdId, Guid PersonId, string Role, IReadOnlyList<HouseholdContextMember> Members)
 {
+    /// <summary>What a caller who may not share a wallet is told.</summary>
+    public const string SharingRefused = "Only an owner or adult can share a wallet with the household.";
+
     /// <summary>Whether the caller is an Owner or Adult — the only roles with shared-money access.</summary>
     public bool IsAdult => Role is "Owner" or "Adult";
+
+    /// <summary>Whether the caller may share a wallet with the household; a child keeps only private ones.</summary>
+    public bool CanShare => IsAdult;
 
     /// <summary>Every current member; a departed owner's wallets drop out of household views.</summary>
     public IReadOnlyList<Guid> MemberIds => [.. Members.Select(m => m.PersonId)];
