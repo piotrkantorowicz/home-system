@@ -1,10 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { CommandPalette } from '@shared/components/layout/CommandPalette';
+import { GatedNavLink } from '@shared/components/layout/GatedNavLink';
 import { Button } from '@shared/components/ui/Button';
+import { Calendar } from '@shared/components/ui/Calendar';
+import { Combobox } from '@shared/components/ui/Combobox';
 import { SegmentedControl } from '@shared/components/ui/SegmentedControl';
 import { Switch } from '@shared/components/ui/Switch';
+import { initI18n } from '@shared/lib/i18n';
+import { registerModule } from '@shared/lib/module-registry';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { House } from 'lucide-react';
+import { MemoryRouter } from 'react-router-dom';
+
+vi.mock('@shared/auth/useUserRoles', () => ({ useUserRoles: () => [] }));
+
+// jsdom has none.
+Element.prototype.scrollIntoView = vi.fn();
 
 const stylesheet = readFileSync(resolve(__dirname, 'index.css'), 'utf8');
 // At the start of a line, so outside any layer: in one, the utilities of a control would win.
@@ -31,6 +45,12 @@ const SELECTED = {
   'background-color': 'Highlight',
   color: 'HighlightText',
   'box-shadow': 'none',
+};
+
+const ON_SELECTED = {
+  'border-color': 'HighlightText',
+  'background-color': 'transparent',
+  color: 'HighlightText',
 };
 
 // jsdom applies no media query, so this matches the rules of the block against real controls.
@@ -133,5 +153,116 @@ describe('forced colours', () => {
       border: 'GrayText',
       thumb: 'HighlightText',
     });
+  });
+
+  it('marks the highlighted option of a combobox, not the saved one', async () => {
+    const user = userEvent.setup();
+    render(
+      <Combobox
+        id="product"
+        aria-label="Product"
+        listLabel="Products"
+        value=""
+        onValueChange={vi.fn()}
+        options={[
+          { id: 'oats', name: 'Oats', detail: '100 g' },
+          { id: 'rice', name: 'Rice' },
+        ]}
+        selectedId="rice"
+        onSelect={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('combobox'));
+    await user.keyboard('{ArrowDown}');
+
+    expect(forcedStyle(screen.getByRole('option', { name: /Oats/ }))).toMatchObject(SELECTED);
+    expect(forcedStyle(screen.getByText('100 g'))).toEqual(ON_SELECTED);
+    expect(forcedStyle(screen.getByRole('option', { name: 'Rice' }))).toEqual({});
+  });
+
+  it('marks the highlighted option of the command palette', async () => {
+    registerModule({
+      name: 'kitchen',
+      translationKey: 'common.admin',
+      basePath: '/kitchen',
+      icon: House,
+      routes: [],
+      localeNamespaces: [],
+      i18nResources: { en: {}, pl: {} },
+      navItems: [
+        { name: 'One', href: '/kitchen/one', icon: House, translationKey: 'common.products' },
+        { name: 'Two', href: '/kitchen/two', icon: House, translationKey: 'common.recipes' },
+      ],
+    });
+    initI18n([]);
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <CommandPalette />
+      </MemoryRouter>,
+    );
+    await user.keyboard('{Control>}k{/Control}{ArrowDown}');
+
+    expect(forcedStyle(screen.getByRole('option', { name: /Recipes/ }))).toMatchObject(SELECTED);
+    expect(forcedStyle(screen.getByRole('option', { name: /Products/ }))).toEqual({});
+  });
+
+  it('fills the chosen day and only frames today', () => {
+    const { rerender } = render(
+      <Calendar
+        mode="single"
+        today={new Date(2026, 2, 10)}
+        defaultMonth={new Date(2026, 2, 1)}
+        selected={new Date(2026, 2, 12)}
+        onSelect={vi.fn()}
+      />,
+    );
+    const day = (name: RegExp) => forcedStyle(screen.getByRole('button', { name }));
+
+    expect(day(/March 12th/)).toMatchObject(SELECTED);
+    expect(day(/March 10th/)).toEqual({ border: '2px solid ButtonText' });
+    expect(day(/March 11th/)).toEqual({});
+
+    rerender(
+      <Calendar
+        mode="single"
+        today={new Date(2026, 2, 10)}
+        defaultMonth={new Date(2026, 2, 1)}
+        selected={new Date(2026, 2, 10)}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(day(/March 10th/)).toEqual(SELECTED);
+  });
+
+  it('fills every day of a chosen range', () => {
+    render(
+      <Calendar
+        mode="range"
+        defaultMonth={new Date(2026, 2, 1)}
+        selected={{ from: new Date(2026, 2, 10), to: new Date(2026, 2, 12) }}
+      />,
+    );
+
+    for (const name of [/March 10th/, /March 11th/, /March 12th/]) {
+      expect(forcedStyle(screen.getByRole('button', { name }))).toMatchObject(SELECTED);
+    }
+  });
+
+  it('marks the link to the current page and what is inside it', () => {
+    render(
+      <MemoryRouter initialEntries={['/recipes']}>
+        <GatedNavLink href="/recipes" end className={() => ''}>
+          <span>Recipes</span>
+        </GatedNavLink>
+        <GatedNavLink href="/products" end className={() => ''}>
+          Products
+        </GatedNavLink>
+      </MemoryRouter>,
+    );
+
+    expect(forcedStyle(screen.getByRole('link', { name: 'Recipes' }))).toMatchObject(SELECTED);
+    expect(forcedStyle(screen.getByText('Recipes'))).toEqual(ON_SELECTED);
+    expect(forcedStyle(screen.getByRole('link', { name: 'Products' }))).toEqual({});
   });
 });
