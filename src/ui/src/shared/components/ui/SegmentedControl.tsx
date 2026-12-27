@@ -1,5 +1,6 @@
 import * as RovingFocus from '@radix-ui/react-roving-focus';
 import { cn } from '@shared/lib/utils';
+import { useRef } from 'react';
 
 import { tabId, tabPanelId } from './tabIds';
 
@@ -30,6 +31,9 @@ export function SegmentedControl<T extends string>({
   tabsId,
 }: SegmentedControlProps<T>) {
   const tabs = tabsId !== undefined;
+  // Focus selects only after a key moved it. A press focuses too, and its click selects already: with
+  // both, a value that renders late (one kept in the URL) would be set twice.
+  const movedByKey = useRef(false);
 
   // Roving focus itself, not Radix's RadioGroup: that one selects only while the arrow key is
   // still down when focus arrives, so a quick tap would move focus and leave the selection behind.
@@ -41,6 +45,16 @@ export function SegmentedControl<T extends string>({
       {...(tabs ? { orientation: 'horizontal' } : {})}
       // Follows the value, so that tabbing in always lands on the selected option.
       currentTabStopId={value}
+      // The selected option is the tab stop. As a second one, the group would be the first element of
+      // a dialog, and Shift+Tab from the option would not wrap to the last.
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        // Radix has handled the key by now, and prevents the default only when it moves the focus.
+        if (event.defaultPrevented) movedByKey.current = true;
+      }}
+      onPointerDown={() => {
+        movedByKey.current = false;
+      }}
       className={cn('border-border bg-card flex gap-0.5 rounded-md border p-1', className)}
     >
       {options.map((option) => {
@@ -60,11 +74,10 @@ export function SegmentedControl<T extends string>({
                     'aria-controls': active ? tabPanelId(tabsId, option.value) : undefined,
                   }
                 : { role: 'radio', 'aria-checked': active })}
-              onMouseDown={(event) => {
-                // Focus selects, and opening the context menu must not.
-                if (event.button !== 0 || event.ctrlKey) event.preventDefault();
+              onFocus={() => {
+                if (movedByKey.current) select();
+                movedByKey.current = false;
               }}
-              onFocus={select}
               onClick={select}
               className={cn(
                 'text-meta focus-visible:ring-ring rounded-9px px-3.5 py-[7px] transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none',

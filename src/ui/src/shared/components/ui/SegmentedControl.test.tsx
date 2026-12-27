@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 
+import { Dialog, DialogContent, DialogTitle } from './Dialog';
 import { SegmentedControl } from './SegmentedControl';
 
 const options = [
@@ -42,7 +43,7 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('radio', { name: 'Day' })).not.toBeChecked();
   });
 
-  it('calls onChange when another option is clicked', async () => {
+  it('calls onChange once when another option is clicked, even before the new value renders', async () => {
     const onChange = vi.fn();
     render(
       <SegmentedControl
@@ -53,7 +54,7 @@ describe('SegmentedControl', () => {
       />,
     );
     await userEvent.click(screen.getByRole('radio', { name: 'Month' }));
-    expect(onChange).toHaveBeenCalledWith('month');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('month');
   });
 
   it('moves selection with the arrow keys', async () => {
@@ -68,7 +69,24 @@ describe('SegmentedControl', () => {
     );
     screen.getByRole('radio', { name: 'Week' }).focus();
     await userEvent.keyboard('{ArrowRight}');
-    expect(onChange).toHaveBeenCalledWith('month');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('month');
+  });
+
+  it('wraps to the end of a dialog on Shift+Tab when it comes first', () => {
+    render(
+      <Dialog open>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Add someone</DialogTitle>
+          <ViewMode />
+        </DialogContent>
+      </Dialog>,
+    );
+    screen.getByRole('radio', { name: 'Week' }).focus();
+
+    // Only the key press: `userEvent.tab` would move the focus even if the dialog did not.
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Week' }), { key: 'Tab', shiftKey: true });
+
+    expect(screen.getByRole('button', { name: /close/i })).toHaveFocus();
   });
 
   it.each([
@@ -150,7 +168,7 @@ describe('SegmentedControl', () => {
 
     await userEvent.keyboard(key);
 
-    expect(onChange).toHaveBeenCalledWith(name.toLowerCase());
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(name.toLowerCase());
     expect(screen.getByRole('tab', { name })).toHaveFocus();
   });
 
