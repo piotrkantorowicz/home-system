@@ -1,6 +1,7 @@
 import { useDietReminderSettings } from '@modules/diet-planner/api/hooks/useDietReminderSettings';
 import { useHydrationConfig, useWaterDays } from '@modules/diet-planner/api/hooks/useHydration';
 import { useWaterActions } from '@modules/diet-planner/api/hooks/useWaterActions';
+import { DEFAULT_GLASS_ML } from '@modules/diet-planner/components/GlassRow';
 import { WaterCustomAmountPopover } from '@modules/diet-planner/components/WaterCustomAmountPopover';
 import { buildWaterHistory, lastDates } from '@modules/diet-planner/utils/waterHistory';
 import { iso } from '@modules/diet-planner/utils/weekHistory';
@@ -14,6 +15,7 @@ import {
   EmptyState,
   PageContainer,
   PageHeader,
+  Select,
   Skeleton,
   type DailyBar,
 } from '@shared/components/ui';
@@ -21,13 +23,12 @@ import { useFormat } from '@shared/hooks/useFormat';
 import { Droplet, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 const SETTINGS_HREF = '/diet-planner/profile?section=hydration';
 
-/** Quick amounts, each with the vessel it stands for. */
-const QUICK = [
-  { ml: 250, key: 'quick_glass' },
+/** Quick amounts besides the glass, each with the vessel it stands for. */
+const VESSELS = [
   { ml: 330, key: 'quick_can' },
   { ml: 500, key: 'quick_bottle' },
 ] as const;
@@ -41,14 +42,24 @@ export default function Hydration() {
   const configQuery = useHydrationConfig();
   const reminders = useDietReminderSettings();
   const week = useWaterDays(dates);
-  const intakeQuery = week[week.length - 1];
-  const { add, remove, pendingKeys } = useWaterActions(today);
+  // Only the days of the history below: any other date in the address means today.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const dateParam = searchParams.get('date');
+  const date = dateParam !== null && dates.includes(dateParam) ? dateParam : today;
+  const isToday = date === today;
+  const intakeQuery = week[dates.indexOf(date)];
+  const { add, remove, pendingKeys } = useWaterActions(date);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   // Cancelling swaps the confirm buttons for the trash button again, which takes the focus back.
   const [returnFocusId, setReturnFocusId] = useState<string | null>(null);
   const entriesHeading = useRef<HTMLHeadingElement>(null);
 
   const config = configQuery.data;
+  const glassMl = config?.glassSizeMl ?? DEFAULT_GLASS_ML;
+  const quick = [
+    { ml: glassMl, key: 'quick_glass' } as const,
+    ...VESSELS.filter(({ ml }) => ml !== glassMl),
+  ];
   const goalMl =
     config?.dailyWaterTargetMl && config.dailyWaterTargetMl > 0 ? config.dailyWaterTargetMl : null;
   const intake = intakeQuery?.data;
@@ -57,6 +68,25 @@ export default function Hydration() {
   const entries = (intake?.entries ?? []).toSorted((a, b) =>
     b.timestamp.localeCompare(a.timestamp),
   );
+
+  function dayLabel(day: string) {
+    if (day === today) return t('hydration.today_title');
+    return day === dates.at(-2) ? t('hydration.yesterday') : fmt.dayShort(day);
+  }
+
+  function chooseDay(day: string) {
+    setConfirmDeleteId(null);
+    setReturnFocusId(null);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (day === today) next.delete('date');
+        else next.set('date', day);
+        return next;
+      },
+      { replace: true },
+    );
+  }
 
   function confirmRemove(id: string, row: HTMLLIElement | null) {
     void remove(id).then((removed) => {
@@ -142,7 +172,24 @@ export default function Hydration() {
       {header}
       <div className="flex flex-col gap-6">
         <Card className="flex flex-col gap-4 p-6">
-          <h2 className="text-label font-semibold">{t('hydration.today_title')}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-label font-semibold">{dayLabel(date)}</h2>
+            <div className="w-40">
+              <Select
+                aria-label={t('hydration.choose_day')}
+                value={date}
+                onChange={(e) => {
+                  chooseDay(e.target.value);
+                }}
+              >
+                {dates.toReversed().map((day) => (
+                  <option key={day} value={day}>
+                    {dayLabel(day)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
           <p className="text-text-2 flex flex-wrap items-baseline gap-x-2 text-sm">
             <strong className="numeral text-foreground text-[44px] leading-none font-semibold">
               {amount}
@@ -160,7 +207,7 @@ export default function Hydration() {
             <>
               <div
                 role="progressbar"
-                aria-label={t('hydration.progress_aria')}
+                aria-label={t(isToday ? 'hydration.progress_aria' : 'hydration.progress_day_aria')}
                 aria-valuemin={0}
                 aria-valuemax={goalMl}
                 aria-valuenow={Math.min(totalMl, goalMl)}
@@ -173,13 +220,15 @@ export default function Hydration() {
               </div>
               <p className="text-sm font-semibold">
                 {toGoMl > 0
-                  ? t('hydration.to_go', { amount: fmt.litres(toGoMl) })
+                  ? t(isToday ? 'hydration.to_go' : 'hydration.below_goal', {
+                      amount: fmt.litres(toGoMl),
+                    })
                   : t('hydration.goal_reached')}
               </p>
             </>
           )}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {QUICK.map(({ ml, key }) => (
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {quick.map(({ ml, key }) => (
               <Button
                 key={ml}
                 variant="outline"
@@ -194,7 +243,7 @@ export default function Hydration() {
                 <span className="text-text-2 text-label font-normal">{t(`hydration.${key}`)}</span>
               </Button>
             ))}
-            <WaterCustomAmountPopover presets={QUICK.map((q) => q.ml)} onAdd={add} />
+            <WaterCustomAmountPopover presets={quick.map((q) => q.ml)} onAdd={add} />
           </div>
 
           <div className="flex items-baseline justify-between gap-3 pt-2">
@@ -208,8 +257,10 @@ export default function Hydration() {
           {entries.length === 0 ? (
             <EmptyState
               icon={Droplet}
-              title={t('hydration.no_entries')}
-              description={t('hydration.no_entries_desc')}
+              title={t(isToday ? 'hydration.no_entries' : 'hydration.no_entries_day')}
+              description={t(
+                isToday ? 'hydration.no_entries_desc' : 'hydration.no_entries_day_desc',
+              )}
             />
           ) : (
             <ul className="flex flex-col">
@@ -219,7 +270,8 @@ export default function Hydration() {
                   className="border-border flex min-h-11 items-center gap-3 border-t first:border-t-0"
                 >
                   <span className="text-muted-foreground tnum text-12px w-11 flex-none">
-                    {fmt.time(entry.timestamp)}
+                    {/* The time it was logged. Added on a later day, it says nothing about the drink. */}
+                    {iso(new Date(entry.timestamp)) === date ? fmt.time(entry.timestamp) : null}
                   </span>
                   {confirmDeleteId === entry.id ? (
                     <>

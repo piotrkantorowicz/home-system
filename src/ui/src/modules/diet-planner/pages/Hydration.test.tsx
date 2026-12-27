@@ -1,11 +1,13 @@
 import { ToastProvider } from '@shared/context/ToastContext';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createWrapper } from '../../../test/utils/queryWrapper';
+import { lastDates } from '../utils/waterHistory';
+import { iso } from '../utils/weekHistory';
 
 import Hydration from './Hydration';
 
@@ -34,12 +36,12 @@ const config = (over: Record<string, unknown> = {}) =>
     }),
   );
 
-function renderPage() {
+function renderPage(url = '/') {
   const Wrapper = createWrapper();
   render(
     <Wrapper>
       <ToastProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[url]}>
           <Hydration />
         </MemoryRouter>
       </ToastProvider>
@@ -226,5 +228,87 @@ describe('Hydration page', () => {
       'href',
       '/diet-planner/profile?section=hydration',
     );
+  });
+
+  it('adds the configured glass size in one tap', async () => {
+    let sent: unknown;
+    server.use(
+      config({ glassSizeMl: 400 }),
+      http.post(`${BASE}/api/v1/hydration/intake`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json('new', { status: 201 });
+      }),
+    );
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: /\+400 ml.*quick_glass/ }));
+
+    await waitFor(() => {
+      expect(sent).toEqual({ date: iso(new Date()), amountMl: 400 });
+    });
+    expect(screen.queryByRole('button', { name: /\+250/ })).not.toBeInTheDocument();
+  });
+
+  describe('for another day', () => {
+    const today = iso(new Date());
+    const [yesterday = ''] = lastDates(today, 2);
+
+    /** A server that keeps one drink per day, named after the day. */
+    function serveDays() {
+      const sent: { date: string; amountMl: number }[] = [];
+      server.use(
+        config(),
+        http.get(`${BASE}/api/v1/hydration/intake`, ({ request }) => {
+          const date = new URL(request.url).searchParams.get('date') ?? '';
+          return HttpResponse.json({
+            date,
+            totalMl: 500,
+            entries: [
+              { id: date, amountMl: 500, timestamp: new Date().toISOString(), note: `on ${date}` },
+            ],
+          });
+        }),
+        http.post(`${BASE}/api/v1/hydration/intake`, async ({ request }) => {
+          sent.push((await request.json()) as { date: string; amountMl: number });
+          return HttpResponse.json('new', { status: 201 });
+        }),
+      );
+      return sent;
+    }
+
+    it('shows and adds water of the chosen day', async () => {
+      const sent = serveDays();
+      renderPage();
+      expect(await screen.findByText(`on ${today}`)).toBeInTheDocument();
+
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: 'hydration.choose_day' }),
+        'hydration.yesterday',
+      );
+      const row = screen.getByText(`on ${yesterday}`).closest('li');
+      expect(screen.queryByText(`on ${today}`)).not.toBeInTheDocument();
+      expect(screen.getByText(/hydration.below_goal/)).toBeInTheDocument();
+      // It was logged today: that time is not when the drink of yesterday was.
+      if (!row) throw new Error('no row');
+      expect(within(row).queryByText(/\d:\d\d/)).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: /\+330/ }));
+
+      await waitFor(() => {
+        expect(sent).toEqual([{ date: yesterday, amountMl: 330 }]);
+      });
+    });
+
+    it('opens on the day in the address', async () => {
+      serveDays();
+      renderPage(`/?date=${yesterday}`);
+      expect(await screen.findByText(`on ${yesterday}`)).toBeInTheDocument();
+    });
+
+    it('opens on today for a day it does not offer', async () => {
+      serveDays();
+      renderPage('/?date=2020-01-01');
+      expect(await screen.findByText(`on ${today}`)).toBeInTheDocument();
+    });
   });
 });
