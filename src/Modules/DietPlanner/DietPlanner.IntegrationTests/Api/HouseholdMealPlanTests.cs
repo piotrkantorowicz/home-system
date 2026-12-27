@@ -153,6 +153,123 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         forAdult.Calories.ShouldBeGreaterThan(0);
     }
 
+    /// <summary>A private product in the plan is named only for its creator; a shared one for everybody. Figures stay.</summary>
+    [Fact]
+    public async Task GET_Meals_WithPrivateProduct_NamesItOnlyForItsCreator()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var kidSlot = await PutScheduleAsync(hh.Owner, hh.KidId);
+        var mine = await CreateProductAsync(hh.Owner, "Secret", "Private");
+        var shared = await CreateProductAsync(hh.Owner, "Shared", "Household");
+        var entryId = await PlanAsync(hh.Owner, kidSlot, hh.KidId, HttpStatusCode.Created);
+        await EatAsync(hh.Owner, entryId, mine, shared);
+
+        var url = $"/api/v1/meals?personId={hh.KidId}";
+        var forCreator = (await hh.Owner.GetFromJsonAsync<List<MealEntryDto>>(url, ct))!.Single();
+        var body = await hh.Adult.GetStringAsync(url, ct);
+        var forAdult = (await hh.Adult.GetFromJsonAsync<List<MealEntryDto>>(url, ct))!.Single();
+
+        forCreator.ActualProducts.ShouldAllBe(p => !p.Hidden);
+        forCreator.ActualProducts.ShouldContain(p => p.ProductName.StartsWith("Secret-"));
+        body.ShouldNotContain("Secret-");
+        var hidden = forAdult.ActualProducts.Single(p => p.ProductId == mine);
+        hidden.ProductName.ShouldBe("Private product");
+        hidden.Hidden.ShouldBeTrue();
+        var named = forAdult.ActualProducts.Single(p => p.ProductId == shared);
+        named.ProductName.ShouldStartWith("Shared-");
+        named.Hidden.ShouldBeFalse();
+        forAdult.Calories.ShouldBe(forCreator.Calories);
+        forAdult.Calories.ShouldBeGreaterThan(0);
+    }
+
+    /// <summary>A private product stays unnamed after it is deleted, and saving it again is still refused.</summary>
+    [Fact]
+    public async Task DeletedPrivateProduct_StaysUnnamed_AndCannotBeSavedAgain()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var kidSlot = await PutScheduleAsync(hh.Owner, hh.KidId);
+        var mine = await CreateProductAsync(hh.Owner, "Secret", "Private");
+        var entryId = await PlanAsync(hh.Owner, kidSlot, hh.KidId, HttpStatusCode.Created);
+        await EatAsync(hh.Owner, entryId, mine);
+        (await hh.Owner.DeleteAsync($"/api/v1/products/{mine}", ct)).EnsureSuccessStatusCode();
+
+        var meal = (await hh.Adult.GetFromJsonAsync<List<MealEntryDto>>($"/api/v1/meals?personId={hh.KidId}", ct))!.Single();
+        var save = await hh.Adult.PatchAsJsonAsync($"/api/v1/meals/{entryId}/override",
+            new OverrideMealEntryRequest(null, [new ActualProductRequest(mine, 50m, "g")]), ct);
+
+        meal.ActualProducts.ShouldHaveSingleItem().ProductName.ShouldBe("Private product");
+        save.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>A shared product whose creator left the household is not private: it keeps its name, and the meal that holds it can be saved again.</summary>
+    [Fact]
+    public async Task SharedProductOfAFormerMember_KeepsItsName_AndCanBeSavedAgain()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var kidSlot = await PutScheduleAsync(hh.Owner, hh.KidId);
+        var theirs = await CreateProductAsync(hh.Adult, "Shared", "Household");
+        var entryId = await PlanAsync(hh.Owner, kidSlot, hh.KidId, HttpStatusCode.Created);
+        await EatAsync(hh.Owner, entryId, theirs);
+        var householdId = (await hh.Owner.GetFromJsonAsync<IdBody>("/api/households/me", ct))!.Id;
+        (await hh.Owner.DeleteAsync($"/api/households/{householdId}/members/{hh.AdultId}", ct)).EnsureSuccessStatusCode();
+
+        var meal = (await hh.Owner.GetFromJsonAsync<List<MealEntryDto>>($"/api/v1/meals?personId={hh.KidId}", ct))!.Single();
+
+        var product = meal.ActualProducts.ShouldHaveSingleItem();
+        product.ProductName.ShouldStartWith("Shared-");
+        product.Hidden.ShouldBeFalse();
+        var save = await hh.Owner.PatchAsJsonAsync($"/api/v1/meals/{entryId}/override",
+            new OverrideMealEntryRequest(null, [new ActualProductRequest(theirs, 100m, "g")]), ct);
+        save.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>Another adult saves a managed member's meal again: products they cannot see are kept, with the amounts that were sent.</summary>
+    [Fact]
+    public async Task Override_KeepingAnotherAdultsPrivateProducts_Succeeds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var kidSlot = await PutScheduleAsync(hh.Owner, hh.KidId);
+        var first = await CreateProductAsync(hh.Owner, "Secret", "Private");
+        var second = await CreateProductAsync(hh.Owner, "Secret", "Private");
+        var entryId = await PlanAsync(hh.Owner, kidSlot, hh.KidId, HttpStatusCode.Created);
+        await EatAsync(hh.Owner, entryId, first, second);
+
+        var save = await hh.Adult.PatchAsJsonAsync($"/api/v1/meals/{entryId}/override",
+            new OverrideMealEntryRequest(null, [new ActualProductRequest(first, 50m, "g"), new ActualProductRequest(second, 75m, "g")]), ct);
+
+        save.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var meal = (await hh.Owner.GetFromJsonAsync<List<MealEntryDto>>($"/api/v1/meals?personId={hh.KidId}", ct))!.Single();
+        meal.ActualProducts.Select(p => (p.ProductId, p.Amount)).ShouldBe([(first, 50m), (second, 75m)], ignoreOrder: true);
+        meal.ActualProducts.ShouldAllBe(p => p.ProductName.StartsWith("Secret-"));
+    }
+
+    /// <summary>The caller's own meal holds a product that its creator made private afterwards; it can still be saved.</summary>
+    [Fact]
+    public async Task Override_KeepingAProductGonePrivate_Succeeds_ButAddingOneReturns404()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var slot = await PutScheduleAsync(hh.Owner, null);
+        var theirs = await CreateProductAsync(hh.Adult, "Secret", "Household");
+        var other = await CreateProductAsync(hh.Adult, "Other", "Private");
+        var entryId = await PlanAsync(hh.Owner, slot, null, HttpStatusCode.Created);
+        await EatAsync(hh.Owner, entryId, theirs);
+        (await hh.Adult.PutAsJsonAsync($"/api/v1/products/{theirs}",
+            new UpdateProductRequest($"Secret-{theirs:N}", 100m, 5m, 10m, 2m, 1m, "g", null, null, "Private"), ct)).EnsureSuccessStatusCode();
+
+        var keep = await hh.Owner.PatchAsJsonAsync($"/api/v1/meals/{entryId}/override",
+            new OverrideMealEntryRequest(null, [new ActualProductRequest(theirs, 120m, "g")]), ct);
+        var add = await hh.Owner.PatchAsJsonAsync($"/api/v1/meals/{entryId}/override",
+            new OverrideMealEntryRequest(null, [new ActualProductRequest(theirs, 120m, "g"), new ActualProductRequest(other, 10m, "g")]), ct);
+
+        keep.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        add.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     /// <summary>Renaming a managed member keeps their meal slots and planned meals, which show the new name.</summary>
     [Fact]
     public async Task Rename_OfManagedMember_KeepsMealsAndScheduleUnderTheNewName()
@@ -248,6 +365,20 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         recipe.EnsureSuccessStatusCode();
         return await recipe.Content.ReadFromJsonAsync<Guid>(ct);
     }
+
+    private static async Task<Guid> CreateProductAsync(HttpClient client, string prefix, string visibility)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var product = await client.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest($"{prefix}-{Guid.NewGuid():N}", 100m, 5m, 10m, 2m, 1m, "g", null, null, visibility), ct);
+        product.EnsureSuccessStatusCode();
+        return await product.Content.ReadFromJsonAsync<Guid>(ct);
+    }
+
+    private static async Task EatAsync(HttpClient client, Guid entryId, params Guid[] productIds)
+        => (await client.PatchAsJsonAsync($"/api/v1/meals/{entryId}/override",
+            new OverrideMealEntryRequest(null, [.. productIds.Select(id => new ActualProductRequest(id, 100m, "g"))]),
+            TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
     private sealed record Home(
         HttpClient Owner, HttpClient Adult, Guid AdultId, HttpClient Child, HttpClient Guest, Guid KidId, Guid RecipeId);

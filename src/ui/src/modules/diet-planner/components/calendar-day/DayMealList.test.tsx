@@ -192,7 +192,14 @@ describe('DayMealList meal photo', () => {
       status: 'Modified',
       actualRecipe: null,
       actualProducts: [
-        { id: 'line', productId: 'p1', productName: 'Banana', amount: 2, unit: 'piece' },
+        {
+          id: 'line',
+          productId: 'p1',
+          productName: 'Banana',
+          amount: 2,
+          unit: 'piece',
+          hidden: false,
+        },
       ],
     });
     setup({ meals: [productsOnly, meal({ id: 'm2', recipeId: 'other', recipeImage })] });

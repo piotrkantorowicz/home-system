@@ -39,8 +39,8 @@ internal sealed class ImportPlanResolver(
     [
         ("Breakfast", new TimeOnly(7, 0)),
         ("Lunch", new TimeOnly(12, 0)),
-        ("Dinner", new TimeOnly(18, 0)),
         ("Snack", new TimeOnly(15, 0)),
+        ("Dinner", new TimeOnly(18, 0)),
     ];
 
     /// <summary>The validation failure for a resolution with errors: one entry per error, keyed by its JSON path.</summary>

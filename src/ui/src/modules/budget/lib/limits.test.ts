@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { limitStatus, matchesLimitFilter, monthDelta } from './limits';
+import { limitStatus, matchesLimitFilter, monthDelta, orderEnvelopes } from './limits';
 
 describe('limitStatus', () => {
   it('is exactly over by one cent', () => {
@@ -46,5 +46,84 @@ describe('matchesLimitFilter', () => {
     expect(matchesLimitFilter(at('5.00', null), 'all')).toBe(true);
     expect(matchesLimitFilter(at('5.00', null), 'near')).toBe(false);
     expect(matchesLimitFilter(at('5.00', null), 'over')).toBe(false);
+  });
+});
+
+describe('orderEnvelopes', () => {
+  const env = (name: string, spent: string, limit: string | null, accountId = name) => ({
+    accountId,
+    name,
+    spent,
+    limit,
+  });
+  const names = (list: { name: string }[]) => list.map((e) => e.name);
+
+  it('lists over the limit, near it, with spending, then the rest', () => {
+    const { listed, empty } = orderEnvelopes(
+      [
+        env('a unused limit', '0.00', '10.00'),
+        env('b spending, no limit', '1.00', null),
+        env('c near', '8.00', '10.00'),
+        env('d over', '10.01', '10.00'),
+        env('e spending under limit', '7.99', '10.00'),
+        env('f empty', '0.00', null),
+      ],
+      'en',
+    );
+    expect(names(listed)).toEqual([
+      'd over',
+      'c near',
+      'b spending, no limit',
+      'e spending under limit',
+      'a unused limit',
+    ]);
+    expect(names(empty)).toEqual(['f empty']);
+  });
+
+  it('counts a spent limit as near and any spending against a zero limit as over', () => {
+    const { listed } = orderEnvelopes(
+      [env('a used up', '10.00', '10.00'), env('b zero', '0.01', '0.00')],
+      'en',
+    );
+    expect(names(listed)).toEqual(['b zero', 'a used up']);
+  });
+
+  it('keeps an untouched zero limit listed, as it is a limit', () => {
+    const { listed, empty } = orderEnvelopes([env('zero', '0.00', '0.00')], 'en');
+    expect(names(listed)).toEqual(['zero']);
+    expect(empty).toEqual([]);
+  });
+
+  it('counts a negative total as spending, with or without a limit', () => {
+    const { listed, empty } = orderEnvelopes(
+      [
+        env('a unused', '0.00', '10.00'),
+        env('b refund', '-5.00', '10.00'),
+        env('c refund, no limit', '-5.00', null),
+      ],
+      'en',
+    );
+    expect(names(listed)).toEqual(['b refund', 'c refund, no limit', 'a unused']);
+    expect(empty).toEqual([]);
+  });
+
+  it('sorts inside a group by name in the given language, then by id', () => {
+    const list = [
+      env('Żłobek', '0.00', null),
+      env('Zakupy', '0.00', null),
+      env('łazienka', '0.00', null, '2'),
+      env('Łazienka', '0.00', null, '1'),
+      env('Lody', '0.00', null),
+    ];
+    const ids = (input: typeof list) => orderEnvelopes(input, 'pl').empty.map((e) => e.accountId);
+    const expected = ids(list);
+    expect(names(orderEnvelopes(list, 'pl').empty).map((n) => n.toLowerCase())).toEqual([
+      'lody',
+      'łazienka',
+      'łazienka',
+      'zakupy',
+      'żłobek',
+    ]);
+    expect(ids(list.toReversed())).toEqual(expected);
   });
 });

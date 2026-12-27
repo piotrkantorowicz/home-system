@@ -17,7 +17,14 @@ export class BudgetOverviewPage {
     return this.page.getByRole('button', { name: /copy last month's limits/i });
   }
 
+  /** An envelope with no spending and no limit is listed only after this. */
+  async showEmptyEnvelopes() {
+    const show = this.page.getByRole('button', { name: /^Show \d+ empty$/ });
+    if (await show.isVisible()) await show.click();
+  }
+
   async setLimit(envelope: string, amount: string) {
+    await this.showEmptyEnvelopes();
     await this.page
       .getByRole('button', { name: new RegExp(`^(Set|Change) limit for ${envelope}$`) })
       .click();

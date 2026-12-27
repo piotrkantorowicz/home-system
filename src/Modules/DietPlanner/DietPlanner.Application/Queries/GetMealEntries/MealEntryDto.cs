@@ -73,8 +73,9 @@ public sealed record ActualRecipeDto(Guid Id, string Name, RecipeImageDto? Image
 /// </summary>
 /// <param name="Id">Identifier of the override line.</param>
 /// <param name="ProductId">The product.</param>
-/// <param name="ProductName">Display name of the product.</param>
+/// <param name="ProductName">Display name of the product; "Private product" when <paramref name="Hidden"/>.</param>
 /// <param name="Amount">Quantity in <paramref name="Unit"/>.</param>
 /// <param name="Unit">Unit of the amount.</param>
+/// <param name="Hidden">Another person's private product, so the caller gets no name.</param>
 public sealed record ActualProductDto(
-    Guid Id, Guid ProductId, string ProductName, decimal Amount, string Unit);
+    Guid Id, Guid ProductId, string ProductName, decimal Amount, string Unit, bool Hidden);

@@ -25,7 +25,7 @@ public sealed class MealSlot : Entity<MealSlotId>
     public string Name { get; private set; } = default!;
     /// <summary>Time of day meals in this slot default to.</summary>
     public TimeOnly DefaultTime { get; private set; }
-    /// <summary>Zero-based display position within the schedule.</summary>
+    /// <summary>Zero-based display position within the schedule, by <see cref="DefaultTime"/>.</summary>
     public int SortOrder { get; private set; }
 
     internal void Update(string name, TimeOnly defaultTime, int sortOrder)

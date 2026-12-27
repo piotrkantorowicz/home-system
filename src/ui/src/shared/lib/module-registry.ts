@@ -19,6 +19,8 @@ export interface NavItem {
   /** i18n key of a shorter label for the phone tab, where the full one does not fit. */
   tabTranslationKey?: string;
   Badge?: ComponentType;
+  /** Paths of sub-pages that lie outside `href` and still belong to this item, e.g. `/budget/import`. */
+  activePaths?: readonly string[];
   /**
    * Section-panel group heading, as an i18n key (resolved with `t()`), e.g.
    * `"nav_groups.plan"`. Omit to fall into the first, unlabeled group — so a

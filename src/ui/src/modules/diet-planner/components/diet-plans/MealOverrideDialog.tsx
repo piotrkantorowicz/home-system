@@ -83,6 +83,11 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
       (r) => !products.includes(r) && (r.productName.trim() !== '' || r.amount !== ''),
     );
   const tooLarge = products.find((r) => Number(r.amount) > maxAmount(r.unit));
+  // Several products can share a name, such as other people's private ones: then the row says which.
+  const tooLargeName =
+    tooLarge && products.some((r) => r !== tooLarge && r.productName === tooLarge.productName)
+      ? t('override_dialog.product_row', { number: productRows.indexOf(tooLarge) + 1 })
+      : tooLarge?.productName;
   const isValid = !isIncomplete && !tooLarge && (recipe.id !== '' || products.length > 0);
 
   const handleSubmit = async () => {
@@ -229,7 +234,7 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
               : isIncomplete
                 ? t('override_dialog.validation.incomplete')
                 : tooLarge
-                  ? `${tooLarge.productName}: ${t('form_errors.max_value', { max: maxAmount(tooLarge.unit) })}`
+                  ? `${String(tooLargeName)}: ${t('form_errors.max_value', { max: maxAmount(tooLarge.unit) })}`
                   : t('override_dialog.validation.empty')}
           </p>
         </div>

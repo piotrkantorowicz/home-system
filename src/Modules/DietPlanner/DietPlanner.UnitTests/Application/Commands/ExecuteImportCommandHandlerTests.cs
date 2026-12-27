@@ -95,7 +95,7 @@ public sealed class ExecuteImportCommandHandlerTests
         await _sut.HandleAsync(Command(Import("brunch", "Rice bowl"), strict: false), TestContext.Current.CancellationToken);
 
         created.ShouldNotBeNull();
-        created.Slots.Select(s => s.Name).ShouldBe(["Breakfast", "Lunch", "Dinner", "Snack", "Other"]);
+        created.Slots.OrderBy(s => s.SortOrder).Select(s => s.Name).ShouldBe(["Breakfast", "Lunch", "Other", "Snack", "Dinner"]);
         var other = created.Slots.Single(s => s.Name == "Other");
         await _meals.Received(1).AddAsync(Arg.Is<MealEntry>(m => m.MealSlotId == other.Id), Arg.Any<CancellationToken>());
     }
