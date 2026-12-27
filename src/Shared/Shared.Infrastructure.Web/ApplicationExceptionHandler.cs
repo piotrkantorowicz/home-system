@@ -46,6 +46,8 @@ public sealed class ApplicationExceptionHandler(IProblemDetailsService problemDe
         var problem = Map(exception);
         if (CodeOf(exception) is { } code)
             problem.Extensions["code"] = code;
+        if (exception is NotFoundException { Code: not null, ResourceId: { } resourceId })
+            problem.Extensions["resourceId"] = resourceId;
         httpContext.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
 
         // The status code is the contract. If no writer accepts the request's Accept header the body is skipped,

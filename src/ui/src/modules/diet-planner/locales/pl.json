@@ -316,6 +316,11 @@
     "unit": "Jednostka",
     "submit": "Zapisz zmianę",
     "cancel": "Anuluj",
+    "unavailable": {
+      "named": "Pozycja „{{name}}” nie jest już dostępna. Usuń ją lub zamień na inną i zapisz ponownie.",
+      "recipe": "Ten przepis nie jest już dla Ciebie dostępny. Usuń go lub zamień na inny i zapisz ponownie.",
+      "product": "Jeden z produktów nie jest już dostępny. Usuń go lub zamień na inny i zapisz ponownie."
+    },
     "validation": {
       "empty": "Wybierz przepis lub dodaj przynajmniej jeden produkt.",
       "incomplete": "Wybierz przepis i produkty z listy oraz podaj ilość każdego produktu."

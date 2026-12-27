@@ -147,6 +147,23 @@ export function useCompleteMeal() {
   });
 }
 
+/** A recipe or product that a refused save names, because it is deleted or no longer visible to the caller. */
+export interface UnavailableItem {
+  kind: 'recipe' | 'product';
+  id: string;
+}
+
+const UNAVAILABLE_KINDS: Record<string, UnavailableItem['kind']> = {
+  'diet_planner.recipe_unavailable': 'recipe',
+  'diet_planner.product_unavailable': 'product',
+};
+
+function unavailableItem(problem: unknown): UnavailableItem | undefined {
+  const { code, resourceId } = (problem ?? {}) as { code?: unknown; resourceId?: unknown };
+  const kind = typeof code === 'string' ? UNAVAILABLE_KINDS[code] : undefined;
+  return kind && typeof resourceId === 'string' ? { kind, id: resourceId } : undefined;
+}
+
 export function useOverrideMeal() {
   const queryClient = useQueryClient();
 
@@ -162,7 +179,10 @@ export function useOverrideMeal() {
         params: { path: { id } },
         body: data,
       });
-      if (!response.response.ok) throw httpError('Failed to override meal', response.response);
+      if (!response.response.ok)
+        throw Object.assign(httpError('Failed to override meal', response.response), {
+          unavailable: unavailableItem(response.error),
+        });
     },
     // Awaited: the dialog opens from the cached entry, which must be the saved one.
     onSuccess: async () => {

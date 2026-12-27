@@ -1,6 +1,7 @@
 import {
   type MealEntryDto,
   type OverrideMealEntryRequest,
+  type UnavailableItem,
   useOverrideMeal,
 } from '@modules/diet-planner/api/hooks/useMeals';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
@@ -85,11 +86,20 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
     );
   const tooLarge = products.find((r) => Number(r.amount) > maxAmount(r.unit));
   // Several products can share a name, such as other people's private ones: then the row says which.
-  const tooLargeName =
-    tooLarge && products.some((r) => r !== tooLarge && r.productName === tooLarge.productName)
-      ? t('override_dialog.product_row', { number: productRows.indexOf(tooLarge) + 1 })
-      : tooLarge?.productName;
+  const rowName = (row: ProductRow) =>
+    products.some((r) => r !== row && r.productName === row.productName)
+      ? t('override_dialog.product_row', { number: productRows.indexOf(row) + 1 })
+      : row.productName;
   const isValid = !isIncomplete && !tooLarge && (recipe.id !== '' || products.length > 0);
+
+  const unavailableText = ({ kind, id }: UnavailableItem) => {
+    const row = products.find((r) => r.productId === id);
+    const isHidden = meal.actualRecipe?.id === id && meal.actualRecipe.hidden;
+    const name = kind === 'product' ? row && rowName(row) : isHidden ? undefined : recipe.name;
+    return name
+      ? t('override_dialog.unavailable.named', { name })
+      : t(`override_dialog.unavailable.${kind}`);
+  };
 
   const handleSubmit = async () => {
     const body: OverrideMealEntryRequest = {
@@ -106,7 +116,12 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
       toast.success(t('calendar.meal_action_success.override'));
       onClose();
     } catch (error) {
-      toast.error(t(saveErrorKey(error, 'calendar.meal_action_error.override')));
+      const { unavailable } = error as { unavailable?: UnavailableItem };
+      toast.error(
+        unavailable
+          ? unavailableText(unavailable)
+          : t(saveErrorKey(error, 'calendar.meal_action_error.override')),
+      );
     }
   };
 
@@ -235,7 +250,7 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
               : isIncomplete
                 ? t('override_dialog.validation.incomplete')
                 : tooLarge
-                  ? `${String(tooLargeName)}: ${t('form_errors.max_value', { max: maxAmount(tooLarge.unit) })}`
+                  ? `${rowName(tooLarge)}: ${t('form_errors.max_value', { max: maxAmount(tooLarge.unit) })}`
                   : t('override_dialog.validation.empty')}
           </p>
         </div>
