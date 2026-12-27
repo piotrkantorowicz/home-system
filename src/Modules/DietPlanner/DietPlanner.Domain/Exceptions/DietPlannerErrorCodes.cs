@@ -1,0 +1,11 @@
+namespace DietPlanner.Domain.Exceptions;
+
+/// <summary>
+/// The <c>code</c> a Diet Planner problem response carries. The UI maps each one to a translated text, so a value is
+/// part of the API contract.
+/// </summary>
+public static class DietPlannerErrorCodes
+{
+    /// <summary>A removed meal slot still has meal entries; their ids are under <c>errors.Slots</c>.</summary>
+    public const string MealSlotInUse = "diet_planner.meal_slot_in_use";
+}

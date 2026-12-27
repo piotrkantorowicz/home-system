@@ -22,6 +22,9 @@ import { useForm, useWatch, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorProps } from '../errorProps';
+import { translateError } from '../translateError';
+
 const MEAL_LEAD_TIME_OPTIONS = [5, 10, 15, 30, 60] as const;
 const MEAL_GRACE_OPTIONS = [10, 15, 30, 45, 60, 90] as const;
 const WATER_INTERVAL_OPTIONS = [15, 30, 60, 90, 120] as const;
@@ -37,6 +40,13 @@ const TIME_HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 // Backend TimeOnly is "HH:mm:ss" local wall-clock time; the time inputs work in "HH:mm".
 const toHHmm = (time: string): string => time.slice(0, 5);
 const toTimeOnly = (hhmm: string): string => `${hhmm}:00`;
+
+const isTime = (value: string): boolean => TIME_HHMM.test(value);
+const isWaterWindow = (start: string, end: string): boolean =>
+  isTime(start) && isTime(end) && end > start;
+
+// Zod skips an object's own checks once a field has failed; these must report together with it.
+const always = { when: () => true };
 
 const dietReminderSettingsSchema = z
   .object({
@@ -54,20 +64,44 @@ const dietReminderSettingsSchema = z
       .number()
       .int()
       .refine((v): v is WaterInterval => (WATER_INTERVAL_OPTIONS as readonly number[]).includes(v)),
-    waterWindowStartLocal: z.string().regex(TIME_HHMM, 'Invalid time'),
-    waterWindowEndLocal: z.string().regex(TIME_HHMM, 'Invalid time'),
+    waterWindowStartLocal: z.string(),
+    waterWindowEndLocal: z.string(),
     weeklySummaryEnabled: z.boolean(),
     weeklySummaryDayOfWeekLocal: z.coerce
       .number()
       .int()
       .refine((v): v is DayOfWeek => (DAY_OF_WEEK_OPTIONS as readonly number[]).includes(v)),
-    weeklySummaryTimeOfDayLocal: z.string().regex(TIME_HHMM, 'Invalid time'),
+    weeklySummaryTimeOfDayLocal: z.string(),
     goalAlertsEnabled: z.boolean(),
   })
-  .refine((d) => d.waterWindowEndLocal > d.waterWindowStartLocal, {
+  // A time counts only while its reminder is on: its field is disabled otherwise.
+  .refine((d) => !d.weeklySummaryEnabled || isTime(d.weeklySummaryTimeOfDayLocal), {
+    ...always,
+    path: ['weeklySummaryTimeOfDayLocal'],
+    error: 'form_errors.required',
+  })
+  .refine((d) => !d.waterRemindersEnabled || isTime(d.waterWindowStartLocal), {
+    ...always,
+    path: ['waterWindowStartLocal'],
+    error: 'form_errors.required',
+  })
+  .refine((d) => !d.waterRemindersEnabled || isTime(d.waterWindowEndLocal), {
+    ...always,
     path: ['waterWindowEndLocal'],
-    error: 'End must be after start',
-  });
+    error: 'form_errors.required',
+  })
+  .refine(
+    (d) =>
+      !d.waterRemindersEnabled ||
+      !isTime(d.waterWindowStartLocal) ||
+      !isTime(d.waterWindowEndLocal) ||
+      isWaterWindow(d.waterWindowStartLocal, d.waterWindowEndLocal),
+    {
+      ...always,
+      path: ['waterWindowEndLocal'],
+      error: 'dietReminderSettings.water_window_order',
+    },
+  );
 
 type FormInput = z.input<typeof dietReminderSettingsSchema>;
 type FormData = z.output<typeof dietReminderSettingsSchema>;
@@ -106,7 +140,7 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
     handleSubmit,
     reset,
     control,
-    formState: { isDirty },
+    formState: { defaultValues, errors, isDirty },
   } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(dietReminderSettingsSchema),
     defaultValues: DEFAULT_VALUES,
@@ -151,7 +185,19 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
     }
   }, [settings, reset]);
 
-  const onSubmit = async (data: FormData) => {
+  const onSubmit = async (values: FormData) => {
+    // An invalid time only gets here while its reminder is off: the last saved one stays.
+    const saved = { ...DEFAULT_VALUES, ...defaultValues };
+    const data: FormData = {
+      ...values,
+      ...(!isWaterWindow(values.waterWindowStartLocal, values.waterWindowEndLocal) && {
+        waterWindowStartLocal: saved.waterWindowStartLocal,
+        waterWindowEndLocal: saved.waterWindowEndLocal,
+      }),
+      ...(!isTime(values.weeklySummaryTimeOfDayLocal) && {
+        weeklySummaryTimeOfDayLocal: saved.weeklySummaryTimeOfDayLocal,
+      }),
+    };
     try {
       await updateMutation.mutateAsync({
         mealRemindersEnabled: data.mealRemindersEnabled,
@@ -278,7 +324,12 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
           {/* Water reminder row */}
           <div className="flex items-center justify-between gap-4 rounded-lg px-1 py-3">
             <div className="flex items-center gap-3">
-              <Checkbox id="waterRemindersEnabled" {...register('waterRemindersEnabled')} />
+              <Checkbox
+                id="waterRemindersEnabled"
+                {...register('waterRemindersEnabled', {
+                  deps: ['waterWindowStartLocal', 'waterWindowEndLocal'],
+                })}
+              />
               <Label htmlFor="waterRemindersEnabled" className="cursor-pointer">
                 {t('dietReminderSettings.water_reminders_enabled_label')}
               </Label>
@@ -321,8 +372,18 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
                 id="waterWindowStartLocal"
                 type="time"
                 disabled={!waterRemindersEnabled}
-                {...register('waterWindowStartLocal')}
+                {...register('waterWindowStartLocal', { deps: ['waterWindowEndLocal'] })}
+                {...errorProps('waterWindowStartLocal', errors.waterWindowStartLocal)}
               />
+              {errors.waterWindowStartLocal && (
+                <p
+                  id="waterWindowStartLocal-error"
+                  role="alert"
+                  className="text-destructive text-xs"
+                >
+                  {translateError(t, errors.waterWindowStartLocal)}
+                </p>
+              )}
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="waterWindowEndLocal">
@@ -333,7 +394,13 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
                 type="time"
                 disabled={!waterRemindersEnabled}
                 {...register('waterWindowEndLocal')}
+                {...errorProps('waterWindowEndLocal', errors.waterWindowEndLocal)}
               />
+              {errors.waterWindowEndLocal && (
+                <p id="waterWindowEndLocal-error" role="alert" className="text-destructive text-xs">
+                  {translateError(t, errors.waterWindowEndLocal)}
+                </p>
+              )}
             </div>
           </div>
 
@@ -341,7 +408,10 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
 
           {/* Weekly summary row */}
           <div className="flex items-center gap-3 rounded-lg px-1 py-3">
-            <Checkbox id="weeklySummaryEnabled" {...register('weeklySummaryEnabled')} />
+            <Checkbox
+              id="weeklySummaryEnabled"
+              {...register('weeklySummaryEnabled', { deps: ['weeklySummaryTimeOfDayLocal'] })}
+            />
             <Label htmlFor="weeklySummaryEnabled" className="cursor-pointer">
               {t('dietReminderSettings.weekly_summary_label')}
             </Label>
@@ -382,7 +452,17 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
                 type="time"
                 disabled={!weeklySummaryEnabled}
                 {...register('weeklySummaryTimeOfDayLocal')}
+                {...errorProps('weeklySummaryTimeOfDayLocal', errors.weeklySummaryTimeOfDayLocal)}
               />
+              {errors.weeklySummaryTimeOfDayLocal && (
+                <p
+                  id="weeklySummaryTimeOfDayLocal-error"
+                  role="alert"
+                  className="text-destructive text-xs"
+                >
+                  {translateError(t, errors.weeklySummaryTimeOfDayLocal)}
+                </p>
+              )}
             </div>
           </div>
 

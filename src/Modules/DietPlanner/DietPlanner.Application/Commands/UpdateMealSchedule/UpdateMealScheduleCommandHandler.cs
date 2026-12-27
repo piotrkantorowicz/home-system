@@ -45,13 +45,22 @@ internal sealed class UpdateMealScheduleCommandHandler(
                     TimeOnly.Parse(s.DefaultTime, CultureInfo.InvariantCulture)))
                 .ToList();
 
-            // Block deletion of slots that have entries.
-            var removedIds = config.ComputeRemovedSlots(upserts);
-            foreach (var slotId in removedIds)
+            // Block deletion of slots that have entries, naming all of them so a client can keep exactly those.
+            List<string> inUse = [];
+            foreach (MealSlotId slotId in config.ComputeRemovedSlots(upserts))
             {
                 if (await mealEntryRepository.AnyForSlotAsync(slotId, ct))
-                    throw new DietPlannerDomainException(
-                        "Cannot delete a meal slot that has logged entries. Remove or reassign the entries first.");
+                    inUse.Add(slotId.Value.ToString());
+            }
+
+            if (inUse.Count > 0)
+            {
+                throw new DietPlannerDomainException(
+                    "Cannot delete a meal slot that has logged entries. Remove or reassign the entries first.",
+                    new Dictionary<string, string[]> { ["Slots"] = [.. inUse] })
+                {
+                    Code = DietPlannerErrorCodes.MealSlotInUse,
+                };
             }
 
             config.ApplyUpdate(upserts, now);
