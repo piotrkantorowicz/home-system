@@ -247,6 +247,11 @@
   "vs_month": "vs. {{month}}",
   "days_left_one": "{{count}} day left",
   "days_left_other": "{{count}} days left",
+  "all_envelopes_empty": "No spending or limits this month.",
+  "show_empty_one": "Show {{count}} empty",
+  "show_empty_other": "Show {{count}} empty",
+  "hide_empty_one": "Hide {{count}} empty",
+  "hide_empty_other": "Hide {{count}} empty",
   "envelope_filter": "Filter envelopes",
   "envelope_filters": {
     "all": "All",
