@@ -17,11 +17,11 @@ test.describe('Budget envelopes', () => {
     // First use: choose a currency and set up — or skip when a previous run already did.
     const setup = page.getByRole('button', { name: 'Set up Budget' });
     const heading = page.getByRole('heading', { name: 'Envelopes' });
-    await expect(setup.or(page.getByRole('link', { name: 'Manage envelopes' }))).toBeVisible();
-    if (await setup.isVisible()) {
-      await setup.click();
-      await expect(page.getByText(/Currency: PLN/)).toBeVisible();
-    }
+    const manage = page.getByRole('link', { name: 'Manage envelopes' });
+    await expect(setup.or(manage)).toBeVisible();
+    if (await setup.isVisible()) await setup.click();
+    // The overview replaces the setup form only once the setup is saved.
+    await expect(manage).toBeVisible();
 
     await page.goto('/budget/envelopes');
     await expect(heading).toBeVisible();
