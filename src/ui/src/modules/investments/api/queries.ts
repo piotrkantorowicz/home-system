@@ -22,6 +22,7 @@ import type {
   Wallet,
   WalletVisibility,
 } from '../types';
+import type { QueryClient } from '@tanstack/react-query';
 
 export function walletsOptions(subject: string | undefined, householdId: string | undefined) {
   return queryOptions({
@@ -180,6 +181,16 @@ export function useCheckInHistoryQueries(
   });
 }
 
+/**
+ * Refreshes everything after a save. A save that got no answer does not wait for it: offline those
+ * requests fail or hang too, and the form would stay on "Saving…". It goes with
+ * `networkMode: 'always'`: paused, the save would be sent later without the person asking.
+ */
+function refreshAfterSave(client: QueryClient, error: Error | null) {
+  const refreshed = client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
+  return error && errorStatus(error) === undefined ? undefined : refreshed;
+}
+
 export type SnapshotAction =
   | { kind: 'record'; walletId: string; asOf: string; amount: string; note: string | null }
   | { kind: 'delete'; walletId: string; asOf: string };
@@ -201,9 +212,8 @@ export function useSnapshotMutation() {
   return useMutation({
     mutationFn: mutateSnapshot,
     // The wallet's latest balance and the history both change.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
-    },
+    networkMode: 'always',
+    onSettled: (_data, error) => refreshAfterSave(client, error),
   });
 }
 
@@ -271,9 +281,8 @@ export function useContributionMutation() {
   return useMutation({
     mutationFn: mutateContribution,
     // Invested and gain change in the net worth and its history too.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
-    },
+    networkMode: 'always',
+    onSettled: (_data, error) => refreshAfterSave(client, error),
   });
 }
 
@@ -414,8 +423,7 @@ export function useCheckInMutation() {
       }
       return result.data;
     },
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
-    },
+    networkMode: 'always',
+    onSettled: (_data, error) => refreshAfterSave(client, error),
   });
 }
