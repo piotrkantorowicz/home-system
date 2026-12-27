@@ -14,7 +14,7 @@ using Investments.Application.Common;
 /// <param name="IsArchived">Hidden from active lists and totals.</param>
 /// <param name="Version">Concurrency token; send it back on edit.</param>
 /// <param name="CreatedAt">Creation time, UTC.</param>
-/// <param name="CanChangeVisibility">Whether the caller may change visibility (owner or managing adult). A child may only change it to Private.</param>
+/// <param name="CanChangeVisibility">Whether the caller may change visibility (owner or managing adult); false for a child's private wallet, which they may not share.</param>
 /// <param name="LatestBalance">Latest recorded balance in the wallet's currency, e.g. <c>"12450.10"</c>; <see langword="null"/> before the first.</param>
 /// <param name="LatestAsOf">Date of <paramref name="LatestBalance"/>.</param>
 /// <param name="LatestBalancePln">The latest balance in PLN at the NBP rate for its date; <see langword="null"/> before the first balance or when the rate is missing.</param>

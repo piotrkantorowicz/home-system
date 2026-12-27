@@ -109,6 +109,7 @@ public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>
 
         create.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         share.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        own.CanChangeVisibility.ShouldBeFalse();
         (await InvestmentsScenario.ListAsync(child.Client)).Items.ShouldHaveSingleItem().Visibility.ShouldBe("Private");
     }
 
@@ -126,6 +127,7 @@ public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>
         var again = await PutAsync(member.Client, wallet.Id, new { name = "Holiday", visibility = "Shared", version = hidden.Version });
 
         (renamed.Name, renamed.Visibility, hidden.Visibility).ShouldBe(("Holiday", "Shared", "Private"));
+        (renamed.CanChangeVisibility, hidden.CanChangeVisibility).ShouldBe((true, false));
         again.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
         async Task<InvestmentsScenario.WalletBody> SaveAsync(string name, string visibility, uint version)
