@@ -15,9 +15,12 @@ internal static class RecipeIngredientRules
         if (ingredients.Count > MaxIngredients)
             yield return new ValidationError("Ingredients", $"Recipe must not have more than {MaxIngredients} ingredients.");
 
+        var listed = new HashSet<Guid>();
         for (var i = 0; i < ingredients.Count; i++)
         {
             var ingredient = ingredients[i];
+            if (!listed.Add(ingredient.ProductId))
+                yield return new ValidationError($"Ingredients[{i}].ProductId", "A recipe can list a product only once. Put the whole amount on one line.");
             if (ingredient.Amount <= 0)
                 yield return new ValidationError($"Ingredients[{i}].Amount", "Ingredient amount must be positive.");
             else if (ingredient.Unit is not null && ingredient.Amount > UnitConverter.MaxAmount(ingredient.Unit))
