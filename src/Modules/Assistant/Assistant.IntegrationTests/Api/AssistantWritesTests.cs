@@ -275,6 +275,9 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         HttpResponseMessage recorded = await me.PostAsJsonAsync($"/api/investments/wallets/{wallet}/contributions",
             new { date = "2026-10-20", direction = "Withdrawal", amount = "250.00", note = $"Car {_tag}" }, Ct);
         recorded.EnsureSuccessStatusCode();
+        // A newer one, so a read that ignores the id is noticed.
+        (await me.PostAsJsonAsync($"/api/investments/wallets/{wallet}/contributions",
+            new { date = "2026-10-21", direction = "Deposit", amount = "10.00", note = $"Other {_tag}" }, Ct)).EnsureSuccessStatusCode();
         return (wallet, (await recorded.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetString()!);
     }
 

@@ -458,7 +458,10 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
             </div>
           ))}
       </dl>
-      {action.loss && <LossBlock loss={action.loss} />}
+      {/* Once decided, "will be deleted" is no longer true. */}
+      {action.loss && (action.status === 'waiting' || action.status === 'running') && (
+        <LossBlock loss={action.loss} />
+      )}
       {action.status === 'waiting' ? (
         <div className="flex justify-end gap-2">
           <Button

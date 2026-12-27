@@ -786,6 +786,17 @@ describe('AssistantPanel', () => {
         expect(within(card).getByText(message)).toBeVisible();
       });
 
+      it('says it no longer once the change is cancelled', async () => {
+        const card = await holdLoss({ kind: 'deleted', values: { amount: '250.00 PLN' } });
+        expect(within(card).getByText('250.00 PLN')).toBeVisible();
+
+        await userEvent.click(within(card).getByRole('button', { name: 'Cancel' }));
+
+        expect(await within(card).findByText('Cancelled')).toBeVisible();
+        expect(within(card).queryByText(/will be deleted/)).not.toBeInTheDocument();
+        expect(within(card).queryByText('250.00 PLN')).not.toBeInTheDocument();
+      });
+
       it.each([[null], [undefined], [{ kind: 'something_new', values: { a: 1 } }]])(
         'adds nothing to the card for %j',
         async (loss) => {

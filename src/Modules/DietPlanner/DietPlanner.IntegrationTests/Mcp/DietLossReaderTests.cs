@@ -145,7 +145,7 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
         (await _mcp.Rest(subject).PostAsJsonAsync("/api/v1/meals/import", new ImportDto(
             [new ImportProductDto(product, 120m, null, null, null, null, "g", null, null)],
             [new ImportRecipeDto(recipe, null, null, 1, null, [new ImportIngredientDto(product, 250m, "g")])],
-            [new ImportScheduleDto("2026-11-05", [new ImportMealDto("Lunch", recipe, 1m, null)])]), Ct)).EnsureSuccessStatusCode();
-        return (await _mcp.Rest(subject).GetFromJsonAsync<IReadOnlyList<MealEntryDto>>("/api/v1/meals?from=2026-11-05&to=2026-11-05", Ct))!.Single();
+            [new ImportScheduleDto("2026-11-05", [new ImportMealDto("Lunch", recipe, 1m, null), new ImportMealDto("Dinner", recipe, 1m, "Another meal")])]), Ct)).EnsureSuccessStatusCode();
+        return (await _mcp.Rest(subject).GetFromJsonAsync<IReadOnlyList<MealEntryDto>>("/api/v1/meals?from=2026-11-05&to=2026-11-05", Ct))!.Single(m => m.Notes is null);
     }
 }

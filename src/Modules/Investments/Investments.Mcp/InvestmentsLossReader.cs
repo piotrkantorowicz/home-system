@@ -13,14 +13,15 @@ using Shared.Infrastructure.Web;
 /// <param name="queries">Reads the wallet with the caller's access.</param>
 internal sealed class InvestmentsLossReader(McpToolUser user, IQueryDispatcher queries) : IToolLossReader
 {
-    private const int PageSize = 100;
-
     public IReadOnlyCollection<string> Tools { get; } = ["delete_contribution"];
 
     public async Task<ToolLoss> ReadAsync(string tool, IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
     {
         Guid walletId = arguments["walletId"].GetGuid();
-        ContributionDto contribution = await FindAsync(walletId, arguments["contributionId"].GetGuid(), ct);
+        Guid contributionId = arguments["contributionId"].GetGuid();
+        PagedList<ContributionDto> found = await queries.SendAsync<ListContributionsQuery, PagedList<ContributionDto>>(
+            new ListContributionsQuery(user.AuthSubject(), walletId, ContributionId: contributionId), ct);
+        ContributionDto contribution = found.Items.SingleOrDefault() ?? throw new NotFoundException("Contribution", contributionId);
         WalletDto wallet = await queries.SendAsync<GetWalletQuery, WalletDto>(new GetWalletQuery(user.AuthSubject(), walletId), ct);
 
         Dictionary<string, object> values = new()
@@ -32,23 +33,5 @@ internal sealed class InvestmentsLossReader(McpToolUser user, IQueryDispatcher q
         if (!string.IsNullOrWhiteSpace(contribution.Note))
             values["note"] = contribution.Note;
         return new ToolLoss(ToolLoss.Deleted, values);
-    }
-
-    // ponytail: pages through the wallet, as no query reads one contribution; add one if wallets grow to thousands.
-    private async Task<ContributionDto> FindAsync(Guid walletId, Guid id, CancellationToken ct)
-    {
-        var page = 0;
-        PagedList<ContributionDto> found;
-        do
-        {
-            page++;
-            found = await queries.SendAsync<ListContributionsQuery, PagedList<ContributionDto>>(
-                new ListContributionsQuery(user.AuthSubject(), walletId, page, PageSize), ct);
-            if (found.Items.FirstOrDefault(c => c.Id == id) is { } contribution)
-                return contribution;
-        }
-        while (found.Items.Count == PageSize);
-
-        throw new NotFoundException("Contribution", id);
     }
 }
