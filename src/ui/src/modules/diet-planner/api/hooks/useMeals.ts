@@ -151,6 +151,8 @@ export function useCompleteMeal() {
 export interface UnavailableItem {
   kind: 'recipe' | 'product';
   id: string;
+  /** The recorded recipe is private to somebody else by now, so its name must not be shown. */
+  hidden?: boolean;
 }
 
 const UNAVAILABLE_KINDS: Record<string, UnavailableItem['kind']> = {
@@ -179,10 +181,20 @@ export function useOverrideMeal() {
         params: { path: { id } },
         body: data,
       });
-      if (!response.response.ok)
+      if (!response.response.ok) {
+        const unavailable = unavailableItem(response.error);
+        if (unavailable?.kind === 'recipe') {
+          // Deleted or made private since the meals were loaded: only the entry as it is now tells which.
+          await queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() });
+          unavailable.hidden = queryClient
+            .getQueriesData<MealEntry[]>({ queryKey: queryKeys.meals.all() })
+            .flatMap(([, meals]) => meals ?? [])
+            .some(({ actualRecipe }) => actualRecipe?.id === unavailable.id && actualRecipe.hidden);
+        }
         throw Object.assign(httpError('Failed to override meal', response.response), {
-          unavailable: unavailableItem(response.error),
+          unavailable,
         });
+      }
     },
     // Awaited: the dialog opens from the cached entry, which must be the saved one.
     onSuccess: async () => {

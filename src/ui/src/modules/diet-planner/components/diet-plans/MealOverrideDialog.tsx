@@ -92,10 +92,15 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
       : row.productName;
   const isValid = !isIncomplete && !tooLarge && (recipe.id !== '' || products.length > 0);
 
-  const unavailableText = ({ kind, id }: UnavailableItem) => {
+  const unavailableText = ({ kind, id, hidden }: UnavailableItem) => {
     const row = products.find((r) => r.productId === id);
-    const isHidden = meal.actualRecipe?.id === id && meal.actualRecipe.hidden;
-    const name = kind === 'product' ? row && rowName(row) : isHidden ? undefined : recipe.name;
+    // The same product on two rows needs no number: both have to go.
+    const isAmbiguous = products.some(
+      (r) => r.productId !== id && r.productName === row?.productName,
+    );
+    const productName = row && (isAmbiguous ? rowName(row) : row.productName);
+    const isHidden = hidden === true || (meal.actualRecipe?.id === id && meal.actualRecipe.hidden);
+    const name = kind === 'product' ? productName : isHidden ? undefined : recipe.name;
     return name
       ? t('override_dialog.unavailable.named', { name })
       : t(`override_dialog.unavailable.${kind}`);
@@ -232,6 +237,8 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
                   type="button"
                   variant="ghost"
                   size="icon"
+                  // An error names a row by its number, which must still be the same after the save.
+                  disabled={overrideMutation.isPending}
                   onClick={() => {
                     setProductRows((rows) => rows.filter((r) => r.id !== row.id));
                   }}

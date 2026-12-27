@@ -1,5 +1,6 @@
 /** Saving again what was eaten when a recorded recipe or product is gone (#1172). */
 import { dietPlannerModule } from '@modules/diet-planner';
+import { useMeals } from '@modules/diet-planner/api/hooks/useMeals';
 import { ToastProvider } from '@shared/context/ToastContext';
 import i18n, { initI18n } from '@shared/lib/i18n';
 import { render, screen } from '@testing-library/react';
@@ -59,13 +60,20 @@ function refuse(kind: 'recipe' | 'product', gone: string) {
   );
 }
 
-function open(entry = meal) {
+/** Stands for the page behind the dialog, which shows the meals. */
+function MealsPage() {
+  const { data } = useMeals();
+  return <p>{data ? 'Meals loaded' : 'Loading'}</p>;
+}
+
+function open(entry = meal, page?: React.ReactNode) {
   const onClose = vi.fn();
   const Wrapper = createWrapper();
   render(
     <Wrapper>
       <HouseholdWrapper>
         <ToastProvider>
+          {page}
           <MealOverrideDialog open onClose={onClose} meal={entry} />
         </ToastProvider>
       </HouseholdWrapper>
@@ -113,6 +121,82 @@ describe('MealOverrideDialog with an item that is no longer available', () => {
     expect(
       await screen.findByText(/This recipe is no longer available to you/),
     ).toBeInTheDocument();
+  });
+
+  it('does not name a recipe that became private after the meals were loaded', async () => {
+    refuse('recipe', 'r1');
+    let hidden = false;
+    server.use(
+      http.get(`${BASE}/api/v1/meals`, () =>
+        HttpResponse.json([{ ...meal, actualRecipe: { ...meal.actualRecipe, hidden } }]),
+      ),
+    );
+    open(meal, <MealsPage />);
+    await screen.findByText('Meals loaded');
+    hidden = true;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save override', hidden: true }));
+
+    expect(
+      await screen.findByText(/This recipe is no longer available to you/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/“Pancakes” is no longer available/)).not.toBeInTheDocument();
+  });
+
+  it('names a recipe picked in place of a hidden one', async () => {
+    refuse('recipe', 'r2');
+    server.use(
+      http.get(`${BASE}/api/v1/recipes`, () =>
+        HttpResponse.json({ items: [{ id: 'r2', name: 'Omelette' }] }),
+      ),
+    );
+    open({
+      ...meal,
+      actualRecipe: { id: 'r1', name: 'Private recipe', image: null, hidden: true },
+    });
+
+    const recipe = screen.getByDisplayValue('Private recipe');
+    await userEvent.clear(recipe);
+    await userEvent.type(recipe, 'Ome');
+    await userEvent.click(await screen.findByRole('option', { name: 'Omelette' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save override' }));
+
+    expect(await screen.findByText(/“Omelette” is no longer available/)).toBeInTheDocument();
+  });
+
+  it('names a product that is on two rows', async () => {
+    refuse('product', 'p2');
+    open({
+      ...meal,
+      actualProducts: [product('p2', 'Honey'), { ...product('p2', 'Honey'), id: 'line-again' }],
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save override' }));
+
+    expect(await screen.findByText(/“Honey” is no longer available/)).toBeInTheDocument();
+  });
+
+  it('keeps the rows as they are while saving', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    server.use(
+      http.patch(`${BASE}/api/v1/meals/m1/override`, async () => {
+        await answer.promise;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const onClose = open();
+    const remove = screen.getByRole('button', { name: 'Remove product 1' });
+    expect(remove).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save override' }));
+
+    await vi.waitFor(() => {
+      expect(remove).toBeDisabled();
+    });
+    answer.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
   });
 
   it('says which row when several products have the same name', async () => {

@@ -11,7 +11,7 @@ public sealed class NotFoundException : Exception
     /// <param name="id">The identifier that was looked up.</param>
     public NotFoundException(string entityName, object id)
         : base($"{entityName} with id '{id}' was not found.")
-        => ResourceId = id;
+        => ResourceId = id as Guid?;
 
     /// <summary>Creates the exception with a custom message for lookups that are not by id.</summary>
     /// <param name="message">What was looked up and not found, phrased for the end user.</param>
@@ -21,6 +21,9 @@ public sealed class NotFoundException : Exception
     /// <summary>Stable, machine-readable reason a client can translate; returned as <c>code</c> when set.</summary>
     public string? Code { get; init; }
 
-    /// <summary>The id that was looked up; returned as <c>resourceId</c> next to a <see cref="Code"/>, so a client can tell which of several it sent.</summary>
-    public object? ResourceId { get; }
+    /// <summary>
+    /// The id that was looked up, when it is a plain <see cref="Guid"/>; returned as <c>resourceId</c> next to a
+    /// <see cref="Code"/>, so a client can tell which of several it sent.
+    /// </summary>
+    public Guid? ResourceId { get; }
 }
