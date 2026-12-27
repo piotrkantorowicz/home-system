@@ -15,7 +15,12 @@ function renderDialog() {
   return render(
     <Wrapper>
       <ToastProvider>
-        <AddMemberDialog id="home-1" canInvite onClose={vi.fn()} />
+        <AddMemberDialog
+          id="home-1"
+          canInvite
+          fallbackFocus={{ current: null }}
+          onClose={vi.fn()}
+        />
       </ToastProvider>
     </Wrapper>,
   );
