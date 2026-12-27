@@ -1,9 +1,11 @@
 namespace Notifications.IntegrationTests.Infrastructure;
 
+using Household.Contracts.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 /// <summary>
 /// Boots the real host with the Notifications database pointed at the suite's Testcontainers
@@ -19,8 +21,13 @@ public sealed class NotificationsApiFactory(string connectionString) : WebApplic
         builder.UseSetting("ConnectionStrings:Notifications", connectionString);
 
         builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IHouseholdQueryService>();
+            services.AddSingleton<IHouseholdQueryService, NoHouseholdQueryService>();
+
             services.AddAuthentication(TestAuthHandler.SchemeName)
-                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { }));
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+        });
     }
 
     /// <summary>Creates a client authenticated as a fresh subject with the given roles.</summary>

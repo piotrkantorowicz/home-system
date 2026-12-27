@@ -82,7 +82,7 @@ public sealed partial class McpToolInvoker : IAsyncDisposable
         ClaimsPrincipal user, string name, IReadOnlyDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
         if (!_tools.TryGetValue(name, out McpServerTool? tool))
-            return Error($"Unknown tool '{name}'.");
+            return McpErrors.ToResult($"Unknown tool '{name}'.");
 
         await using AsyncServiceScope scope = _scopes.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<McpToolUser>().Set(user);
@@ -101,17 +101,14 @@ public sealed partial class McpToolInvoker : IAsyncDisposable
         }
         catch (McpException ex)
         {
-            return Error($"An error occurred invoking '{name}': {ex.Message}");
+            return McpErrors.ToResult(name, ex);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             LogFailure(_logger, name, ex);
-            return Error($"An error occurred invoking '{name}'.");
+            return McpErrors.ToResult($"An error occurred invoking '{name}'.");
         }
     }
-
-    private static CallToolResult Error(string message)
-        => new() { IsError = true, Content = [new TextContentBlock { Text = message }] };
 
     [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "In-process MCP tool {Tool} failed")]
     private static partial void LogFailure(ILogger logger, string tool, Exception exception);

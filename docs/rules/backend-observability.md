@@ -81,6 +81,10 @@ and metric tags are the same: `cqrs.kind` (`command` / `query`), `cqrs.name` (re
 rule, `cancelled`, `error`). Only `error` sets the span status to Error; the others are 4xx rejections or client
 aborts, not faults.
 
+Logs use the same split: a failed command or query is logged at Error, with its exception, only for `error`. The other
+outcomes are logged at Information by name. On `/mcp`, `McpExpectedErrors` does the same for tools: an expected
+`McpException` becomes an error result, and only unexpected exceptions and protocol errors reach the SDK's error log.
+
 `HomeSystem.Messaging` instruments (tags: `homesystem.module` = publishing module, `homesystem.event.type` and
 `homesystem.handler.type` = short type names, `outcome`):
 

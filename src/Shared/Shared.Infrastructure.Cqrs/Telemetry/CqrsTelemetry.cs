@@ -2,8 +2,6 @@ namespace Shared.Infrastructure.Cqrs.Telemetry;
 
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
-using Shared.Abstractions.Core.Domain;
-using Shared.Abstractions.Cqrs;
 
 /// <summary>
 /// One span and one duration sample per dispatched command or query. Tags carry the request type
@@ -68,21 +66,11 @@ internal sealed class CqrsTelemetry
         /// <summary>Records the outcome and ends the span; called exactly once, with the failure or null.</summary>
         public void End(Exception? failure)
         {
-            var outcome = failure switch
-            {
-                null => "success",
-                CommandValidationException => "validation_error",
-                NotFoundException => "not_found",
-                ForbiddenException => "forbidden",
-                ConflictException => "conflict",
-                DomainException => "rejected",
-                OperationCanceledException => "cancelled",
-                _ => "error",
-            };
+            var outcome = CqrsOutcome.Of(failure);
 
             // Rejections the API answers with 4xx, and client aborts, are not faults:
             // only "error" marks the span failed.
-            if (outcome == "error")
+            if (outcome == CqrsOutcome.Error)
                 activity?.SetStatus(ActivityStatusCode.Error, failure!.GetType().Name);
 
             activity?.SetTag("cqrs.outcome", outcome);

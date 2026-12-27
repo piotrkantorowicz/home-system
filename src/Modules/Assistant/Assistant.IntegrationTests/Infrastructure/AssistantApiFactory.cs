@@ -4,16 +4,12 @@ using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using Assistant.Api;
-using Budget.Infrastructure;
-using Household.Infrastructure;
-using Investments.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 /// <summary>
@@ -27,8 +23,6 @@ public sealed class AssistantApiFactory(
     AssistantDatabaseFixture databases, IReadOnlyDictionary<string, string?>? settings = null, bool realProvider = false)
     : WebApplicationFactory<Program>
 {
-    private Task? _migrated;
-
     /// <summary>The server clock: 2026-10-28 21:30 UTC until a test advances it.</summary>
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 28, 21, 30, 0, TimeSpan.Zero));
 
@@ -55,7 +49,6 @@ public sealed class AssistantApiFactory(
     /// <returns>The user's client.</returns>
     public async Task<HttpClient> HouseholdOwnerAsync()
     {
-        await (_migrated ??= MigrateAsync());
         var client = CreateClientFor($"auth|{Guid.CreateVersion7():N}");
         (await client.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
         (await client.PostAsJsonAsync("/api/households", new { name = "Home" }, Ct)).EnsureSuccessStatusCode();
@@ -128,13 +121,6 @@ public sealed class AssistantApiFactory(
             services.AddAuthentication(TestAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
         });
-    }
-
-    private async Task MigrateAsync()
-    {
-        await Services.MigrateHouseholdDatabaseAsync(NullLogger.Instance, Ct);
-        await Services.MigrateInvestmentsDatabaseAsync(NullLogger.Instance, Ct);
-        await Services.MigrateBudgetDatabaseAsync(NullLogger.Instance, Ct);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

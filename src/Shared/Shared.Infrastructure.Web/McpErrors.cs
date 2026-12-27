@@ -1,6 +1,7 @@
 namespace Shared.Infrastructure.Web;
 
 using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
 using Shared.Abstractions.Core.Domain;
 using Shared.Abstractions.Cqrs;
 
@@ -31,4 +32,18 @@ public static class McpErrors
             throw new McpException(ex.Message);
         }
     }
+
+    /// <summary>The error result for an expected tool failure, worded as the SDK words it.</summary>
+    /// <param name="tool">The tool that failed.</param>
+    /// <param name="error">The expected failure; its message is meant for the caller.</param>
+    /// <returns>A result with <c>IsError</c> set.</returns>
+    public static CallToolResult ToResult(string tool, McpException error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+
+        return ToResult($"An error occurred invoking '{tool}': {error.Message}");
+    }
+
+    internal static CallToolResult ToResult(string message)
+        => new() { IsError = true, Content = [new TextContentBlock { Text = message }] };
 }

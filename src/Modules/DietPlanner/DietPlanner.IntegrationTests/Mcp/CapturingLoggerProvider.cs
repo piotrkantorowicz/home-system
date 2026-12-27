@@ -3,7 +3,7 @@ namespace DietPlanner.IntegrationTests.Mcp;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 
-/// <summary>Collects every formatted log line of a test host, to check what the logs contain.</summary>
+/// <summary>Collects every formatted log line of a test host, prefixed with its level and category, to check what the logs contain.</summary>
 internal sealed class CapturingLoggerProvider : ILoggerProvider
 {
     public ConcurrentQueue<string> Lines { get; } = new();
@@ -21,6 +21,6 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => lines.Enqueue($"{category}: {formatter(state, exception)} {exception}");
+            => lines.Enqueue($"{logLevel} {category}: {formatter(state, exception)} {exception}");
     }
 }
