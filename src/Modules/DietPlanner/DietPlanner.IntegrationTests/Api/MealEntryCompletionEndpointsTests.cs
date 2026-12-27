@@ -2,6 +2,7 @@ namespace DietPlanner.IntegrationTests.Api;
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using DietPlanner.Api;
 using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetMealSchedule;
@@ -235,6 +236,46 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         var resp = await ownerClient.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override", new OverrideMealEntryRequest(null, [new ActualProductRequest(foreignProductId, 50m, "g")]), cancellationToken: TestContext.Current.CancellationToken);
 
         resp.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>
+    /// Saving an entry again whose recorded recipe or product was deleted names that item by its id, and works once it is
+    /// taken out.
+    /// </summary>
+    [Fact]
+    public async Task PATCH_Override_WithDeletedItem_NamesItUntilItIsRemoved()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = FreshClient($"override-{Guid.NewGuid():N}");
+        var slotId = await EnsureBreakfastSlotAsync(client);
+        // In the past: a recipe in use today or later cannot be deleted.
+        var mealId = await CreateMealAsync(client, slotId, await CreateRecipeAsync(client, $"Planned {Guid.NewGuid():N}"), daysFromToday: -2);
+        var recipeId = await CreateRecipeAsync(client, $"Eaten {Guid.NewGuid():N}");
+        var gone = await CreateProductAsync(client, $"Gone {Guid.NewGuid():N}");
+        var kept = await CreateProductAsync(client, $"Kept {Guid.NewGuid():N}");
+        var (goneLine, keptLine) = (new ActualProductRequest(gone, 50m, "g"), new ActualProductRequest(kept, 20m, "g"));
+        (await SaveAsync(recipeId, keptLine, goneLine)).EnsureSuccessStatusCode();
+        (await client.DeleteAsync($"/api/v1/recipes/{recipeId}", ct)).EnsureSuccessStatusCode();
+        (await client.DeleteAsync($"/api/v1/products/{gone}", ct)).EnsureSuccessStatusCode();
+
+        var withRecipe = await SaveAsync(recipeId, keptLine, goneLine);
+        var withProduct = await SaveAsync(null, keptLine, goneLine);
+        var without = await SaveAsync(null, keptLine);
+
+        await ShouldNameAsync(withRecipe, "diet_planner.recipe_unavailable", recipeId);
+        await ShouldNameAsync(withProduct, "diet_planner.product_unavailable", gone);
+        without.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        Task<HttpResponseMessage> SaveAsync(Guid? recipe, params ActualProductRequest[] products)
+            => client.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override", new OverrideMealEntryRequest(recipe, products), ct);
+
+        async Task ShouldNameAsync(HttpResponseMessage response, string code, Guid id)
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            problem.GetProperty("code").GetString().ShouldBe(code);
+            problem.GetProperty("resourceId").GetGuid().ShouldBe(id);
+        }
     }
 
     /// <summary><c>PATCH</c> reset clears override and status.</summary>

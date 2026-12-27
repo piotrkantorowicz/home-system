@@ -388,6 +388,30 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         hidden.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    /// <summary>A recorded recipe that its creator made private blocks saving the entry again; the answer has its id but not its name.</summary>
+    [Fact]
+    public async Task PATCH_Override_WhenRecordedRecipeWentPrivate_NamesOnlyItsId()
+    {
+        var hh = await SetUpAsync();
+        var mealId = await PlanOwnMealAsync(hh.Adult);
+        var productId = await CreateProductAsync(hh.Owner, null);
+        var recipeId = await CreateRecipeAsync(hh.Owner, productId, "Household");
+        var body = new OverrideMealEntryRequest(recipeId, []);
+        (await hh.Adult.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override", body, Ct)).EnsureSuccessStatusCode();
+        const string secretName = "Secret birthday cake";
+        (await hh.Owner.PutAsJsonAsync($"/api/v1/recipes/{recipeId}",
+            new UpdateRecipeRequest(secretName, null, null, 1, null, [new RecipeIngredientRequest(productId, 200m, "g")], "Private"), Ct))
+            .EnsureSuccessStatusCode();
+
+        var response = await hh.Adult.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override", body, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var problem = await response.Content.ReadAsStringAsync(Ct);
+        problem.ShouldContain("diet_planner.recipe_unavailable");
+        problem.ShouldContain(recipeId.ToString());
+        problem.ShouldNotContain(secretName);
+    }
+
     /// <summary>A household recipe whose product went private later keeps the ingredient line and its macros for others.</summary>
     [Fact]
     public async Task GET_HouseholdRecipeWithPrivateProduct_KeepsIngredientAndMacros()

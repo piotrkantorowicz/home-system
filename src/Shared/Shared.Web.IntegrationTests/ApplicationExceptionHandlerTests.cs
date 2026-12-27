@@ -102,6 +102,26 @@ public sealed class ApplicationExceptionHandlerTests
         body.RootElement.GetProperty("code").GetString().ShouldBe(code);
     }
 
+    /// <summary>A coded not-found names the id that was looked up; without a code, or without an id, the member is left out.</summary>
+    [Fact]
+    public async Task TryHandle_WhenNotFoundHasCodeAndId_WritesResourceId()
+    {
+        var id = Guid.CreateVersion7();
+
+        (await ResourceIdAsync(new NotFoundException("Product", id) { Code = "test.product_unavailable" })).ShouldBe(id.ToString());
+        (await ResourceIdAsync(new NotFoundException("Product", id))).ShouldBeNull();
+        (await ResourceIdAsync(new NotFoundException("Household was not found.") { Code = "household.not_found" })).ShouldBeNull();
+
+        static async Task<string?> ResourceIdAsync(Exception exception)
+        {
+            await using var host = await ErrorPipelineHost.StartThrowingAsync(exception);
+            using var client = host.CreateClient();
+            using var response = await client.GetAsync("/", TestContext.Current.CancellationToken);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            return body.RootElement.TryGetProperty("resourceId", out JsonElement value) ? value.GetString() : null;
+        }
+    }
+
     /// <summary>Without a code the member is left out, not sent empty.</summary>
     [Fact]
     public async Task TryHandle_WhenExceptionHasNoCode_OmitsCode()
