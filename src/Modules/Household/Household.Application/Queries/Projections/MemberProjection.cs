@@ -31,6 +31,7 @@ internal static class MemberProjection
                 p.AvatarUrl,
                 p.IsManaged,
                 PendingEmail = callerIsOwner && p.IsManaged && p.Email != null ? p.Email.Value : null,
+                AwaitsAcceptance = callerIsOwner && p.IsManaged && p.TakeoverAccountId != null,
             })
             .ToDictionaryAsync(p => p.Id, ct);
 
@@ -45,7 +46,8 @@ internal static class MemberProjection
                     m.Role.ToString(),
                     m.Nickname,
                     person?.IsManaged ?? false,
-                    person?.PendingEmail);
+                    person?.PendingEmail,
+                    person?.AwaitsAcceptance ?? false);
             })
             .OrderByDescending(m => m.Role == nameof(HouseholdRole.Owner))
             .ThenBy(m => m.DisplayName)

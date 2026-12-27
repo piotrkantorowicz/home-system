@@ -191,4 +191,90 @@ public sealed class PersonTests
 
         person.DisplayName.ShouldBe("Name");
     }
+
+    private static readonly PersonEmail KidEmail = PersonEmail.Create("kid@x.com");
+
+    private static Person Account(string subject = "auth|kid")
+        => Person.RegisterFromLogin(PersonId.New(), subject, "Kid Grown", KidEmail, "https://img/k.png", TestClock.UtcNow);
+
+    /// <summary>The managed person keeps their id and gets the login; nothing personal is left on the empty person.</summary>
+    [Fact]
+    public void TakeOverWith_TheAccountThatWasAsked_MovesTheLogin()
+    {
+        var managed = Person.CreateManaged(PersonId.New(), "Kiddo", null, TestClock.UtcNow);
+        var id = managed.Id;
+        var account = Account();
+        managed.MarkPendingAccountLink(KidEmail, TestClock.UtcNow, account);
+
+        managed.TakeOverWith(account, TestClock.UtcNow);
+
+        managed.Id.ShouldBe(id);
+        managed.AuthSubject.ShouldBe("auth|kid");
+        managed.IsManaged.ShouldBeFalse();
+        managed.TakeoverAccountId.ShouldBeNull();
+        managed.DisplayName.ShouldBe("Kid Grown");
+        managed.Email.ShouldBe(KidEmail);
+        managed.AvatarUrl.ShouldBe("https://img/k.png");
+        account.IsLinked.ShouldBeFalse();
+        account.Email.ShouldBeNull();
+        account.DisplayName.ShouldBe("Moved account");
+        account.AvatarUrl.ShouldBeNull();
+    }
+
+    /// <summary>Having the address is not enough: only the account that was asked may accept.</summary>
+    [Fact]
+    public void TakeOverWith_AnotherAccountWithTheSameEmail_Throws()
+    {
+        var managed = Person.CreateManaged(PersonId.New(), "Kiddo", null, TestClock.UtcNow);
+        managed.MarkPendingAccountLink(KidEmail, TestClock.UtcNow, Account());
+        var other = Account("auth|other");
+
+        Should.Throw<HouseholdDomainException>(() => managed.TakeOverWith(other, TestClock.UtcNow))
+            .Code.ShouldBe(HouseholdErrorCodes.TakeoverRequestNotFound);
+
+        managed.IsManaged.ShouldBeTrue();
+        other.AuthSubject.ShouldBe("auth|other");
+    }
+
+    /// <summary>An account that joined a household after it was asked can hold data, so its login stays where it is.</summary>
+    [Fact]
+    public void TakeOverWith_AnAccountThatHasBeenInAHousehold_Throws()
+    {
+        var managed = Person.CreateManaged(PersonId.New(), "Kiddo", null, TestClock.UtcNow);
+        var account = Account();
+        managed.MarkPendingAccountLink(KidEmail, TestClock.UtcNow, account);
+        account.RecordHouseholdMembership();
+
+        Should.Throw<HouseholdDomainException>(() => managed.TakeOverWith(account, TestClock.UtcNow))
+            .Code.ShouldBe(HouseholdErrorCodes.AccountCannotTakeOver);
+
+        account.AuthSubject.ShouldBe("auth|kid");
+    }
+
+    /// <summary>Such an account cannot even be asked, and the profile keeps the address it waited for.</summary>
+    [Fact]
+    public void MarkPendingAccountLink_WithAnAccountThatHasBeenInAHousehold_Throws()
+    {
+        var before = PersonEmail.Create("before@x.com");
+        var managed = Person.CreateManaged(PersonId.New(), "Kiddo", before, TestClock.UtcNow);
+        var account = Account();
+        account.RecordHouseholdMembership();
+
+        Should.Throw<HouseholdDomainException>(() => managed.MarkPendingAccountLink(KidEmail, TestClock.UtcNow, account))
+            .Code.ShouldBe(HouseholdErrorCodes.AccountCannotTakeOver);
+
+        managed.Email.ShouldBe(before);
+    }
+
+    /// <summary>A new address without an account ends the request to the earlier one.</summary>
+    [Fact]
+    public void MarkPendingAccountLink_WithAnotherAddress_WithdrawsTheRequest()
+    {
+        var managed = Person.CreateManaged(PersonId.New(), "Kiddo", null, TestClock.UtcNow);
+        managed.MarkPendingAccountLink(KidEmail, TestClock.UtcNow, Account());
+
+        managed.MarkPendingAccountLink(PersonEmail.Create("new@x.com"), TestClock.UtcNow);
+
+        managed.TakeoverAccountId.ShouldBeNull();
+    }
 }

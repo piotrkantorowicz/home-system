@@ -137,13 +137,27 @@ namespace Household.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("display_name");
 
+                    b.Property<bool>("HasJoinedHousehold")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_joined_household");
+
                     b.Property<bool>("IsManaged")
                         .HasColumnType("boolean")
                         .HasColumnName("is_managed");
 
+                    b.Property<Guid?>("TakeoverAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("takeover_account_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -151,6 +165,10 @@ namespace Household.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("idx_persons_auth_subject")
                         .HasFilter("auth_subject IS NOT NULL");
+
+                    b.HasIndex("TakeoverAccountId")
+                        .HasDatabaseName("idx_persons_takeover_account")
+                        .HasFilter("takeover_account_id IS NOT NULL");
 
                     b.ToTable("persons", (string)null);
                 });

@@ -34,7 +34,7 @@ public sealed class AcceptInvitationCommandHandlerTests
             targetPersonId: null, HouseholdRole.Adult, PersonId.New(), TestClock.UtcNow, nickname: "Gram");
 
         _sut = new AcceptInvitationCommandHandler(
-            new HouseholdAccessService(_persons, _households), _invitations, _households, _uow, _clock);
+            new HouseholdAccessService(_persons, _households), _invitations, _households, _persons, _uow, _clock);
 
         _persons.GetByAuthSubjectAsync("auth|invitee", Arg.Any<CancellationToken>()).Returns(_invitee);
         _invitations.GetByIdAsync(_invitation.Id, Arg.Any<CancellationToken>()).Returns(_invitation);
@@ -52,6 +52,7 @@ public sealed class AcceptInvitationCommandHandlerTests
         _household.HasMember(_invitee.Id).ShouldBeTrue();
         _household.RoleOf(_invitee.Id).ShouldBe(HouseholdRole.Adult);
         _invitation.Status.ShouldBe(InvitationStatus.Accepted);
+        _invitee.HasJoinedHousehold.ShouldBeTrue();
         await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
     }
 

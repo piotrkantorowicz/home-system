@@ -27,7 +27,7 @@ internal sealed class CreateManagedMemberCommandHandler(
 
         var personId = PersonId.New();
         var email = PersonEmail.CreateOrNull(command.Email);
-        if (email is not null && await persons.IsEmailUsedByAnotherAsync(email, personId, ct))
+        if (email is not null && (await persons.GetOthersByEmailAsync(email, personId, ct)).Count > 0)
             throw new HouseholdDomainException("Somebody else already uses this email address.") { Code = HouseholdErrorCodes.EmailInUse };
 
         var person = Person.CreateManaged(personId, command.DisplayName, email, now);

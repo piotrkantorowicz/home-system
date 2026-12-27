@@ -143,6 +143,21 @@ public sealed class HouseholdInvitation : AggregateRoot<HouseholdInvitationId>
         ResolvedAt = utcNow;
     }
 
+    /// <summary>
+    /// Addresses a pending invitation to the profile that the invitee's login has moved to. One that names only an email
+    /// stays as it is, because the address moves with the login.
+    /// </summary>
+    /// <param name="personId">The person the invitee signs in as from now on.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="personId"/> is null.</exception>
+    /// <exception cref="HouseholdDomainException">The invitation is not pending.</exception>
+    public void FollowInviteeTo(PersonId personId)
+    {
+        ArgumentNullException.ThrowIfNull(personId);
+        EnsurePending();
+        if (TargetPersonId is not null)
+            TargetPersonId = personId;
+    }
+
     /// <summary>The invitee turns down a pending invitation.</summary>
     /// <param name="utcNow">The current time, UTC.</param>
     /// <exception cref="HouseholdDomainException">The invitation is not pending.</exception>

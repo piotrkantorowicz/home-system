@@ -25,6 +25,7 @@ const member = (personId: string, role: 'Owner' | 'Adult' | 'Child', isManaged: 
   nickname: null,
   isManaged,
   pendingEmail: null,
+  awaitsAcceptance: false,
 });
 const members: HouseholdMember[] = [
   member('person-1', 'Owner', false),

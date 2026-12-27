@@ -10,8 +10,8 @@ using Household.Domain.ValueObjects;
 public interface IPersonRepository
 {
     /// <summary>
-    /// Serialises concurrent first sign-ins of one account until the ambient transaction ends
-    /// (a transaction-scoped advisory lock). Call it before the lookup that decides whether to add a person.
+    /// Serialises the changes that decide which person an account signs in as, and whether that person has a household,
+    /// until the ambient transaction ends (a transaction-scoped advisory lock). Call it before the lookup they depend on.
     /// </summary>
     /// <param name="authSubject">The subject claim.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
@@ -29,7 +29,10 @@ public interface IPersonRepository
     /// <returns>The tracked person, or <see langword="null"/> on a first sign-in.</returns>
     Task<Person?> GetByAuthSubjectAsync(string authSubject, CancellationToken ct = default);
 
-    /// <summary>Finds the person recorded under an email, used to resolve invitations.</summary>
+    /// <summary>
+    /// Finds the person recorded under an email, used to resolve invitations. An account comes before a managed person
+    /// that waits for it.
+    /// </summary>
     /// <param name="email">The normalised address.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
     /// <returns>The tracked person, or <see langword="null"/>.</returns>
@@ -37,7 +40,8 @@ public interface IPersonRepository
 
     /// <summary>
     /// Finds the managed person whose first sign-in is expected with this email. An account with the same email is not
-    /// returned: it would hide the managed person.
+    /// returned: it would hide the managed person. Nor is a managed person that waits for an existing account to accept:
+    /// a new login with the same address must not get that profile.
     /// </summary>
     /// <param name="email">The normalised address.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
@@ -51,13 +55,29 @@ public interface IPersonRepository
     Task<IReadOnlyList<Person>> GetPendingAccountLinksAsync(IReadOnlyCollection<PersonId> ids, CancellationToken ct = default);
 
     /// <summary>
-    /// Whether anybody but <paramref name="personId"/> has this email. Several people can have the same one, because a
+    /// Finds everybody but <paramref name="personId"/> who has this email. Several people can have the same one, because a
     /// new account registers a new person, so <see cref="GetByEmailAsync"/> does not answer this.
     /// </summary>
     /// <param name="email">The normalised address.</param>
     /// <param name="personId">The person who may have it.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
-    Task<bool> IsEmailUsedByAnotherAsync(PersonEmail email, PersonId personId, CancellationToken ct = default);
+    /// <returns>The tracked people; empty when the address is free.</returns>
+    Task<IReadOnlyList<Person>> GetOthersByEmailAsync(PersonEmail email, PersonId personId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Finds the subjects of the accounts with this email, for <see cref="LockAuthSubjectAsync"/>. It loads nobody: a
+    /// person loaded before the lock would still show their state from then.
+    /// </summary>
+    /// <param name="email">The normalised address.</param>
+    /// <param name="ct">Propagates cancellation to the storage call.</param>
+    /// <returns>The subjects in a fixed order; empty when no account has the address.</returns>
+    Task<IReadOnlyList<string>> GetAuthSubjectsByEmailAsync(PersonEmail email, CancellationToken ct = default);
+
+    /// <summary>Loads the managed people that wait for this account to accept taking them over.</summary>
+    /// <param name="accountId">The person behind the account.</param>
+    /// <param name="ct">Propagates cancellation to the storage call.</param>
+    /// <returns>The tracked people.</returns>
+    Task<IReadOnlyList<Person>> GetTakeoverRequestsAsync(PersonId accountId, CancellationToken ct = default);
 
     /// <summary>Stages a new person; it is written when the unit of work commits.</summary>
     /// <param name="person">The person to add.</param>

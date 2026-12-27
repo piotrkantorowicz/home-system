@@ -22,18 +22,34 @@ internal sealed class PersonRepository : IPersonRepository
         => _dbContext.Persons.FirstOrDefaultAsync(p => p.AuthSubject == authSubject, ct);
 
     public Task<Person?> GetByEmailAsync(PersonEmail email, CancellationToken ct = default)
-        => _dbContext.Persons.FirstOrDefaultAsync(p => p.Email != null && p.Email.Value == email.Value, ct);
+        => _dbContext.Persons
+            .Where(p => p.Email != null && p.Email.Value == email.Value)
+            .OrderBy(p => p.IsManaged)
+            .FirstOrDefaultAsync(ct);
 
     public Task<Person?> GetManagedByEmailAsync(PersonEmail email, CancellationToken ct = default)
         => _dbContext.Persons.FirstOrDefaultAsync(
-            p => p.IsManaged && p.AuthSubject == null && p.Email != null && p.Email.Value == email.Value, ct);
+            p => p.IsManaged && p.AuthSubject == null && p.TakeoverAccountId == null && p.Email != null && p.Email.Value == email.Value, ct);
 
     public async Task<IReadOnlyList<Person>> GetPendingAccountLinksAsync(
         IReadOnlyCollection<PersonId> ids, CancellationToken ct = default)
         => await _dbContext.Persons.Where(p => ids.Contains(p.Id) && p.IsManaged && p.Email != null).ToListAsync(ct);
 
-    public Task<bool> IsEmailUsedByAnotherAsync(PersonEmail email, PersonId personId, CancellationToken ct = default)
-        => _dbContext.Persons.AnyAsync(p => p.Id != personId && p.Email != null && p.Email.Value == email.Value, ct);
+    public async Task<IReadOnlyList<Person>> GetOthersByEmailAsync(
+        PersonEmail email, PersonId personId, CancellationToken ct = default)
+        => await _dbContext.Persons
+            .Where(p => p.Id != personId && p.Email != null && p.Email.Value == email.Value)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<string>> GetAuthSubjectsByEmailAsync(PersonEmail email, CancellationToken ct = default)
+        => await _dbContext.Persons
+            .Where(p => p.AuthSubject != null && p.Email != null && p.Email.Value == email.Value)
+            .OrderBy(p => p.AuthSubject)
+            .Select(p => p.AuthSubject!) // the filter above leaves no null
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Person>> GetTakeoverRequestsAsync(PersonId accountId, CancellationToken ct = default)
+        => await _dbContext.Persons.Where(p => p.IsManaged && p.TakeoverAccountId == accountId).ToListAsync(ct);
 
     public async Task AddAsync(Person person, CancellationToken ct = default)
         => await _dbContext.Persons.AddAsync(person, ct);
