@@ -152,6 +152,25 @@ public sealed class BudgetExpenseDescriptionTests : IClassFixture<BudgetDatabase
         (await SearchAsync(h.Owner, "0")).Items.Select(i => i.Description).ShouldBe(["Voucher 12.50"]);
     }
 
+    /// <summary>An amount is found as the app writes it, with separators between the thousands.</summary>
+    [Fact]
+    public async Task Search_ByGroupedAmount_FindsItOnlyWhenUnambiguous()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        await CreatedAsync(h.Owner, CreateBody(account, "Sofa", amount: "1234.50"));
+        await CreatedAsync(h.Owner, CreateBody(account, "Table", amount: "1234.00"));
+        await CreatedAsync(h.Owner, CreateBody(account, "Car", amount: "1234567.00"));
+
+        foreach (var text in new[] { "1234,50", "1 234,50", "1\u00a0234,5", "1\u202f234.50", "1.234,50", "1,234.50" })
+            (await SearchAsync(h.Owner, text)).Items.Select(i => i.Description).ShouldBe(["Sofa"], text);
+        (await SearchAsync(h.Owner, "1.234.567")).Items.Select(i => i.Description).ShouldBe(["Car"]);
+
+        // Unclear, badly grouped, or digits of another script: a text for the notes, not an amount.
+        foreach (var text in new[] { "1.234", "1,234", "12 34,50", "1  234", "\u0661\u0662", "99999999999" })
+            (await SearchAsync(h.Owner, text)).TotalCount.ShouldBe(0, text);
+    }
+
     /// <summary>Revisions and rows written before descriptions existed read back with a null description.</summary>
     [Fact]
     public async Task LegacySnapshots_ReadWithNullDescription()

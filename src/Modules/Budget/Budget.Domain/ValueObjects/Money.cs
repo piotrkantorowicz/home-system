@@ -61,6 +61,7 @@ public readonly partial record struct Money
     /// <summary>The normalised wire form, e.g. <c>"123.40"</c>.</summary>
     public override string ToString() => Amount.ToString("F2", CultureInfo.InvariantCulture);
 
-    [GeneratedRegex(@"^\d{1,10}(\.\d{1,2})?$")]
+    // [0-9], not \d: \d also matches digits of other scripts, which decimal.Parse refuses.
+    [GeneratedRegex(@"^[0-9]{1,10}(\.[0-9]{1,2})?\z")]
     private static partial Regex AmountPattern();
 }
