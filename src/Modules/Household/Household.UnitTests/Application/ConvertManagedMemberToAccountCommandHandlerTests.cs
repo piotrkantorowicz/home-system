@@ -27,10 +27,11 @@ public sealed class ConvertManagedMemberToAccountCommandHandlerTests
     {
         _household = HouseholdAggregate.Create(HouseholdId.New(), "Home", _owner.Id, TestClock.UtcNow);
         _sut = new ConvertManagedMemberToAccountCommandHandler(
-            new HouseholdAccessService(_persons, _households), _persons, _uow, _clock);
+            new HouseholdAccessService(_persons, _households), _persons, _households, _uow, _clock);
 
         _persons.GetByAuthSubjectAsync("auth|owner", Arg.Any<CancellationToken>()).Returns(_owner);
         _households.GetByIdAsync(_household.Id, Arg.Any<CancellationToken>()).Returns(_household);
+        _households.GetByMemberPersonIdAsync(Arg.Is<PersonId>(id => _household.HasMember(id)), Arg.Any<CancellationToken>()).Returns(_household);
     }
 
     private ConvertManagedMemberToAccountCommand Command(Guid personId, string email = "kiddo@x.com")

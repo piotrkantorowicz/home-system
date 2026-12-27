@@ -10,6 +10,7 @@ using Shared.Abstractions.Cqrs;
 internal sealed class ConvertManagedMemberToAccountCommandHandler(
     HouseholdAccessService access,
     IPersonRepository persons,
+    IHouseholdRepository households,
     IHouseholdUnitOfWork unitOfWork,
     TimeProvider clock)
     : ICommandHandler<ConvertManagedMemberToAccountCommand>
@@ -28,7 +29,10 @@ internal sealed class ConvertManagedMemberToAccountCommandHandler(
         var person = await persons.GetByIdAsync(PersonId.From(command.PersonId), ct)
             ?? throw new NotFoundException("Person", command.PersonId);
 
-        if (!household.HasMember(person.Id))
+        // Asked again, after the person is loaded: the household above was read before the wait for the lock, and the
+        // member may have been removed since. A removal saved later than this conflicts on the person.
+        var current = await households.GetByMemberPersonIdAsync(person.Id, ct);
+        if (current?.Id != household.Id)
             throw new HouseholdDomainException("That person is not a member of this household.") { Code = HouseholdErrorCodes.MemberNotFound };
 
         // One account with the address signed in too early: it is asked to accept. With two managed members or two

@@ -203,7 +203,8 @@ unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
 - Two changes to one person at the same time, or two removals of a member or a household: the first one is
   saved, the other gets `household.changed_meanwhile` (`Person.Version`, PostgreSQL's `xmin`). A first
   sign-in tries once more instead. Whatever decides which person an account signs in as, or whether it has a household, also takes
-  the lock of that account first.
+  the lock of that account first. A conversion that waited for it looks up the membership again: if the member
+  was removed meanwhile, it gets `household.member_not_found`.
 - Going back to a version without `has_joined_household`: set it to `true` for everybody before the newer
   version runs again. The older one leaves it `false` for people who join a household meanwhile.
 - The first sign-in looks only at managed, unlinked persons who are in a household, so an account that gets the

@@ -88,6 +88,36 @@ public sealed class SimultaneousRemovalTests : IClassFixture<HouseholdDatabaseFi
             signedInAs.ShouldBe(s.KidId);
     }
 
+    /// <summary>
+    /// Preparing the account waits for the account that has the address already. A removal saved meanwhile is noticed,
+    /// although the household was read before it.
+    /// </summary>
+    /// <param name="deleteHousehold">Whether the whole household is deleted.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PrepareAccount_WhenTheMemberIsRemovedWhileItWaits_IsRefused(bool deleteHousehold)
+    {
+        var s = await SetUpAsync();
+        var email = NewEmail();
+        var subject = $"auth|{Guid.NewGuid():N}";
+        await PersonIdAsync(_factory.CreateClientFor(subject, email: email, name: "Early Bird"));
+        await using var db = Db();
+        await using var hold = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({subject}, 0))", Ct);
+
+        var prepare = PrepareAccountAsync(s, email);
+        await RequestRace.WaitForBlockedRequestsAsync(db, 1, Ct);
+        var removal = await (deleteHousehold ? DeleteAsync(s) : RemoveAsync(s, s.KidId));
+        await hold.RollbackAsync(Ct);
+        var prepared = await prepare;
+
+        removal.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await ShouldBeRefusedAsync(prepared, "household.member_not_found");
+        await using var after = Db();
+        (await after.Persons.SingleAsync(p => p.Id == PersonId.From(s.KidId), Ct)).Email.ShouldBeNull();
+    }
+
     /// <summary>A first sign-in is matched only to somebody who is still in a household.</summary>
     [Fact]
     public async Task FirstSignIn_IsNotMatchedToAPersonWithoutAHousehold()
