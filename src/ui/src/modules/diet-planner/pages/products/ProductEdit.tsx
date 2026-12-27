@@ -1,8 +1,9 @@
 import { productOptions, useUpdateProduct } from '@modules/diet-planner/api/hooks/useProducts';
 import { isNameTaken } from '@modules/diet-planner/utils/isNameTaken';
-import { PageContainer } from '@shared/components/ui';
+import { EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { Package } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -49,7 +50,12 @@ export default function ProductEdit() {
   if (!product) {
     return (
       <PageContainer>
-        <div className="text-destructive text-lg">{t('product_detail.not_found')}</div>
+        <PageHeader title={t('products.title')} />
+        <EmptyState
+          icon={Package}
+          title={t('product_detail.not_found')}
+          action={{ label: t('product_detail.back'), href: '/diet-planner/products' }}
+        />
       </PageContainer>
     );
   }
