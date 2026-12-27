@@ -9,6 +9,7 @@ import {
   Input,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -26,6 +27,7 @@ interface VoidExpenseDialogProps {
 
 export function VoidExpenseDialog({ expense, onClose, onReload }: VoidExpenseDialogProps) {
   const { t } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useExpenseMutation();
   const requestId = useRequestId();
@@ -90,7 +92,9 @@ export function VoidExpenseDialog({ expense, onClose, onReload }: VoidExpenseDia
                 {t('expense_conflict')}
               </Banner>
             ) : (
-              <Banner variant="error">{t('expense_save_error')}</Banner>
+              <Banner variant="error">
+                {saveErrorText(mutation.error, t('expense_save_error'))}
+              </Banner>
             ))}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>

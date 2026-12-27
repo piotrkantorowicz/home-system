@@ -1,6 +1,7 @@
 import { api } from '@modules/diet-planner/api/client';
 import { useChangeRecipeImage } from '@modules/diet-planner/api/hooks/useRecipeImage';
 import { useCreateRecipe } from '@modules/diet-planner/api/hooks/useRecipes';
+import { saveErrorKey } from '@shared/api/httpError';
 import { PageContainer } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useState } from 'react';
@@ -82,7 +83,7 @@ function RecipeCreateContent({ onSaved }: RecipeCreateContentProps) {
         t(
           sharesPrivateProduct(error)
             ? 'recipe_form.private_product_error'
-            : 'recipe_form.create_error',
+            : saveErrorKey(error, 'recipe_form.create_error'),
         ),
       );
       return;

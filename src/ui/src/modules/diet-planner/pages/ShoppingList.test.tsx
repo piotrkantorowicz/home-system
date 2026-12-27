@@ -53,11 +53,11 @@ function setOnline(online: boolean) {
   });
 }
 
-function renderPage(page = <ShoppingList />, client?: QueryClient) {
+function renderPage(page = <ShoppingList />, client?: QueryClient, myRole = 'Owner') {
   const Wrapper = createWrapper(client);
   return render(
     <Wrapper>
-      <HouseholdWrapper>
+      <HouseholdWrapper myRole={myRole}>
         <ToastProvider>
           <MemoryRouter>
             <ShoppingCheckSync />
@@ -295,5 +295,48 @@ describe('ShoppingList', () => {
     expect(
       screen.getByRole('button', { name: 'common.load_error.retry: shopping_list.title' }),
     ).toBeInTheDocument();
+  });
+
+  it('lets a guest read the list but not tick it', async () => {
+    renderPage(undefined, undefined, 'Guest');
+
+    expect(await screen.findByText('Flour')).toBeInTheDocument();
+    expect(screen.getByText('Eggs')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('shopping-list-uncheck-all')).not.toBeInTheDocument();
+  });
+
+  it('says that the permission is missing when a tick is refused, and does not keep it', async () => {
+    server.use(
+      http.put(`${LIST}/checks`, () => HttpResponse.json({ status: 403 }, { status: 403 })),
+    );
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Flour/ }));
+
+    expect(await screen.findByText('common.forbidden_action')).toBeInTheDocument();
+    expect(screen.queryByText('shopping_list.saved_locally')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Flour/ })).not.toBeChecked();
+    expect(Object.keys(window.localStorage)).toHaveLength(0);
+  });
+
+  it.each(['Guest', 'Adult'])('keeps the ticks of somebody else for a refused %s', async (role) => {
+    const key = `home-system-shopping-local:home-1:${range()}`;
+    const kept = JSON.stringify({ 'p-1|g': 1200 });
+    window.localStorage.setItem(key, kept);
+    let sent = 0;
+    server.use(
+      http.put(`${LIST}/checks`, () => {
+        sent += 1;
+        return new HttpResponse(null, { status: 403 });
+      }),
+    );
+    renderPage(undefined, undefined, role);
+
+    await screen.findByText('Flour');
+    // The sync sends at once, so a guest's request would be there by now.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(sent).toBe(role === 'Guest' ? 0 : 1);
+    expect(window.localStorage.getItem(key)).toBe(kept);
   });
 });

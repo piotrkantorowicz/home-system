@@ -1,5 +1,6 @@
 import { useChangeRecipeImage } from '@modules/diet-planner/api/hooks/useRecipeImage';
 import { recipeOptions, useUpdateRecipe } from '@modules/diet-planner/api/hooks/useRecipes';
+import { saveErrorKey } from '@shared/api/httpError';
 import { EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -79,7 +80,7 @@ function RecipeEditContent() {
         t(
           sharesPrivateProduct(error)
             ? 'recipe_form.private_product_error'
-            : 'recipe_form.update_error',
+            : saveErrorKey(error, 'recipe_form.update_error'),
         ),
       );
       return;

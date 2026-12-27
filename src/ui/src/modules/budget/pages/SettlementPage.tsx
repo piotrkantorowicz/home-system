@@ -10,6 +10,7 @@ import {
   Skeleton,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { Check, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,6 +34,7 @@ interface Recording {
 
 export default function SettlementPage() {
   const { t } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const { level } = useBudgetAccess();
   const { members, myPersonId } = useHousehold();
@@ -117,7 +119,9 @@ export default function SettlementPage() {
         )}
         {query.isPending && !loadFailed(query) && <Skeleton className="h-40 w-full" />}
         <LoadError queries={[query]} />
-        {undoMutation.isError && <Banner variant="error">{t('undo_error')}</Banner>}
+        {undoMutation.isError && (
+          <Banner variant="error">{saveErrorText(undoMutation.error, t('undo_error'))}</Banner>
+        )}
 
         {query.isSuccess && (
           <>

@@ -12,6 +12,7 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -42,6 +43,7 @@ export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useBudgetMutation();
   const { level } = useBudgetAccess();
@@ -146,7 +148,9 @@ export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps
           )}
           {mutation.isError && !nameTaken && (
             <Banner variant="error">
-              {errorStatus(mutation.error) === 409 ? t('conflict_error') : t('save_error')}
+              {errorStatus(mutation.error) === 409
+                ? t('conflict_error')
+                : saveErrorText(mutation.error, t('save_error'))}
             </Banner>
           )}
           <div className="flex justify-end gap-2">

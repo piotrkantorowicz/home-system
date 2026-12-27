@@ -1,6 +1,7 @@
 import { TrendingUp } from 'lucide-react';
 import { lazy } from 'react';
 
+import { InvestmentsGate } from './components/InvestmentsGate';
 import en from './locales/en.json';
 import pl from './locales/pl.json';
 
@@ -17,7 +18,7 @@ export const investmentsModule: AppModule = {
   icon: TrendingUp,
   description: 'Wallets and household net worth',
   descriptionKey: 'investments_description',
-  // Guests have no Investments access (server-enforced); this only hides the entry.
+  // Guests have no Investments access (server-enforced); this hides the entry, `InvestmentsGate` the pages.
   householdRoles: ['Owner', 'Adult', 'Child'],
   localeNamespaces: ['investments'],
   i18nResources: { en: { investments: en }, pl: { investments: pl } },
@@ -32,16 +33,25 @@ export const investmentsModule: AppModule = {
     },
   ],
   routes: [
-    { index: true, Component: InvestmentsPage, handle: { titleKey: 'investments:net_worth_nav' } },
     {
-      path: 'wallets/:id',
-      Component: WalletDetailPage,
-      handle: { titleKey: 'investments:wallet' },
-    },
-    {
-      path: 'check-in',
-      Component: CheckInPage,
-      handle: { titleKey: 'investments:check_in_title' },
+      Component: InvestmentsGate,
+      children: [
+        {
+          index: true,
+          Component: InvestmentsPage,
+          handle: { titleKey: 'investments:net_worth_nav' },
+        },
+        {
+          path: 'wallets/:id',
+          Component: WalletDetailPage,
+          handle: { titleKey: 'investments:wallet' },
+        },
+        {
+          path: 'check-in',
+          Component: CheckInPage,
+          handle: { titleKey: 'investments:check_in_title' },
+        },
+      ],
     },
   ],
 };

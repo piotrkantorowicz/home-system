@@ -63,6 +63,7 @@
       "more_hint": "Other pages, modules and account",
       "destinations": "Household and account"
     },
+    "forbidden_action": "You do not have permission to do this.",
     "load_error": {
       "forbidden": "You do not have access to this data.",
       "connection": "Could not reach the server. Check your connection and try again.",
