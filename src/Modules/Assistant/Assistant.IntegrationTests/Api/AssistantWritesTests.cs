@@ -52,6 +52,29 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         answer.Result!.ToString()!.ShouldContain($"Confirmed {_tag}");
     }
 
+    /// <summary>#948 — a confirmed write that fails says why, as a code, on its own result.</summary>
+    [Fact]
+    public async Task Confirm_InvalidWrite_SendsReasonCode()
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        Dictionary<string, object?> wallet = Wallet($"Invalid {_tag}");
+        wallet["currency"] = "NOPE";
+        _factory.Model.CallsTool("create_wallet", wallet);
+        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
+        _factory.Model.Answers("That currency does not exist.");
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new
+        {
+            confirm = Data(held, "pending_action").GetProperty("token").GetString(),
+            messages = Data(held, "history").GetProperty("messages"),
+        });
+
+        JsonElement result = Data(events, "tool_result");
+        result.GetProperty("ok").GetBoolean().ShouldBeFalse();
+        result.GetProperty("reason").GetString().ShouldBe("invalid");
+        result.ToString().ShouldNotContain("NOPE");
+    }
+
     /// <summary>Thinking that came with the held call is left out of stored history but sent back before the call on confirm.</summary>
     [Fact]
     public async Task Confirm_HeldWriteWithReasoning_SendsReasoningBeforeTheCall()
