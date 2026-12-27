@@ -6,6 +6,7 @@ import { actionName, argumentLabel, argumentValue, failureReason } from './actio
 interface Schema {
   properties?: Record<string, Schema>;
   items?: Schema;
+  enum?: (string | null)[];
 }
 
 interface Tool {
@@ -98,6 +99,7 @@ describe('actionText', () => {
     ['category', 'Groceries', 'Groceries', 'Zakupy spożywcze'],
     ['gender', 'Other', 'Other', 'Inna'],
     ['activityLevel', 'ModeratelyActive', 'Moderately Active', 'Umiarkowanie Aktywny'],
+    ['scope', 'shared', 'Shared', 'Wspólne'],
     ['scope', 'personal', 'Personal', 'Osobiste'],
     ['kind', 'TreasuryBonds', 'Treasury bonds', 'Obligacje skarbowe'],
     ['weeklySummaryDayOfWeek', 'Sunday', 'Sunday', 'Niedziela'],
@@ -149,6 +151,30 @@ describe('actionText', () => {
           (code) => !i18n.exists(`assistant.values.${argument}.${code}`, { lng, fallbackLng: [] }),
         ),
       ).toEqual([]);
+  });
+
+  it.each(['en', 'pl'])('has a text for every code the catalog lists in %s', (lng) => {
+    const listed = (schema: Schema): [string, string][] =>
+      Object.entries(schema.properties ?? {})
+        .flatMap(([name, value]) => [
+          ...(value.enum ?? [])
+            .filter((code) => code !== null)
+            .map((code): [string, string] => [name, code]),
+          ...listed(value),
+        ])
+        .concat(schema.items ? listed(schema.items) : []);
+    const codes = held.flatMap((tool) => listed(tool.inputSchema));
+    const keys = i18n.getFixedT('cimode');
+
+    expect(codes).toContainEqual(['weeklySummaryDayOfWeek', 'Wednesday']);
+    expect(
+      codes.filter(([argument, code]) => {
+        const key = `assistant.values.${argument}.${code}`;
+        return (
+          argumentValue(keys, argument, code) !== key || !i18n.exists(key, { lng, fallbackLng: [] })
+        );
+      }),
+    ).toEqual([]);
   });
 
   // `direction` is Deposit or Withdrawal, and nothing else on a delete card says which.
