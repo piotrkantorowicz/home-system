@@ -432,10 +432,15 @@
   {
     "name": "record_contribution",
     "title": null,
-    "description": "Records money put into (Deposit) or taken out of (Withdrawal) a wallet; their net sum is the wallet's invested capital in get_net_worth. Not idempotent: after a lost response, check list_contributions before calling again.",
+    "description": "Records money put into (Deposit) or taken out of (Withdrawal) a wallet; their net sum is the wallet's invested capital in get_net_worth. Idempotent per operationKey: repeat the same call with the same key after a lost response and you get the entry that was saved, never a duplicate. An entry deleted since then is recorded again.",
     "inputSchema": {
       "type": "object",
       "properties": {
+        "operationKey": {
+          "description": "Idempotency key: a fresh GUID per deposit or withdrawal, reused only when retrying that same call.",
+          "type": "string",
+          "format": "uuid"
+        },
         "walletId": {
           "description": "Wallet id from list_wallets; not archived.",
           "type": "string",
@@ -464,6 +469,7 @@
         }
       },
       "required": [
+        "operationKey",
         "walletId",
         "date",
         "direction",
@@ -474,7 +480,7 @@
     "annotations": {
       "title": null,
       "destructiveHint": false,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false
     },
