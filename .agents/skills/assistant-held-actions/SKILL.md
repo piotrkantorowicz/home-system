@@ -24,6 +24,8 @@ panel shows a card; only `Confirm` records it. Keep three layers in step when yo
    them in `CODES` (`actionText.ts`) and their texts under `assistant.values`, worded as on the screens. Id columns show names, which
    `HeldNames.cs` reads from the tool results of the conversation; a new read tool must put the name
    beside the id (`walletId` + `walletName`, or `id` + `name`) for that to work.
+   A tool that clears fields left out, or deletes by id, adds itself to the `IToolLossReader` of its
+   module (`DietLossReader`, `InvestmentsLossReader`), so the card shows the values that are lost.
 3. **Tests** — the held turn asserts `pending_action` and nothing persisted; Confirm then records.
    The UI test asserts the hidden key is absent (`not.toHaveTextContent`). The integration host
    must register the module the tool writes to (Budget) so the confirmed write is real.

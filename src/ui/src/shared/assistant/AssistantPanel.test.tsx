@@ -772,6 +772,83 @@ describe('AssistantPanel', () => {
       expect(within(card).getByText(lng === 'en' ? 'none' : 'brak')).toBeInTheDocument();
     });
 
+    describe('what the write removes', () => {
+      async function holdLoss(loss: unknown) {
+        server.use(
+          http.post(`${BASE}/messages`, () =>
+            eventStream(
+              sse('pending_action', {
+                ...held,
+                name: 'set_goals',
+                arguments: { dailyCalorieTarget: 2000 },
+                loss,
+              }),
+              sse('done', {}),
+            ),
+          ),
+        );
+        renderPanel();
+        await openPanel();
+        await ask('Set 2000 kcal');
+        return screen.findByRole('region', { name: 'Confirm this change' });
+      }
+
+      it.each([
+        ['cleared', 'en', 'These saved values will be cleared:', 'Protein (g)'],
+        ['cleared', 'pl', 'Te zapisane wartości zostaną usunięte:', 'Białko (g)'],
+        ['deleted', 'en', 'This will be deleted and cannot be restored:', 'Protein (g)'],
+        ['deleted', 'pl', 'To zostanie usunięte i nie da się tego przywrócić:', 'Białko (g)'],
+      ])('lists %s values in %s', async (kind, lng, heading, label) => {
+        const card = await holdLoss({
+          kind,
+          values: { proteinGrams: 120, ingredients: ['Milk 300 ml', 'Oats 80 g'] },
+        });
+        onTestFinished(async () => {
+          await i18n.changeLanguage('en');
+        });
+        await act(() => i18n.changeLanguage(lng));
+
+        expect(within(card).getByText(heading)).toBeVisible();
+        expect(within(card).getByText(label)).toBeVisible();
+        expect(within(card).getByText('120')).toBeVisible();
+        expect(within(card).getByText('Milk 300 ml, Oats 80 g')).toBeVisible();
+      });
+
+      it.each([
+        ['en', /could not be read/],
+        ['pl', /Nie udało się odczytać/],
+      ])('says in %s when the saved values could not be read', async (lng, message) => {
+        const card = await holdLoss({ kind: 'unreadable', values: {} });
+        onTestFinished(async () => {
+          await i18n.changeLanguage('en');
+        });
+        await act(() => i18n.changeLanguage(lng));
+
+        expect(within(card).getByText(message)).toBeVisible();
+      });
+
+      it('says it no longer once the change is cancelled', async () => {
+        const card = await holdLoss({ kind: 'deleted', values: { amount: '250.00 PLN' } });
+        expect(within(card).getByText('250.00 PLN')).toBeVisible();
+
+        await userEvent.click(within(card).getByRole('button', { name: 'Cancel' }));
+
+        expect(await within(card).findByText('Cancelled')).toBeVisible();
+        expect(within(card).queryByText(/will be deleted/)).not.toBeInTheDocument();
+        expect(within(card).queryByText('250.00 PLN')).not.toBeInTheDocument();
+      });
+
+      it.each([[null], [undefined], [{ kind: 'something_new', values: { a: 1 } }]])(
+        'adds nothing to the card for %j',
+        async (loss) => {
+          const card = await holdLoss(loss);
+
+          expect(within(card).getAllByRole('term')).toHaveLength(1);
+          expect(card).not.toHaveTextContent(/cleared|deleted|could not be read/);
+        },
+      );
+    });
+
     it.each([
       ['en', 'Meal plan', 'Add to slots that already have meals', 'Other value'],
       ['pl', 'Plan posiłków', 'Dodaj do pór, które mają już posiłki', 'Inna wartość'],

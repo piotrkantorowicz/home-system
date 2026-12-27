@@ -15,6 +15,7 @@ import type {
   AssistantEntry,
   Conversation,
   PendingAction,
+  PendingLoss,
   PendingStatus,
   ToolActivity,
 } from './conversation';
@@ -81,6 +82,7 @@ function applyEvent(reply: AssistantReply, event: ServerEvent): AssistantReply {
     case 'pending_action': {
       const args = field(event.data, 'arguments');
       const names = field(event.data, 'names');
+      const loss = readLoss(field(event.data, 'loss'));
       const pending: PendingAction = {
         token: text(event.data, 'token'),
         name: text(event.data, 'name'),
@@ -88,6 +90,7 @@ function applyEvent(reply: AssistantReply, event: ServerEvent): AssistantReply {
           typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {},
         names:
           typeof names === 'object' && names !== null ? (names as Record<string, unknown>) : {},
+        ...(loss ? { loss } : {}),
         destructive: field(event.data, 'destructive') === true,
         status: 'waiting',
       };
@@ -98,6 +101,17 @@ function applyEvent(reply: AssistantReply, event: ServerEvent): AssistantReply {
     default:
       return reply;
   }
+}
+
+function readLoss(data: unknown): PendingLoss | null {
+  const kind = text(data, 'kind');
+  if (kind !== 'cleared' && kind !== 'deleted' && kind !== 'unreadable') return null;
+  const values = field(data, 'values');
+  return {
+    kind,
+    values:
+      typeof values === 'object' && values !== null ? (values as Record<string, unknown>) : {},
+  };
 }
 
 /** The card a Confirm or Cancel turn answers. */

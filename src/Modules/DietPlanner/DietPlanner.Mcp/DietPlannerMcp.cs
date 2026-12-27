@@ -1,6 +1,7 @@
 namespace DietPlanner.Mcp;
 
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Infrastructure.Web;
 
 /// <summary>
 /// DietPlanner's MCP surface: the OAuth scopes its tools require and the tool registration the host
@@ -31,6 +32,7 @@ public static class DietPlannerMcp
         builder.Services.AddDataProtection();
         builder.Services.AddSingleton<ImportPreviewTokens>();
         builder.Services.AddScoped<McpCaller>();
+        builder.Services.AddScoped<IToolLossReader, DietLossReader>();
 
         return builder
             .WithTools<DietContextTools>()
