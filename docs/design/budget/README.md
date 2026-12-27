@@ -177,7 +177,7 @@ Store one optional limit per `(BudgetAccountId, MonthStart)`. There is no rollov
 
 When no active envelope in the shown scope (shared, the caller’s own, or a managed member’s) has a limit for the month and the month before had one, the overview offers “Copy last month’s limits”. It is one explicit action and one atomic operation on that scope: it gives each active envelope without a limit the previous month’s amount, never changes a limit that is already set, and adds no unspent money. It works for any month.
 
-The overview lists envelopes over the limit first, then near it (80% of the limit or more), then those with spending, then the rest, by name inside each group. Envelopes with no spending and no limit are collapsed behind a button. The limit summary shows only when an active envelope has a limit.
+The overview lists envelopes over the limit first, then near it (80% of the limit or more), then those with spending, then the rest, by name inside each group. Envelopes with no spending and no limit are collapsed behind a button. The limit summary shows only when an active envelope has a limit. A row near its limit or at it says so in words and in amber. An archived envelope still shows its limit, with a note that the total leaves it out.
 
 `spent = sum(active expenses in the selected envelope/month)` and `remaining = limit - spent`. Settlements never count as spending. Corrections affect the purchase month, not the correction timestamp's month. Future-dated expenses count in their specified month. Overspending is visible text as well as color. Private-envelope limits have the same privacy as their expenses.
 
@@ -276,7 +276,7 @@ Register `budgetModule` in the existing app registry with `/budget`, `/budget/ex
 | First use | Adult chooses currency and initializes Budget with one shared “Everyday” envelope. Concurrent initialization creates no duplicates. Child sees “Ask an adult to set up Budget”; Guest gets an unavailable state. |
 | Overview | Month selector, clearly separate Shared/My spending, envelope spent/limit/remaining, recent visible expenses, Add expense. No “bank balance” label. |
 | Add expense | Amount, date, category, envelope; shared entries add funding source, payer, and participant/share preview. Advanced details hold note and selected adult participants; shares are equal and computed by the server. Recorder is automatic. |
-| Expense history/detail | Date/category/envelope/payer filters, recorded-by attribution, correction history, permitted correction/void actions. Preserve form contents on failure. |
+| Expense history/detail | One month or all months; category/envelope filters, search by note or exact amount, one button that clears the filters, recorded-by attribution, correction history, permitted correction/void actions. Preserve form contents on failure. |
 | Envelopes | Name, audience/owner, optional monthly limit, archive/restore. Show private-access explanation during creation. |
 | Settle up | Outstanding balances, suggested transfers, “Record payment,” dated payment history. Explain that recording a payment does not move money. |
 

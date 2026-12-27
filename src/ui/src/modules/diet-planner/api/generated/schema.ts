@@ -1115,7 +1115,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Page visible expenses with exact totals over the whole filter; filter by envelope, category, exact amount, date range and description text (search) */
+        /** Page visible expenses with exact totals over the whole filter; filter by envelope, category, exact amount, date range and description text or amount (search) */
         get: operations["ListBudgetExpenses"];
         put?: never;
         /** Record an expense; a retry with the same clientRequestId returns the original result; description is optional, up to 80 characters */
