@@ -42,8 +42,9 @@ const toHHmm = (time: string): string => time.slice(0, 5);
 const toTimeOnly = (hhmm: string): string => `${hhmm}:00`;
 
 const isTime = (value: string): boolean => TIME_HHMM.test(value);
+// An end earlier than the start is on the next day.
 const isWaterWindow = (start: string, end: string): boolean =>
-  isTime(start) && isTime(end) && end > start;
+  isTime(start) && isTime(end) && end !== start;
 
 // Zod skips an object's own checks once a field has failed; these must report together with it.
 const always = { when: () => true };
@@ -94,7 +95,7 @@ const dietReminderSettingsSchema = z
     {
       ...always,
       path: ['waterWindowEndLocal'],
-      error: 'dietReminderSettings.water_window_order',
+      error: 'dietReminderSettings.water_window_empty',
     },
   );
 

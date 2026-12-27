@@ -283,23 +283,21 @@ describe('reminders: errors next to the field', () => {
       language: 'en',
       from: 'Active from',
       until: 'Active until',
-      message:
-        'The end must be later than the start on the same day. The window cannot run past midnight.',
+      message: 'The start and the end must be different times.',
     },
     {
       language: 'pl',
       from: 'Aktywne od',
       until: 'Aktywne do',
-      message:
-        'Koniec musi być później niż początek tego samego dnia. Okno nie może przechodzić przez północ.',
+      message: 'Początek i koniec muszą być o różnych godzinach.',
     },
   ])(
-    'explains a window from 22:00 to 06:00 in $language',
+    'explains a window that starts when it ends in $language',
     async ({ language, from, until, message }) => {
       await i18n.changeLanguage(language);
       const writes = await renderReminders();
       type(screen.getByLabelText(from), '22:00');
-      type(screen.getByLabelText(until), '06:00');
+      type(screen.getByLabelText(until), '22:00');
 
       await userEvent.click(screen.getByRole('button', { name: /^(save|zapisz)/i }));
 
@@ -310,9 +308,9 @@ describe('reminders: errors next to the field', () => {
     },
   );
 
-  it('takes the message away once the start is moved before the end', async () => {
+  it('takes the message away once the start is moved', async () => {
     await renderReminders();
-    type(screen.getByLabelText('Active from'), '22:00');
+    type(screen.getByLabelText('Active from'), '21:00');
     await userEvent.click(screen.getByRole('button', { name: /^save/i }));
     await screen.findByRole('alert');
 
@@ -339,7 +337,7 @@ describe('reminders: errors next to the field', () => {
   );
 
   it.each([
-    { name: 'that ends before it starts', from: '22:00', until: '06:00' },
+    { name: 'that starts when it ends', from: '22:00', until: '22:00' },
     { name: 'without a start', from: '', until: '21:00' },
     { name: 'without an end', from: '07:00', until: '' },
   ])('keeps the saved window over one $name when water is off', async ({ from, until }) => {
@@ -355,6 +353,20 @@ describe('reminders: errors next to the field', () => {
     });
     expect(await screen.findByDisplayValue('07:00')).toBe(screen.getByLabelText('Active from'));
     expect(screen.getByLabelText('Active until')).toHaveValue('21:00');
+  });
+
+  it('saves a window that runs past midnight', async () => {
+    const writes = await renderReminders();
+    type(screen.getByLabelText('Active from'), '20:00');
+    type(screen.getByLabelText('Active until'), '04:00');
+
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+
+    await waitFor(() => {
+      expect(writes).toEqual([
+        { ...REMINDERS, waterWindowStart: '20:00:00', waterWindowEnd: '04:00:00' },
+      ]);
+    });
   });
 
   it('saves a valid new window when water is off', async () => {
@@ -373,7 +385,7 @@ describe('reminders: errors next to the field', () => {
 
   it('takes the window message away once water is turned off', async () => {
     await renderReminders();
-    type(screen.getByLabelText('Active from'), '22:00');
+    type(screen.getByLabelText('Active from'), '21:00');
     await userEvent.click(screen.getByRole('button', { name: /^save/i }));
     await screen.findByRole('alert');
 

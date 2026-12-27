@@ -138,14 +138,31 @@ public sealed class DietReminderSettingsEndpointsTests : IClassFixture<DatabaseF
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    /// <summary><c>PUT</c> with water window end before start returns 400.</summary>
+    /// <summary><c>PUT</c> with a water window past midnight saves it.</summary>
     [Fact]
-    public async Task PUT_WithWaterWindowEndBeforeStart_Returns400()
+    public async Task PUT_WithWaterWindowPastMidnight_SavesIt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var request = DefaultRequest() with
+        {
+            WaterWindowStart = new TimeOnly(20, 0),
+            WaterWindowEnd = new TimeOnly(4, 0),
+        };
+
+        (await _client.PutAsJsonAsync(Path, request, ct)).EnsureSuccessStatusCode();
+
+        var dto = (await _client.GetFromJsonAsync<DietReminderSettingsDto>(Path, ct)).ShouldNotBeNull();
+        (dto.WaterWindowStart, dto.WaterWindowEnd).ShouldBe((new TimeOnly(20, 0), new TimeOnly(4, 0)));
+    }
+
+    /// <summary><c>PUT</c> with an empty water window returns 400.</summary>
+    [Fact]
+    public async Task PUT_WithEmptyWaterWindow_Returns400()
     {
         var request = DefaultRequest() with
         {
             WaterWindowStart = new TimeOnly(12, 0),
-            WaterWindowEnd = new TimeOnly(11, 0),
+            WaterWindowEnd = new TimeOnly(12, 0),
         };
 
         var response = await _client.PutAsJsonAsync(Path, request, cancellationToken: TestContext.Current.CancellationToken);
