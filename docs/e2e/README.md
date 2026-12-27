@@ -38,6 +38,7 @@ This README is the hub for cross-cutting concerns and spec discovery. Linked spe
 | [hydration](hydration.md) | Hydration page + settings | 6 |
 | [notification-preferences](notification-preferences.md) | `diet-reminder-settings.spec.ts` — reminder prefs on the profile hub (now `serial`) | 8 |
 | [weight-prediction](weight-prediction.md) | Read-only "Energy model" card on Profile → Overview | 6 |
+| `shopping-list-offline.spec.ts` | A tick made offline is marked, survives a reload and is sent when the connection returns | 1 |
 | [theme](theme.md) | Theme toggle in the user-menu dropdown | 2 |
 | [notifications](notifications.md) | `notifications/` module — channel prefs + inbox (route-mocked) | 4 |
 
