@@ -92,8 +92,34 @@ public sealed class UpdateMealScheduleCommandHandlerTests
 
         var act = () => _sut.HandleAsync(command, TestContext.Current.CancellationToken);
 
-        await act.ShouldThrowAsync<DietPlannerDomainException>();
+        var refusal = await act.ShouldThrowAsync<DietPlannerDomainException>();
+        refusal.Code.ShouldBe(DietPlannerErrorCodes.MealSlotInUse);
+        refusal.Errors["Slots"].ShouldBe([existingSlots[1].Id.Value.ToString()]);
         await _unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary><c>HandleAsync</c> names every removed slot that is in use, and no other.</summary>
+    [Fact]
+    public async Task HandleAsync_WhenSeveralSlotsAreRemoved_NamesOnlyTheOnesInUse()
+    {
+        var personId = Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb");
+        var existing = MealScheduleConfig.Create(
+            MealScheduleConfigId.New(),
+            personId,
+            [("Breakfast", new TimeOnly(7, 0)), ("Lunch", new TimeOnly(12, 0)), ("Snack", new TimeOnly(15, 0)), ("Dinner", new TimeOnly(19, 0))],
+            TestClock.UtcNow);
+        var slots = existing.Slots.OrderBy(s => s.SortOrder).ToList();
+
+        _repository.GetByPersonIdAsync(personId, Arg.Any<CancellationToken>()).Returns(existing);
+        _mealEntryRepository.AnyForSlotAsync(slots[1].Id, Arg.Any<CancellationToken>()).Returns(true);
+        _mealEntryRepository.AnyForSlotAsync(slots[3].Id, Arg.Any<CancellationToken>()).Returns(true);
+
+        var command = NewCommand(new MealSlotInput(slots[0].Id.Value, "Breakfast", "07:00"));
+
+        var act = () => _sut.HandleAsync(command, TestContext.Current.CancellationToken);
+
+        var refusal = await act.ShouldThrowAsync<DietPlannerDomainException>();
+        refusal.Errors["Slots"].ShouldBe([slots[1].Id.Value.ToString(), slots[3].Id.Value.ToString()]);
     }
 
     /// <summary><c>HandleAsync</c> allows deletion of unused slot.</summary>
