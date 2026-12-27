@@ -239,7 +239,7 @@ describe('MealOverrideDialog with a saved entry', () => {
     await i18n.changeLanguage('en');
   });
 
-  function renderDialog(meal: MealEntryDto) {
+  function renderDialog(meal: MealEntryDto, { onClose = vi.fn(), hold = Promise.resolve() } = {}) {
     const sent: unknown[] = [];
     server.use(
       http.get(`${BASE}/api/v1/recipes`, () => HttpResponse.json({ items: [] })),
@@ -253,6 +253,7 @@ describe('MealOverrideDialog with a saved entry', () => {
       }),
       http.patch(`${BASE}/api/v1/meals/meal-1/override`, async ({ request }) => {
         sent.push(await request.json());
+        await hold;
         return new HttpResponse(null, { status: 204 });
       }),
     );
@@ -261,7 +262,7 @@ describe('MealOverrideDialog with a saved entry', () => {
       <Wrapper>
         <HouseholdWrapper>
           <ToastProvider>
-            <MealOverrideDialog open onClose={vi.fn()} meal={meal} />
+            <MealOverrideDialog open onClose={onClose} meal={meal} />
           </ToastProvider>
         </HouseholdWrapper>
       </Wrapper>,
@@ -286,6 +287,65 @@ describe('MealOverrideDialog with a saved entry', () => {
         },
       ]);
     });
+  });
+
+  it('stays open while it saves, whatever is pressed', async () => {
+    let release: () => void = () => undefined;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const onClose = vi.fn();
+    const sent = renderDialog(productsOnly, { onClose, hold });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save override' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    release();
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('closes only once the saved entry has been read again', async () => {
+    let release: () => void = () => undefined;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reads = 0;
+    renderCalendar('day', [productsOnly]);
+    const actions = await screen.findByRole('button', { name: 'Actions for Oatmeal' });
+    server.use(
+      http.get(`${BASE}/api/v1/meals`, async () => {
+        reads += 1;
+        await hold;
+        return HttpResponse.json([recipeAndProducts]);
+      }),
+      http.patch(
+        `${BASE}/api/v1/meals/meal-1/override`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
+
+    await userEvent.click(actions);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Record what was actually eaten' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save override' }));
+    await waitFor(() => {
+      expect(reads).toBeGreaterThan(0);
+    });
+    // Long enough for the dialog to have closed, had it not waited.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    release();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: 'Soup' })).toBeInTheDocument();
   });
 
   it('keeps a stored unit that is not in the list', () => {

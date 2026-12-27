@@ -108,7 +108,8 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
     <Dialog
       open={open}
       onOpenChange={(v) => {
-        if (!v) onClose();
+        // Closed while saving, it could be reopened with the old entry and then closed by this save.
+        if (!v && !overrideMutation.isPending) onClose();
       }}
     >
       <DialogContent
