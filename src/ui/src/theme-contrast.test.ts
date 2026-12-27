@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 
 const css = readFileSync(resolve(__dirname, 'index.css'), 'utf8');
 
-// WCAG AA contrast for text tokens in every theme × palette, read straight from index.css.
+// WCAG AA contrast for text and control edges in every theme × palette, read straight from index.css.
 // ponytail: regex parse of index.css — handles hex/hsl and var() chains only; extend if tokens move to oklch/color-mix.
 
 const PALETTES = ['lime', 'lilac', 'peach', 'ocean'] as const;
@@ -108,6 +108,16 @@ const PAIRS: [string, string][] = [
   ['over', 'card'],
 ];
 
+// [edge, surface]: WCAG 1.4.11 asks 3:1 of what shows where a control is. `input` draws the frame of
+// a field and the track of a switch that is off.
+const EDGES: [string, string][] = [
+  ['input', 'card'],
+  ['input', 'popover'],
+  ['input', 'background'],
+  ['input', 'secondary'],
+  ['input', 'muted'],
+];
+
 // Macro tokens are fills only: in light they are under 4.5:1 as text on a card.
 // Inline `var(--color-…)` is banned too: a style prop can put the colour on text (as Banner did).
 const MACRO_TEXT =
@@ -121,7 +131,16 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-describe('theme contrast (WCAG AA 4.5:1)', () => {
+function failures(color: (name: string) => string, pairs: [string, string][], minimum: number) {
+  return pairs
+    .map(([top, on]) => ({
+      pair: `${top} on ${on}`,
+      ratio: contrast(rgb(color(top)), surface(color, on)),
+    }))
+    .filter((r) => r.ratio < minimum);
+}
+
+describe('theme contrast (WCAG AA)', () => {
   it('measures black on white as 21:1', () => {
     expect(contrast(rgb('#000000'), rgb('#ffffff'))).toBeCloseTo(21);
   });
@@ -136,11 +155,12 @@ describe('theme contrast (WCAG AA 4.5:1)', () => {
   for (const theme of THEMES)
     for (const palette of PALETTES)
       it(`passes every text pairing in ${theme} × ${palette}`, () => {
-        const color = tokens(theme, palette);
-        const failures = PAIRS.map(([text, on]) => ({
-          pair: `${text} on ${on}`,
-          ratio: Math.round(contrast(rgb(color(text)), surface(color, on)) * 100) / 100,
-        })).filter((r) => r.ratio < 4.5);
-        expect(failures).toEqual([]);
+        expect(failures(tokens(theme, palette), PAIRS, 4.5)).toEqual([]);
+      });
+
+  for (const theme of THEMES)
+    for (const palette of PALETTES)
+      it(`shows the edge of every control at 3:1 in ${theme} × ${palette}`, () => {
+        expect(failures(tokens(theme, palette), EDGES, 3)).toEqual([]);
       });
 });
