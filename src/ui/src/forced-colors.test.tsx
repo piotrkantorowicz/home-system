@@ -284,14 +284,17 @@ describe('forced colours', () => {
     expect(forcedStyle(screen.getByText('Review'))).toEqual({});
   });
 
-  it('fills a highlighted option that is disabled in grey, without fading it', () => {
+  it.each([
+    ['highlighted option', { role: 'option', 'aria-selected': true, 'data-highlighted': true }],
+    ['button of the current module', { 'aria-current': 'true' as const }],
+  ])('fills a disabled %s in grey, without fading it', (_, marker) => {
     render(
-      <button role="option" aria-selected data-highlighted disabled>
-        Recipes
+      <button {...marker} disabled>
+        Budget
       </button>,
     );
 
-    expect(forcedStyle(screen.getByRole('option'))).toMatchObject({
+    expect(forcedStyle(screen.getByText('Budget'))).toMatchObject({
       opacity: '1',
       'border-color': 'GrayText',
       'background-color': 'GrayText',

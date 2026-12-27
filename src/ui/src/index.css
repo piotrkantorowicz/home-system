@@ -475,7 +475,8 @@
   }
 
   /* Faded, the text and the fill would be hard to tell apart. */
-  [role='option'][data-highlighted]:disabled {
+  [role='option'][data-highlighted]:disabled,
+  button[aria-current]:disabled {
     border-color: GrayText;
     background-color: GrayText;
     color: Canvas;
