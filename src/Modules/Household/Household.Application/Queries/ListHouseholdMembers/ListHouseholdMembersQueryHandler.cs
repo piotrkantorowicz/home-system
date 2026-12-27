@@ -32,6 +32,6 @@ internal sealed class ListHouseholdMembersQueryHandler
         if (meId is null || household.Members.All(m => m.PersonId != meId))
             throw new ForbiddenException("You are not a member of this household.");
 
-        return await MemberProjection.LoadAsync(_db, household.Members, ct);
+        return await MemberProjection.LoadAsync(_db, household.Members, meId, ct);
     }
 }

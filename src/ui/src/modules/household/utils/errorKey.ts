@@ -9,6 +9,8 @@ const ERROR_KEYS = new Map([
   ['household.member_not_found', 'errors.member_not_found'],
   ['household.already_member', 'errors.already_member'],
   ['household.person_in_other_household', 'errors.person_in_other_household'],
+  ['household.email_in_use', 'errors.email_in_use'],
+  ['household.already_has_account', 'errors.already_has_account'],
   ['household.already_in_household', 'errors.already_in_household'],
   ['household.duplicate_invitation', 'errors.duplicate_invitation'],
   ['household.invitation_expired', 'errors.invitation_expired'],

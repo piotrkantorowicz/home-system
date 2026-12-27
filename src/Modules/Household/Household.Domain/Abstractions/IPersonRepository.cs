@@ -29,11 +29,35 @@ public interface IPersonRepository
     /// <returns>The tracked person, or <see langword="null"/> on a first sign-in.</returns>
     Task<Person?> GetByAuthSubjectAsync(string authSubject, CancellationToken ct = default);
 
-    /// <summary>Finds the person recorded under an email, used to resolve managed-member links and invitations at sign-in.</summary>
+    /// <summary>Finds the person recorded under an email, used to resolve invitations.</summary>
     /// <param name="email">The normalised address.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
     /// <returns>The tracked person, or <see langword="null"/>.</returns>
     Task<Person?> GetByEmailAsync(PersonEmail email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Finds the managed person whose first sign-in is expected with this email. An account with the same email is not
+    /// returned: it would hide the managed person.
+    /// </summary>
+    /// <param name="email">The normalised address.</param>
+    /// <param name="ct">Propagates cancellation to the storage call.</param>
+    /// <returns>The tracked person, or <see langword="null"/>.</returns>
+    Task<Person?> GetManagedByEmailAsync(PersonEmail email, CancellationToken ct = default);
+
+    /// <summary>Loads those of the given people who are managed and have an email for their first sign-in.</summary>
+    /// <param name="ids">The people to look at.</param>
+    /// <param name="ct">Propagates cancellation to the storage call.</param>
+    /// <returns>The tracked people; the others are left out.</returns>
+    Task<IReadOnlyList<Person>> GetPendingAccountLinksAsync(IReadOnlyCollection<PersonId> ids, CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether anybody but <paramref name="personId"/> has this email. Several people can have the same one, because a
+    /// new account registers a new person, so <see cref="GetByEmailAsync"/> does not answer this.
+    /// </summary>
+    /// <param name="email">The normalised address.</param>
+    /// <param name="personId">The person who may have it.</param>
+    /// <param name="ct">Propagates cancellation to the storage call.</param>
+    Task<bool> IsEmailUsedByAnotherAsync(PersonEmail email, PersonId personId, CancellationToken ct = default);
 
     /// <summary>Stages a new person; it is written when the unit of work commits.</summary>
     /// <param name="person">The person to add.</param>

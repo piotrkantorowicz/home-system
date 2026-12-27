@@ -52,11 +52,8 @@ internal sealed class SyncCurrentPersonCommandHandler(
         if (email is null)
             return null;
 
-        var candidate = await persons.GetByEmailAsync(email, ct);
-        if (candidate is not { IsManaged: true, IsLinked: false })
-            return null;
-
-        candidate.LinkAuthSubject(authSubject, now);
+        var candidate = await persons.GetManagedByEmailAsync(email, ct);
+        candidate?.LinkAuthSubject(authSubject, now);
         return candidate;
     }
 }
