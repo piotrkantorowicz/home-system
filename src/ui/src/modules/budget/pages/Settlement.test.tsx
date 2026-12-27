@@ -359,6 +359,17 @@ describe('Settle up', () => {
       await screen.findByText(/balances changed since this suggestion/);
     });
 
+    it('says that the permission is missing when the payment is refused', async () => {
+      server.use(
+        http.post(`${BASE}/api/budget/settlements`, () => new HttpResponse(null, { status: 403 })),
+      );
+      renderPage();
+      await userEvent.click(await recordPaid());
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm payment' }));
+
+      expect(await screen.findByText('You do not have permission to do this.')).toBeVisible();
+    });
+
     it('undoes only the payment just recorded, once everyone is settled', async () => {
       server.use(
         http.post(`${BASE}/api/budget/settlements`, async ({ request }) => {

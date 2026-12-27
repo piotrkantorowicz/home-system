@@ -3,6 +3,7 @@ import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Banner, Button, EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Wallet } from 'lucide-react';
 import { useState } from 'react';
@@ -27,6 +28,7 @@ import type { ReactNode } from 'react';
 
 export default function EnvelopesPage() {
   const { t, i18n } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const client = useQueryClient();
   const budget = useBudgetQuery();
   const toast = useToast();
@@ -142,7 +144,9 @@ export default function EnvelopesPage() {
       <div className="space-y-8">
         {mutation.isError && (
           <Banner variant="error">
-            {errorStatus(mutation.error) === 409 ? t('conflict_error') : t('save_error')}
+            {errorStatus(mutation.error) === 409
+              ? t('conflict_error')
+              : saveErrorText(mutation.error, t('save_error'))}
           </Banner>
         )}
         {query.isPending && !loadFailed(query) && <p role="status">{t('loading')}</p>}

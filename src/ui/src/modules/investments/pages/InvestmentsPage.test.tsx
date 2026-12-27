@@ -172,7 +172,7 @@ describe('investmentsModule', () => {
   it('exposes the net worth nav item and an index route under its base path', () => {
     expect(investmentsModule.basePath).toBe('/investments');
     expect(investmentsModule.navItems.map((item) => item.href)).toEqual(['/investments']);
-    expect(investmentsModule.routes[0]?.index).toBe(true);
+    expect(investmentsModule.routes[0]?.children?.[0]?.index).toBe(true);
   });
 });
 
@@ -517,7 +517,38 @@ describe('InvestmentsPage', () => {
 
     const owner = screen.getByLabelText('Owner');
     expect([...owner.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['You']);
-    expect(screen.getByLabelText('Who can see it')).toHaveValue('Private');
+    const visibility = screen.getByLabelText('Who can see it');
+    expect(visibility).toHaveValue('Private');
+    expect([...visibility.querySelectorAll('option')].map((o) => o.value)).toEqual(['Private']);
+  });
+
+  it.each([
+    ['Private', ['Private']],
+    ['Shared', ['Shared', 'Private']],
+  ] as const)('offers a child who edits a %s wallet only %j', async (saved, offered) => {
+    household.myRole = 'Child';
+    wallets = [{ ...ike, visibility: saved }];
+    renderPage();
+
+    const dialog = await openEdit('Retirement');
+
+    const visibility = within(dialog).getByLabelText('Who can see it');
+    expect(visibility).toHaveValue(saved);
+    expect([...visibility.querySelectorAll('option')].map((o) => o.value)).toEqual(offered);
+  });
+
+  it('says that the permission is missing when a new wallet is refused', async () => {
+    server.use(
+      http.post(`${BASE}/api/investments/wallets`, () => new HttpResponse(null, { status: 403 })),
+    );
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add wallet' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Sam PPK');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('You do not have permission to do this.')).toBeVisible();
+    expect(screen.queryByText("Couldn't save. Try again.")).not.toBeInTheDocument();
   });
 
   it('validates the name before sending', async () => {

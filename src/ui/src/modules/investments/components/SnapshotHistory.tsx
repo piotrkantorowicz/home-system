@@ -10,6 +10,7 @@ import {
   Pagination,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { cn } from '@shared/lib/utils';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -27,6 +28,7 @@ export interface SnapshotHistoryProps {
 /** The wallet's balances, newest first, with the change from the previous one, deposits taken out. */
 export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
   const { t, i18n } = useTranslation('investments');
+  const saveErrorText = useSaveErrorText();
   const { money } = useFormat();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -54,7 +56,9 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
           {t('history_load_error')}
         </Banner>
       )}
-      {mutation.isError && <Banner variant="error">{t('balance_delete_error')}</Banner>}
+      {mutation.isError && (
+        <Banner variant="error">{saveErrorText(mutation.error, t('balance_delete_error'))}</Banner>
+      )}
       {query.isSuccess && items.length === 0 && (
         <p className="text-muted-foreground">{t('no_balances')}</p>
       )}

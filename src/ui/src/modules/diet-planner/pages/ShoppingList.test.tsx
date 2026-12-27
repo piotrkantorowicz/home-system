@@ -320,14 +320,23 @@ describe('ShoppingList', () => {
     expect(Object.keys(window.localStorage)).toHaveLength(0);
   });
 
-  it('drops a kept tick that the server refuses for good', async () => {
+  it.each(['Guest', 'Adult'])('keeps the ticks of somebody else for a refused %s', async (role) => {
     const key = `home-system-shopping-local:home-1:${range()}`;
-    window.localStorage.setItem(key, JSON.stringify({ 'p-1|g': 1200 }));
-    server.use(http.put(`${LIST}/checks`, () => new HttpResponse(null, { status: 403 })));
-    renderPage();
+    const kept = JSON.stringify({ 'p-1|g': 1200 });
+    window.localStorage.setItem(key, kept);
+    let sent = 0;
+    server.use(
+      http.put(`${LIST}/checks`, () => {
+        sent += 1;
+        return new HttpResponse(null, { status: 403 });
+      }),
+    );
+    renderPage(undefined, undefined, role);
 
-    await waitFor(() => {
-      expect(window.localStorage.getItem(key)).toBeNull();
-    });
+    await screen.findByText('Flour');
+    // The sync sends at once, so a guest's request would be there by now.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(sent).toBe(role === 'Guest' ? 0 : 1);
+    expect(window.localStorage.getItem(key)).toBe(kept);
   });
 });

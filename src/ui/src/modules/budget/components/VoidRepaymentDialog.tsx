@@ -9,6 +9,7 @@ import {
   Input,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -24,6 +25,7 @@ interface VoidRepaymentDialogProps {
 
 export function VoidRepaymentDialog({ repayment, onClose }: VoidRepaymentDialogProps) {
   const { t } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useRepaymentMutation();
   const [reason, setReason] = useState('');
@@ -86,7 +88,7 @@ export function VoidRepaymentDialog({ repayment, onClose }: VoidRepaymentDialogP
             <Banner variant="error">
               {errorStatus(mutation.error) === 409
                 ? t('repayment_conflict')
-                : t('repayment_save_error')}
+                : saveErrorText(mutation.error, t('repayment_save_error'))}
             </Banner>
           )}
           <div className="flex justify-end gap-2">
