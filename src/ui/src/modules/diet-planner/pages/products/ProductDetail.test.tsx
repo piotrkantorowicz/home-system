@@ -76,7 +76,7 @@ describe('ProductDetail', () => {
     expect((await screen.findAllByText('13.5 g')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('67.7 g').length).toBeGreaterThan(0);
 
-    // formatNumber groups thousands with U+2009; RTL normalizes it to a plain space
+    // formatNumber groups thousands with U+202F; RTL normalizes it to a plain space
     expect(screen.getByText(/1\s379/)).toBeInTheDocument();
   });
 
