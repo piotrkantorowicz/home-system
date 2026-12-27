@@ -1997,6 +1997,8 @@ export interface components {
             fiber: number | string;
             recipeImage: null | components["schemas"]["RecipeImageDto"];
             recipeHidden: boolean;
+            /** Format: double */
+            plannedCalories: number | string;
         };
         MealScheduleConfigDto: {
             /** Format: uuid */

@@ -32,6 +32,7 @@ const meal = (over: Partial<MealEntryDto> = {}): MealEntryDto =>
     mealSlotId: 's1',
     recipeId: 'r1',
     recipeName: 'Oatmeal',
+    actualProducts: [],
     status: 'Planned',
     servings: 1,
     calories: 400,
@@ -81,7 +82,7 @@ describe('DayMealList meal row', () => {
     await userEvent.click(trigger);
     expect(screen.queryByRole('menuitem', { name: 'calendar.meal_actions.reset' })).toBeNull();
     await userEvent.click(screen.getByRole('menuitem', { name: 'calendar.meal_actions.override' }));
-    expect(h.onOverrideMeal).toHaveBeenCalledWith('m1');
+    expect(h.onOverrideMeal).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }));
 
     await userEvent.click(trigger);
     await userEvent.click(screen.getByRole('menuitem', { name: 'common.edit' }));
@@ -179,6 +180,22 @@ describe('DayMealList meal photo', () => {
       actualRecipe: { id: 'eaten', name: 'Soup', image: null, hidden: false },
     });
     setup({ meals: [hidden, meal({ id: 'm2', recipeId: 'other', recipeImage })] });
+    expect(await screen.findAllByRole('presentation', { hidden: true })).toHaveLength(1);
+    expect(requested).toEqual(['other']);
+  });
+
+  it('shows no photo of the planned recipe when only products were eaten', async () => {
+    const requested = serveRecipePhotos();
+    const productsOnly = meal({
+      recipeId: 'planned',
+      recipeImage,
+      status: 'Modified',
+      actualRecipe: null,
+      actualProducts: [
+        { id: 'line', productId: 'p1', productName: 'Banana', amount: 2, unit: 'piece' },
+      ],
+    });
+    setup({ meals: [productsOnly, meal({ id: 'm2', recipeId: 'other', recipeImage })] });
     expect(await screen.findAllByRole('presentation', { hidden: true })).toHaveLength(1);
     expect(requested).toEqual(['other']);
   });

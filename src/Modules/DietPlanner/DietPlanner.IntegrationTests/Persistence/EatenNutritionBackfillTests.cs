@@ -23,8 +23,9 @@ public sealed class EatenNutritionBackfillTests
 
     /// <summary>
     /// Eaten meals written before the migration read the same with calculated and with stored figures, for every kind of
-    /// unit, deleted products and unknown values; afterwards product edits do not change them. A planned meal gets none,
-    /// and a meal the old version marks as eaten later reads live until the next run.
+    /// unit, deleted products and unknown values; afterwards product edits do not change them. Only what was planned instead
+    /// of a modified meal follows the edit. A planned meal gets none, and a meal the old version marks as eaten later reads
+    /// live until the next run.
     /// </summary>
     [Fact]
     public async Task Migrate_EatenMealsFromBefore_KeepTheFiguresTheyShowed()
@@ -59,7 +60,14 @@ public sealed class EatenNutritionBackfillTests
         foreach (Guid id in new[] { done, modified, productsOnly })
         {
             stored[id].ShouldBeEquivalentTo(calculated[id]);
-            afterEdit[id].ShouldBeEquivalentTo(calculated[id]);
+        }
+
+        afterEdit[done].ShouldBeEquivalentTo(calculated[done]);
+        foreach (Guid id in new[] { modified, productsOnly })
+        {
+            // The planned figure of a modified meal is not stored, so it is calculated from the recipe as it is now.
+            afterEdit[id].PlannedCalories.ShouldBeGreaterThan(calculated[id].PlannedCalories);
+            (afterEdit[id] with { PlannedCalories = calculated[id].PlannedCalories }).ShouldBeEquivalentTo(calculated[id]);
         }
 
         (await db.MealEntries.AsNoTracking().Where(e => e.EatenNutrition != null).Select(e => e.Id).ToListAsync(Ct))

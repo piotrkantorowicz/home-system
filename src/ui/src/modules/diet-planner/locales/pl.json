@@ -282,6 +282,7 @@
     "add_meal": "Dodaj posiłek",
     "person_for": "Dla",
     "this_week": "Ten tydzień",
+    "planned_meal": "Zaplanowano: {{name}}",
     "week_meters_title": "Ten tydzień: zaplanowane i zjedzone",
     "week_status": {
       "over": "{{amount}} powyżej",
@@ -303,6 +304,8 @@
       "add_button": "Dodaj produkt"
     },
     "product": "Produkt",
+    "product_row": "Produkt {{number}}",
+    "remove_product": "Usuń produkt {{number}}",
     "amount": "Ilość",
     "unit": "Jednostka",
     "submit": "Zapisz zmianę",

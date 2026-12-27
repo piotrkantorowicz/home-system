@@ -191,7 +191,9 @@ describe.each(['en', 'pl'] as const)('Calendar — reverting a meal (%s)', (lang
     serveMeals([
       {
         ...meal('meal-1', 'Oatmeal', 'Modified'),
-        actualProducts: [{ productId: 'product-1', name: 'Apple', quantity: 1, unit: 'piece' }],
+        actualProducts: [
+          { id: 'line-1', productId: 'product-1', productName: 'Apple', amount: 1, unit: 'piece' },
+        ],
       },
     ]);
     renderCalendar('day');
