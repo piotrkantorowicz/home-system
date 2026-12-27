@@ -505,7 +505,7 @@ function LossBlock({ loss }: { loss: PendingLoss }) {
           <div key={key} className="contents">
             <dt className="text-muted-foreground">{argumentLabel(t, key)}</dt>
             <dd className="wrap-anywhere">
-              <ArgumentValue value={value} names={{}} />
+              <ArgumentValue name={key} value={value} names={{}} />
             </dd>
           </div>
         ))}

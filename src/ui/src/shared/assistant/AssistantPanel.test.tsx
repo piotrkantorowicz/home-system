@@ -827,6 +827,20 @@ describe('AssistantPanel', () => {
         expect(within(card).getByText(message)).toBeVisible();
       });
 
+      it('translates a fixed code among the values, but not a note that reads the same', async () => {
+        const card = await holdLoss({
+          kind: 'deleted',
+          values: { direction: 'Deposit', note: 'Deposit' },
+        });
+        onTestFinished(async () => {
+          await i18n.changeLanguage('en');
+        });
+        await act(() => i18n.changeLanguage('pl'));
+
+        expect(within(card).getByText('Wpłata')).toBeVisible();
+        expect(within(card).getByText('Deposit')).toBeVisible();
+      });
+
       it('says it no longer once the change is cancelled', async () => {
         const card = await holdLoss({ kind: 'deleted', values: { amount: '250.00 PLN' } });
         expect(within(card).getByText('250.00 PLN')).toBeVisible();
