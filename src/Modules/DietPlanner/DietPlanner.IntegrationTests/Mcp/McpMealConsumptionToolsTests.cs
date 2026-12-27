@@ -113,7 +113,11 @@ public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFix
         var me = $"mc-recipe-{_tag}";
         var (meals, product) = await SetUpAsync(me);
         await using var client = await _mcp.ConnectAsync(me, WriteScopes);
-        var recipe = (await DiaryMealAsync(client, meals[0])).RecipeId;
+        var created = await _mcp.Rest(me).PostAsJsonAsync("/api/v1/recipes",
+            new CreateRecipeRequest($"Soup {_tag}", null, null, 1, null, [new RecipeIngredientRequest(product, 80m, "g")], "Private"),
+            TestContext.Current.CancellationToken);
+        created.EnsureSuccessStatusCode();
+        var recipe = await created.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
         await McpTestHost.CallAsync<MealStatusDto>(client, "override_meal", new() { ["mealId"] = meals[0], ["actualRecipeId"] = recipe });
 
         var args = Override(meals[0], product, 40m);
@@ -122,6 +126,8 @@ public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFix
         var meal = await DiaryMealAsync(client, meals[0]);
 
         meal.ActualRecipeId.ShouldBe(recipe);
+        meal.ActualRecipeName.ShouldBe($"Soup {_tag}");
+        meal.RecipeId.ShouldNotBe(recipe);
         meal.ActualProducts.ShouldHaveSingleItem().Amount.ShouldBe(40m);
     }
 

@@ -17,7 +17,7 @@ using DietPlanner.Application.Queries.GetMealEntries;
 /// <param name="MealTime">Time overriding the slot default, if set.</param>
 /// <param name="SequenceOrder">Order among meals in the same slot, if set.</param>
 /// <param name="Status"><c>Planned</c> (not eaten yet), <c>Done</c> (eaten as planned) or <c>Modified</c> (eaten with changes).</param>
-/// <param name="ActualRecipeId">Recipe actually eaten when it differs from the plan; <c>override_meal</c> takes it back.</param>
+/// <param name="ActualRecipeId">Recipe actually eaten when it differs from the plan; <c>override_meal</c> takes it back while the caller can see it.</param>
 /// <param name="ActualRecipeName">Recipe actually eaten when it differs from the plan.</param>
 /// <param name="ActualProducts">Products actually eaten for a <c>Modified</c> meal; empty otherwise.</param>
 /// <param name="Calories">Energy in kcal; for <c>Modified</c> meals from what was actually eaten. Unknown product values count as zero.</param>
