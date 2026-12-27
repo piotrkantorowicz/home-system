@@ -29,11 +29,12 @@ internal sealed class PersonRepository : IPersonRepository
 
     public Task<Person?> GetManagedByEmailAsync(PersonEmail email, CancellationToken ct = default)
         => _dbContext.Persons.FirstOrDefaultAsync(
-            p => p.IsManaged && p.AuthSubject == null && p.TakeoverAccountId == null && p.Email != null && p.Email.Value == email.Value, ct);
+            p => p.IsManaged && p.AuthSubject == null && p.TakeoverAccountId == null && p.Email != null && p.Email.Value == email.Value
+                 && _dbContext.Households.Any(h => h.Members.Any(m => m.PersonId == p.Id)), ct);
 
-    public async Task<IReadOnlyList<Person>> GetPendingAccountLinksAsync(
+    public async Task<IReadOnlyList<Person>> GetManagedAsync(
         IReadOnlyCollection<PersonId> ids, CancellationToken ct = default)
-        => await _dbContext.Persons.Where(p => ids.Contains(p.Id) && p.IsManaged && p.Email != null).ToListAsync(ct);
+        => await _dbContext.Persons.Where(p => ids.Contains(p.Id) && p.IsManaged).ToListAsync(ct);
 
     public async Task<IReadOnlyList<Person>> GetOthersByEmailAsync(
         PersonEmail email, PersonId personId, CancellationToken ct = default)

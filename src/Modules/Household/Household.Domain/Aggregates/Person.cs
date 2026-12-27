@@ -186,11 +186,12 @@ public sealed class Person : AggregateRoot<PersonId>
     /// <summary>
     /// Forgets the email a managed person's future login would be matched against, because the profile is given up. The
     /// address is then free for another profile, and a later sign-in cannot take this one over. A no-op for a linked person.
+    /// It counts as a change also without an email, so that a request to add one at the same time is refused.
     /// </summary>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
     public void CancelPendingAccountLink(DateTime now)
     {
-        if (!IsManaged || Email is null)
+        if (!IsManaged)
             return;
 
         Email = null;

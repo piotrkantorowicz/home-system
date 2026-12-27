@@ -1,0 +1,166 @@
+namespace Household.IntegrationTests.Api;
+
+using System.Net;
+using System.Net.Http.Json;
+using Household.Domain.Aggregates;
+using Household.Domain.ValueObjects;
+using Household.Infrastructure.Persistence;
+using Household.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+/// <summary>#1254 — a member or a household is removed while another request changes the same.</summary>
+public sealed class SimultaneousRemovalTests : IClassFixture<HouseholdDatabaseFixture>, IDisposable
+{
+    private readonly HouseholdApiFactory _factory;
+    private readonly string _connectionString;
+
+    /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
+    /// <param name="fixture">The shared fixture for this collection.</param>
+    public SimultaneousRemovalTests(HouseholdDatabaseFixture fixture)
+    {
+        _connectionString = fixture.ConnectionString;
+        _factory = new HouseholdApiFactory(_connectionString);
+    }
+
+    /// <summary>Disposes the application factory created for this test instance.</summary>
+    public void Dispose() => _factory.Dispose();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>The second of two removals is refused with a reason, whether or not the member has an account.</summary>
+    /// <param name="managed">Whether the member is managed, instead of having an account.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemoveMember_TwiceAtOnce_RefusesTheSecond(bool managed)
+    {
+        var s = await SetUpAsync();
+        var memberId = managed ? s.KidId : await JoinAsync(s);
+
+        var (first, second) = await RequestRace.RunAsync(
+            _connectionString,
+            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM household_members WHERE person_id = {memberId} FOR UPDATE", Ct),
+            () => RemoveAsync(s, memberId),
+            () => RemoveAsync(s, memberId),
+            Ct);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await ShouldBeChangedMeanwhileAsync(second);
+    }
+
+    /// <summary>The second of two deletions is refused with a reason.</summary>
+    [Fact]
+    public async Task DeleteHousehold_TwiceAtOnce_RefusesTheSecond()
+    {
+        var s = await SetUpAsync();
+
+        var (first, second) = await RequestRace.RunAsync(
+            _connectionString, db => LockPersonAsync(db, s.KidId), () => DeleteAsync(s), () => DeleteAsync(s), Ct);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await ShouldBeChangedMeanwhileAsync(second);
+    }
+
+    /// <summary>Removing a member, or their household, and preparing their account: only the first one is saved.</summary>
+    /// <param name="deleteHousehold">Whether the whole household is deleted.</param>
+    /// <param name="removalFirst">Whether the removal is saved first.</param>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task Removal_WhileTheMembersAccountIsPrepared_LetsOnlyTheFirstThrough(bool deleteHousehold, bool removalFirst)
+    {
+        var s = await SetUpAsync();
+        var email = NewEmail();
+        Task<HttpResponseMessage> Remove() => deleteHousehold ? DeleteAsync(s) : RemoveAsync(s, s.KidId);
+        Task<HttpResponseMessage> Prepare()
+            => s.Owner.PostAsJsonAsync($"/api/households/{s.HouseholdId}/members/{s.KidId}/convert-to-account", new { email }, Ct);
+
+        var (first, second) = await RequestRace.RunAsync(
+            _connectionString, db => LockPersonAsync(db, s.KidId), removalFirst ? Remove : Prepare, removalFirst ? Prepare : Remove, Ct);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await ShouldBeChangedMeanwhileAsync(second);
+        var signedInAs = await PersonIdAsync(Client(email));
+        if (removalFirst)
+            signedInAs.ShouldNotBe(s.KidId);
+        else
+            signedInAs.ShouldBe(s.KidId);
+    }
+
+    /// <summary>A first sign-in is matched only to somebody who is still in a household.</summary>
+    [Fact]
+    public async Task FirstSignIn_IsNotMatchedToAPersonWithoutAHousehold()
+    {
+        var email = NewEmail();
+        var person = Person.CreateManaged(PersonId.New(), "Gone", PersonEmail.Create(email), DateTime.UtcNow);
+        await using (var db = Db())
+        {
+            db.Persons.Add(person);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        (await PersonIdAsync(Client(email))).ShouldNotBe(person.Id.Value);
+    }
+
+    private HouseholdDbContext Db()
+        => new(new DbContextOptionsBuilder<HouseholdDbContext>().UseNpgsql(_connectionString).Options);
+
+    private static Task<int> LockPersonAsync(HouseholdDbContext db, Guid personId)
+        => db.Database.ExecuteSqlAsync($"SELECT 1 FROM persons WHERE id = {personId} FOR UPDATE", Ct);
+
+    private static string NewEmail() => $"{Guid.NewGuid():N}@x.com";
+
+    private HttpClient Client(string email) => _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: "Somebody");
+
+    private async Task<Scenario> SetUpAsync()
+    {
+        var owner = Client(NewEmail());
+        await PersonIdAsync(owner);
+        (await owner.PostAsJsonAsync("/api/households", new { name = "Race House" }, Ct)).EnsureSuccessStatusCode();
+        var householdId = (await owner.GetFromJsonAsync<HouseholdBody>("/api/households/me", Ct))!.Id;
+        var add = await owner.PostAsJsonAsync($"/api/households/{householdId}/managed-members", new { displayName = "Kiddo", email = (string?)null, role = "Child", nickname = (string?)null }, Ct);
+        add.EnsureSuccessStatusCode();
+        return new Scenario(owner, householdId, Guid.Parse(add.Headers.Location!.ToString().Split('/')[^1]));
+    }
+
+    private async Task<Guid> JoinAsync(Scenario s)
+    {
+        var email = NewEmail();
+        var client = Client(email);
+        var personId = await PersonIdAsync(client);
+        var invite = await s.Owner.PostAsJsonAsync($"/api/households/{s.HouseholdId}/invitations", new { email, role = "Adult" }, Ct);
+        var invitationId = (await invite.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
+        (await client.PostAsync($"/api/households/invitations/{invitationId}/accept", null, Ct)).EnsureSuccessStatusCode();
+        return personId;
+    }
+
+    private static Task<HttpResponseMessage> RemoveAsync(Scenario s, Guid personId)
+        => s.Owner.DeleteAsync($"/api/households/{s.HouseholdId}/members/{personId}", Ct);
+
+    private static Task<HttpResponseMessage> DeleteAsync(Scenario s) => s.Owner.DeleteAsync($"/api/households/{s.HouseholdId}", Ct);
+
+    private static async Task<Guid> PersonIdAsync(HttpClient client)
+    {
+        var sync = await client.PostAsync("/api/persons/me/sync", null, Ct);
+        sync.EnsureSuccessStatusCode();
+        return (await sync.Content.ReadFromJsonAsync<SyncBody>(Ct))!.PersonId;
+    }
+
+    private static async Task ShouldBeChangedMeanwhileAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("household.changed_meanwhile");
+    }
+
+    private sealed record Scenario(HttpClient Owner, Guid HouseholdId, Guid KidId);
+
+    private sealed record HouseholdBody(Guid Id);
+
+    private sealed record InvitationBody(Guid InvitationId);
+
+    private sealed record ProblemBody(string? Code);
+
+    private sealed record SyncBody(Guid PersonId);
+}

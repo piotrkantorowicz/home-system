@@ -42,17 +42,18 @@ public interface IPersonRepository
     /// Finds the managed person whose first sign-in is expected with this email. An account with the same email is not
     /// returned: it would hide the managed person. Nor is a managed person that waits for an existing account to accept:
     /// a new login with the same address must not get that profile.
+    /// Somebody who is no member of a household is left out too: they were removed, and nobody signs in as them.
     /// </summary>
     /// <param name="email">The normalised address.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
     /// <returns>The tracked person, or <see langword="null"/>.</returns>
     Task<Person?> GetManagedByEmailAsync(PersonEmail email, CancellationToken ct = default);
 
-    /// <summary>Loads those of the given people who are managed and have an email for their first sign-in.</summary>
+    /// <summary>Loads those of the given people who are managed.</summary>
     /// <param name="ids">The people to look at.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
     /// <returns>The tracked people; the others are left out.</returns>
-    Task<IReadOnlyList<Person>> GetPendingAccountLinksAsync(IReadOnlyCollection<PersonId> ids, CancellationToken ct = default);
+    Task<IReadOnlyList<Person>> GetManagedAsync(IReadOnlyCollection<PersonId> ids, CancellationToken ct = default);
 
     /// <summary>
     /// Finds everybody but <paramref name="personId"/> who has this email. Several people can have the same one, because a
