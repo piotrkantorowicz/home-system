@@ -260,7 +260,13 @@ export function quantityParts(
   if (unit === 'Milliliter' && Math.abs(amount) >= 1000)
     return { amount: grouped(amount / 1000, prefs, 0, 2), unit: 'L' };
   return {
-    amount: grouped(amount, prefs, 0, decimals ?? (unit === 'Piece' ? 2 : 1)),
+    // One decimal would show less than 0.05 g or ml as 0.
+    amount: grouped(
+      amount,
+      prefs,
+      0,
+      decimals ?? (unit === 'Piece' || Math.abs(amount) < 0.05 ? 2 : 1),
+    ),
     unit: unitLabel(unit, amount, prefs.lang),
   };
 }
