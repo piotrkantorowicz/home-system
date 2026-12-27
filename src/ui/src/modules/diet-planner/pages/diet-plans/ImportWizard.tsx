@@ -67,7 +67,7 @@ export default function ImportWizard() {
             category: 'api',
             path: null,
             item: null,
-            message: error instanceof Error ? error.message : t('import_wizard.review.error_hint'),
+            message: t(saveErrorKey(error, 'import_wizard.review.error_hint')),
             resolution: null,
           },
         ],
