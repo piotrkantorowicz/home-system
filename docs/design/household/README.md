@@ -184,6 +184,16 @@ Household.Api/
 unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
 `IsManaged = false`. All personal data — keyed by `PersonId` — is untouched.
 
+- An email that any other `Person` has is refused (`household.email_in_use`), also when a
+  managed member is created with one: whoever has it already signs in as that person.
+- The first sign-in looks only at managed, unlinked persons, so an account that gets the
+  same email later does not hide the managed one.
+- Once they have signed in, another conversion is refused (`household.already_has_account`).
+- Until the first sign-in the owner can send another email, which replaces the first one.
+  The member list returns it as `pendingEmail`, to owners only.
+- Removing the member or deleting the household drops the email: the profile is given up,
+  so no later sign-in may take it over.
+
 ### Host wiring
 
 - `AddHouseholdModule(configuration)` in `HomeSystem.REST`.
@@ -264,7 +274,7 @@ Follows the module-registry pattern (`shared/lib/module-registry.ts`).
 - **Pages**
   - `HouseholdPage` — member list with role, rename household, add member,
     pending invitations, remove member, leave household; an owner or adult renames a
-    managed member from its menu.
+    managed member from its menu, and an owner gives one their own account there.
   - `AddMemberDialog` — for an owner tabbed: invite by email · create managed
     member; for an adult only the managed member form. An invite always creates a
     pending invitation (#251) — never immediate membership.

@@ -108,6 +108,15 @@ export class HouseholdPage extends BasePage {
     await dialog.waitFor({ state: 'hidden' });
   }
 
+  async giveOwnAccount(name: string, email: string) {
+    await this.page.getByRole('button', { name: `Actions for ${name}` }).click();
+    await this.page.getByRole('menuitem', { name: `Give their own account: ${name}` }).click();
+    const dialog = this.page.getByRole('dialog');
+    await dialog.getByLabel(/email address/i).fill(email);
+    await dialog.getByRole('button', { name: /^save$/i }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+
   async leaveHousehold() {
     await this.leaveButton.click();
     await this.confirmButton.click();

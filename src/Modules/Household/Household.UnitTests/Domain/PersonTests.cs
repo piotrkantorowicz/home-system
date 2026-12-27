@@ -123,6 +123,30 @@ public sealed class PersonTests
             .Message.ShouldContain("Only a managed person");
     }
 
+    /// <summary>Cancelling the link of a managed person drops the match email.</summary>
+    [Fact]
+    public void CancelPendingAccountLink_OnManagedPerson_DropsTheMatchEmail()
+    {
+        var person = Person.CreateManaged(PersonId.New(), "Kiddo", PersonEmail.Create("kiddo@b.com"), TestClock.UtcNow);
+
+        person.CancelPendingAccountLink(TestClock.UtcNow);
+
+        person.Email.ShouldBeNull();
+        person.UpdatedAt.ShouldBe(TestClock.UtcNow);
+    }
+
+    /// <summary>The email of a person with an account comes from that account and stays.</summary>
+    [Fact]
+    public void CancelPendingAccountLink_OnLinkedPerson_KeepsTheEmail()
+    {
+        var person = Person.RegisterFromLogin(PersonId.New(), "auth|1", "N", PersonEmail.Create("n@b.com"), null, TestClock.UtcNow);
+
+        person.CancelPendingAccountLink(TestClock.UtcNow);
+
+        person.Email!.Value.ShouldBe("n@b.com");
+        person.UpdatedAt.ShouldBeNull();
+    }
+
     /// <summary><c>Rename</c> trims the new name and stamps updated at.</summary>
     [Fact]
     public void Rename_WhenManaged_TrimsAndStampsUpdatedAt()

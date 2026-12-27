@@ -7,6 +7,7 @@ using Shared.Abstractions.Cqrs;
 
 internal sealed class RemoveMemberCommandHandler(
     HouseholdAccessService access,
+    IPersonRepository persons,
     IHouseholdUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<RemoveMemberCommand>
 {
@@ -16,7 +17,9 @@ internal sealed class RemoveMemberCommandHandler(
         var (_, household) = await access.RequireOwnerAsync(
             command.RequestingAuthSubject, command.HouseholdId, ct);
 
-        household.RemoveMember(PersonId.From(command.PersonId), now);
+        var personId = PersonId.From(command.PersonId);
+        household.RemoveMember(personId, now);
+        (await persons.GetByIdAsync(personId, ct))?.CancelPendingAccountLink(now);
         await unitOfWork.CommitAsync(ct);
     }
 }

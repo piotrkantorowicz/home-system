@@ -12,5 +12,8 @@ internal sealed class CreateManagedMemberCommandValidator : ICommandValidator<Cr
 
         if (command.Role == HouseholdRole.Owner)
             yield return new ValidationError(nameof(command.Role), "A managed member cannot be an owner.");
+
+        if (command.Email?.Trim().Length > PersonEmail.MaxLength)
+            yield return new ValidationError(nameof(command.Email), $"An email address has at most {PersonEmail.MaxLength} characters.");
     }
 }

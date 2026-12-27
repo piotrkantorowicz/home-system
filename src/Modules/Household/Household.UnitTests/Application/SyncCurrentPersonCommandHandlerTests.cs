@@ -78,7 +78,7 @@ public sealed class SyncCurrentPersonCommandHandlerTests
     {
         var managed = Person.CreateManaged(PersonId.New(), "Kiddo", PersonEmail.Create("kiddo@x.com"), TestClock.UtcNow);
         _persons.GetByAuthSubjectAsync("auth|kiddo", Arg.Any<CancellationToken>()).Returns((Person?)null);
-        _persons.GetByEmailAsync(
+        _persons.GetManagedByEmailAsync(
             Arg.Is<PersonEmail>(e => e.Value == "kiddo@x.com"), Arg.Any<CancellationToken>())
             .Returns(managed);
 
@@ -91,21 +91,5 @@ public sealed class SyncCurrentPersonCommandHandlerTests
         managed.IsManaged.ShouldBeFalse();
         await _persons.DidNotReceive().AddAsync(Arg.Any<Person>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
-    }
-
-    /// <summary>When email matches an already linked person: <c>Handle</c> registers a new person.</summary>
-    [Fact]
-    public async Task Handle_WhenEmailMatchesAnAlreadyLinkedPerson_RegistersANewPerson()
-    {
-        var linked = Person.RegisterFromLogin(PersonId.New(), "auth|other", "Other", PersonEmail.Create("shared@x.com"), null, TestClock.UtcNow);
-        _persons.GetByAuthSubjectAsync("auth|fresh", Arg.Any<CancellationToken>()).Returns((Person?)null);
-        _persons.GetByEmailAsync(Arg.Any<PersonEmail>(), Arg.Any<CancellationToken>()).Returns(linked);
-
-        await _sut.HandleAsync(
-            new SyncCurrentPersonCommand("auth|fresh", "Fresh", "shared@x.com", null),
-            TestContext.Current.CancellationToken);
-
-        await _persons.Received(1).AddAsync(
-            Arg.Is<Person>(p => p.AuthSubject == "auth|fresh"), Arg.Any<CancellationToken>());
     }
 }

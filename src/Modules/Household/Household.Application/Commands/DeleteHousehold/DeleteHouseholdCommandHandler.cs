@@ -4,24 +4,24 @@ using Household.Application.Common;
 using Household.Domain.Abstractions;
 using Shared.Abstractions.Cqrs;
 
-internal sealed class DeleteHouseholdCommandHandler : ICommandHandler<DeleteHouseholdCommand>
+internal sealed class DeleteHouseholdCommandHandler(
+    HouseholdAccessService access,
+    IHouseholdRepository households,
+    IPersonRepository persons,
+    IHouseholdUnitOfWork unitOfWork,
+    TimeProvider clock) : ICommandHandler<DeleteHouseholdCommand>
 {
-    private readonly HouseholdAccessService _access;
-    private readonly IHouseholdRepository _households;
-    private readonly IHouseholdUnitOfWork _unitOfWork;
-
-    public DeleteHouseholdCommandHandler(
-        HouseholdAccessService access,
-        IHouseholdRepository households,
-        IHouseholdUnitOfWork unitOfWork)
-        => (_access, _households, _unitOfWork) = (access, households, unitOfWork);
-
     public async Task HandleAsync(DeleteHouseholdCommand command, CancellationToken ct = default)
     {
-        var (_, household) = await _access.RequireOwnerAsync(
+        var now = clock.GetUtcNow().UtcDateTime;
+        var (_, household) = await access.RequireOwnerAsync(
             command.RequestingAuthSubject, command.HouseholdId, ct);
 
-        _households.Remove(household);
-        await _unitOfWork.CommitAsync(ct);
+        var pending = await persons.GetPendingAccountLinksAsync([.. household.Members.Select(m => m.PersonId)], ct);
+        foreach (var person in pending)
+            person.CancelPendingAccountLink(now);
+
+        households.Remove(household);
+        await unitOfWork.CommitAsync(ct);
     }
 }
