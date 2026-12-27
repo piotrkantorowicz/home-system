@@ -282,6 +282,7 @@
     "add_meal": "Dodaj posiłek",
     "person_for": "Dla",
     "this_week": "Ten tydzień",
+    "planned_meal": "Zaplanowano: {{name}}",
     "week_meters_title": "Ten tydzień: zaplanowane i zjedzone",
     "week_status": {
       "over": "{{amount}} powyżej",
@@ -303,6 +304,8 @@
       "add_button": "Dodaj produkt"
     },
     "product": "Produkt",
+    "product_row": "Produkt {{number}}",
+    "remove_product": "Usuń produkt {{number}}",
     "amount": "Ilość",
     "unit": "Jednostka",
     "submit": "Zapisz zmianę",
@@ -700,7 +703,7 @@
     "water_interval_label": "Interwał przypomnień",
     "water_window_start_label": "Aktywne od",
     "water_window_end_label": "Aktywne do",
-    "water_window_order": "Koniec musi być później niż początek tego samego dnia. Okno nie może przechodzić przez północ.",
+    "water_window_empty": "Początek i koniec muszą być o różnych godzinach.",
     "weekly_summary_label": "Wysyłaj cotygodniowe podsumowanie",
     "weekly_summary_day_label": "Dzień tygodnia",
     "weekly_summary_time_label": "Godzina",

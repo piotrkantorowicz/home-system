@@ -276,6 +276,7 @@
     "add_meal": "Add meal",
     "person_for": "For",
     "this_week": "This week",
+    "planned_meal": "Planned: {{name}}",
     "week_meters_title": "This week, planned and eaten",
     "week_status": {
       "over": "{{amount}} over",
@@ -297,6 +298,8 @@
       "add_button": "Add product"
     },
     "product": "Product",
+    "product_row": "Product {{number}}",
+    "remove_product": "Remove product {{number}}",
     "amount": "Amount",
     "unit": "Unit",
     "submit": "Save override",
@@ -680,7 +683,7 @@
     "water_interval_label": "Reminder interval",
     "water_window_start_label": "Active from",
     "water_window_end_label": "Active until",
-    "water_window_order": "The end must be later than the start on the same day. The window cannot run past midnight.",
+    "water_window_empty": "The start and the end must be different times.",
     "weekly_summary_label": "Send weekly nutrition summary",
     "weekly_summary_day_label": "Day of week",
     "weekly_summary_time_label": "Time of day",

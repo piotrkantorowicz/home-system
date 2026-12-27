@@ -1781,7 +1781,7 @@
           "format": "time"
         },
         "waterWindowEnd": {
-          "description": "End of the water reminder window, HH:mm, after the start.",
+          "description": "End of the water reminder window, HH:mm; earlier than the start means the next day.",
           "type": "string",
           "format": "time"
         },

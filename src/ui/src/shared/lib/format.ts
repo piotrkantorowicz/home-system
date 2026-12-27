@@ -247,6 +247,17 @@ export function formatQuantity(
   return `${grouped(amount, prefs, 0, decimals ?? (unit === 'Piece' ? 2 : 1))} ${unitLabel(unit, amount, prefs.lang)}`;
 }
 
+/** A recorded amount as it was entered: stored decimals kept, no switch to kg or L. */
+export function formatExactQuantity(
+  amount: number,
+  rawUnit: ProductUnit,
+  prefs: FormatPrefs,
+): string {
+  if (!finite(amount)) return NO_VALUE;
+  const unit = canonicalUnit(rawUnit);
+  return `${grouped(amount, prefs, 0, 3)} ${unitLabel(unit, amount, prefs.lang)}`;
+}
+
 // ---- Dates ----
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
