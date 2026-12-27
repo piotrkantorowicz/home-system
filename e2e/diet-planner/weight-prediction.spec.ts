@@ -53,8 +53,8 @@ test.describe('Weight prediction (Profile overview → Energy model)', () => {
     await predictionPage.setDailyCalorieTarget(2000);
     await predictionPage.goto();
 
-    // formatNumber() inserts a U+2009 thin-space thousands separator, so strip
-    // everything but digits before parsing.
+    // formatNumber() inserts a U+202F narrow no-break thousands separator, so
+    // strip everything but digits before parsing.
     const toInt = (s: string | null) => Number((s ?? '').replace(/[^\d]/g, ''));
     expect(toInt(await predictionPage.bmrValue.textContent())).toBeGreaterThan(0);
     expect(toInt(await predictionPage.tdeeValue.textContent())).toBeGreaterThan(0);

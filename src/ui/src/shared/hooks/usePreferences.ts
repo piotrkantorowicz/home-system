@@ -1,4 +1,5 @@
-import { setThousandsSeparator, THIN_SPACE_SEPARATOR } from '@shared/lib/utils';
+import { NNBSP } from '@shared/lib/format';
+import { setThousandsSeparator } from '@shared/lib/utils';
 import { useEffect, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'home-system-prefs';
@@ -101,7 +102,7 @@ export function usePreferenceEffects(): void {
   const { prefs } = usePreferences();
 
   useEffect(() => {
-    setThousandsSeparator(prefs.thinSpaceThousands ? THIN_SPACE_SEPARATOR : ',');
+    setThousandsSeparator(prefs.thinSpaceThousands ? NNBSP : ',');
   }, [prefs.thinSpaceThousands]);
 
   useEffect(() => {
