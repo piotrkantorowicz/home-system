@@ -78,13 +78,14 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
     >
       <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div>
-          <Label htmlFor="weight-date">{t('weightHistory.form.date', 'Date')}</Label>
+          <Label id="weight-date-label">{t('weightHistory.form.date', 'Date')}</Label>
           <Controller
             name="date"
             control={control}
             render={({ field }) => (
               <DatePicker
                 testId="weight-date-picker"
+                labelledBy="weight-date-label"
                 describedBy={errors.date && 'weight-date-error'}
                 value={field.value}
                 onChange={field.onChange}

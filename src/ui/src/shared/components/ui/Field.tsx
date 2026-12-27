@@ -1,5 +1,7 @@
 import { cn } from '@shared/lib/utils';
 
+import { FieldMessageContext } from './fieldMessage';
+
 import type { ReactNode } from 'react';
 
 export interface FieldProps {
@@ -14,9 +16,12 @@ export interface FieldProps {
 
 /**
  * Label + control + error/hint line. One vertical rhythm for every form in the
- * app. Pair with the token `Input` / `Select` / `Textarea` primitives.
+ * app. Pair with the token `Input` / `Select` / `Textarea` primitives: the one with
+ * the same `id` is described by the error or hint line.
  */
 export function Field({ id, label, error, hint, labelClassName, className, children }: FieldProps) {
+  const messageId = error ? `${id}-error` : hint ? `${id}-hint` : null;
+
   return (
     <div className={className}>
       <label
@@ -28,13 +33,17 @@ export function Field({ id, label, error, hint, labelClassName, className, child
       >
         {label}
       </label>
-      {children}
+      <FieldMessageContext value={messageId === null ? null : { controlId: id, messageId }}>
+        {children}
+      </FieldMessageContext>
       {error ? (
-        <p id={`${id}-error`} className="text-destructive text-label mt-1">
+        <p id={`${id}-error`} role="alert" className="text-destructive text-label mt-1">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-muted-foreground text-label mt-1">{hint}</p>
+        <p id={`${id}-hint`} className="text-muted-foreground text-label mt-1">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

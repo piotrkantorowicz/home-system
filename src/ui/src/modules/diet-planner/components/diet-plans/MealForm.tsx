@@ -196,8 +196,9 @@ export function MealForm({
           ) : null}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>{t('meal_form.date_label')}</Label>
+              <Label id="meal-date-label">{t('meal_form.date_label')}</Label>
               <DatePicker
+                labelledBy="meal-date-label"
                 value={form.date || null}
                 onChange={(v) => {
                   setForm((f) => ({ ...f, date: v ?? '' }));

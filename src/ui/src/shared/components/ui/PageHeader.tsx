@@ -42,7 +42,7 @@ export function PageHeader({ title, subtitle, breadcrumb, actions, className }: 
     <header
       className={cn('mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3', className)}
     >
-      <div className="min-w-0">
+      <div className="max-w-full min-w-0">
         {breadcrumb && breadcrumb.length > 0 ? (
           <nav aria-label="Breadcrumb" className="text-muted-foreground text-label mb-1">
             <ol className="flex flex-wrap items-center gap-1">
@@ -66,7 +66,7 @@ export function PageHeader({ title, subtitle, breadcrumb, actions, className }: 
             </ol>
           </nav>
         ) : null}
-        <h1 className="text-title font-bold tracking-tight">{title}</h1>
+        <h1 className="text-title font-bold tracking-tight wrap-break-word">{title}</h1>
         {subtitle ? <p className="text-body text-muted-foreground">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

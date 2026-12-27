@@ -1,9 +1,13 @@
 import { cn } from '@shared/lib/utils';
 
+import { useDescribedBy } from './fieldMessage';
+
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- REASON: Keep InputProps as a named public component type while inheriting native input props.
 export interface InputProps extends React.ComponentProps<'input'> {}
 
 export function Input({ ref, className, type, ...props }: InputProps) {
+  const describedBy = useDescribedBy(props.id, props['aria-describedby']);
+
   return (
     <input
       type={type}
@@ -13,6 +17,7 @@ export function Input({ ref, className, type, ...props }: InputProps) {
       )}
       ref={ref}
       {...props}
+      aria-describedby={describedBy}
     />
   );
 }

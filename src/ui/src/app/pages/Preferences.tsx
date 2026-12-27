@@ -59,7 +59,7 @@ export default function Preferences() {
         </Link>
       </div>
 
-      <div className="gap-18px grid [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+      <div className="gap-18px grid [grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))]">
         {/* Notification channels */}
         <Card className="p-22px flex flex-col gap-4">
           <div className="text-15px font-bold">{t('preferences.notifications')}</div>
@@ -71,14 +71,22 @@ export default function Preferences() {
           <div className="text-15px font-bold">{t('preferences.appearance')}</div>
 
           <div>
-            <div className="text-muted-foreground text-11px mb-2 font-semibold uppercase">
+            <div
+              id="theme-label"
+              className="text-muted-foreground text-11px mb-2 font-semibold uppercase"
+            >
               {t('preferences.theme')}
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div
+              role="group"
+              aria-labelledby="theme-label"
+              className="grid grid-cols-[repeat(auto-fit,minmax(min(4.5rem,100%),1fr))] gap-2"
+            >
               {(['light', 'dark', 'system'] as ThemeChoice[]).map((choice) => (
                 <button
                   key={choice}
                   type="button"
+                  aria-pressed={theme === choice}
                   onClick={() => {
                     setTheme(choice);
                   }}
