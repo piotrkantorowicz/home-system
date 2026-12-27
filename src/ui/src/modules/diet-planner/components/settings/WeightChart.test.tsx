@@ -67,6 +67,6 @@ describe('WeightChart', () => {
       />,
     );
 
-    expect(screen.getByText('Jul 15', { selector: 'tspan' })).toBeInTheDocument();
+    expect(screen.getByText('15 Jul', { selector: 'tspan' })).toBeInTheDocument();
   });
 });

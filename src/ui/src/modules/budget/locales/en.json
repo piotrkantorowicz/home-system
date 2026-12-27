@@ -227,7 +227,7 @@
   "repayment_conflict": "Someone else changed this payment. The list has been refreshed.",
   "repayments_title": "Payments recorded",
   "repayments_empty": "No payments recorded yet.",
-  "repayment_line": "{{from}} paid {{to}} {{amount}} {{currency}} on {{date}}",
+  "repayment_line": "{{from}} paid {{to}} {{amount}} on {{date}}",
   "repayment_added_by": "Added by {{name}}",
   "void_repayment": "Void payment",
   "void_repayment_description": "A voided payment stops counting and the balances go back. Its history stays.",

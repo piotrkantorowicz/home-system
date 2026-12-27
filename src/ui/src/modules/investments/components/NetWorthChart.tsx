@@ -19,16 +19,11 @@ export interface NetWorthChartProps {
 
 /** Month-end net worth in PLN. Incomplete points are drawn but marked in the tooltip. */
 export function NetWorthChart({ points }: NetWorthChartProps) {
-  const { t, i18n } = useTranslation('investments');
-  const { money } = useFormat();
+  const { t } = useTranslation('investments');
+  const { money, monthName, monthYearShort } = useFormat();
   // Past a year the month names repeat, so they carry the year.
-  const month = new Intl.DateTimeFormat(i18n.language, {
-    month: 'short',
-    timeZone: 'UTC',
-    ...(points.length > 13 ? { year: '2-digit' } : {}),
-  });
   const data = points.map((p) => ({
-    label: month.format(new Date(`${p.date}T00:00:00Z`)),
+    label: points.length > 13 ? monthYearShort(p.date) : monthName(p.date, 'short'),
     total: Number(p.total),
     invested: p.invested ? Number(p.invested) : null,
     point: p,

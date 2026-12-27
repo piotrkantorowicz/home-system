@@ -219,9 +219,9 @@ describe('forced colours', () => {
     );
     const day = (name: RegExp) => forcedStyle(screen.getByRole('button', { name }));
 
-    expect(day(/March 12th/)).toMatchObject(SELECTED);
-    expect(day(/March 10th/)).toEqual({ border: '2px solid ButtonText' });
-    expect(day(/March 11th/)).toEqual({});
+    expect(day(/12 March/)).toMatchObject(SELECTED);
+    expect(day(/10 March/)).toEqual({ border: '2px solid ButtonText' });
+    expect(day(/11 March/)).toEqual({});
 
     rerender(
       <Calendar
@@ -232,7 +232,7 @@ describe('forced colours', () => {
         onSelect={vi.fn()}
       />,
     );
-    expect(day(/March 10th/)).toEqual(SELECTED);
+    expect(day(/10 March/)).toEqual(SELECTED);
   });
 
   it('fills every day of a chosen range', () => {
@@ -244,7 +244,7 @@ describe('forced colours', () => {
       />,
     );
 
-    for (const name of [/March 10th/, /March 11th/, /March 12th/]) {
+    for (const name of [/10 March/, /11 March/, /12 March/]) {
       expect(forcedStyle(screen.getByRole('button', { name }))).toMatchObject(SELECTED);
     }
   });

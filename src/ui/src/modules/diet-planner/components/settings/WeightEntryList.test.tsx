@@ -29,6 +29,6 @@ describe('WeightEntryList', () => {
       { wrapper: createWrapper() },
     );
 
-    expect(screen.getByText('Jul 15, 2026')).toBeInTheDocument();
+    expect(screen.getByText('15 Jul 2026')).toBeInTheDocument();
   });
 });

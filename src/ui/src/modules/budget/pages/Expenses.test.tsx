@@ -718,6 +718,7 @@ describe('Duplicate hint', () => {
     const dialog = await openAddForm();
     await fillAmount(dialog);
     await within(dialog).findByText('1 similar expense already exists');
+    expect(within(dialog).getByText(/^1 Oct 2026 · Groceries/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: SAVE })).toBeDisabled();
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep both' }));
@@ -1153,6 +1154,36 @@ describe('Expense detail', () => {
     expect(screen.getByText(/Bea paid\. You owe Bea/)).toBeInTheDocument();
     const history = screen.getByRole('region', { name: 'History' });
     expect(within(history).getByText(/Added by you/)).toBeInTheDocument();
+  });
+
+  it('writes its dates in Polish, those of a correction included', async () => {
+    const [first] = expense.history;
+    const moved = {
+      ...expense,
+      occurredOn: '2026-12-15',
+      history: [
+        first,
+        {
+          ...first,
+          revisionNumber: 2,
+          operation: 'Update',
+          snapshot: { ...first?.snapshot, occurredOn: '2026-12-15' },
+        },
+      ],
+    };
+    server.use(http.get(`${BASE}/api/budget/expenses/e1`, () => HttpResponse.json(moved)));
+    await i18n.changeLanguage('pl');
+    try {
+      renderAt('/budget/expenses/e1');
+      const history = await screen.findByRole('region', { name: 'Historia' });
+
+      expect(history).toHaveTextContent('1 paź 2026 → 15 gru 2026');
+      expect(screen.getByText('15 gru 2026', { selector: 'dd' })).toBeInTheDocument();
+      expect(screen.getByText(/Everyday · 15 gru 2026$/)).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(/2026-\d\d/);
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('names a bank statement as the source of an imported expense', async () => {

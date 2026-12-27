@@ -5,7 +5,7 @@ import { cn } from '@shared/lib/utils';
 import { useTranslation } from 'react-i18next';
 
 import { useSummariesQuery } from '../api/queries';
-import { formatMonth, shiftMonth } from '../lib/dates';
+import { shiftMonth } from '../lib/dates';
 import { minorToDecimal } from '../lib/money';
 import { spendingByEnvelope } from '../lib/spending';
 
@@ -27,13 +27,12 @@ export interface EnvelopeSpendingChartProps {
 
 /** Stacked bars of spending per envelope over six months, with the amounts in a table behind a disclosure. */
 export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingChartProps) {
-  const { t, i18n } = useTranslation('budget');
-  const { money } = useFormat();
+  const { t } = useTranslation('budget');
+  const fmt = useFormat();
   const months = Array.from({ length: MONTHS }, (_, i) => shiftMonth(month, i - MONTHS + 1));
   const query = useSummariesQuery(months, scope, owner);
   const data = spendingByEnvelope(query.data);
-  const minor = (n: bigint) => money(minorToDecimal(Number(n)));
-  const shortMonth = new Intl.DateTimeFormat(i18n.language, { month: 'short', timeZone: 'UTC' });
+  const minor = (n: bigint) => fmt.money(minorToDecimal(Number(n)));
   const series = [
     ...data.top.map((e, i) => ({ key: e.accountId, name: e.name, color: SERIES[i] })),
     ...(data.hasOther ? [{ key: 'other', name: t('spending_other'), color: OTHER }] : []),
@@ -47,9 +46,7 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
         <h2 id="spending-title" className="text-section font-semibold">
           {t('spending_by_envelope')}
         </h2>
-        <p className="text-text-2 text-meta">
-          {t('spending_range', { month: formatMonth(month, i18n.language) })}
-        </p>
+        <p className="text-text-2 text-meta">{t('spending_range', { month: fmt.month(month) })}</p>
       </div>
       {query.isError ? (
         <LoadError queries={[query]} title={t('spending_by_envelope')} />
@@ -94,7 +91,7 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
                           : 'text-text-2 border-transparent',
                       )}
                     >
-                      {shortMonth.format(new Date(`${m.month}-01T00:00:00Z`))}
+                      {fmt.monthName(m.month, 'short')}
                     </span>
                   </p>
                 </div>
@@ -141,7 +138,7 @@ export function EnvelopeSpendingChart({ month, scope, owner }: EnvelopeSpendingC
                           scope="row"
                           className="py-1 pr-3 text-left font-medium max-sm:block"
                         >
-                          {formatMonth(m.month, i18n.language)}
+                          {fmt.month(m.month)}
                         </th>
                         {amountsOf(m).map((amount, i) => (
                           // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- REASON: restores the cell that display:flex drops

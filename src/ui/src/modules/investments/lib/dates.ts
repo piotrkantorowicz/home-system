@@ -10,10 +10,3 @@ const warsawDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }
 export function todayInWarsaw(now: Date = new Date()): string {
   return warsawDay.format(now);
 }
-
-/** A `YYYY-MM-DD` date in the active language, e.g. "31 Aug 2026". */
-export function formatDate(iso: string, lang: string): string {
-  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(
-    new Date(`${iso}T00:00:00Z`),
-  );
-}

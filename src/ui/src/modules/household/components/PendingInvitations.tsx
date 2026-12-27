@@ -1,4 +1,5 @@
 import { Banner, Button, Card } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,7 +8,8 @@ import { useInvitations } from '../api/queries';
 import { ConfirmHouseholdAction } from './ConfirmHouseholdAction';
 
 export function PendingInvitations({ id, owner }: { id: string; owner: boolean }) {
-  const { t, i18n } = useTranslation('household');
+  const { t } = useTranslation('household');
+  const { date: formatDate } = useFormat();
   const query = useInvitations(id, true);
   const [revoke, setRevoke] = useState<string | null>(null);
   return (
@@ -46,7 +48,7 @@ export function PendingInvitations({ id, owner }: { id: string; owner: boolean }
                 <p className="text-muted-foreground text-sm">
                   {t(`roles.${invitation.role}`)} ·{' '}
                   {t(new Date(invitation.expiresAt) <= new Date() ? 'expired' : 'expires', {
-                    date: new Date(invitation.expiresAt).toLocaleDateString(i18n.language),
+                    date: formatDate(invitation.expiresAt),
                   })}
                 </p>
               </div>

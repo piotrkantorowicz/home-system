@@ -11,6 +11,7 @@ import { createWrapper } from '@/test/utils/queryWrapper';
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, fallback: unknown) => (typeof fallback === 'string' ? fallback : key),
+    i18n: { language: 'en' },
   }),
 }));
 
@@ -76,7 +77,7 @@ describe('WeightLogForm dates', () => {
     render(<WeightLogForm />, { wrapper: createWrapper() });
 
     await userEvent.click(screen.getByTestId('weight-date-picker'));
-    await userEvent.click(await screen.findByRole('button', { name: /July 15/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /15 July/ }));
     await submitWeight();
 
     expect(await screen.findByText('form_errors.required')).toBeInTheDocument();

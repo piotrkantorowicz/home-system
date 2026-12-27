@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  formatDate,
+  formatDateTime,
+  formatDayLong,
+  formatDayMonth,
   formatDayRange,
   formatDayShort,
   formatEnergy,
@@ -8,10 +12,14 @@ import {
   formatLitres,
   formatMinor,
   formatMoney,
+  formatMonth,
+  formatMonthName,
+  formatMonthYearShort,
   formatQuantity,
   formatTime,
   formatVolume,
   formatWaterProgress,
+  formatWeekday,
   formatWeight,
   goalStatus,
   NO_VALUE,
@@ -148,6 +156,40 @@ describe('units', () => {
 });
 
 describe('dates', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['a date', formatDate, '3 Sep 2026', '3 wrz 2026'],
+    ['a day and month', formatDayMonth, '3 Sep', '3 wrz'],
+    ['a long day', formatDayLong, 'Thursday 3 September', 'czwartek, 3 września'],
+    ['a weekday', formatWeekday, 'Thu', 'czw.'],
+    ['a month', formatMonth, 'September 2026', 'wrzesień 2026'],
+    ['a month name', formatMonthName, 'September', 'wrzesień'],
+    ['a short month and year', formatMonthYearShort, 'Sep 26', 'wrz 26'],
+  ])('writes %s in both languages', (_what, format, en, pl) => {
+    expect(format('2026-09-03', 'en')).toBe(en);
+    expect(format('2026-09-03', 'pl')).toBe(pl);
+  });
+  it.each(['America/Los_Angeles', 'Pacific/Kiritimati'])(
+    'keeps a day and a month where they are in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      expect(formatDate('2027-01-01', 'en')).toBe('1 Jan 2027');
+      expect(formatMonth('2027-01', 'en')).toBe('January 2027');
+    },
+  );
+  it('writes an instant as a local day and time', () => {
+    vi.stubEnv('TZ', 'Europe/Warsaw');
+    expect(formatDateTime('2026-12-22T23:30:00Z', 'en')).toBe('23 Dec, 00:30');
+    expect(formatDateTime('2026-12-22T23:30:00Z', 'pl')).toBe('23 gru, 00:30');
+    expect(formatDateTime(null, 'en')).toBe(NO_VALUE);
+  });
+  it('does not turn a day that does not exist into another one', () => {
+    expect(formatDate('2026-02-30', 'en')).toBe(NO_VALUE);
+    expect(formatMonth('2026-13', 'en')).toBe(NO_VALUE);
+  });
   it('treats date-only strings as local calendar days', () => {
     expect(formatDayShort('2026-10-03', 'en')).toBe('Sat 3 Oct');
     expect(formatDayShort('2026-10-03', 'en')).toBe(formatDayShort(new Date(2026, 9, 3), 'en'));

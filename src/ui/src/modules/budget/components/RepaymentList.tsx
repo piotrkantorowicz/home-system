@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
   Pagination,
 } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +28,7 @@ export interface RepaymentListProps {
 /** The latest few payments with a ⋯ menu; "Show all" switches to the paged history. */
 export function RepaymentList({ currency, onVoid }: RepaymentListProps) {
   const { t } = useTranslation('budget');
+  const fmt = useFormat();
   const [all, setAll] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -53,9 +55,8 @@ export function RepaymentList({ currency, onVoid }: RepaymentListProps) {
                 {t('repayment_line', {
                   from: r.fromDisplayName,
                   to: r.toDisplayName,
-                  amount: r.amount,
-                  currency,
-                  date: r.paidOn,
+                  amount: fmt.money(r.amount, { currency }),
+                  date: fmt.date(r.paidOn),
                 })}
               </p>
               {r.isVoided && (

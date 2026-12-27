@@ -233,7 +233,7 @@
   "repayment_conflict": "Ktoś inny zmienił tę spłatę. Lista została odświeżona.",
   "repayments_title": "Zapisane płatności",
   "repayments_empty": "Nie zapisano jeszcze żadnych spłat.",
-  "repayment_line": "{{from}} zapłacił(a) {{to}} {{amount}} {{currency}} dnia {{date}}",
+  "repayment_line": "{{from}} zapłacił(a) {{to}} {{amount}} dnia {{date}}",
   "repayment_added_by": "Dodał(a): {{name}}",
   "void_repayment": "Anuluj spłatę",
   "void_repayment_description": "Anulowana spłata przestaje się liczyć, a salda wracają. Historia zostaje.",
