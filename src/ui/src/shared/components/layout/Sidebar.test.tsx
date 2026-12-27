@@ -55,7 +55,13 @@ const modules = [
     icon,
     householdRoles: ['Owner', 'Adult', 'Child'],
     navItems: [
-      { name: 'Overview', href: '/budget', icon, translationKey: 'nav.overview' },
+      {
+        name: 'Overview',
+        href: '/budget',
+        icon,
+        translationKey: 'nav.overview',
+        activePaths: ['/budget/import'],
+      },
       {
         name: 'Settle up',
         href: '/budget/settlement',
@@ -164,6 +170,14 @@ describe('Sidebar', () => {
     );
     expect(within(nav).getByRole('link', { name: 'nav.today' })).not.toHaveAttribute(
       'aria-current',
+    );
+  });
+
+  it('marks the parent item on a sub-page outside its own address', () => {
+    renderSidebar('/budget/import');
+    expect(screen.getByRole('link', { name: 'nav.overview' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
   });
 

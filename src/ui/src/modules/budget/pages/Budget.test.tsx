@@ -95,6 +95,7 @@ function ui(path: string) {
             <Route path="/budget" element={<BudgetLayout />}>
               <Route index element={<BudgetPage />} />
               <Route path="envelopes" element={<EnvelopesPage />} />
+              <Route path="settlement" element={null} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -248,7 +249,7 @@ describe('Budget gate', () => {
     server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.error()));
     renderAt();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Check your connection/);
-    expect(screen.getByRole('heading', { level: 1, name: 'Budget' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
 
     server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));
@@ -258,11 +259,14 @@ describe('Budget gate', () => {
     expect(summaryParams[0]?.get('month')).toBe(shiftMonth(currentMonth(), -1));
   });
 
-  it("shows the page's own title, without a month switch where the page has none", async () => {
+  it.each([
+    ['envelopes', 'Envelopes'],
+    ['settlement', 'Settle up'],
+  ])('titles /budget/%s as %s, without a month switch', async (path, title) => {
     server.use(http.get(`${BASE}/api/budget`, () => new HttpResponse(null, { status: 500 })));
-    renderAt('/budget/envelopes');
+    renderAt(`/budget/${path}`);
     await screen.findByRole('alert');
-    expect(screen.getByRole('heading', { level: 1, name: 'Envelopes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument();
   });
 
