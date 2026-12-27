@@ -2,7 +2,7 @@ import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { registerModule } from '@shared/lib/module-registry';
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -590,6 +590,7 @@ describe('Household UI', () => {
 
   it('accepts a pending invitation and then shows the joined household', async () => {
     household = null;
+    const accept = vi.fn();
     server.use(
       http.get(`${BASE}/api/households/invitations/mine`, async () => {
         // The household reload wins the race, so the invitation list is gone from the page
@@ -607,15 +608,22 @@ describe('Household UI', () => {
         ]);
       }),
       http.post(`${BASE}/api/households/invitations/invite-1/accept`, () => {
+        accept();
         household = { ...fixture, myRole: 'Adult' };
         return new HttpResponse(null, { status: 204 });
       }),
     );
     renderPage();
     await screen.findByText('Our home invited you as Adult');
-    await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    const button = screen.getByRole('button', { name: 'Accept' });
+    act(() => {
+      // Twice before the button is disabled: only one may reach the server.
+      button.click();
+      button.click();
+    });
     expect(await screen.findByText("You've joined the Our home household.")).toBeInTheDocument();
     await screen.findByRole('heading', { name: 'Household', level: 1 });
+    expect(accept).toHaveBeenCalledOnce();
   });
 
   it('declines a pending invitation without joining', async () => {

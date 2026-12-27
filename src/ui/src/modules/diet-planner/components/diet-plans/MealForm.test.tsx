@@ -42,7 +42,13 @@ function renderForm(props: { assignees?: MealAssignee[]; mode?: 'create' | 'edit
     <Wrapper>
       <HouseholdWrapper>
         <MemoryRouter>
-          <MealForm open onClose={vi.fn()} onSubmit={vi.fn()} mode="create" {...props} />
+          <MealForm
+            open
+            onClose={vi.fn()}
+            onSubmit={vi.fn().mockResolvedValue(true)}
+            mode="create"
+            {...props}
+          />
         </MemoryRouter>
       </HouseholdWrapper>
     </Wrapper>,
@@ -117,7 +123,7 @@ describe('MealForm — recipe and servings', () => {
   });
 
   function renderMeal(initialValues = values) {
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn().mockResolvedValue(true);
     const onClose = vi.fn();
     const Wrapper = createWrapper();
     render(
