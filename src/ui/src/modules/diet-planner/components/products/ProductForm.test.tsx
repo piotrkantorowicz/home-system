@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 
@@ -249,5 +249,26 @@ describe('ProductForm macro summary', () => {
     expectNoCheck();
     expect(barWidths(container)).toEqual([0, 0, 0]);
     expect(screen.getAllByText('0.0 g · 0%')).toHaveLength(3);
+  });
+});
+
+describe('ProductForm saving', () => {
+  it('submits once for two clicks before the button is disabled', async () => {
+    const saved = Promise.withResolvers<undefined>();
+    const onSubmit = vi.fn(() => saved.promise);
+    render(<ProductForm onSubmit={onSubmit} submitLabel="save" />);
+    await fillRequired();
+    const save = screen.getByRole('button', { name: 'save' });
+
+    await act(async () => {
+      save.click();
+      save.click();
+      await Promise.resolve();
+    });
+    // By now the validation of both clicks would be over.
+    await userEvent.click(save);
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    saved.resolve(undefined);
   });
 });

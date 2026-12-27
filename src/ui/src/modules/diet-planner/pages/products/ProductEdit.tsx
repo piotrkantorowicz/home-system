@@ -42,7 +42,8 @@ export default function ProductEdit() {
       return;
     }
     toast.success(t('product_form.update_success'));
-    void navigate(`/diet-planner/products/${id ?? ''}`);
+    // As in ProductCreate: the form must not stay open for a second save while the product page loads.
+    void navigate(`/diet-planner/products/${id ?? ''}`, { flushSync: true });
   };
 
   if (!product) {
