@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { argumentLabel } from './actionText';
 import { nameOf } from './nameOf';
 
 import type { Names } from './nameOf';
@@ -44,7 +45,7 @@ export function ArgumentValue({ value, names }: ArgumentValueProps) {
         .filter(([key]) => !key.endsWith('Key'))
         .map(([key, field]) => (
           <div key={key}>
-            <dt className="text-muted-foreground inline">{key}: </dt>
+            <dt className="text-muted-foreground inline">{argumentLabel(t, key)}: </dt>
             <dd className="inline">
               <ArgumentValue value={field} names={names} />
             </dd>
