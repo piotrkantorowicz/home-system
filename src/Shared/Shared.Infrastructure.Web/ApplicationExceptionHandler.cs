@@ -15,6 +15,7 @@ using Shared.Abstractions.Cqrs;
 /// <see cref="BadHttpRequestException"/> → its own status (400/413, no detail),
 /// anything else → 500 with no exception detail.
 /// A domain, forbidden or not-found exception that carries a <c>Code</c> adds it as the <c>code</c> extension.
+/// A not-found exception with a code and an id also adds the id, as <c>resourceId</c>.
 /// Endpoints and handlers never build problem details themselves.
 /// </summary>
 /// <remarks>
@@ -46,6 +47,8 @@ public sealed class ApplicationExceptionHandler(IProblemDetailsService problemDe
         var problem = Map(exception);
         if (CodeOf(exception) is { } code)
             problem.Extensions["code"] = code;
+        if (exception is NotFoundException { Code: not null, ResourceId: { } resourceId })
+            problem.Extensions["resourceId"] = resourceId;
         httpContext.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
 
         // The status code is the contract. If no writer accepts the request's Accept header the body is skipped,

@@ -1,6 +1,7 @@
 namespace DietPlanner.Application.Households;
 
 using DietPlanner.Domain.Aggregates;
+using DietPlanner.Domain.Exceptions;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
 
@@ -48,7 +49,7 @@ internal sealed record LibraryAccess(
     public void DemandReadable(Recipe? recipe, Guid recipeId)
     {
         if (recipe is null || !CanRead(recipe.CreatedByUserId, recipe.Visibility))
-            throw new NotFoundException("Recipe", recipeId);
+            throw new NotFoundException("Recipe", recipeId) { Code = DietPlannerErrorCodes.RecipeUnavailable };
     }
 
     /// <summary>Throws 404 for the first of <paramref name="requested"/> missing from <paramref name="found"/> or not visible.</summary>
@@ -56,7 +57,7 @@ internal sealed record LibraryAccess(
     {
         var readable = found.Where(p => CanRead(p.CreatedByUserId, p.Visibility)).Select(p => p.Id).ToHashSet();
         if (requested.FirstOrDefault(id => !readable.Contains(id)) is { } missing)
-            throw new NotFoundException("Product", missing.Value);
+            throw new NotFoundException("Product", missing.Value) { Code = DietPlannerErrorCodes.ProductUnavailable };
     }
 
     /// <summary>Throws 404 for an item the caller cannot see, 403 for one they see but may not edit.</summary>
