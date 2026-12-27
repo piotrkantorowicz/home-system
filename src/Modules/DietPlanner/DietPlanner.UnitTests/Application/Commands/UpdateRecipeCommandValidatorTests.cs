@@ -31,6 +31,22 @@ public sealed class UpdateRecipeCommandValidatorTests
         _sut.Validate(Command(lines)).ShouldHaveSingleItem().PropertyName.ShouldBe("Ingredients");
     }
 
+    /// <summary>The database allows a product once per recipe, so a repeated line is reported instead of failing on save.</summary>
+    [Fact]
+    public void Validate_WithProductListedTwice_ReportsTheSecondLine()
+    {
+        var product = Guid.CreateVersion7();
+
+        var errors = _sut.Validate(Command(
+        [
+            new CreateRecipeIngredientRequest(product, 10m, "g"),
+            new CreateRecipeIngredientRequest(Guid.CreateVersion7(), 10m, "g"),
+            new CreateRecipeIngredientRequest(product, 1m, "piece"),
+        ]));
+
+        errors.ShouldHaveSingleItem().PropertyName.ShouldBe("Ingredients[2].ProductId");
+    }
+
     /// <summary>An update cannot empty the ingredient list, which create would reject.</summary>
     [Fact]
     public void Validate_WithNoIngredients_ReportsIngredients()
