@@ -51,7 +51,7 @@
           "type": "string"
         },
         "visibility": {
-          "description": "Shared (the household sees it) or Private (owner and managing adults only).",
+          "description": "Shared (the household's owners and adults see it) or Private (owner and managing adults only). A child may only use Private.",
           "type": "string"
         },
         "ownerPersonId": {
@@ -573,7 +573,7 @@
           "type": "string"
         },
         "visibility": {
-          "description": "Shared or Private; send the current one to keep it. Changing it needs the owner or an adult managing them.",
+          "description": "Shared or Private; send the current one to keep it. Changing it needs the owner or an adult managing them, and a child may not change it to Shared.",
           "type": "string"
         },
         "version": {

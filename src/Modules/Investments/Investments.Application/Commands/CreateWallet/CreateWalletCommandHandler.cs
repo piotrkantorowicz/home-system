@@ -24,6 +24,10 @@ internal sealed class CreateWalletCommandHandler(
         if (!caller.ManagedOwnerIds.Contains(owner))
             throw new ForbiddenException("You can only create a wallet for yourself or a member you manage.");
 
+        var visibility = EnumValue.Parse<WalletVisibility>(command.Visibility); // validated
+        if (visibility == WalletVisibility.Shared && !caller.CanShare)
+            throw new ForbiddenException(InvestmentsCaller.SharingRefused);
+
         await db.EnsureNameIsFreeAsync(caller, command.Name, except: null, ct);
 
         // Validated by CreateWalletCommandValidator.
@@ -36,7 +40,7 @@ internal sealed class CreateWalletCommandHandler(
             EnumValue.Parse<WalletInstitution>(command.Institution),
             EnumValue.Parse<WalletKind>(command.Kind),
             EnumValue.Parse<WalletCurrency>(command.Currency),
-            EnumValue.Parse<WalletVisibility>(command.Visibility),
+            visibility,
             clock.GetUtcNow());
 
         await wallets.AddAsync(wallet, ct);

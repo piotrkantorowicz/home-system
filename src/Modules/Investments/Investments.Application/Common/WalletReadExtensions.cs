@@ -79,7 +79,7 @@ internal static class WalletReadExtensions
         return new(
             r.Id, r.Name, r.Institution.ToString(), r.Kind.ToString(), r.Currency.ToString(), r.Visibility.ToString(),
             r.OwnerPersonId, caller.NameOf(r.OwnerPersonId) ?? r.OwnerName, r.IsArchived, r.Version, r.CreatedAt,
-            caller.CanChangeVisibility(r.OwnerPersonId),
+            caller.CanChangeVisibility(r.OwnerPersonId) && (caller.CanShare || r.Visibility == WalletVisibility.Shared),
             Format(r.LatestBalance), r.LatestAsOf, Format(pln?.Amount), FxRateDto.From(pln?.Rate), pln?.RateMissing ?? false,
             Format(r.PreviousBalance), Format(change));
     }

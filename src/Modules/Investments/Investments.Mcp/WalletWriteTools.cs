@@ -29,7 +29,7 @@ internal sealed class WalletWriteTools
         [Description("Institution, e.g. XTB or PKOBP.")] string institution,
         [Description("Account kind, e.g. Brokerage, IKE, IKZE or Savings.")] string kind,
         [Description("PLN, EUR or USD; cannot change later.")] string currency,
-        [Description("Shared (the household sees it) or Private (owner and managing adults only).")] string visibility,
+        [Description("Shared (the household's owners and adults see it) or Private (owner and managing adults only). A child may only use Private.")] string visibility,
         [Description("Owner person id, for a member the caller manages; the caller when omitted.")] Guid? ownerPersonId = null,
         CancellationToken ct = default)
         => McpErrors.AsToolErrorsAsync(() => commands.SendAsync<CreateWalletCommand, WalletDto>(
@@ -42,7 +42,7 @@ internal sealed class WalletWriteTools
         ICommandDispatcher commands,
         [Description("Wallet id from list_wallets.")] Guid walletId,
         [Description("Display name, 1-80 characters; send the current one to keep it.")] string name,
-        [Description("Shared or Private; send the current one to keep it. Changing it needs the owner or an adult managing them.")] string visibility,
+        [Description("Shared or Private; send the current one to keep it. Changing it needs the owner or an adult managing them, and a child may not change it to Shared.")] string visibility,
         [Description("The wallet's version from get_wallet or list_wallets.")] uint version,
         CancellationToken ct = default)
         => McpErrors.AsToolErrorsAsync(() => commands.SendAsync<UpdateWalletCommand, WalletDto>(

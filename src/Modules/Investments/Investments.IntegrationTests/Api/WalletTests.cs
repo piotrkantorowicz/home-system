@@ -96,6 +96,48 @@ public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>
         forKid.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    /// <summary>A child can neither create a shared wallet nor share a private one (#983).</summary>
+    [Fact]
+    public async Task Child_CannotShareAWallet()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var child = await _scenario.MemberAsync(h, "Child");
+        var own = await InvestmentsScenario.CreateWalletAsync(child.Client, "Piggy bank", "Private");
+
+        var create = await InvestmentsScenario.PostWalletAsync(child.Client, "For all", "Shared");
+        var share = await PutAsync(child.Client, own.Id, new { name = "Piggy bank", visibility = "Shared", version = own.Version });
+
+        create.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        share.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        own.CanChangeVisibility.ShouldBeFalse();
+        (await InvestmentsScenario.ListAsync(child.Client)).Items.ShouldHaveSingleItem().Visibility.ShouldBe("Private");
+    }
+
+    /// <summary>A wallet that a child had shared can be renamed as it is and made private, but not shared again.</summary>
+    [Fact]
+    public async Task Child_WithAWalletSharedBefore_KeepsItUntilItIsPrivate()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var member = await _scenario.MemberAsync(h, "Adult");
+        var wallet = await InvestmentsScenario.CreateWalletAsync(member.Client, "Savings");
+        (await h.Owner.PutAsJsonAsync($"/api/households/{h.Id}/members/{member.PersonId}/role", new { role = "Child" }, Ct)).EnsureSuccessStatusCode();
+
+        var renamed = await SaveAsync("Holiday", "Shared", wallet.Version);
+        var hidden = await SaveAsync("Holiday", "Private", renamed.Version);
+        var again = await PutAsync(member.Client, wallet.Id, new { name = "Holiday", visibility = "Shared", version = hidden.Version });
+
+        (renamed.Name, renamed.Visibility, hidden.Visibility).ShouldBe(("Holiday", "Shared", "Private"));
+        (renamed.CanChangeVisibility, hidden.CanChangeVisibility).ShouldBe((true, false));
+        again.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        async Task<InvestmentsScenario.WalletBody> SaveAsync(string name, string visibility, uint version)
+        {
+            var response = await PutAsync(member.Client, wallet.Id, new { name, visibility, version });
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            return (await response.Content.ReadFromJsonAsync<InvestmentsScenario.WalletBody>(Ct))!;
+        }
+    }
+
     /// <summary>A guest has no access to investments at all.</summary>
     [Fact]
     public async Task Guest_HasNoAccess()
