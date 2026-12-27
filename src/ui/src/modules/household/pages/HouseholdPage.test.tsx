@@ -165,6 +165,56 @@ describe('Household UI', () => {
     expect(screen.getByText('Diet planner')).toBeInTheDocument();
   });
 
+  describe('focus after the "Add someone" card', () => {
+    beforeEach(() => {
+      household = { ...structuredClone(fixture), members: fixture.members.slice(0, 1) };
+      server.use(
+        http.post(`${BASE}/api/households/home-1/managed-members`, () => {
+          household = structuredClone(fixture);
+          return new HttpResponse(null, { status: 201 });
+        }),
+        http.post(
+          `${BASE}/api/households/home-1/invitations`,
+          () => new HttpResponse(null, { status: 201 }),
+        ),
+      );
+    });
+
+    it('goes to "Add person" when the first person takes the card away', async () => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Add someone' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Managed member' }));
+      await userEvent.type(screen.getByLabelText('Display name'), 'Sam');
+      await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.queryByRole('button', { name: 'Add someone' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add person' })).toHaveFocus();
+    });
+
+    it('goes back to the card when the dialog is cancelled', async () => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Add someone' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.getByRole('button', { name: 'Add someone' })).toHaveFocus();
+    });
+
+    it('goes back to the card after an invitation, which leaves it in place', async () => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Add someone' }));
+      await userEvent.type(screen.getByLabelText('Email address'), 'sam@example.com');
+      await userEvent.click(screen.getByRole('button', { name: 'Invite by email' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.getByRole('button', { name: 'Add someone' })).toHaveFocus();
+    });
+  });
+
   it('does not join a household just because sync completed', async () => {
     household = null;
     server.use(

@@ -1,6 +1,6 @@
 import { Banner, Button, Card, PageContainer, PageHeader } from '@shared/components/ui';
 import { House, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -20,6 +20,7 @@ export default function HouseholdPage() {
   // A second observer: opening the page refetches, so another member's changes show.
   const { data } = useHouseholdQuery();
   const [adding, setAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
   // Tied to its household: the dialog can outlive it while the other queries still reload.
   const [confirm, setConfirm] = useState<{
     kind: 'leave' | 'delete';
@@ -41,6 +42,7 @@ export default function HouseholdPage() {
         actions={
           household && canAdd ? (
             <Button
+              ref={addButton}
               size="xl"
               onClick={() => {
                 setAdding(true);
@@ -155,6 +157,7 @@ export default function HouseholdPage() {
         <AddMemberDialog
           id={household.id}
           canInvite={owner}
+          fallbackFocus={addButton}
           onClose={() => {
             setAdding(false);
           }}

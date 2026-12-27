@@ -65,7 +65,7 @@ export function RecipeCard({ recipe, onPrefetch, onDelete }: RecipeCardProps) {
     <div
       role="listitem"
       aria-label={recipe.name}
-      className="border-border bg-card hover:border-primary focus-within:ring-primary rounded-22px relative grid grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-hidden border p-3 shadow-sm focus-within:ring-2 sm:flex sm:flex-col sm:p-0"
+      className="border-border bg-card hover:border-primary has-[a:focus-visible]:ring-primary rounded-22px relative grid grid-cols-[auto_minmax(0,1fr)] gap-3 overflow-hidden border p-3 shadow-sm has-[a:focus-visible]:ring-2 sm:flex sm:flex-col sm:p-0"
     >
       <RecipeThumbnail
         id={recipe.id}

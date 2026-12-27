@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import type * as React from 'react';
+
 /** The element focus goes back to. A menu item is gone once its menu closes: use the menu's trigger. */
 function openerOf(focused: Element | null): HTMLElement | null {
   if (!(focused instanceof HTMLElement) || focused === document.body) return null;
@@ -21,9 +23,14 @@ function RememberOpener({ onRemember }: { onRemember: (opener: HTMLElement | nul
  * Returns focus to whatever opened a Radix dialog. Radix does it only for its own `Trigger`; a
  * dialog opened by state has none, and Radix then leaves focus on the page body.
  *
+ * `fallback` takes the focus when the opener is gone by then, because the dialog's own action removed it.
+ *
  * Render `remember` inside the dialog's content and pass `returnFocus` to `onCloseAutoFocus`.
  */
-export function useReturnFocus(onCloseAutoFocus?: (event: Event) => void) {
+export function useReturnFocus(
+  onCloseAutoFocus?: (event: Event) => void,
+  fallback?: React.RefObject<HTMLElement | null>,
+) {
   const opener = useRef<HTMLElement | null>(null);
 
   function returnFocus(event: Event) {
@@ -37,9 +44,10 @@ export function useReturnFocus(onCloseAutoFocus?: (event: Event) => void) {
       event.preventDefault();
       return;
     }
-    if (!opener.current?.isConnected) return;
+    const target = opener.current?.isConnected ? opener.current : fallback?.current;
+    if (!target) return;
     event.preventDefault();
-    opener.current.focus();
+    target.focus();
   }
 
   return {

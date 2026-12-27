@@ -22,15 +22,19 @@ import { useHouseholdMutation } from '../api/queries';
 import { NON_OWNER_ROLES } from '../types';
 import { errorKey } from '../utils/errorKey';
 
+import type * as React from 'react';
+
 type AddMode = 'invite' | 'managed';
 interface AddMemberDialogProps {
   id: string;
   /** Without it the dialog offers only the managed member form. */
   canInvite: boolean;
+  /** Gets the focus when adding somebody removed the button that opened the dialog. */
+  fallbackFocus: React.RefObject<HTMLElement | null>;
   onClose: () => void;
 }
 
-export function AddMemberDialog({ id, canInvite, onClose }: AddMemberDialogProps) {
+export function AddMemberDialog({ id, canInvite, fallbackFocus, onClose }: AddMemberDialogProps) {
   const { t } = useTranslation('household');
   const [mode, setMode] = useState<AddMode>(canInvite ? 'invite' : 'managed');
   const tabsId = useId();
@@ -41,7 +45,11 @@ export function AddMemberDialog({ id, canInvite, onClose }: AddMemberDialogProps
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="add-description">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto"
+        aria-describedby="add-description"
+        fallbackFocus={fallbackFocus}
+      >
         <DialogTitle>{t(canInvite ? 'add_member' : 'add_managed_title')}</DialogTitle>
         <DialogDescription id="add-description">
           {t(canInvite ? 'add_description' : 'managed_hint')}
