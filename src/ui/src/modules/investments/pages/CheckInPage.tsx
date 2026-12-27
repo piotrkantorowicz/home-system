@@ -144,6 +144,10 @@ export default function CheckInPage() {
             onBlur={() => {
               setTypingDate(false);
             }}
+            // With a wrong date Save is disabled, so Enter would do nothing and not say why.
+            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+              if (e.key === 'Enter') setTypingDate(false);
+            }}
           />
         </Field>
         {wallets.isPending && <p role="status">{t('loading')}</p>}

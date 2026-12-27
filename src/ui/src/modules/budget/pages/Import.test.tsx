@@ -443,6 +443,19 @@ describe('Import statement', () => {
     expect(await screen.findByDisplayValue('Vitamins')).toBeInTheDocument();
   });
 
+  it('marks a file that is too large as wrong', async () => {
+    renderAt('/budget/import');
+    const input = await screen.findByLabelText('Statement file');
+
+    await userEvent.upload(
+      input,
+      new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'big.csv', { type: 'text/csv' }),
+    );
+
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription('This file is larger than 2 MiB.');
+  });
+
   it('explains a file the server cannot read', async () => {
     server.use(
       http.post(`${BASE}/api/budget/imports/preview`, () =>

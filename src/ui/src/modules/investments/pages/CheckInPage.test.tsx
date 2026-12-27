@@ -350,16 +350,21 @@ describe('CheckInPage', () => {
     });
   });
 
-  it('says that a date is wrong once the field is left, not while it is typed', async () => {
+  it.each([
+    ['the field is left', (date: HTMLElement) => fireEvent.blur(date)],
+    ['Enter is pressed', (date: HTMLElement) => fireEvent.keyDown(date, { key: 'Enter' })],
+  ])('says that a date is wrong once %s, not while it is typed', async (_, finish) => {
     serveHistory(vi.fn());
     renderPage();
 
     await chooseDate('0002-08-01');
     const date = screen.getByLabelText('Date');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // Not toBeInvalid(): `min` and `max` alone satisfy that.
+    expect(date).toHaveAttribute('aria-invalid', 'false');
 
-    fireEvent.blur(date);
-    expect(date).toBeInvalid();
+    finish(date);
+    expect(date).toHaveAttribute('aria-invalid', 'true');
     expect(date).toHaveAccessibleDescription(screen.getByRole('alert').textContent);
   });
 

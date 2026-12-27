@@ -37,6 +37,50 @@ describe('RecipeForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('announces the error of every field that can be wrong', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <RecipeForm
+        onSubmit={onSubmit}
+        submitLabel="save"
+        defaultValues={{
+          name: '',
+          servings: 0,
+          prepTimeMinutes: -1,
+          ingredients: [{ productId: '', productName: '', amount: 0, unit: 'g' }],
+        }}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+    await screen.findAllByRole('alert');
+
+    for (const id of [
+      'name',
+      'servings',
+      'prepTimeMinutes',
+      'ingredients.0.productName',
+      'ingredients.0.amount',
+    ]) {
+      expect(document.getElementById(`${id}-error`)).toHaveRole('alert');
+    }
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('announces that a recipe needs an ingredient', async () => {
+    render(
+      <RecipeForm
+        onSubmit={vi.fn()}
+        submitLabel="save"
+        defaultValues={{ name: 'Dressing', servings: 1, ingredients: [] }}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('form_errors.ingredient_required');
+  });
+
   it('adds an ingredient row when "add ingredient" is clicked', async () => {
     render(<RecipeForm onSubmit={vi.fn()} />);
 
