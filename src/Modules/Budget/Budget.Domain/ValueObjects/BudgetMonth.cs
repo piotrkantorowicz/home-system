@@ -14,6 +14,9 @@ public readonly partial record struct BudgetMonth
     /// <summary>The first day of the next month — the exclusive end of the month's range.</summary>
     public DateOnly NextStart => Start.AddMonths(1);
 
+    /// <summary>The month before this one.</summary>
+    public BudgetMonth Previous => new(Start.AddMonths(-1));
+
     /// <summary>The month containing <paramref name="start"/>'s year and month.</summary>
     /// <param name="start">Any day; only its year and month are kept.</param>
     public static BudgetMonth Of(DateOnly start) => new(new DateOnly(start.Year, start.Month, 1));

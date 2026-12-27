@@ -338,6 +338,25 @@ export function useLimitMutation() {
   });
 }
 
+/** Fills the month's missing limits from the month before; reports how many it added. */
+export function useCopyLimitsMutation(onCopied: (count: number) => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { month: string; scope: SummaryScope; owner: string | null }) => {
+      const result = await api.POST('/api/budget/limits/{month}/copy-previous', {
+        params: { path: { month: input.month } },
+        body: { scope: input.scope, ownerPersonId: input.owner },
+      });
+      checkResponse(result);
+      return result.data?.length ?? 0;
+    },
+    onSuccess: onCopied,
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
+    },
+  });
+}
+
 type ExpenseAction =
   | { kind: 'create'; requestId: string; input: ExpenseInput }
   | {
