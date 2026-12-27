@@ -301,6 +301,29 @@ describe('Add expense', () => {
       expect(screen.queryByText('Expense added.')).not.toBeInTheDocument();
     });
 
+    it.each(['25', '10'])(
+      'takes %s as the next amount when typed while the save runs',
+      async (next) => {
+        server.use(
+          http.post(`${BASE}/api/budget/expenses`, async () => {
+            await delay(300);
+            return HttpResponse.json(
+              { expenseId: 'new', revision: 1, created: true },
+              { status: 201 },
+            );
+          }),
+        );
+        const dialog = await openAddForm();
+        await addAnother(dialog, '10');
+        // The sent amount is selected, so typing replaces it.
+        await userEvent.keyboard(next);
+        expect(within(dialog).queryByText(/^Added/)).not.toBeInTheDocument();
+
+        await within(dialog).findByText(/^Added 10\.00 PLN/);
+        expect(within(dialog).getByLabelText('Amount (PLN)')).toHaveValue(next);
+      },
+    );
+
     it('keeps what was typed for the next expense while the save ran', async () => {
       const request: { finish?: () => void } = {};
       const saving = new Promise<void>((resolve) => {
