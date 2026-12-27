@@ -55,6 +55,7 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
         var left = await db.Persons.SingleAsync(p => p.Id == PersonId.From(s.EarlyId), Ct);
         left.AuthSubject.ShouldBeNull();
         left.Email.ShouldBeNull();
+        left.DisplayName.ShouldBe("Moved account");
     }
 
     /// <summary>While one account is asked, a new login with the same address gets a profile of its own and cannot accept.</summary>

@@ -16,6 +16,9 @@ public sealed class Person : AggregateRoot<PersonId>
 {
     private const int MaxDisplayNameLength = 200;
 
+    /// <summary>The name of an account's own person once its login has moved away; a person must have one.</summary>
+    private const string MovedAccountName = "Moved account";
+
     private Person() { }
 
     /// <summary>Registers the person behind an OIDC login on their first sign-in.</summary>
@@ -200,7 +203,7 @@ public sealed class Person : AggregateRoot<PersonId>
 
     /// <summary>
     /// Moves the login of the account that was asked to this managed person, who keeps their id, role and history. The
-    /// account's own person stays behind without login and address.
+    /// account's own person stays behind without login, address, avatar and real name, because nobody can remove it.
     /// </summary>
     /// <param name="account">The person who accepts; must be the one in <see cref="TakeoverAccountId"/>.</param>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
@@ -217,12 +220,14 @@ public sealed class Person : AggregateRoot<PersonId>
 
         // A copy: the storage refuses one address object that two people share.
         var email = PersonEmail.CreateOrNull(account.Email?.Value);
-        account.AuthSubject = null;
-        account.Email = null;
-        account.UpdatedAt = now;
-
         LinkAuthSubject(subject, now);
         RefreshProfile(account.DisplayName, email, account.AvatarUrl, now);
+
+        account.AuthSubject = null;
+        account.Email = null;
+        account.DisplayName = MovedAccountName;
+        account.AvatarUrl = null;
+        account.UpdatedAt = now;
     }
 
     /// <summary>Links a managed person to the Authentik account that just signed in as them and raises <see cref="PersonLinkedToAccountDomainEvent"/>.</summary>

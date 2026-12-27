@@ -191,7 +191,7 @@ unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
 - **Somebody who signed in too early (#1241).** When one account has the email and was never in a
   household, both sides confirm: the managed person gets `TakeoverAccountId`, and only that account
   can accept (`AcceptProfileTakeover`). `Person.TakeOverWith` then moves the `AuthSubject`. The
-  account's own person stays behind without login and email. A new login with the same email does not
+  account's own person stays behind without login, email, avatar and real name. A new login with the same email does not
   get the profile meanwhile.
 - An account that is or was in a household is refused (`household.account_cannot_take_over`), because
   personal data under its `PersonId` would be cut off. `Person.HasJoinedHousehold` records this; for

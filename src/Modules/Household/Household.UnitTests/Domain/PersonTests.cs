@@ -197,7 +197,7 @@ public sealed class PersonTests
     private static Person Account(string subject = "auth|kid")
         => Person.RegisterFromLogin(PersonId.New(), subject, "Kid Grown", KidEmail, "https://img/k.png", TestClock.UtcNow);
 
-    /// <summary>The managed person keeps their id and gets the login; the empty person is left without login and address.</summary>
+    /// <summary>The managed person keeps their id and gets the login; nothing personal is left on the empty person.</summary>
     [Fact]
     public void TakeOverWith_TheAccountThatWasAsked_MovesTheLogin()
     {
@@ -214,8 +214,11 @@ public sealed class PersonTests
         managed.TakeoverAccountId.ShouldBeNull();
         managed.DisplayName.ShouldBe("Kid Grown");
         managed.Email.ShouldBe(KidEmail);
+        managed.AvatarUrl.ShouldBe("https://img/k.png");
         account.IsLinked.ShouldBeFalse();
         account.Email.ShouldBeNull();
+        account.DisplayName.ShouldBe("Moved account");
+        account.AvatarUrl.ShouldBeNull();
     }
 
     /// <summary>Having the address is not enough: only the account that was asked may accept.</summary>
