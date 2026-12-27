@@ -36,13 +36,13 @@ internal sealed class MealConsumptionTools
     }
 
     [McpServerTool(Name = "override_meal", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again unless it was deleted.")]
+    [Description("Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal: to change part of it, read the meal with get_meal_entries and send its actualRecipeId and every actualProducts line that should stay (productId, amount, unit) with the changes. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again, also one shown as \"Private product\", unless it was deleted.")]
     public static async Task<MealStatusDto> OverrideMeal(
         McpCaller caller,
         ICommandDispatcher commands,
         [Description("Meal id from get_meal_entries.")] Guid mealId,
-        [Description("Recipe eaten instead of the planned one, from search_recipes; omit when only products were eaten.")] Guid? actualRecipeId = null,
-        [Description("Products eaten; may be empty when a recipe is given.")] IReadOnlyList<EatenProductInput>? actualProducts = null,
+        [Description("Recipe eaten instead of the planned one, from search_recipes, or the actualRecipeId the meal already has if the caller can still see that recipe; omit when only products were eaten.")] Guid? actualRecipeId = null,
+        [Description("Every product eaten, those already recorded on the meal included; may be empty when a recipe is given.")] IReadOnlyList<EatenProductInput>? actualProducts = null,
         CancellationToken ct = default)
     {
         var products = (actualProducts ?? []).Select(p => new ActualProductInput(p.ProductId, p.Amount, p.Unit)).ToList();
