@@ -2750,6 +2750,8 @@ export interface components {
             created: number | string;
         };
         RecordContributionRequest: {
+            /** Format: uuid */
+            clientRequestId: string;
             /** Format: date */
             date: string;
             direction: string;
@@ -12423,6 +12425,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContributionDto"];
+                };
+            };
             /** @description Created */
             201: {
                 headers: {

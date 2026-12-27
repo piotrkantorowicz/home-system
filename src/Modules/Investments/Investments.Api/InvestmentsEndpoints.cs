@@ -152,12 +152,16 @@ internal static class InvestmentsEndpoints
         => TypedResults.Ok(await dispatcher.SendAsync<ListContributionsQuery, PagedList<ContributionDto>>(
             new ListContributionsQuery(Sub(user), id, page, pageSize), ct));
 
-    private static async Task<Created<ContributionDto>> RecordContribution(
+    private static async Task<Results<Created<ContributionDto>, Ok<ContributionDto>>> RecordContribution(
         Guid id, RecordContributionRequest request, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
     {
-        var contribution = await dispatcher.SendAsync<RecordContributionCommand, ContributionDto>(
-            new RecordContributionCommand(Sub(user), id, request.Date, request.Direction, request.Amount, request.Note), ct);
-        return TypedResults.Created($"/api/investments/wallets/{id}/contributions/{contribution.Id}", contribution);
+        var (contribution, created) = await dispatcher.SendAsync<RecordContributionCommand, RecordContributionResult>(
+            new RecordContributionCommand(
+                Sub(user), request.ClientRequestId, id, request.Date, request.Direction, request.Amount, request.Note), ct);
+
+        return created
+            ? TypedResults.Created($"/api/investments/wallets/{id}/contributions/{contribution.Id}", contribution)
+            : TypedResults.Ok(contribution);
     }
 
     private static async Task<NoContent> DeleteContribution(
@@ -217,12 +221,14 @@ internal sealed record UpdateWalletRequest(string Name, string Visibility, uint 
 internal sealed record RecordSnapshotRequest(string Amount, string? Note);
 
 /// <summary>Body of <c>POST /api/investments/wallets/{id}/contributions</c>.</summary>
+/// <param name="ClientRequestId">Idempotency key: the same one when sending the same entry again, which then returns what was saved.</param>
 /// <param name="Date">When the money moved, <c>YYYY-MM-DD</c>; not in the future.</param>
 /// <param name="Direction"><c>Deposit</c> or <c>Withdrawal</c>.</param>
 /// <param name="Amount">Decimal string, greater than zero, at most two decimals, e.g. <c>"500.00"</c>.</param>
 /// <param name="Note">Optional note, at most 200 characters.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-internal sealed record RecordContributionRequest(DateOnly Date, string Direction, string Amount, string? Note);
+internal sealed record RecordContributionRequest(
+    Guid ClientRequestId, DateOnly Date, string Direction, string Amount, string? Note);
 
 /// <summary>Body of <c>PUT /api/investments/snapshots</c> (monthly check-in).</summary>
 /// <param name="AsOf">The date for every entry, <c>YYYY-MM-DD</c>.</param>

@@ -24,6 +24,7 @@ public sealed class Contribution : AggregateRoot<ContributionId>
     /// <param name="note">Optional note, trimmed, at most 200 characters.</param>
     /// <param name="recordedByPersonId">Who recorded it.</param>
     /// <param name="recordedByName">Their display name at the time (kept as a snapshot).</param>
+    /// <param name="clientRequestId">Idempotency key of the submission.</param>
     /// <param name="today">The household's current date.</param>
     /// <param name="now">Current time, UTC.</param>
     /// <exception cref="InvestmentsDomainException">The wallet is archived, the amount is zero, the date is out of range, or the note is too long.</exception>
@@ -36,6 +37,7 @@ public sealed class Contribution : AggregateRoot<ContributionId>
         string? note,
         Guid recordedByPersonId,
         string recordedByName,
+        Guid clientRequestId,
         DateOnly today,
         DateTimeOffset now)
     {
@@ -52,8 +54,8 @@ public sealed class Contribution : AggregateRoot<ContributionId>
         if (date < BalanceSnapshot.EarliestAsOf)
             throw new InvestmentsDomainException($"A deposit or withdrawal can't be recorded before {BalanceSnapshot.EarliestAsOf:yyyy-MM-dd}.");
 
-        var trimmed = note?.Trim();
-        if (trimmed?.Length > MaxNoteLength)
+        var normalized = NormalizeNote(note);
+        if (normalized?.Length > MaxNoteLength)
             throw new InvestmentsDomainException($"A note must be at most {MaxNoteLength} characters.");
 
         return new Contribution
@@ -64,11 +66,27 @@ public sealed class Contribution : AggregateRoot<ContributionId>
             Date = date,
             Direction = direction,
             Amount = amount.Amount,
-            Note = string.IsNullOrEmpty(trimmed) ? null : trimmed,
+            Note = normalized,
             RecordedByPersonId = recordedByPersonId,
             RecordedByName = recordedByName.Length > Wallet.MaxOwnerNameLength ? recordedByName[..Wallet.MaxOwnerNameLength] : recordedByName,
+            ClientRequestId = clientRequestId,
             RecordedAt = now,
         };
+    }
+
+    /// <summary>Whether a retry carrying these fields is the same submission as the one that recorded this entry.</summary>
+    /// <param name="walletId">The wallet.</param>
+    /// <param name="date">When the money moved.</param>
+    /// <param name="direction">Into or out of the wallet.</param>
+    /// <param name="amount">The amount.</param>
+    /// <param name="note">The note, trimmed before it is compared.</param>
+    public bool MatchesRequest(WalletId walletId, DateOnly date, ContributionDirection direction, Money amount, string? note)
+        => WalletId == walletId && Date == date && Direction == direction && Amount == amount.Amount && Note == NormalizeNote(note);
+
+    private static string? NormalizeNote(string? note)
+    {
+        var trimmed = note?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
 
     /// <summary>The wallet the money moved into or out of.</summary>
@@ -94,6 +112,9 @@ public sealed class Contribution : AggregateRoot<ContributionId>
 
     /// <summary>Their display name when they recorded it.</summary>
     public string RecordedByName { get; private set; } = default!;
+
+    /// <summary>Idempotency key of the creating submission; <see langword="null"/> on entries older than the key.</summary>
+    public Guid? ClientRequestId { get; private set; }
 
     /// <summary>When it was recorded, UTC.</summary>
     public DateTimeOffset RecordedAt { get; private set; }

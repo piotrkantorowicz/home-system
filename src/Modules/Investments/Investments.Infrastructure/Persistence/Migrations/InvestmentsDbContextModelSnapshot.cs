@@ -92,6 +92,10 @@ namespace Investments.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
+
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date")
                         .HasColumnName("date");
@@ -135,6 +139,10 @@ namespace Investments.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_contributions_wallet_date");
 
                     b.HasIndex("WalletId", "HouseholdId");
+
+                    b.HasIndex("HouseholdId", "RecordedByPersonId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contributions_request_identity");
 
                     b.ToTable("contributions", null, t =>
                         {

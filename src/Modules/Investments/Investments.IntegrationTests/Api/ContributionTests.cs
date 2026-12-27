@@ -26,8 +26,11 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static Task<HttpResponseMessage> PostAsync(
-        HttpClient client, Guid walletId, string date, string amount, string direction = "Deposit", string? note = null)
-        => client.PostAsJsonAsync($"/api/investments/wallets/{walletId}/contributions", new { date, direction, amount, note }, Ct);
+        HttpClient client, Guid walletId, string date, string amount, string direction = "Deposit", string? note = null,
+        Guid? requestId = null)
+        => client.PostAsJsonAsync(
+            $"/api/investments/wallets/{walletId}/contributions",
+            new { clientRequestId = requestId ?? Guid.CreateVersion7(), date, direction, amount, note }, Ct);
 
     private static async Task<Contribution> CreateAsync(
         HttpClient client, Guid walletId, string date, string amount, string direction = "Deposit")
@@ -97,6 +100,103 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
         response.Headers.Location!.ToString().ShouldBe($"/api/investments/wallets/{wallet.Id}/contributions/{created.Id}");
         list.Items.ShouldHaveSingleItem().ShouldBe(
             new Contribution(created.Id, new DateOnly(2026, 9, 1), "Deposit", "500.50", "top-up", "Owner"));
+    }
+
+    /// <summary>The same request again returns the entry that was saved, also with the note untrimmed and once the wallet is archived.</summary>
+    [Fact]
+    public async Task Post_SameRequestAgain_ReturnsTheSavedEntry()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var requestId = Guid.CreateVersion7();
+        var first = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", note: "top-up", requestId: requestId);
+        var saved = await first.Content.ReadFromJsonAsync<Contribution>(Ct);
+
+        var again = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500.00", note: " top-up ", requestId: requestId);
+        (await h.Owner.PostAsync($"/api/investments/wallets/{wallet.Id}/archive", null, Ct)).EnsureSuccessStatusCode();
+        var archived = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", note: "top-up", requestId: requestId);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.Created);
+        again.StatusCode.ShouldBe(HttpStatusCode.OK);
+        archived.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await again.Content.ReadFromJsonAsync<Contribution>(Ct)).ShouldBe(saved);
+        (await archived.Content.ReadFromJsonAsync<Contribution>(Ct)).ShouldBe(saved);
+        (await ListAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().ShouldBe(saved);
+    }
+
+    /// <summary>A request id that is used again for anything else is a conflict, also in another wallet, and records nothing.</summary>
+    [Fact]
+    public async Task Post_SameRequestIdWithOtherData_Returns409()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var other = await InvestmentsScenario.CreateWalletAsync(h.Owner, "IKE", kind: "IKE");
+        var requestId = Guid.CreateVersion7();
+        (await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", requestId: requestId)).EnsureSuccessStatusCode();
+
+        HttpResponseMessage[] changed =
+        [
+            await PostAsync(h.Owner, wallet.Id, "2026-09-01", "501", requestId: requestId),
+            await PostAsync(h.Owner, wallet.Id, "2026-09-02", "500", requestId: requestId),
+            await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", "Withdrawal", requestId: requestId),
+            await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", note: "x", requestId: requestId),
+            await PostAsync(h.Owner, other.Id, "2026-09-01", "500", requestId: requestId),
+        ];
+
+        changed.ShouldAllBe(r => r.StatusCode == HttpStatusCode.Conflict);
+        (await ListAsync(h.Owner, wallet.Id)).TotalCount.ShouldBe(1);
+        (await ListAsync(h.Owner, other.Id)).TotalCount.ShouldBe(0);
+    }
+
+    /// <summary>The same request several times at once records one entry, and every answer holds it.</summary>
+    [Fact]
+    public async Task Post_SameRequestAtTheSameTime_RecordsOnce()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var requestId = Guid.CreateVersion7();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8)
+            .Select(_ => PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", requestId: requestId)));
+
+        responses.Count(r => r.StatusCode == HttpStatusCode.Created).ShouldBe(1);
+        responses.Count(r => r.StatusCode == HttpStatusCode.OK).ShouldBe(7);
+        var saved = (await ListAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem();
+        foreach (var response in responses)
+            (await response.Content.ReadFromJsonAsync<Contribution>(Ct))!.Id.ShouldBe(saved.Id);
+    }
+
+    /// <summary>A request id belongs to the person who sent it, and one of an entry deleted since then records again.</summary>
+    [Fact]
+    public async Task Post_SameRequestId_ByAnotherPersonOrAfterDelete_Records()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var adult = await _scenario.MemberAsync(h, "Adult");
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB", "Shared");
+        var requestId = Guid.CreateVersion7();
+        var first = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", requestId: requestId);
+        var saved = (await first.Content.ReadFromJsonAsync<Contribution>(Ct))!;
+
+        var byAdult = await PostAsync(adult.Client, wallet.Id, "2026-09-01", "500", requestId: requestId);
+        (await h.Owner.DeleteAsync($"/api/investments/wallets/{wallet.Id}/contributions/{saved.Id}", Ct)).EnsureSuccessStatusCode();
+        var afterDelete = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", requestId: requestId);
+
+        byAdult.StatusCode.ShouldBe(HttpStatusCode.Created);
+        afterDelete.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await ListAsync(h.Owner, wallet.Id)).TotalCount.ShouldBe(2);
+    }
+
+    /// <summary>An all-zero request id is 400.</summary>
+    [Fact]
+    public async Task Post_WithoutRequestId_IsRejected()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+
+        var response = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "10", requestId: Guid.Empty);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("ClientRequestId");
     }
 
     /// <summary>Zero, negative, over-precise and unknown-direction bodies are 400; a future or too-early date is 422.</summary>
@@ -245,7 +345,7 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
         Money.TryParse("10", out var amount).ShouldBeTrue();
         var contribution = global::Investments.Domain.Aggregates.Contribution.Record(
             ContributionId.New(), wallet, new DateOnly(2026, 9, 1), ContributionDirection.Deposit, amount, null,
-            h.OwnerPersonId, "Owner", new DateOnly(2026, 9, 12), TestClock.Now);
+            h.OwnerPersonId, "Owner", Guid.CreateVersion7(), new DateOnly(2026, 9, 12), TestClock.Now);
         db.Contributions.Add(contribution);
         db.Entry(contribution).Property(c => c.HouseholdId).CurrentValue = Guid.CreateVersion7();
 

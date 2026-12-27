@@ -19,7 +19,7 @@ public sealed class ContributionTests
         Wallet wallet, DateOnly date, string amount = "100", string? note = null,
         ContributionDirection direction = ContributionDirection.Deposit)
         => Contribution.Record(
-            ContributionId.New(), wallet, date, direction, Amount(amount), note, Guid.CreateVersion7(), "Anna", Today, TestClock.Now);
+            ContributionId.New(), wallet, date, direction, Amount(amount), note, Guid.CreateVersion7(), "Anna", Guid.CreateVersion7(), Today, TestClock.Now);
 
     /// <summary>A recorded contribution copies the wallet's household and trims the note.</summary>
     [Fact]
