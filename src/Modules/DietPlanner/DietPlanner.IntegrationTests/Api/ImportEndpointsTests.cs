@@ -83,6 +83,36 @@ public sealed class ImportEndpointsTests(DatabaseFixture db) : IClassFixture<Dat
         products.ShouldNotContain("Twice milk");
     }
 
+    /// <summary>
+    /// A recipe the person already has is reused as it is, so a product listed twice in the file only gives a warning; a new
+    /// recipe that lists a product from the catalog twice is refused.
+    /// </summary>
+    [Fact]
+    public async Task POST_Import_WithCatalogProductListedTwice_WarnsForExistingRecipeAndRefusesNewOne()
+    {
+        using var factory = Factory(out var client);
+        var ct = TestContext.Current.CancellationToken;
+        await EnsureScheduleAsync(client, "Lunch");
+        (await client.PostAsJsonAsync("/api/v1/meals/import", SmallPlan("Lunch", "Again bowl"), ct)).EnsureSuccessStatusCode();
+
+        var preview = await (await client.PostAsJsonAsync("/api/v1/meals/validate", Twice("Again bowl"), ct))
+            .Content.ReadFromJsonAsync<ValidationResultDto>(ct);
+        var existing = await client.PostAsJsonAsync("/api/v1/meals/import", Twice("Again bowl"), ct);
+        var fresh = await client.PostAsJsonAsync("/api/v1/meals/import", Twice("Fresh bowl"), ct);
+
+        preview.ShouldNotBeNull().CanProceed.ShouldBeTrue();
+        preview.Issues.Where(i => i.Path == "recipes[0].ingredients[1].product").ShouldHaveSingleItem().Severity.ShouldBe("warning");
+        existing.StatusCode.ShouldBe(HttpStatusCode.Created);
+        fresh.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await fresh.Content.ReadAsStringAsync(ct)).ShouldContain("recipes[0].ingredients[1].product");
+
+        static ImportDto Twice(string recipe) => new(
+            [],
+            [new ImportRecipeDto(recipe, null, null, 1, null,
+                [new ImportIngredientDto("Again bowl rice", 80m, "g"), new ImportIngredientDto("Again bowl rice", 20m, "g")])],
+            [new ImportScheduleDto("2026-10-03", [new ImportMealDto("Lunch", recipe, 1m, null)])]);
+    }
+
     /// <summary>Creating or changing a recipe by hand refuses a repeated product on its line.</summary>
     [Fact]
     public async Task POST_And_PUT_Recipe_WithProductListedTwice_Return400()

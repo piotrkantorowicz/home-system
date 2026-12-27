@@ -62,12 +62,16 @@ const recipeSchema = z.object({
   ingredients: z
     .array(ingredientSchema)
     .min(1, 'form_errors.ingredient_required')
-    .superRefine((rows, ctx) => {
-      rows.forEach(({ productId }, index) => {
-        if (rows.findIndex((row) => row.productId === productId) < index)
-          ctx.addIssue({ code: 'custom', message: LISTED_TWICE, path: [index, 'productId'] });
-      });
-    }),
+    .superRefine(
+      (rows, ctx) => {
+        rows.forEach(({ productId }, index) => {
+          if (rows.findIndex((row) => row.productId === productId) < index)
+            ctx.addIssue({ code: 'custom', message: LISTED_TWICE, path: [index, 'productId'] });
+        });
+      },
+      // Zod would skip this check while another field, such as an empty amount, is wrong.
+      { when: () => true },
+    ),
 });
 
 export type RecipeFormData = z.infer<typeof recipeSchema>;
@@ -275,13 +279,15 @@ export function RecipeForm({
     name: 'ingredients',
   });
 
-  /** Changing or removing one of two equal rows also settles the error on the other. */
-  const recheckListedTwice = (removed = Infinity) => {
+  /**
+   * Changing or removing one of two equal rows also settles the error on the other. Call it after `remove`, which has
+   * then already moved the errors to the new row numbers.
+   */
+  const recheckListedTwice = () => {
     errors.ingredients?.forEach?.((row, index) => {
-      if (row?.productId?.message !== LISTED_TWICE || index === removed) return;
-      const now = index > removed ? index - 1 : index;
-      // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
-      void trigger(`ingredients.${now}.productId`);
+      if (row?.productId?.message === LISTED_TWICE)
+        // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+        void trigger(`ingredients.${index}.productId`);
     });
   };
 
@@ -528,7 +534,7 @@ export function RecipeForm({
                       size="icon"
                       onClick={() => {
                         remove(index);
-                        recheckListedTwice(index);
+                        recheckListedTwice();
                       }}
                       className="hover:text-destructive mt-8"
                     >
