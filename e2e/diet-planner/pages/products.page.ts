@@ -73,6 +73,8 @@ export class ProductsPage extends BasePage {
   }
 
   async searchFor(query: string) {
+    // The same term again fires no request, so there would be nothing to wait for.
+    if ((await this.searchInput.inputValue()) === query) return;
     await this.waitForList(() => this.searchInput.fill(query));
   }
 

@@ -89,8 +89,14 @@ test.describe('Household invitations', () => {
       await page.reload();
       const ownerRow = page.getByTestId('shopping-list-row').filter({ hasText: productName });
       await expect(ownerRow.getByRole('checkbox')).toBeChecked();
+      const cleared = page.waitForResponse(
+        (response) =>
+          response.url().includes('/shopping-list/checks?') &&
+          response.request().method() === 'DELETE',
+      );
       await page.getByTestId('shopping-list-uncheck-all').click();
       await expect(ownerRow.getByRole('checkbox')).not.toBeChecked();
+      expect((await cleared).ok()).toBe(true);
     } finally {
       // Cleanup: the invitee leaves so the next run starts from a clean slate.
       await ensureNoHousehold(inviteePage);

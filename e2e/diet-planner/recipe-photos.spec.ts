@@ -55,6 +55,7 @@ test.describe('Recipe photos', () => {
     // Remove: gone from detail, library and the API.
     await recipes.gotoEdit(id);
     await recipes.removePhoto();
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     await expect(recipes.detailPhoto(name)).toHaveCount(0);
     expect(await photoStatus(page, id)).toBe(404);
     await recipes.gotoEdit(id);

@@ -64,6 +64,8 @@ test.describe('Household calendar', () => {
     // Back on the caller's own plan (always listed first) the child's meal is gone.
     await calendar.personFilter.selectOption({ index: 0 });
     await expect(page).not.toHaveURL(/person=/);
+    // The address changes first: the child's grid has to go before the caller's one counts.
+    await expect(page.getByRole('rowheader', { name: slotName })).toHaveCount(0);
     await calendar.weekGrid.waitFor();
     await expect(calendar.mealChips(recipeName)).toHaveCount(0);
   });
