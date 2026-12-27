@@ -2,7 +2,6 @@ import { useHousehold } from '@modules/household';
 import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import {
-  Badge,
   Banner,
   Button,
   Card,
@@ -17,8 +16,8 @@ import {
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Scale, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { Plus, Scale } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -30,20 +29,31 @@ import {
   useSummaryQuery,
 } from '../api/queries';
 import { budgetQueryKeys } from '../api/queryKeys';
+import { CopyLimitsOffer } from '../components/CopyLimitsOffer';
 import { EnvelopeSpendingChart } from '../components/EnvelopeSpendingChart';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { LimitDialog } from '../components/LimitDialog';
+import { OverviewEnvelopes } from '../components/OverviewEnvelopes';
 import { ScopeControl } from '../components/ScopeControl';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { useUrlState } from '../hooks/useUrlState';
-import { currentMonth, daysLeft, formatMonth, monthEnd, shiftMonth } from '../lib/dates';
+import {
+  currentMonth,
+  daysLeft,
+  FIRST_MONTH,
+  formatMonth,
+  monthEnd,
+  shiftMonth,
+} from '../lib/dates';
 import {
   ENVELOPE_FILTERS,
+  envelopeRowId,
   limitStatus,
   matchesLimitFilter,
   monthDelta,
+  orderEnvelopes,
   sumMinor,
 } from '../lib/limits';
 import { minorToDecimal } from '../lib/money';
@@ -63,11 +73,14 @@ export default function BudgetPage() {
   const filter: EnvelopeFilter = ENVELOPE_FILTERS.find((f) => f === params.get('show')) ?? 'all';
   const [adding, setAdding] = useState(false);
   const [limitFor, setLimitFor] = useState<string | null>(null);
+  const [emptyOpen, setEmptyOpen] = useState(false);
+  const emptyToggle = useRef<HTMLButtonElement>(null);
 
   const summary = useSummaryQuery(month, scope, scope === 'personal' ? owner : null);
   const personal = scope === 'personal';
   const previousMonth = shiftMonth(month, -1);
-  const previous = useSummaryQuery(previousMonth, scope, personal ? owner : null);
+  const hasPrevious = previousMonth >= FIRST_MONTH;
+  const previous = useSummaryQuery(previousMonth, scope, personal ? owner : null, hasPrevious);
   // Settle up is household-wide: never in "Just mine", never for children.
   const showSettle = level === 'adult' && !personal;
   const settlement = useSettlementQuery(showSettle);
@@ -98,10 +111,11 @@ export default function BudgetPage() {
   const limitedSpent = sumMinor(limited.map((e) => e.spent));
   const limitedTotal = sumMinor(limited.map((e) => e.limit ?? '0'));
   const minor = (n: bigint) => money(minorToDecimal(Number(n)));
-  const limitedStatus = limitStatus(
-    minorToDecimal(Number(limitedSpent)),
-    minorToDecimal(Number(limitedTotal)),
-  );
+  // Without a limit there is nothing to sum up: "0.00 of 0.00, 0.00 left" would read as one.
+  const limitedStatus =
+    limited.length > 0
+      ? limitStatus(minorToDecimal(Number(limitedSpent)), minorToDecimal(Number(limitedTotal)))
+      : null;
   const categories = (summary.data?.categories ?? []).toSorted((a, b) => {
     const diff = sumMinor([b.spent]) - sumMinor([a.spent]);
     return diff > 0n ? 1 : diff < 0n ? -1 : 0;
@@ -114,6 +128,7 @@ export default function BudgetPage() {
       : null;
   const remainingDays = daysLeft(month);
   const shownEnvelopes = summary.data?.envelopes.filter((e) => matchesLimitFilter(e, filter)) ?? [];
+  const { listed, empty } = orderEnvelopes(shownEnvelopes, i18n.language);
   const transfers =
     showSettle && settlement.data && !settlement.data.isSettled ? settlement.data.suggestions : [];
   const owes = transfers.find((s) => s.fromPersonId === myPersonId);
@@ -127,7 +142,7 @@ export default function BudgetPage() {
   return (
     <PageContainer>
       <PageHeader
-        title={t('budget_nav')}
+        title={t('overview_nav')}
         subtitle={
           household?.name
             ? t('overview_subtitle', { household: household.name, currency })
@@ -230,7 +245,7 @@ export default function BudgetPage() {
                   />
                 </div>
               )}
-              <LoadError queries={[settlement]} title={t('settlement_title')} />
+              <LoadError queries={[settlement]} title={t('settlement_nav')} />
               {settleLine && (
                 <Link
                   to="/budget/settlement"
@@ -255,6 +270,20 @@ export default function BudgetPage() {
                 {t('manage_envelopes')}
               </Link>
             </div>
+            {/* The spending chart shares this query key, so a disabled query can still hold an error. */}
+            {hasPrevious && (
+              <LoadError queries={[previous]} title={formatMonth(previousMonth, i18n.language)} />
+            )}
+            {previous.isSuccess && (
+              <CopyLimitsOffer
+                key={`${month}:${scope}:${owner ?? ''}`}
+                month={month}
+                scope={scope}
+                owner={personal ? owner : null}
+                envelopes={summary.data.envelopes}
+                previousEnvelopes={previous.data.envelopes}
+              />
+            )}
             {summary.data.envelopes.length > 0 && (
               <div role="group" aria-label={t('envelope_filter')} className="flex flex-wrap gap-2">
                 {ENVELOPE_FILTERS.map((f) => (
@@ -281,76 +310,21 @@ export default function BudgetPage() {
                 )}
               </p>
             ) : (
-              <ul className="space-y-3">
-                {shownEnvelopes.map((e) => {
-                  const status = e.limit === null ? null : limitStatus(e.spent, e.limit);
-                  return (
-                    <li key={e.accountId} className="border-border space-y-2 rounded-xl border p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="font-semibold break-words">
-                            {e.name}
-                            {e.isArchived && (
-                              <Badge variant="outline" className="ml-2">
-                                {t('archived')}
-                              </Badge>
-                            )}
-                          </p>
-                          <p className="text-text-2 text-sm">
-                            {e.limit === null ? (
-                              <>
-                                <MoneyText amount={e.spent} /> · {t('no_limit')}
-                              </>
-                            ) : (
-                              t('of_limit', { spent: money(e.spent), limit: money(e.limit) })
-                            )}
-                          </p>
-                        </div>
-                        {!e.isArchived && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={t(
-                              e.limit === null ? 'set_limit_named' : 'change_limit_named',
-                              { name: e.name },
-                            )}
-                            onClick={() => {
-                              setLimitFor(e.accountId);
-                            }}
-                          >
-                            {t(e.limit === null ? 'set_limit' : 'change_limit')}
-                          </Button>
-                        )}
-                      </div>
-                      {status && (
-                        <>
-                          <LimitMeter
-                            percent={status.percent}
-                            over={status.isOver}
-                            limitAt={status.limitAt}
-                          />
-                          <p
-                            className={
-                              status.isOver
-                                ? 'text-destructive flex items-center gap-1 text-sm font-semibold'
-                                : 'text-text-2 text-sm'
-                            }
-                          >
-                            {status.isOver ? (
-                              <>
-                                <TriangleAlert className="size-4" aria-hidden="true" />
-                                {t('over_short', { amount: minor(status.over) })}
-                              </>
-                            ) : (
-                              t('left_short', { amount: minor(status.left) })
-                            )}
-                          </p>
-                        </>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                {listed.length === 0 && (
+                  <p className="text-text-2 text-sm">{t('all_envelopes_empty')}</p>
+                )}
+                <OverviewEnvelopes
+                  listed={listed}
+                  empty={empty}
+                  emptyOpen={emptyOpen}
+                  toggleRef={emptyToggle}
+                  onToggleEmpty={() => {
+                    setEmptyOpen(!emptyOpen);
+                  }}
+                  onLimit={setLimitFor}
+                />
+              </>
             )}
           </section>
 
@@ -440,6 +414,14 @@ export default function BudgetPage() {
             setLimitFor(null);
           }}
           onReload={reload}
+          onCloseAutoFocus={(event) => {
+            // A cleared limit can put the envelope, and the button that opened this, out of sight.
+            // Read from the page: the refetched list may be newer than this render.
+            const toggle = emptyToggle.current;
+            if (!toggle || document.getElementById(envelopeRowId(limitEnvelope.accountId))) return;
+            event.preventDefault();
+            toggle.focus();
+          }}
         />
       )}
     </PageContainer>

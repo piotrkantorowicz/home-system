@@ -73,6 +73,7 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
             icon={WalletIcon}
             title={t('wallet_not_found_title')}
             description={t('wallet_not_found_body')}
+            action={{ label: t('back_to_wallets'), href: '/investments' }}
           />
         ) : (
           <Banner

@@ -42,7 +42,7 @@ export function Pagination({
           onChange={(e) => {
             onPageSizeChange(Number(e.target.value));
           }}
-          className="border-input bg-background focus:ring-ring h-11 rounded-md border px-2 text-sm focus:ring-1 focus:outline-none"
+          className="border-input bg-background focus-visible:ring-ring h-11 rounded-md border px-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
         >
           {pageSizeOptions.map((opt) => (
             <option key={opt} value={opt}>

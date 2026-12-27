@@ -175,6 +175,10 @@ Required sequence: create → edit → retry original create; the retry matches 
 
 Store one optional limit per `(BudgetAccountId, MonthStart)`. There is no rollover, auto-copy, income allocation, or account balance. Missing limit means “No limit,” not zero. A `0.00` limit means any spending exceeds the target.
 
+When no active envelope in the shown scope (shared, the caller’s own, or a managed member’s) has a limit for the month and the month before had one, the overview offers “Copy last month’s limits”. It is one explicit action and one atomic operation on that scope: it gives each active envelope without a limit the previous month’s amount, never changes a limit that is already set, and adds no unspent money. It works for any month.
+
+The overview lists envelopes over the limit first, then near it (80% of the limit or more), then those with spending, then the rest, by name inside each group. Envelopes with no spending and no limit are collapsed behind a button. The limit summary shows only when an active envelope has a limit.
+
 `spent = sum(active expenses in the selected envelope/month)` and `remaining = limit - spent`. Settlements never count as spending. Corrections affect the purchase month, not the correction timestamp's month. Future-dated expenses count in their specified month. Overspending is visible text as well as color. Private-envelope limits have the same privacy as their expenses.
 
 ### Who owes whom
@@ -252,11 +256,12 @@ All routes require authentication; handlers enforce access. Every endpoint uses 
 |---|---|
 | `GET /`, `POST /` | Read or initialize the current household's Budget; concurrent initialization returns the existing same-currency Budget, incompatible currency returns 409. No side effects on GET. |
 | `GET /accounts`, `POST /accounts` | Page visible envelopes; create one. |
-| `PUT /accounts/{id}`, `POST /accounts/{id}/archive`, `POST /accounts/{id}/restore` | Rename/archive/restore with expected revision; visibility/ownership cannot be edited. |
+| `PUT /accounts/{id}`, `POST /accounts/{id}/archive`, `POST /accounts/{id}/restore` | Rename/archive/restore with expected revision; visibility/ownership cannot be edited. A name that the caller already sees on another one, archived included, is a 422 (`budget.duplicate_envelope_name`); case and outer spaces do not count. A clash with a hidden one is allowed, so it does not leak. |
 | `GET /expenses`, `GET /expenses/{id}` | Authorized filtered list/detail including permitted actions; detail exposes authorized immutable revision history. |
 | `POST /expenses`, `PUT /expenses/{id}`, `POST /expenses/{id}/void` | Record, edit with history, or void expenses; mutation responses identify resource and applied revision. |
 | `GET /summary?month=YYYY-MM&scope=shared\|personal` | Server totals by envelope/category; personal scope means the caller, with an explicitly authorized owner filter for managed members. |
 | `GET /limits?month=YYYY-MM`, `PUT /accounts/{id}/limits/{month}`, `DELETE /accounts/{id}/limits/{month}` | Read, set, or clear monthly limits; expected revision on existing rows. |
+| `POST /limits/{month}/copy-previous` | Body `scope` (`shared`\|`personal`) and optional `ownerPersonId`; copies the previous month's limits to envelopes of that scope without one and returns only the limits added. |
 | `GET /settlement` | All-recorded balances, deterministic suggestions, and currency; no date cutoff. |
 | `GET /settlements`, `POST /settlements`, `POST /settlements/{id}/void` | Page repayment history; record or void a payment. |
 

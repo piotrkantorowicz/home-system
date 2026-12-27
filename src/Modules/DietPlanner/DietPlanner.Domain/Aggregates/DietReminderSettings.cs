@@ -27,7 +27,7 @@ public sealed class DietReminderSettings : AggregateRoot<DietReminderSettingsId>
     /// <param name="waterRemindersEnabled">Whether water reminders fire.</param>
     /// <param name="waterReminderIntervalMinutes">Minimum minutes between water reminders; positive.</param>
     /// <param name="waterWindowStart">Earliest local time of day a water reminder may fire; 06:00 if omitted.</param>
-    /// <param name="waterWindowEnd">Latest local time of day a water reminder may fire; 22:00 if omitted, must be after the start.</param>
+    /// <param name="waterWindowEnd">Latest local time of day a water reminder may fire; 22:00 if omitted. Earlier than the start means the next day; must differ from it.</param>
     /// <param name="weeklySummaryEnabled">Whether the weekly summary is sent.</param>
     /// <param name="weeklySummaryDayOfWeek">Local weekday the summary is sent on.</param>
     /// <param name="weeklySummaryTimeOfDay">Local time of day the summary is sent at; 08:00 if omitted.</param>
@@ -98,7 +98,7 @@ public sealed class DietReminderSettings : AggregateRoot<DietReminderSettingsId>
     public int WaterReminderIntervalMinutes { get; private set; }
     /// <summary>Earliest local time of day a water reminder may fire.</summary>
     public TimeOnly WaterWindowStart { get; private set; }
-    /// <summary>Latest local time of day a water reminder may fire; always after the start.</summary>
+    /// <summary>Latest local time of day a water reminder may fire. Earlier than the start means the next day; never equal to it.</summary>
     public TimeOnly WaterWindowEnd { get; private set; }
     /// <summary>Whether the weekly summary is sent.</summary>
     public bool WeeklySummaryEnabled { get; private set; }
@@ -120,7 +120,7 @@ public sealed class DietReminderSettings : AggregateRoot<DietReminderSettingsId>
     /// <param name="waterRemindersEnabled">Whether water reminders fire.</param>
     /// <param name="waterReminderIntervalMinutes">Minimum minutes between water reminders; positive.</param>
     /// <param name="waterWindowStart">Earliest local time of day a water reminder may fire.</param>
-    /// <param name="waterWindowEnd">Latest local time of day a water reminder may fire; must be after the start.</param>
+    /// <param name="waterWindowEnd">Latest local time of day a water reminder may fire. Earlier than the start means the next day; must differ from it.</param>
     /// <param name="weeklySummaryEnabled">Whether the weekly summary is sent.</param>
     /// <param name="weeklySummaryDayOfWeek">Local weekday the summary is sent on.</param>
     /// <param name="weeklySummaryTimeOfDay">Local time of day the summary is sent at.</param>
@@ -178,7 +178,7 @@ public sealed class DietReminderSettings : AggregateRoot<DietReminderSettingsId>
         if (waterReminderIntervalMinutes <= 0)
             throw new DietPlannerDomainException("WaterReminderIntervalMinutes must be greater than zero.");
 
-        if (waterWindowEnd <= waterWindowStart)
-            throw new DietPlannerDomainException("WaterWindowEnd must be after WaterWindowStart.");
+        if (waterWindowEnd == waterWindowStart)
+            throw new DietPlannerDomainException("WaterWindowEnd must differ from WaterWindowStart.");
     }
 }

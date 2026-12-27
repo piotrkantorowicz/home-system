@@ -20,7 +20,11 @@ export interface FormatPrefs {
 /** Shown for missing or non-finite input instead of "NaN" / "undefined". */
 export const NO_VALUE = '–';
 
-const NNBSP = ' '; // narrow no-break space: never wraps inside a number
+/**
+ * The space between thousands: a narrow no-break space, so a number never wraps. Written as an
+ * escape, because it looks like an ordinary space and an editor could swap the two unseen.
+ */
+export const NNBSP = '\u202f';
 const MINUS = '−';
 const KJ_PER_KCAL = 4.184;
 const LB_PER_KG = 2.2046226218;
@@ -245,6 +249,17 @@ export function formatQuantity(
   if (unit === 'Milliliter' && Math.abs(amount) >= 1000)
     return `${grouped(amount / 1000, prefs, 0, 2)} L`;
   return `${grouped(amount, prefs, 0, decimals ?? (unit === 'Piece' ? 2 : 1))} ${unitLabel(unit, amount, prefs.lang)}`;
+}
+
+/** A recorded amount as it was entered: stored decimals kept, no switch to kg or L. */
+export function formatExactQuantity(
+  amount: number,
+  rawUnit: ProductUnit,
+  prefs: FormatPrefs,
+): string {
+  if (!finite(amount)) return NO_VALUE;
+  const unit = canonicalUnit(rawUnit);
+  return `${grouped(amount, prefs, 0, 3)} ${unitLabel(unit, amount, prefs.lang)}`;
 }
 
 // ---- Dates ----

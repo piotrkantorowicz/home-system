@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { notificationsModule } from './index';
 
 describe('legacy channel preferences route', () => {
-  it('redirects /notifications/preferences to App & account', () => {
+  it('redirects /notifications/preferences to Settings', () => {
     const legacy = notificationsModule.routes.find((r) => r.path === 'preferences');
     render(
       <MemoryRouter initialEntries={['/notifications/preferences']}>

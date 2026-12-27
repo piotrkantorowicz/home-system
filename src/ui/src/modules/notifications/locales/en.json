@@ -50,8 +50,7 @@
     "open_aria": "Open notifications",
     "title": "Notifications",
     "subtitle": "Your most recent updates",
-    "view_all": "View all",
-    "preferences_link": "Channel preferences"
+    "view_all": "View all"
   },
   "actions": {
     "open_today": "Open today",

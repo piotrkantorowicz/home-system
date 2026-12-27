@@ -44,7 +44,8 @@ describe('UserProfileDropdown', () => {
       ctrlKey: false,
     });
 
-    expect(screen.getByText('common.profile')).toBeInTheDocument();
+    expect(screen.getByText('common.diet_settings')).toBeInTheDocument();
+    expect(screen.getByText('common.shell.settings')).toBeInTheDocument();
     expect(screen.getByText('common.notifications')).toBeInTheDocument();
     expect(screen.getByText('common.logout')).toBeInTheDocument();
   });
@@ -71,7 +72,7 @@ describe('UserProfileDropdown', () => {
       ctrlKey: false,
     });
 
-    const profileLink = screen.getByText('common.profile').closest('a');
+    const profileLink = screen.getByText('common.diet_settings').closest('a');
     expect(profileLink).toHaveAttribute('href', '/diet-planner/profile');
 
     const notificationsLink = screen.getByText('common.notifications').closest('a');

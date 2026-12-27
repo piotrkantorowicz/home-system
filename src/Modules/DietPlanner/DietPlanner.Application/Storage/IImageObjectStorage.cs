@@ -7,6 +7,9 @@ namespace DietPlanner.Application.Storage;
 /// </remarks>
 public interface IImageObjectStorage
 {
+    /// <summary>Whether storage is switched on. It may still be unreachable.</summary>
+    bool IsEnabled { get; }
+
     /// <summary>Writes an object from the beginning without closing the caller's input stream.</summary>
     /// <param name="key">The opaque, previously persisted revision key.</param>
     /// <param name="content">The caller-owned nonempty, readable and seekable content stream.</param>

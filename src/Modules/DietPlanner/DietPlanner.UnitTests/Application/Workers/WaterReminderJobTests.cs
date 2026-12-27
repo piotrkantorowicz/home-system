@@ -75,6 +75,28 @@ public sealed class WaterReminderJobTests
         await _uow.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
+    /// <summary>A window past midnight reminds on both sides of it, from its start up to but not including its end.</summary>
+    [Theory]
+    [InlineData(19, 59, false)]
+    [InlineData(20, 0, true)]
+    [InlineData(23, 0, true)]
+    [InlineData(0, 0, true)]
+    [InlineData(2, 0, true)]
+    [InlineData(3, 59, true)]
+    [InlineData(4, 0, false)]
+    [InlineData(12, 0, false)]
+    public async Task RunAsync_WindowPastMidnight_RemindsOnBothSides(int hour, int minute, bool reminds)
+    {
+        var now = new DateTime(2026, 4, 29, hour, minute, 0, DateTimeKind.Utc);
+        var candidate = MakeCandidate(windowStart: "20:00", windowEnd: "04:00");
+        _queries.GetCandidatesAsync(now, Arg.Any<CancellationToken>()).Returns([candidate]);
+
+        await _sut.RunAsync(now, TestContext.Current.CancellationToken);
+
+        await _bus.Received(reminds ? 1 : 0).PublishAsync(
+            Arg.Any<WaterReminderDueIntegrationEvent>(), Arg.Any<CancellationToken>());
+    }
+
     /// <summary>When interval not yet passed: <c>RunAsync</c> skips candidate.</summary>
     [Fact]
     public async Task RunAsync_WhenIntervalNotYetPassed_SkipsCandidate()

@@ -63,6 +63,7 @@ describe('WaterSummary', () => {
     mocks.config.data = null;
     renderWater();
 
+    expect(screen.getByText('1 330')).toBeInTheDocument(); // the whole figure, not just "1"
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'hydration.water_settings' })).toHaveAttribute(
       'href',

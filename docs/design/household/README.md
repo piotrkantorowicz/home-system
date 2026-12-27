@@ -49,7 +49,7 @@ concerns grow, `Person` can be extracted into its own `Identity` module. Not now
 | Capability | Owner | Adult | Child | Guest |
 |---|---|---|---|---|
 | Invite / remove members, change roles, convert to account, rename / delete household | ✅ | — | — | — |
-| Add a managed member | ✅ | ✅ | — | — |
+| Add or rename a managed member | ✅ | ✅ | — | — |
 | Set an email for a new managed member (prepares account linking) | ✅ | — | — | — |
 | Read shared resources (list, plan, calendar) | ✅ | ✅ | ✅ | ✅ |
 | Write shared resources | ✅ | ✅ | — | — |
@@ -118,7 +118,7 @@ Household.Domain/
 Household.Application/
   Commands/
     CreateHousehold, RenameHousehold, DeleteHousehold
-    CreateManagedMember
+    CreateManagedMember, RenameManagedMember
     InvitePersonByEmail, RevokeInvitation, AcceptInvitation, DeclineInvitation
     SyncCurrentPerson                      # login-time person upsert
     RemoveMember, ChangeMemberRole, LeaveHousehold
@@ -263,7 +263,8 @@ Follows the module-registry pattern (`shared/lib/module-registry.ts`).
 
 - **Pages**
   - `HouseholdPage` — member list with role, rename household, add member,
-    pending invitations, remove member, leave household.
+    pending invitations, remove member, leave household; an owner or adult renames a
+    managed member from its menu.
   - `AddMemberDialog` — for an owner tabbed: invite by email · create managed
     member; for an adult only the managed member form. An invite always creates a
     pending invitation (#251) — never immediate membership.

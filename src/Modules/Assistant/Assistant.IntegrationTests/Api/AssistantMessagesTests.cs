@@ -39,6 +39,29 @@ public sealed class AssistantMessagesTests(AssistantDatabaseFixture databases) :
         toolResult.ShouldNotContain($"Theirs {_tag}");
     }
 
+    /// <summary>#948 — a failed step tells the panel why as a code it can translate; the message, which may name ids or people, is not part of the event.</summary>
+    /// <param name="tool">The tool the model calls.</param>
+    /// <param name="argument">Its one argument, or null for none.</param>
+    /// <param name="value">The argument's value.</param>
+    /// <param name="reason">The code the panel receives.</param>
+    [Theory]
+    [InlineData("list_wallets", "page", "0", "invalid")]
+    [InlineData("get_wallet", "walletId", "01999999-9999-7999-8999-999999999999", "not_found")]
+    [InlineData("get_wallet", null, null, "unexpected")]
+    public async Task SendMessage_FailedTool_SendsReasonCodeWithoutMessage(string tool, string? argument, string? value, string reason)
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        _factory.Model.CallsTool(tool, argument is null ? null : new() { [argument] = value });
+        _factory.Model.Answers("That did not work.");
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Show it" });
+
+        JsonElement result = Data(events, "tool_result");
+        result.GetProperty("ok").GetBoolean().ShouldBeFalse();
+        result.GetProperty("reason").GetString().ShouldBe(reason);
+        result.EnumerateObject().Select(p => p.Name).ShouldBe(["name", "ok", "reason"]);
+    }
+
     /// <summary>With <c>Mcp:WritesEnabled</c> off only read tools are offered; a write the model calls anyway is refused before it reaches the tool.</summary>
     [Fact]
     public async Task SendMessage_WritesDisabled_WriteToolCallIsRefusedWithoutExecuting()
@@ -58,6 +81,7 @@ public sealed class AssistantMessagesTests(AssistantDatabaseFixture databases) :
         List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
 
         Data(events, "tool_result").GetProperty("ok").GetBoolean().ShouldBeFalse();
+        Data(events, "tool_result").GetProperty("reason").GetString().ShouldBe("not_available");
         ToolResults(factory.Model.Calls.Last().Messages).ShouldContain("not available");
         (await me.GetStringAsync("/api/investments/wallets", Ct)).ShouldNotContain($"Sneaky {_tag}");
 

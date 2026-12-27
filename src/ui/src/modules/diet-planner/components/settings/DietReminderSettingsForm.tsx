@@ -42,8 +42,9 @@ const toHHmm = (time: string): string => time.slice(0, 5);
 const toTimeOnly = (hhmm: string): string => `${hhmm}:00`;
 
 const isTime = (value: string): boolean => TIME_HHMM.test(value);
+// An end earlier than the start is on the next day.
 const isWaterWindow = (start: string, end: string): boolean =>
-  isTime(start) && isTime(end) && end > start;
+  isTime(start) && isTime(end) && end !== start;
 
 // Zod skips an object's own checks once a field has failed; these must report together with it.
 const always = { when: () => true };
@@ -99,7 +100,7 @@ const dietReminderSettingsSchema = z
     {
       ...always,
       path: ['waterWindowEndLocal'],
-      error: 'dietReminderSettings.water_window_order',
+      error: 'dietReminderSettings.water_window_empty',
     },
   );
 
@@ -251,14 +252,14 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
       <Card>
         <CardContent className="space-y-1 pt-6">
           {/* Meal reminder row */}
-          <div className="flex items-center justify-between gap-4 rounded-lg px-1 py-3">
+          <div className="flex flex-col gap-2 rounded-lg px-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex items-center gap-3">
               <Checkbox id="mealRemindersEnabled" {...register('mealRemindersEnabled')} />
               <Label htmlFor="mealRemindersEnabled" className="cursor-pointer">
                 {t('dietReminderSettings.meal_reminders_enabled_label')}
               </Label>
             </div>
-            <div className="w-48 shrink-0">
+            <div className="w-full sm:w-48 sm:shrink-0">
               <Controller
                 control={control}
                 name="mealReminderLeadTimeMinutes"
@@ -287,11 +288,11 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
           </div>
 
           {/* Meal-missed grace row */}
-          <div className="flex items-center justify-between gap-4 rounded-lg px-1 py-3">
+          <div className="flex flex-col gap-2 rounded-lg px-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <Label htmlFor="mealMissedGraceMinutes" className="cursor-pointer">
               {t('dietReminderSettings.meal_missed_grace_label')}
             </Label>
-            <div className="w-48 shrink-0">
+            <div className="w-full sm:w-48 sm:shrink-0">
               <Controller
                 control={control}
                 name="mealMissedGraceMinutes"
@@ -322,7 +323,7 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
           <div className="border-border border-t" />
 
           {/* Water reminder row */}
-          <div className="flex items-center justify-between gap-4 rounded-lg px-1 py-3">
+          <div className="flex flex-col gap-2 rounded-lg px-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex items-center gap-3">
               <Checkbox
                 id="waterRemindersEnabled"
@@ -334,7 +335,7 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
                 {t('dietReminderSettings.water_reminders_enabled_label')}
               </Label>
             </div>
-            <div className="w-48 shrink-0">
+            <div className="w-full sm:w-48 sm:shrink-0">
               <Controller
                 control={control}
                 name="waterReminderIntervalMinutes"

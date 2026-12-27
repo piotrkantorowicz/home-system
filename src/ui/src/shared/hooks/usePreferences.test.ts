@@ -4,18 +4,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { usePreferences, usePreferenceEffects, __resetPreferences } from './usePreferences';
 
-const THIN = String.fromCharCode(0x2009);
+const NNBSP = '\u202f';
 
 beforeEach(() => {
   window.localStorage.clear();
   __resetPreferences();
-  setThousandsSeparator(THIN);
+  setThousandsSeparator(NNBSP);
   delete document.documentElement.dataset.density;
   delete document.documentElement.dataset.palette;
 });
 
 afterEach(() => {
-  setThousandsSeparator(THIN);
+  setThousandsSeparator(NNBSP);
 });
 
 describe('usePreferences', () => {
@@ -61,7 +61,7 @@ describe('usePreferenceEffects', () => {
       return usePreferences();
     });
 
-    expect(formatNumber(2150)).toBe(`2${THIN}150`);
+    expect(formatNumber(2150)).toBe(`2${NNBSP}150`);
 
     act(() => {
       result.current.set('thinSpaceThousands', false);

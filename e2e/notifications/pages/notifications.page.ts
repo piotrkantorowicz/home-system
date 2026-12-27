@@ -42,15 +42,21 @@ export class NotificationsPage {
   }
 
   // Opening an item marks it read and navigates to its destination, so return to the inbox after.
+  // The read state shows at once, so wait for the server before leaving the page.
   async readFirst(slotName: string) {
+    const saved = this.page.waitForResponse(
+      (response) =>
+        /\/api\/notifications\/[^/]+\/read$/.test(response.url()) &&
+        response.request().method() === 'POST',
+    );
     await this.unreadRows(slotName).first().getByRole('button').click();
+    expect((await saved).ok()).toBe(true);
     await this.inbox();
+    // An inbox that still loads has no unread rows either.
+    await expect(this.rows(slotName).first()).toBeVisible();
   }
 
   async readRemaining(slotName: string) {
-    while ((await this.unreadRows(slotName).count()) > 0) {
-      await this.unreadRows(slotName).first().getByRole('button').click();
-      await this.inbox();
-    }
+    while ((await this.unreadRows(slotName).count()) > 0) await this.readFirst(slotName);
   }
 }

@@ -1,3 +1,5 @@
+import { format } from 'date-fns';
+
 import { createApiContext } from '../../diet-planner/utils/seed';
 
 import type { Page } from '@playwright/test';
@@ -166,7 +168,9 @@ interface MealSlotDto {
  * list, so the spec can assert the *same* item is visible to both household
  * members without asserting on the whole aggregated list.
  */
-export async function seedSharedShoppingListItem(page: Page): Promise<{ productName: string }> {
+export async function seedSharedShoppingListItem(
+  page: Page,
+): Promise<{ productName: string; mealId: string }> {
   const api = await createApiContext(page);
   try {
     const schedule = await api.get('/api/v1/meal-schedule');
@@ -232,7 +236,8 @@ export async function seedSharedShoppingListItem(page: Page): Promise<{ productN
     }
     const recipeId = (await recipe.json()) as string;
 
-    const today = new Date().toISOString().slice(0, 10);
+    // The local day: the list shows the browser's local week.
+    const today = format(new Date(), 'yyyy-MM-dd');
     const meal = await api.post('/api/v1/meals', {
       data: {
         date: today,
@@ -248,7 +253,18 @@ export async function seedSharedShoppingListItem(page: Page): Promise<{ productN
       throw new Error(`seedSharedShoppingListItem: planning the meal returned ${meal.status()}`);
     }
 
-    return { productName };
+    return { productName, mealId: (await meal.json()) as string };
+  } finally {
+    await api.dispose();
+  }
+}
+
+/** Removes a planned meal, and with it its products from the shopping list. */
+export async function deleteMeal(page: Page, mealId: string): Promise<void> {
+  const api = await createApiContext(page);
+  try {
+    const res = await api.delete(`/api/v1/meals/${mealId}`);
+    if (!res.ok()) throw new Error(`deleteMeal: DELETE ${mealId} returned ${res.status()}`);
   } finally {
     await api.dispose();
   }

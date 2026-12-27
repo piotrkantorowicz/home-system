@@ -20,8 +20,10 @@ import { Link } from 'react-router-dom';
 import { errorProblem, errorStatus } from '../api/client';
 import { useAccountsQuery, useImportMutation, useStatementPreviewMutation } from '../api/queries';
 import { ImportReviewList } from '../components/ImportReviewList';
+import { NoEnvelopes } from '../components/NoEnvelopes';
 import { useRequestId } from '../hooks/useRequestId';
 import { importRows, isSelectable, reviewRows, rowErrors } from '../lib/imports';
+import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
 
 import type { ImportParties, ReviewRow } from '../lib/imports';
 import type { Account, ImportRowInput, StatementPreview } from '../types';
@@ -52,7 +54,8 @@ export default function ImportPage() {
 
   const envelopes = (accounts.data ?? []).filter((a) => !a.isArchived);
   const adults = members.filter((m) => m.role === 'Owner' || m.role === 'Adult');
-  const [accountId, setAccountId] = useState('');
+  // Starts with the envelope used last, as long as it can still be chosen.
+  const [accountId, setAccountId] = useState(() => readLastEnvelope(myPersonId) ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [funding, setFunding] = useState<'Individual' | 'HouseholdFunds'>('Individual');
   const [payer, setPayer] = useState(myPersonId ?? '');
@@ -131,6 +134,7 @@ export default function ImportPage() {
       {
         onSuccess: (result) => {
           requestId.reset();
+          rememberEnvelope(myPersonId, chosenAccount.id);
           setStep({
             kind: 'done',
             count: result.expenseIds.length,
@@ -170,7 +174,9 @@ export default function ImportPage() {
       />
 
       <LoadError queries={[accounts]} />
-      {loadFailed(accounts) ? null : step.kind === 'done' ? (
+      {loadFailed(accounts) ? null : accounts.isSuccess && envelopes.length === 0 ? (
+        <NoEnvelopes />
+      ) : step.kind === 'done' ? (
         <div className="space-y-4">
           <EmptyState
             icon={FileUp}
