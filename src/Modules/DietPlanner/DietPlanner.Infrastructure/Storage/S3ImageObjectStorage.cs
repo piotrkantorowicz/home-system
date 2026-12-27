@@ -13,6 +13,9 @@ using Microsoft.Extensions.Options;
 public sealed class S3ImageObjectStorage(IAmazonS3 client, IOptions<ImageStorageOptions> options) : IImageObjectStorage
 {
     /// <inheritdoc/>
+    public bool IsEnabled => true;
+
+    /// <inheritdoc/>
     public async Task PutAsync(string key, Stream content, string contentType, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

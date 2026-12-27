@@ -11,7 +11,7 @@ Docker Compose setup for shared services used across all home-system modules.
 | Authentik DB         | `postgres:16-alpine`          | internal                  | always                          |
 | Redis                | `redis:7-alpine`              | internal                  | always                          |
 | Diet Planner DB      | `postgres:16-alpine`          | 5432                      | `diet-planner`                  |
-| Recipe image storage | `rustfs/rustfs:1.0.1`         | 127.0.0.1:9100 (S3)       | explicit image-storage override |
+| Recipe image storage | `rustfs/rustfs:1.0.1`         | 127.0.0.1:9100 (S3)       | `scripts/stack.sh up photos`    |
 | Aspire dashboard     | `aspire-dashboard:13.6.2`     | 127.0.0.1:18888, 4317, 4318 | `observability`               |
 
 All services share the `home-system-shared` bridge network.
@@ -78,9 +78,14 @@ Open http://localhost:18888. The dashboard keeps data in memory only (it is gone
 and runs **without authentication**, so its ports bind to `127.0.0.1`. Use it on a dev machine only. Port 4317
 is OTLP gRPC (the API); 4318 is OTLP HTTP, which the SPA's `/otlp` dev proxy targets.
 
-## Optional private recipe image storage
+## Private recipe image storage
 
-Image storage is disabled in the API by default. Ordinary stack commands above
+`scripts/stack.sh up` starts the storage, generates the two `RECIPE_IMAGE_STORAGE_*` keys into
+`.env` when they are missing, creates the bucket and passes the settings to the API. `up photos`
+does this without the API, and `up api` includes it. An API that is already running keeps its
+settings until `down api` and `up`. The rest of this section is for doing it by hand.
+
+Image storage is disabled in the API by default. The plain Compose commands above
 do not include `docker-compose.image-storage.yml` and need no image credentials.
 An explicit override avoids Compose interpolating required secrets in an inactive
 profile. Never set this override as a default `COMPOSE_FILE`.

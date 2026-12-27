@@ -2,6 +2,10 @@ import { http, HttpResponse } from 'msw';
 
 const BASE = 'http://localhost:5050';
 
+const recipeImageHandlers = [
+  http.get(`${BASE}/api/v1/recipes/image-settings`, () => HttpResponse.json({ enabled: true })),
+];
+
 export const productHandlers = [
   http.get(`${BASE}/api/v1/products`, () => {
     return HttpResponse.json({
@@ -395,6 +399,7 @@ export const handlers = [
   ...profileHandlers,
   ...dietReminderSettingsHandlers,
   ...hydrationHandlers,
+  ...recipeImageHandlers,
   ...recipeHandlers,
   ...weightEntryHandlers,
 ];

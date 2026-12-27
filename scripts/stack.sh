@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
-# The local stack: databases, sign-in, API, UI and the telemetry dashboard.
+# The local stack: databases, sign-in, recipe photo storage, API, UI and the telemetry dashboard.
 #
 #   scripts/stack.sh up [part...]     start the parts in the background; returns when they are ready
 #   scripts/stack.sh status           show every part; exit 1 when one is down
 #   scripts/stack.sh down [part...]   stop what `up` started; the data stays
 #   scripts/stack.sh reset            stop everything and DELETE THE DATA
 #
-# Parts: infra (databases, Authentik), api, ui, telemetry (Aspire dashboard). No part means all; api brings infra.
+# Parts: infra (databases, Authentik), photos (recipe photo storage), api, ui, telemetry (Aspire dashboard). No part means
+# all; api brings infra and photos. An api that already runs keeps its settings: `down api`, then `up`, to give it photos.
 # Telemetry is exported when the dashboard is up before api and ui start.
 #
 # Settings come from infrastructure/.env, in a worktree without one from the main checkout. A variable that is set in the
-# shell wins, as it does for Compose. STACK_TIMEOUT: seconds to wait for each part (180).
+# shell wins, as it does for Compose. The two keys of the photo storage are generated into that file when they are missing;
+# nothing in it is ever changed. STACK_TIMEOUT: seconds to wait for each part (180).
 #
 # There is one stack per computer: ports, container names and the Compose project are the same for every worktree. So the
 # state is in the main checkout, in .stack/: <part>.pid (process group, its start time, the checkout), <part>.log, and
 # services (the containers that `up` started, with their ids). Only one up, down or reset runs at a time. Existing containers are not recreated: after a change of
 # docker-compose.yml or a blueprint, run `down infra`, then `up`.
 #
-# The optional image storage (docker-compose.image-storage.yml) is not part of this stack, and `reset` keeps its photos.
+# `reset` keeps the photos: the volume recipe_image_data stays.
 #
 # Exit: 0 done, 1 failed or something is down, 64 wrong usage. Works with bash 3.2 (macOS).
 #
@@ -32,22 +34,26 @@ notifications_port=5433
 household_port=5434
 budget_port=5435
 investments_port=5436
+photos_port=9100
 api_port=5050
 ui_port=5173
 dashboard_port=18888
 otlp_grpc_port=4317
 otlp_http_port=4318
 
-all_parts="infra telemetry api ui"
+all_parts="infra photos telemetry api ui"
 infra_services="authentik-db authentik-redis authentik-server authentik-worker
   dietplanner-db notifications-db household-db budget-db investments-db"
 telemetry_services="aspire-dashboard"
+photos_services="recipe-image-storage"
+photos_bucket=home-system-recipe-images
 profiles="diet-planner notifications household budget investments observability"
 required="AUTHENTIK_SECRET_KEY AUTHENTIK_DB_PASSWORD AUTHENTIK_REDIS_PASSWORD AUTHENTIK_BOOTSTRAP_PASSWORD
   AUTHENTIK_BOOTSTRAP_EMAIL E2E_USER_PASSWORD DIETPLANNER_DB_PASSWORD NOTIFICATIONS_DB_PASSWORD HOUSEHOLD_DB_PASSWORD
   BUDGET_DB_PASSWORD INVESTMENTS_DB_PASSWORD"
 database_passwords="DIETPLANNER_DB_PASSWORD NOTIFICATIONS_DB_PASSWORD HOUSEHOLD_DB_PASSWORD BUDGET_DB_PASSWORD
   INVESTMENTS_DB_PASSWORD"
+photos_keys="RECIPE_IMAGE_STORAGE_ACCESS_KEY RECIPE_IMAGE_STORAGE_SECRET_KEY"
 timeout=${STACK_TIMEOUT:-180}
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P) || exit 1
@@ -62,7 +68,7 @@ state="$main_root/.stack"
 
 usage() {
   [[ $# -gt 0 ]] && echo "stack: $*" >&2
-  echo "usage: scripts/stack.sh up [part...] | status | down [part...] | reset     parts: infra api ui telemetry" >&2
+  echo "usage: scripts/stack.sh up [part...] | status | down [part...] | reset     parts: infra photos api ui telemetry" >&2
   exit 64
 }
 
@@ -98,15 +104,37 @@ check_settings() {
     [[ -n "$(setting "$name")" ]] || missing="$missing $name"
   done
   [[ -z "$missing" ]] || die "not set in $env_file, or empty in the shell:$missing"
-  for name in $database_passwords; do
+  for name in $database_passwords $photos_keys; do
     case "$(setting "$name")" in
       *[\$\\\;]*) die "$name contains \$, \\ or ;, which Compose and the API read differently. Use another password." ;;
     esac
   done
 }
 
+# Adds the keys that are missing to the end of the file, where the last line of a name wins.
+generate_photos_keys() {
+  local name value
+  for name in $photos_keys; do
+    [[ -z "$(setting "$name")" ]] || continue
+    # Compose would use the empty value of the shell, not the new one.
+    [[ -z "${!name+set}" ]] || die "$name is empty in the shell. Unset it, so that the one in $env_file is used."
+    value=$(openssl rand -hex 20) && [[ -n "$value" ]] || die "openssl could not generate $name"
+    printf '\n%s=%s\n' "$name" "$value" >> "$env_file" || die "$env_file cannot be written"
+    echo "settings: generated $name"
+  done
+}
+
+photos_keys_set() {
+  local name
+  [[ -n "$env_file" ]] || return 1
+  for name in $photos_keys; do [[ -n "$(setting "$name")" ]] || return 1; done
+}
+
 # ── Docker ────────────────────────────────────────────────────────────────────
+with_photos=true
 compose() {
+  # That file refuses every command without the keys.
+  $with_photos && photos_keys_set && set -- -f "$root/infrastructure/docker-compose.image-storage.yml" "$@"
   [[ -n "$env_file" ]] && set -- --env-file "$env_file" "$@"
   docker compose --project-directory "$root/infrastructure" -f "$root/infrastructure/docker-compose.yml" \
     $(printf -- '--profile %s ' $profiles) "$@"
@@ -125,7 +153,8 @@ services_up() {   # services_up "<services>": all of them run and none is unheal
 }
 
 services_of() {
-  case "$1" in infra) echo $infra_services ;; telemetry) echo $telemetry_services ;; esac
+  case "$1" in infra) echo $infra_services ;; telemetry) echo $telemetry_services ;;
+    photos) echo $photos_services ;; esac
 }
 
 # ── Processes ─────────────────────────────────────────────────────────────────
@@ -182,6 +211,7 @@ url_of() {
   case "$1" in
     infra) echo "http://localhost:$authentik_port" ;;
     telemetry) echo "http://localhost:$dashboard_port" ;;
+    photos) echo "http://127.0.0.1:$photos_port" ;;
     api) echo "http://localhost:$api_port" ;;
     ui) echo "http://localhost:$ui_port" ;;
   esac
@@ -197,6 +227,7 @@ answers() {
     infra) fetch "$url/-/health/ready/" >/dev/null &&
       fetch "$url/application/o/home-system/.well-known/openid-configuration" >/dev/null ;;
     telemetry) fetch "$url" >/dev/null ;;
+    photos) fetch "$url/health/ready" >/dev/null ;;
     api) fetch "$url/health/ready" >/dev/null ;;
     # 5173 is the default port of every Vite project, so look at the page.
     ui) fetch "$url" | grep '<title>HomeSystem</title>' >/dev/null ;;
@@ -204,7 +235,7 @@ answers() {
 }
 
 is_up() {
-  case "$1" in infra|telemetry) services_up "$(services_of "$1")" || return 1 ;; esac
+  case "$1" in infra|photos|telemetry) services_up "$(services_of "$1")" || return 1 ;; esac
   answers "$1"
 }
 
@@ -217,6 +248,7 @@ ports_of() {   # of a service, or of a part that is a process
     budget-db) echo $budget_port ;;
     investments-db) echo $investments_port ;;
     aspire-dashboard) echo $dashboard_port $otlp_grpc_port $otlp_http_port ;;
+    recipe-image-storage) echo $photos_port ;;
     api) echo $api_port ;;
     ui) echo $ui_port ;;
   esac
@@ -234,7 +266,7 @@ check_ports() {
 show_log() {
   echo "--- last lines of $1" >&2
   case "$1" in
-    infra|telemetry) compose logs --tail 20 $(services_of "$1") 2>&1 | tail -n 20 >&2 ;;
+    infra|photos|telemetry) compose logs --tail 20 $(services_of "$1") 2>&1 | tail -n 20 >&2 ;;
     *) tail -n 20 "$state/$1.log" >&2; echo "--- all of it: $state/$1.log" >&2 ;;
   esac
 }
@@ -288,6 +320,20 @@ up_containers() {
   wait_for "$1"
 }
 
+# Signed by curl, so no AWS client is needed. The keys go through stdin: an argument is visible to every process.
+photos_request() {   # photos_request <curl option...>: prints the HTTP status
+  printf 'user = "%s:%s"\n' "$(setting RECIPE_IMAGE_STORAGE_ACCESS_KEY)" "$(setting RECIPE_IMAGE_STORAGE_SECRET_KEY)" |
+    curl -s -o /dev/null -w '%{http_code}' --max-time 10 --aws-sigv4 aws:amz:us-east-1:s3 -K - "$@" \
+      "$(url_of photos)/$photos_bucket"
+}
+
+create_photos_bucket() {
+  local code
+  code=$(photos_request -I)
+  [[ "$code" == 404 ]] && code=$(photos_request -X PUT)
+  [[ "$code" == 200 ]] || die "photos: the bucket $photos_bucket cannot be used (HTTP $code). Was the storage started with other keys?"
+}
+
 # Runs a command with what the API needs. In a subshell: the values reach only that command, and never its arguments.
 with_api_env() (
   connection() { printf 'Host=localhost;Port=%s;Database=%s;Username=%s;Password=%s' "$1" "$2" "$2" "$(setting "$3")"; }
@@ -305,6 +351,16 @@ with_api_env() (
   export Authentication__Mcp__Audience=home-system-mcp
   # The scripted model needs no key. Another one: set Assistant__Provider and Assistant__ApiKey in the shell.
   export Assistant__Enabled=true Assistant__Provider="${Assistant__Provider:-Fake}"
+  if $photos; then
+    export DietPlanner__ImageStorage__Enabled=true DietPlanner__ImageStorage__Region=us-east-1 \
+      DietPlanner__ImageStorage__Bucket=$photos_bucket DietPlanner__ImageStorage__ForcePathStyle=true
+    DietPlanner__ImageStorage__Endpoint=$(url_of photos)
+    AWS_ACCESS_KEY_ID=$(setting RECIPE_IMAGE_STORAGE_ACCESS_KEY)
+    AWS_SECRET_ACCESS_KEY=$(setting RECIPE_IMAGE_STORAGE_SECRET_KEY)
+    export DietPlanner__ImageStorage__Endpoint AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+    # Of another account, if there is one.
+    unset AWS_SESSION_TOKEN
+  fi
   $telemetry && export OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:$otlp_grpc_port"
   "$@"
 )
@@ -351,19 +407,22 @@ report() {   # report <part> <state>
 
 up() {
   local parts="$*" part
-  has "$parts" api && parts="infra $parts"
+  has "$parts" api && parts="infra photos $parts"
   check_settings
+  photos=false
+  if has "$parts" photos; then photos=true; generate_photos_keys; fi
   telemetry=false
   if has "$parts" telemetry || is_up telemetry; then telemetry=true; fi
   for part in $all_parts; do
     has "$parts" "$part" || continue
     if ! is_up "$part"; then
       case "$part" in
-        infra|telemetry) up_containers "$part" ;;
+        infra|photos|telemetry) up_containers "$part" ;;
         api) up_api ;;
         ui) up_ui ;;
       esac
     fi
+    [[ $part != photos ]] || create_photos_bucket
     report "$part" up
   done
 }
@@ -404,10 +463,10 @@ down_containers() {
 
 down() {
   local part
-  for part in ui api telemetry infra; do
+  for part in ui api telemetry photos infra; do
     has "$*" "$part" || continue
     case "$part" in
-      infra|telemetry) down_containers "$part" ;;
+      infra|photos|telemetry) down_containers "$part" ;;
       *) stop_process "$part" ;;
     esac
   done
@@ -416,11 +475,12 @@ down() {
 reset() {
   docker_works || die "Docker does not run"
   down $all_parts
+  with_photos=false
   echo "deleting these volumes:"
   compose config --volumes | sed 's/^/  /'
   compose down -v || die "the volumes could not be deleted"
   rm -f "$state/services"
-  echo "kept: recipe_image_data, the photos of the optional image storage, if there are any"
+  echo "kept: recipe_image_data, the recipe photos, if there are any"
 }
 
 # ── One command at a time ─────────────────────────────────────────────────────
