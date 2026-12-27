@@ -1,6 +1,7 @@
 namespace DietPlanner.Application.Commands.SetShoppingCheck;
 
 using DietPlanner.Application.Households;
+using DietPlanner.Application.Shopping;
 using DietPlanner.Domain.Ledgers;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
@@ -10,6 +11,7 @@ using Shared.Abstractions.Cqrs;
 internal sealed class SetShoppingCheckCommandHandler(
     IShoppingCheckRepository repository,
     HouseholdRosterProvider households,
+    ShoppingNeeds shoppingNeeds,
     TimeProvider clock) : ICommandHandler<SetShoppingCheckCommand>
 {
     public async Task HandleAsync(SetShoppingCheckCommand command, CancellationToken ct = default)
@@ -24,8 +26,14 @@ internal sealed class SetShoppingCheckCommandHandler(
         if (command.IsChecked)
             await repository.CheckAsync(
                 ShoppingCheck.Create(roster.ScopeId, command.From, command.To, productId, unit, command.PersonId, clock.GetUtcNow().UtcDateTime,
-                    command.Amount is { } amount ? Math.Round(amount, 2) : null), ct);
+                    command.Amount is { } amount ? await CoveredAsync(amount) : null), ct);
         else
             await repository.UncheckAsync(roster.ScopeId, command.From, command.To, productId, unit, ct);
+
+        async Task<decimal> CoveredAsync(decimal ticked)
+        {
+            var needs = await shoppingNeeds.LoadAsync(roster, command.PersonId, command.From, command.To, ct);
+            return needs.TryGetValue((productId, unit), out var need) ? need.CoveredBy(ticked) : Math.Round(ticked, 2);
+        }
     }
 }

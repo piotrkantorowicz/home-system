@@ -10,6 +10,7 @@ using DietPlanner.Application.ImportPlanning;
 using DietPlanner.Application.Nutrition;
 using DietPlanner.Application.OperationReceipts;
 using DietPlanner.Application.Persistence;
+using DietPlanner.Application.Shopping;
 using DietPlanner.Application.Storage;
 using DietPlanner.Application.Workers;
 using DietPlanner.Domain.Repositories;
@@ -75,6 +76,7 @@ public static partial class InfrastructureDependencyInjection
         services.AddScoped<IMealNutritionService, MealNutritionService>();
         services.AddScoped<EatenNutritionBackfill>();
         services.AddScoped<HouseholdRosterProvider>();
+        services.AddScoped<ShoppingNeeds>();
         services.AddScoped<ImportPlanResolver>();
         services.AddScoped<ImportPlanWriter>();
         services.AddScoped<ImportPreviewBuilder>();

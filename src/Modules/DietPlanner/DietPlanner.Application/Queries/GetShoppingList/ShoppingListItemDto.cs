@@ -8,7 +8,7 @@ namespace DietPlanner.Application.Queries.GetShoppingList;
 /// <param name="TotalAmount">Summed quantity in <paramref name="Unit"/> across all meals still to be eaten.</param>
 /// <param name="Unit"><c>g</c>, <c>ml</c> or <c>piece</c>, by the product's default unit; a unit the app does not know stays as it was entered.</param>
 /// <param name="IsChecked">Whether a household member marked this row (product and unit, for this exact date range) as bought and no more is needed than was bought.</param>
-/// <param name="CheckedAmount">The amount bought at the last tick, or <see langword="null"/> when not ticked or unknown. Below <paramref name="TotalAmount"/>, the difference is still to buy.</param>
+/// <param name="CheckedAmount">What is left of the amount bought at the last tick after the meals eaten since, or <see langword="null"/> when nothing is left, not ticked or unknown. Below <paramref name="TotalAmount"/>, the difference is still to buy.</param>
 public sealed record ShoppingListItemDto(
     Guid ProductId,
     string ProductName,
