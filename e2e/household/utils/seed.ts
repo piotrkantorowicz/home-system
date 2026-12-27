@@ -1,4 +1,4 @@
-import { format } from 'date-fns';
+import { addDays, format, isSunday } from 'date-fns';
 
 import { createApiContext } from '../../diet-planner/utils/seed';
 
@@ -163,7 +163,7 @@ interface MealSlotDto {
 }
 
 /**
- * Creates one product, one recipe using it, and plans it as today's meal —
+ * Creates one product, one recipe using it, and plans it on the first day the list opens on from today —
  * the minimal chain that surfaces a known, attributable line on the shopping
  * list, so the spec can assert the *same* item is visible to both household
  * members without asserting on the whole aggregated list.
@@ -236,11 +236,12 @@ export async function seedSharedShoppingListItem(
     }
     const recipeId = (await recipe.json()) as string;
 
-    // The local day: the list shows the browser's local week.
-    const today = format(new Date(), 'yyyy-MM-dd');
+    // The local day: the list opens on the browser's local week, and on Sunday on the next one.
+    const now = new Date();
+    const day = format(isSunday(now) ? addDays(now, 1) : now, 'yyyy-MM-dd');
     const meal = await api.post('/api/v1/meals', {
       data: {
-        date: today,
+        date: day,
         mealSlotId: slotId,
         recipeId,
         servings: 1,

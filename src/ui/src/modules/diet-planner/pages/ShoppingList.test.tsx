@@ -1,6 +1,7 @@
 import { ToastProvider } from '@shared/context/ToastContext';
+import { usePreferences } from '@shared/hooks/usePreferences';
 import { QueryClient } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -69,23 +70,33 @@ function renderPage(page = <ShoppingList />, client?: QueryClient, myRole = 'Own
   );
 }
 
-/** The page's default range: this week, Monday to Sunday, as `from:to`. */
-function range() {
-  const iso = (d: Date) =>
-    `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - today.getDay() + (today.getDay() === 0 ? -6 : 1));
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  return `${iso(monday)}:${iso(sunday)}`;
+/** The page's default range on the Wednesday that the tests run on, as `from:to`. */
+const range = () => '2026-10-05:2026-10-11';
+
+function setWeekStart(day: 'monday' | 'sunday') {
+  const { result, unmount } = renderHook(() => usePreferences());
+  act(() => {
+    result.current.set('weekStart', day);
+  });
+  unmount();
+}
+
+/** Collects the date ranges the page asks the server for. */
+function askedRanges() {
+  const asked: string[] = [];
+  server.events.on('request:start', ({ request }) => {
+    const { pathname, searchParams } = new URL(request.url);
+    if (pathname.endsWith('/shopping-list'))
+      asked.push(`${String(searchParams.get('From'))}:${String(searchParams.get('To'))}`);
+  });
+  return asked;
 }
 
 describe('ShoppingList', () => {
   // A tiny stateful backend: GET reflects what PUT/DELETE did, like the real household store.
   let items = seed;
   beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 7, 12), toFake: ['Date'] });
     window.localStorage.clear();
     items = seed.map((i) => ({ ...i }));
     server.use(
@@ -102,6 +113,84 @@ describe('ShoppingList', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    setWeekStart('monday');
+    server.events.removeAllListeners();
+  });
+
+  it.each([
+    [11, 'monday', '2026-10-12', '2026-10-18'],
+    [7, 'sunday', '2026-10-04', '2026-10-10'],
+  ] as const)('opens on day %i with a week from %s on %s', async (day, weekStart, from, to) => {
+    vi.setSystemTime(new Date(2026, 9, day, 12));
+    setWeekStart(weekStart);
+    const asked = askedRanges();
+    renderPage();
+    await screen.findByText('Flour');
+    expect(asked).toEqual([`${from}:${to}`]);
+  });
+
+  it.each([
+    ['nextWeek', '2026-10-12:2026-10-18'],
+    ['next7Days', '2026-10-07:2026-10-13'],
+  ])('switches to %s in one step', async (choice, expected) => {
+    const asked = askedRanges();
+    renderPage();
+    await screen.findByText('Flour');
+    await userEvent.click(screen.getByTestId('shopping-list-range'));
+    expect(screen.getByRole('button', { name: 'shopping_list.range.thisWeek' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('button', { name: `shopping_list.range.${choice}` }));
+
+    await waitFor(() => {
+      expect(asked.at(-1)).toBe(expected);
+    });
+    expect(screen.queryByRole('group', { name: 'shopping_list.quick_ranges' })).toBeNull();
+  });
+
+  it('copies what is still to buy, with the amounts on screen', async () => {
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    renderPage();
+    await screen.findByText('Flour');
+    await user.click(screen.getByTestId('shopping-list-copy'));
+    expect(write).toHaveBeenCalledWith('Flour — 1.2 kg\nMilk — 1 L');
+  });
+
+  it('exports the same rows and amounts as CSV', async () => {
+    const files: Blob[] = [];
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          files.push(blob);
+          return 'blob:csv';
+        },
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderPage();
+    await screen.findByText('Flour');
+    await userEvent.click(screen.getByTestId('shopping-list-more'));
+    await userEvent.click(await screen.findByTestId('shopping-list-export-csv'));
+
+    expect(await files[0]?.text()).toBe(
+      'shopping_list.product,shopping_list.amount,shopping_list.unit\nFlour,1.2,kg\nMilk,1,L',
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it('has nothing to copy once everything is bought', async () => {
+    items = seed.map((i) => ({ ...i, isChecked: true }));
+    renderPage();
+    await screen.findByText('Flour');
+    expect(screen.getByTestId('shopping-list-copy')).toBeDisabled();
   });
 
   it('shows mixed units, a bought section and progress', async () => {

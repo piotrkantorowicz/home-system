@@ -392,6 +392,12 @@
     "macro_sentence_none": "Brak zapisanych danych do porównania."
   },
   "shopping_list": {
+    "quick_ranges": "Szybki wybór",
+    "range": {
+      "thisWeek": "Ten tydzień",
+      "nextWeek": "Następny tydzień",
+      "next7Days": "7 dni od dziś"
+    },
     "more_needed": "Dokup jeszcze {{more}}, kupione: {{bought}}",
     "title": "Lista zakupów",
     "subtitle": "Z posiłków zaplanowanych {{range}}",
@@ -401,7 +407,7 @@
     "apply": "Zastosuj",
     "date_range_error": "Data 'Od' musi być wcześniejsza niż data 'Do'",
     "empty_title": "Nic do kupienia",
-    "empty_desc": "W tym zakresie dat nie ma zaplanowanych posiłków. Spróbuj go rozszerzyć.",
+    "empty_desc": "W tym zakresie dat nie ma posiłków do zjedzenia. Spróbuj go rozszerzyć.",
     "items_count": "{{count}} pozycji",
     "product": "Produkt",
     "amount": "Ilość",

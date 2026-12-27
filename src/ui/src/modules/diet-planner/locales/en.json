@@ -384,6 +384,12 @@
     "macro_sentence_none": "Nothing logged to compare yet."
   },
   "shopping_list": {
+    "quick_ranges": "Quick choices",
+    "range": {
+      "thisWeek": "This week",
+      "nextWeek": "Next week",
+      "next7Days": "7 days from today"
+    },
     "more_needed": "{{more}} more to buy, {{bought}} already bought",
     "title": "Shopping list",
     "subtitle": "From meals planned {{range}}",
@@ -393,7 +399,7 @@
     "apply": "Apply",
     "date_range_error": "'From' date must be before 'To' date",
     "empty_title": "Nothing to buy",
-    "empty_desc": "No planned meals fall in this date range. Try expanding it.",
+    "empty_desc": "No meals still to be eaten fall in this date range. Try expanding it.",
     "items_count": "{{count}} items",
     "product": "Product",
     "amount": "Amount",
