@@ -22,6 +22,9 @@ export function currentMonth(now: Date = new Date()): string {
   return todayLocal(now).slice(0, 7);
 }
 
+/** The lowest month the API accepts. */
+export const FIRST_MONTH = '2000-01';
+
 /** `YYYY-MM` moved by whole months; year ends and leap years need no special casing with date parts. */
 export function shiftMonth(month: string, delta: number): string {
   const [year = 0, number = 1] = month.split('-').map(Number);

@@ -175,6 +175,8 @@ Required sequence: create → edit → retry original create; the retry matches 
 
 Store one optional limit per `(BudgetAccountId, MonthStart)`. There is no rollover, auto-copy, income allocation, or account balance. Missing limit means “No limit,” not zero. A `0.00` limit means any spending exceeds the target.
 
+When no active envelope in the shown scope (shared, the caller’s own, or a managed member’s) has a limit for the month and the month before had one, the overview offers “Copy last month’s limits”. It is one explicit action and one atomic operation on that scope: it gives each active envelope without a limit the previous month’s amount, never changes a limit that is already set, and adds no unspent money. It works for any month.
+
 `spent = sum(active expenses in the selected envelope/month)` and `remaining = limit - spent`. Settlements never count as spending. Corrections affect the purchase month, not the correction timestamp's month. Future-dated expenses count in their specified month. Overspending is visible text as well as color. Private-envelope limits have the same privacy as their expenses.
 
 ### Who owes whom
@@ -257,6 +259,7 @@ All routes require authentication; handlers enforce access. Every endpoint uses 
 | `POST /expenses`, `PUT /expenses/{id}`, `POST /expenses/{id}/void` | Record, edit with history, or void expenses; mutation responses identify resource and applied revision. |
 | `GET /summary?month=YYYY-MM&scope=shared\|personal` | Server totals by envelope/category; personal scope means the caller, with an explicitly authorized owner filter for managed members. |
 | `GET /limits?month=YYYY-MM`, `PUT /accounts/{id}/limits/{month}`, `DELETE /accounts/{id}/limits/{month}` | Read, set, or clear monthly limits; expected revision on existing rows. |
+| `POST /limits/{month}/copy-previous` | Body `scope` (`shared`\|`personal`) and optional `ownerPersonId`; copies the previous month's limits to envelopes of that scope without one and returns only the limits added. |
 | `GET /settlement` | All-recorded balances, deterministic suggestions, and currency; no date cutoff. |
 | `GET /settlements`, `POST /settlements`, `POST /settlements/{id}/void` | Page repayment history; record or void a payment. |
 

@@ -20,6 +20,17 @@ public sealed class BudgetMonthTests
         month.ToString().ShouldBe(text);
     }
 
+    /// <summary>The month before, across a year boundary too.</summary>
+    [Theory]
+    [InlineData("2026-10", "2026-09")]
+    [InlineData("2027-01", "2026-12")]
+    public void Previous_IsTheMonthBefore(string text, string previous)
+    {
+        BudgetMonth.TryParse(text, out var month).ShouldBeTrue();
+
+        month.Previous.ToString().ShouldBe(previous);
+    }
+
     /// <summary>Malformed, out-of-range and non-month text is rejected.</summary>
     [Theory]
     [InlineData("")]
