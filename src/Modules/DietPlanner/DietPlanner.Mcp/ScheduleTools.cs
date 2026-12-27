@@ -51,7 +51,7 @@ internal sealed class ScheduleTools
         [Description("Remind to drink water.")] bool waterRemindersEnabled,
         [Description("Minutes between water reminders, 15-480.")] int waterReminderIntervalMinutes,
         [Description("Start of the water reminder window, HH:mm.")] TimeOnly waterWindowStart,
-        [Description("End of the water reminder window, HH:mm, after the start.")] TimeOnly waterWindowEnd,
+        [Description("End of the water reminder window, HH:mm; earlier than the start means the next day.")] TimeOnly waterWindowEnd,
         [Description("Send a weekly summary.")] bool weeklySummaryEnabled,
         [Description("Day of the weekly summary, e.g. Sunday.")] DayOfWeek weeklySummaryDayOfWeek,
         [Description("Time of the weekly summary, HH:mm.")] TimeOnly weeklySummaryTimeOfDay,

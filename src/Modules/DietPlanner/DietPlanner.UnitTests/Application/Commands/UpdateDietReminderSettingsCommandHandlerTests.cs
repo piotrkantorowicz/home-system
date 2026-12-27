@@ -163,14 +163,26 @@ public sealed class UpdateDietReminderSettingsCommandValidatorTests
         errors.ShouldContain(e => e.PropertyName == nameof(command.WaterReminderIntervalMinutes));
     }
 
-    /// <summary>When water window end not after start: <c>Validate</c> returns validation error.</summary>
+    /// <summary>When the water window runs past midnight: <c>Validate</c> accepts it.</summary>
     [Fact]
-    public void Validate_WhenWaterWindowEndNotAfterStart_ReturnsValidationError()
+    public void Validate_WhenWaterWindowRunsPastMidnight_ReturnsNoError()
+    {
+        var command = DefaultCommand(Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb")) with
+        {
+            WaterWindowStart = new TimeOnly(20, 0),
+            WaterWindowEnd = new TimeOnly(4, 0),
+        };
+        _sut.Validate(command).ShouldBeEmpty();
+    }
+
+    /// <summary>When the water window is empty: <c>Validate</c> returns validation error.</summary>
+    [Fact]
+    public void Validate_WhenWaterWindowIsEmpty_ReturnsValidationError()
     {
         var command = DefaultCommand(Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb")) with
         {
             WaterWindowStart = new TimeOnly(12, 0),
-            WaterWindowEnd = new TimeOnly(11, 0),
+            WaterWindowEnd = new TimeOnly(12, 0),
         };
         var errors = _sut.Validate(command).ToList();
         errors.ShouldContain(e => e.PropertyName == nameof(command.WaterWindowEnd));
