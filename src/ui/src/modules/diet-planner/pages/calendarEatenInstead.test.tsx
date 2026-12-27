@@ -171,6 +171,20 @@ describe.each(['en', 'pl'] as const)('what was eaten instead (%s)', (language) =
     expect(screen.getByText(text.footer)).toBeInTheDocument();
   });
 
+  it('shows the amount as it was recorded, not rounded or converted', () => {
+    const lines = [
+      { ...banana, amount: 0.04, unit: 'kg' },
+      { ...banana, id: 'line-2', productName: 'Rice', amount: 1234.567, unit: 'g' },
+    ];
+    renderToday([{ ...productsOnly, actualProducts: lines }]);
+
+    const decimal = language === 'pl' ? ',' : '\\.';
+    // The thousands are grouped with whatever space the preferences give.
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(
+      new RegExp(`Banana \\(0${decimal}04 kg\\), Rice \\(1\\s?234${decimal}567 g\\)`),
+    );
+  });
+
   it('names a replacement recipe together with the products', () => {
     renderToday([recipeAndProducts]);
 

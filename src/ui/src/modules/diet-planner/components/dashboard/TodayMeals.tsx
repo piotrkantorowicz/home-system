@@ -185,7 +185,7 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
                           : meal.mealSlotName}
                       </p>
                       <h3 className="text-sm font-semibold break-words">
-                        {eatenName(meal, fmt.quantity)}
+                        {eatenName(meal, fmt.exactQuantity)}
                       </h3>
                       {isReplaced(meal) && (
                         <p className="text-text-2 text-xs break-words">

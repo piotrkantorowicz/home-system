@@ -371,7 +371,7 @@ function MealChip({
   const { t } = useTranslation();
   const fmt = useFormat();
   const done = state === 'eaten';
-  const name = eatenName(meal, fmt.quantity);
+  const name = eatenName(meal, fmt.exactQuantity);
   const chipClass = cn(
     'rounded-12px text-11-5px flex w-full flex-col overflow-hidden text-left leading-tight',
     chipStateClass[state],

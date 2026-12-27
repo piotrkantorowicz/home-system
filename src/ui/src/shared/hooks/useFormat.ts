@@ -30,6 +30,8 @@ export function useFormat() {
       format.formatMoney(amount, fp, opts),
     quantity: (amount: number | null | undefined, unit: format.ProductUnit, decimals?: number) =>
       format.formatQuantity(amount, unit, fp, decimals),
+    exactQuantity: (amount: number, unit: format.ProductUnit) =>
+      format.formatExactQuantity(amount, unit, fp),
     unit: (unit: format.ProductUnit, count?: number) => format.unitLabel(unit, count, lang),
     dayShort: (day: Date | string | null | undefined) => format.formatDayShort(day, lang),
     dayRange: (from: Date | string | null | undefined, to: Date | string | null | undefined) =>

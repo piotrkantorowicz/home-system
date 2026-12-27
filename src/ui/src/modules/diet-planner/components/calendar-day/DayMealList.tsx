@@ -162,7 +162,7 @@ function MealRow({
   const { t } = useTranslation();
   const fmt = useFormat();
   const status = (meal.status as MealStatus | undefined) ?? 'Planned';
-  const products = eatenProductsText(meal, fmt.quantity);
+  const products = eatenProductsText(meal, fmt.exactQuantity);
   const consumed = status === 'Done' || status === 'Modified';
   const name = meal.actualRecipe?.name ?? meal.recipeName;
   // The slot heading already shows the slot's time; only a different one is worth repeating.
