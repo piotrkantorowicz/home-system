@@ -41,6 +41,7 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
         await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
         var recorded = await InvestmentsMcpHost.CallAsync(client, "record_contribution", new()
         {
+            ["operationKey"] = Guid.CreateVersion7(),
             ["walletId"] = wallet.Id,
             ["date"] = "2026-09-01",
             ["direction"] = "Deposit",
@@ -55,6 +56,35 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
         JsonSerializer.Deserialize<PagedList<ContributionDto>>(listed, JsonSerializerOptions.Web)!.Items.ShouldHaveSingleItem().Id.ShouldBe(dto.Id);
     }
 
+    /// <summary>A repeated call with the same operation key returns the saved entry; other data or an all-zero key is an error.</summary>
+    [Fact]
+    public async Task RecordContribution_WithTheSameOperationKey_RecordsOnce()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Broker", "Shared");
+        await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
+        Dictionary<string, object?> Args(Guid key, string amount) => new()
+        {
+            ["operationKey"] = key,
+            ["walletId"] = wallet.Id,
+            ["date"] = "2026-09-01",
+            ["direction"] = "Deposit",
+            ["amount"] = amount,
+        };
+        var key = Guid.CreateVersion7();
+
+        var first = await InvestmentsMcpHost.CallAsync(client, "record_contribution", Args(key, "500"));
+        var again = await InvestmentsMcpHost.CallAsync(client, "record_contribution", Args(key, "500"));
+        var changed = await InvestmentsMcpHost.CallExpectingErrorAsync(client, "record_contribution", Args(key, "501"));
+        var empty = await InvestmentsMcpHost.CallExpectingErrorAsync(client, "record_contribution", Args(Guid.Empty, "500"));
+
+        JsonSerializer.Deserialize<ContributionDto>(again, JsonSerializerOptions.Web)
+            .ShouldBe(JsonSerializer.Deserialize<ContributionDto>(first, JsonSerializerOptions.Web));
+        changed.ShouldContain("already used");
+        empty.ShouldContain("operationKey is required");
+        (await ContributionsAsync(h.Owner, wallet.Id)).TotalCount.ShouldBe(1);
+    }
+
     /// <summary>Deleting removes the contribution; a repeat reports it as gone.</summary>
     [Fact]
     public async Task DeleteContribution_WhenRepeated_ReportsNotFound()
@@ -65,6 +95,7 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
         var recorded = JsonSerializer.Deserialize<ContributionDto>(
             await InvestmentsMcpHost.CallAsync(client, "record_contribution", new()
             {
+                ["operationKey"] = Guid.CreateVersion7(),
                 ["walletId"] = wallet.Id,
                 ["date"] = "2026-09-01",
                 ["direction"] = "Withdrawal",
@@ -88,7 +119,7 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
         var adult = await _scenario.MemberAsync(h, "Adult");
         var theirs = await InvestmentsScenario.CreateWalletAsync(adult.Client, "Theirs", "Private");
         var stored = (await adult.Client.PostAsJsonAsync(
-            $"/api/investments/wallets/{theirs.Id}/contributions", new { date = "2026-09-01", direction = "Deposit", amount = "99" }, Ct))
+            $"/api/investments/wallets/{theirs.Id}/contributions", new { clientRequestId = Guid.CreateVersion7(), date = "2026-09-01", direction = "Deposit", amount = "99" }, Ct))
             .EnsureSuccessStatusCode();
         var theirEntry = (await stored.Content.ReadFromJsonAsync<ContributionDto>(Ct))!;
         var absent = Guid.CreateVersion7();
@@ -101,7 +132,7 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
             return error.Replace(walletId.ToString(), "{id}", StringComparison.Ordinal);
         }
 
-        Dictionary<string, object?> Record() => new() { ["date"] = "2026-09-01", ["direction"] = "Deposit", ["amount"] = "1" };
+        Dictionary<string, object?> Record() => new() { ["operationKey"] = Guid.CreateVersion7(), ["date"] = "2026-09-01", ["direction"] = "Deposit", ["amount"] = "1" };
         Dictionary<string, object?> Delete() => new() { ["contributionId"] = theirEntry.Id };
 
         (await MaskedErrorAsync("list_contributions", theirs.Id, [])).ShouldBe(await MaskedErrorAsync("list_contributions", absent, []));
@@ -121,7 +152,7 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
         var tools = await client.ListToolsAsync(cancellationToken: Ct);
         var call = await Should.ThrowAsync<McpProtocolException>(() => client.CallToolAsync(
             "record_contribution",
-            new Dictionary<string, object?> { ["walletId"] = wallet.Id, ["date"] = "2026-09-01", ["direction"] = "Deposit", ["amount"] = "1" },
+            new Dictionary<string, object?> { ["operationKey"] = Guid.CreateVersion7(), ["walletId"] = wallet.Id, ["date"] = "2026-09-01", ["direction"] = "Deposit", ["amount"] = "1" },
             cancellationToken: Ct).AsTask());
 
         tools.ShouldContain(t => t.Name == "list_contributions");

@@ -9,6 +9,9 @@ internal sealed class RecordContributionCommandValidator : ICommandValidator<Rec
 {
     public IEnumerable<ValidationError> Validate(RecordContributionCommand command)
     {
+        if (command.ClientRequestId == Guid.Empty)
+            yield return new ValidationError(nameof(command.ClientRequestId), "A client request ID is required.");
+
         if (!EnumValue.TryParse<ContributionDirection>(command.Direction, out _))
             yield return new ValidationError(nameof(command.Direction), $"Direction must be one of: {EnumValue.Names<ContributionDirection>()}.");
 

@@ -1,5 +1,6 @@
 import { Banner, Button, Field, Input, Select } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +25,7 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
   const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useContributionMutation();
+  const requestId = useRequestId();
   const today = todayInWarsaw();
   const [date, setDate] = useState(today);
   const [direction, setDirection] = useState<ContributionDirection>('Deposit');
@@ -48,17 +50,18 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
     setAmountError(amountOk ? null : t(amountErrorKey(amount, 'contribution_amount_invalid')));
     setDateError(dateOk ? null : t('date_invalid'));
     if (normalized === null || !amountOk || !dateOk) return;
+    const entry = {
+      walletId: wallet.id,
+      date,
+      direction,
+      amount: normalized,
+      note: note.trim() || null,
+    };
     mutation.mutate(
-      {
-        kind: 'record',
-        walletId: wallet.id,
-        date,
-        direction,
-        amount: normalized,
-        note: note.trim() || null,
-      },
+      { kind: 'record', requestId: requestId.idFor(JSON.stringify(entry)), ...entry },
       {
         onSuccess: () => {
+          requestId.reset();
           toast.success(t('contribution_saved'));
           setAmount('');
           setNote('');

@@ -15,6 +15,7 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { initials } from '@shared/lib/initials';
 import { cn } from '@shared/lib/utils';
@@ -31,7 +32,6 @@ import {
   useExpenseMutation,
   useExpensesQuery,
 } from '../api/queries';
-import { useRequestId } from '../hooks/useRequestId';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { isIsoDate, shiftDays, todayLocal } from '../lib/dates';
 import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';

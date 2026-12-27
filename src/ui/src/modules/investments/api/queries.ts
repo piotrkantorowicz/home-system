@@ -252,6 +252,8 @@ export function useContributionsQuery(id: string, page: number, pageSize: number
 export type ContributionAction =
   | {
       kind: 'record';
+      /** The same one when the same entry is sent again, so that it is recorded once. */
+      requestId: string;
       walletId: string;
       date: string;
       direction: ContributionDirection;
@@ -266,6 +268,7 @@ async function mutateContribution(action: ContributionAction) {
       ? await api.POST('/api/investments/wallets/{id}/contributions', {
           params: { path: { id: action.walletId } },
           body: {
+            clientRequestId: action.requestId,
             date: action.date,
             direction: action.direction,
             amount: action.amount,

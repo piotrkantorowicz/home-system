@@ -380,6 +380,7 @@ describe('WalletDetailPage', () => {
 
     await waitFor(() => {
       expect(post).toHaveBeenCalledWith({
+        clientRequestId: expect.any(String) as string,
         date: todayInWarsaw(),
         direction: 'Deposit',
         amount: '150.5',
@@ -389,6 +390,46 @@ describe('WalletDetailPage', () => {
     const section = screen.getByRole('region', { name: 'Deposits and withdrawals' });
     expect(await within(section).findByRole('listitem')).toHaveTextContent('+150.50 PLN');
     expect((await screen.findByText('Invested')).parentElement).toHaveTextContent('150.50 PLN');
+  });
+
+  it('sends a deposit again with the same id until it is saved, and a changed or new one with another', async () => {
+    const ids: string[] = [];
+    let answer: () => Response = () => HttpResponse.error();
+    server.use(
+      http.post(`${BASE}/api/investments/wallets/w1/contributions`, async ({ request }) => {
+        ids.push(((await request.json()) as { clientRequestId: string }).clientRequestId);
+        return answer();
+      }),
+    );
+    renderPage();
+    const save = async () => {
+      const sent = ids.length;
+      await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(ids).toHaveLength(sent + 1);
+        expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+      });
+    };
+    const amount = await screen.findByLabelText('Amount (PLN)');
+
+    await userEvent.type(amount, '150');
+    await save();
+    await save();
+    await userEvent.type(amount, '0');
+    await save();
+    answer = () => HttpResponse.json({}, { status: 201 });
+    await save();
+    await waitFor(() => {
+      expect(amount).toHaveValue('');
+    });
+    await userEvent.type(amount, '1500');
+    await save();
+
+    const [lost, repeated, changed, saved, next] = ids;
+    expect(repeated).toBe(lost);
+    expect(changed).not.toBe(lost);
+    expect(saved).toBe(changed);
+    expect(next).not.toBe(saved);
   });
 
   it('rejects a zero contribution before sending', async () => {

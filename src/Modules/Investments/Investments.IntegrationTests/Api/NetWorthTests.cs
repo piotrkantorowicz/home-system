@@ -49,7 +49,7 @@ public sealed class NetWorthTests : IClassFixture<InvestmentsDatabaseFixture>, I
     }
 
     private static async Task ContributeAsync(HttpClient client, Guid walletId, string date, string amount, string direction = "Deposit")
-        => (await client.PostAsJsonAsync($"/api/investments/wallets/{walletId}/contributions", new { date, direction, amount }, Ct))
+        => (await client.PostAsJsonAsync($"/api/investments/wallets/{walletId}/contributions", new { clientRequestId = Guid.CreateVersion7(), date, direction, amount }, Ct))
             .EnsureSuccessStatusCode();
 
     private static async Task<NetWorth> NetWorthAsync(HttpClient client, string query = "")

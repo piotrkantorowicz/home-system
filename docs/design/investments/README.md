@@ -166,7 +166,7 @@ All routes require authentication; handlers enforce access. Typed results, opera
 | `PUT /wallets/{id}/snapshots/{asOf}` | Upsert one snapshot. |
 | `DELETE /wallets/{id}/snapshots/{asOf}` | Remove one snapshot. |
 | `GET /wallets/{id}/contributions` | Paged deposits and withdrawals, newest first (§14). |
-| `POST /wallets/{id}/contributions` | Record one: `{ date, direction: Deposit\|Withdrawal, amount, note? }`. |
+| `POST /wallets/{id}/contributions` | Record one: `{ clientRequestId, date, direction: Deposit\|Withdrawal, amount, note? }`. The same id with the same data returns the saved entry (200); with different data 409 (§14). |
 | `DELETE /wallets/{id}/contributions/{contributionId}` | Remove one. |
 | `PUT /snapshots` | Check-in batch: `{ asOf, entries: [{ walletId, amount, note? }] }`. All or nothing. |
 | `GET /net-worth?asOf=&scope=household\|mine` | Total PLN, breakdown by kind, by owner, by wallet; `incomplete` flag; rates used; invested and gain per wallet and in total (§14). |
@@ -244,7 +244,7 @@ Delivered through the epic lane `epic/571-investments-phase-1-net-worth`. This d
 
 Balances alone cannot tell growth from top-ups. A **contribution** records money put into (`Deposit`) or taken out of (`Withdrawal`) a wallet; their net sum on or before a date is the wallet's **invested capital**, and balance − invested is its **gain**.
 
-- `Contribution` is its own aggregate (table `contributions`): wallet, household (composite FK as for snapshots), date, direction, amount in the wallet's currency (> 0, two decimals), optional note ≤ 200, recorded-by snapshot. Several per date are allowed; entries are immutable — correct by delete and re-add.
+- `Contribution` is its own aggregate (table `contributions`): wallet, household (composite FK as for snapshots), date, direction, amount in the wallet's currency (> 0, two decimals), optional note ≤ 200, recorded-by snapshot. Several per date are allowed, so the amount and date cannot tell a retry from a second entry: every submission carries a required `clientRequestId`, unique per household and person. A retry returns the saved entry even once the wallet is archived; an entry deleted since then is recorded again. Entries older than the id have none. Entries are immutable — correct by delete and re-add.
 - Date rules match snapshots: not in the future, not before 2002-01-02. An archived wallet takes no new entries; deleting stays allowed. Access is the snapshot permission matrix; invisible wallets are 404.
 - Net worth (#795): invested and gain per wallet and in total. Net contributions are converted to PLN at the reference date's NBP rate — the same rate as the balance — so gain is measured in the wallet's currency and excludes currency moves. A wallet with no contributions has `invested: null` and is left out of the gain instead of counting its whole balance as profit. 
 - A balance is the end of its day. A deposit or withdrawal dated the same day is inside it; a later one (up to the reference date) makes the balance outdated (`balanceOutdated: true`): the wallet has no `gainPln`, and the UI asks for a new balance instead of showing a false gain or loss.
