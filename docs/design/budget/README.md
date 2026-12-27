@@ -254,7 +254,7 @@ All routes require authentication; handlers enforce access. Every endpoint uses 
 |---|---|
 | `GET /`, `POST /` | Read or initialize the current household's Budget; concurrent initialization returns the existing same-currency Budget, incompatible currency returns 409. No side effects on GET. |
 | `GET /accounts`, `POST /accounts` | Page visible envelopes; create one. |
-| `PUT /accounts/{id}`, `POST /accounts/{id}/archive`, `POST /accounts/{id}/restore` | Rename/archive/restore with expected revision; visibility/ownership cannot be edited. |
+| `PUT /accounts/{id}`, `POST /accounts/{id}/archive`, `POST /accounts/{id}/restore` | Rename/archive/restore with expected revision; visibility/ownership cannot be edited. A name that the caller already sees on another one, archived included, is a 422 (`budget.duplicate_envelope_name`); case and outer spaces do not count. A clash with a hidden one is allowed, so it does not leak. |
 | `GET /expenses`, `GET /expenses/{id}` | Authorized filtered list/detail including permitted actions; detail exposes authorized immutable revision history. |
 | `POST /expenses`, `PUT /expenses/{id}`, `POST /expenses/{id}/void` | Record, edit with history, or void expenses; mutation responses identify resource and applied revision. |
 | `GET /summary?month=YYYY-MM&scope=shared\|personal` | Server totals by envelope/category; personal scope means the caller, with an explicitly authorized owner filter for managed members. |
