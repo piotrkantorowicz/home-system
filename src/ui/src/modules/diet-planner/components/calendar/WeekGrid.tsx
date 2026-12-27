@@ -8,6 +8,7 @@ import {
   Skeleton,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { centerInScroller } from '@shared/lib/centerInScroller';
 import { goalStatus } from '@shared/lib/format';
 import { cn } from '@shared/lib/utils';
 import {
@@ -21,6 +22,7 @@ import {
   StickyNote,
   Trash2,
 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { eatenName } from '../../utils/eatenMeal';
@@ -38,6 +40,8 @@ interface Slot {
 
 interface WeekGridProps {
   weekDays: Date[];
+  /** Few days on a small screen: the slot names stand above their cells (default false). */
+  compact?: boolean;
   slots: Slot[];
   meals: MealEntryDto[];
   calorieTarget: number | null;
@@ -57,6 +61,9 @@ interface WeekGridProps {
   /** Label each meal with its person — set when viewing someone else's plan. */
   showPerson?: boolean;
 }
+
+/** The slot names stay in view while the days scroll under them. */
+const STICKY_NAMES = 'bg-card sticky left-0 z-10';
 
 /** `eaten` is solid, `next` is outlined, `missed` is a past planned meal never logged, `planned` is dashed. */
 export type MealCellState = 'eaten' | 'next' | 'missed' | 'planned';
@@ -98,6 +105,7 @@ function stateOf(meal: MealEntryDto, todayStr: string, nextId: string | undefine
 
 export function WeekGrid({
   weekDays,
+  compact = false,
   slots,
   meals,
   calorieTarget,
@@ -118,6 +126,15 @@ export function WeekGrid({
   const fmt = useFormat();
   const todayStr = toDateStr(new Date());
   const nextMeal = findNextMeal(meals, todayStr);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const todayRef = useRef<HTMLDivElement>(null);
+  const firstDay = weekDays[0] ? toDateStr(weekDays[0]) : '';
+
+  // Just above the compact width, seven days still scroll sideways.
+  useEffect(() => {
+    if (scrollerRef.current && todayRef.current)
+      centerInScroller(scrollerRef.current, todayRef.current);
+  }, [firstDay, loading, compact]);
 
   const byDaySlot = new Map<string, MealEntryDto[]>();
   const kcalByDate = new Map<string, number>();
@@ -130,7 +147,7 @@ export function WeekGrid({
     kcalByDate.set(date, (kcalByDate.get(date) ?? 0) + num(meal.calories));
   }
 
-  const columns = `112px repeat(${String(weekDays.length)}, minmax(0, 1fr))`;
+  const columns = `${compact ? '' : '112px '}repeat(${String(weekDays.length)}, minmax(0, 1fr))`;
 
   if (loading) {
     return (
@@ -141,21 +158,26 @@ export function WeekGrid({
   }
 
   return (
-    <Card className="overflow-x-auto p-0">
+    <Card
+      ref={scrollerRef}
+      // The padding keeps a focused meal from stopping under the slot names, which are 112 px wide.
+      className={cn('overflow-x-auto p-0', !compact && 'scroll-ps-28')}
+    >
       <div
         role="grid"
         aria-label={t('calendar.view.week')}
-        className="grid min-w-[840px]"
+        className={cn('grid', !compact && 'min-w-[840px]')}
         style={{ gridTemplateColumns: columns }}
       >
         {/* Header row */}
-        <div className="border-border border-b" />
+        {compact ? null : <div className={cn('border-border border-b', STICKY_NAMES)} />}
         {weekDays.map((date) => {
           const dateStr = toDateStr(date);
           const isToday = dateStr === todayStr;
           return (
             <div
               key={dateStr}
+              ref={isToday ? todayRef : undefined}
               role="columnheader"
               aria-label={date.toLocaleDateString(i18n.language, { weekday: 'short' })}
               className={cn('border-border border-b px-3 py-3 text-left', isToday && 'bg-accent')}
@@ -177,6 +199,7 @@ export function WeekGrid({
             key={slot.id}
             slot={slot}
             weekDays={weekDays}
+            compact={compact}
             todayStr={todayStr}
             nextId={nextMeal?.id}
             byDaySlot={byDaySlot}
@@ -191,7 +214,12 @@ export function WeekGrid({
         ))}
 
         {/* Day total row */}
-        <div className="border-border text-12px border-t px-3 py-3 font-bold">
+        <div
+          className={cn(
+            'border-border text-12px border-t px-3 font-bold',
+            compact ? 'col-span-full pt-3' : cn('py-3', STICKY_NAMES),
+          )}
+        >
           {t('calendar.week_grid.day_total')}
         </div>
         {weekDays.map((date) => {
@@ -205,7 +233,11 @@ export function WeekGrid({
           return (
             <div
               key={dateStr}
-              className={cn('border-border relative border-t px-3 py-3', isToday && 'bg-accent')}
+              className={cn(
+                'border-border relative px-3 py-3',
+                !compact && 'border-t',
+                isToday && 'bg-accent',
+              )}
             >
               <div className="numeral text-12-5px font-bold">
                 {kcal > 0 ? fmt.energy(kcal) : '–'}
@@ -257,6 +289,7 @@ interface ChipAccess {
 interface SlotRowProps {
   slot: Slot;
   weekDays: Date[];
+  compact: boolean;
   todayStr: string;
   nextId: string | undefined;
   byDaySlot: Map<string, MealEntryDto[]>;
@@ -272,6 +305,7 @@ interface SlotRowProps {
 function SlotRow({
   slot,
   weekDays,
+  compact,
   todayStr,
   nextId,
   byDaySlot,
@@ -286,7 +320,13 @@ function SlotRow({
   const { t, i18n } = useTranslation();
   return (
     <>
-      <div role="rowheader" className="border-border text-12px border-t px-3 py-3">
+      <div
+        role="rowheader"
+        className={cn(
+          'border-border text-12px border-t px-3',
+          compact ? 'col-span-full flex items-baseline gap-2 pt-3 pb-1' : cn('py-3', STICKY_NAMES),
+        )}
+      >
         <div className="font-semibold">{slot.name}</div>
         {slot.defaultTime ? (
           <div className="text-muted-foreground text-11px">{slot.defaultTime.slice(0, 5)}</div>
@@ -301,7 +341,7 @@ function SlotRow({
             key={dateStr}
             role="gridcell"
             aria-label={`${date.toLocaleDateString(i18n.language, { weekday: 'short' })} ${slot.name}`}
-            className={cn('border-border border-t p-1.5', isToday && 'bg-accent')}
+            className={cn('border-border p-1.5', !compact && 'border-t', isToday && 'bg-accent')}
           >
             {cellMeals.length === 0 ? (
               access.canPlan && (
@@ -329,6 +369,7 @@ function SlotRow({
                     onResetMeal={onResetMeal}
                     onOverrideMeal={onOverrideMeal}
                     onDeleteMeal={onDeleteMeal}
+                    compact={compact}
                     access={access}
                   />
                 ))}
@@ -344,6 +385,7 @@ function SlotRow({
 interface MealChipProps {
   meal: MealEntryDto;
   state: MealCellState;
+  compact: boolean;
   onEditMeal: (meal: MealEntryDto) => void;
   onCompleteMeal: (meal: MealEntryDto) => void;
   onResetMeal: (meal: MealEntryDto) => void;
@@ -362,6 +404,7 @@ const chipStateClass: Record<MealCellState, string> = {
 function MealChip({
   meal,
   state,
+  compact,
   onEditMeal,
   onCompleteMeal,
   onResetMeal,
@@ -381,7 +424,7 @@ function MealChip({
     <>
       <MealThumbnail meal={meal} className="h-14 w-full" />
       <span className="flex flex-col gap-1 px-2.5 py-2">
-        <span className="line-clamp-2 font-semibold break-words">{name}</span>
+        <span className={cn('font-semibold break-words', !compact && 'line-clamp-2')}>{name}</span>
         {showPerson && meal.personName !== null && (
           <span className="text-text-2 block truncate font-medium">{meal.personName}</span>
         )}
@@ -391,12 +434,12 @@ function MealChip({
               {t('calendar.week_grid.not_logged')}
             </span>
           )}
-          <span className="text-text-2 tnum flex items-center gap-1 font-medium">
-            {done && <Check className="text-good size-3.5" strokeWidth={3} />}
-            {state === 'next' && (
-              <span className="text-primary font-bold">{t('calendar.week_grid.next')} ·</span>
-            )}
-            {fmt.energy(num(meal.calories))}
+          {state === 'next' && (
+            <span className="text-primary font-bold">{t('calendar.week_grid.next')}</span>
+          )}
+          <span className="text-text-2 tnum flex flex-wrap items-center gap-1 font-medium">
+            {done && <Check className="text-good size-3.5 shrink-0" strokeWidth={3} />}
+            <span className="whitespace-nowrap">{fmt.energy(num(meal.calories))}</span>
             {meal.notes?.trim() ? (
               <span className="relative ml-auto shrink-0">
                 <StickyNote className="size-3.5" aria-hidden />

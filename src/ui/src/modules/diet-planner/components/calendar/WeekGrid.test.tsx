@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 
 import { WeekGrid } from './WeekGrid';
@@ -87,6 +87,22 @@ describe('WeekGrid', () => {
     expect(screen.getAllByTitle('meal_form.add_title')).toHaveLength(2);
   });
 
+  it('scrolls today into the middle where the days do not fit', () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const today = this.getAttribute('role') === 'columnheader';
+        return new DOMRect(today ? 900 : 0, 0, today ? 100 : 700, 50);
+      });
+    try {
+      renderGrid([], 2000);
+      // The middle of today is at 950, the middle of the grid at 350.
+      expect(screen.getByRole('grid').parentElement?.scrollLeft).toBe(600);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it('shows the slot with its default time', () => {
     renderGrid([], 2000);
     expect(screen.getByRole('rowheader')).toHaveTextContent('Breakfast');
@@ -127,6 +143,13 @@ describe('WeekGrid', () => {
       'border-dashed',
     );
     expect(screen.getByRole('button', { name: /Tomorrow/ }).className).toContain('border-dashed');
+  });
+
+  it('says next on a line of its own, apart from the calories', () => {
+    renderGrid([meal({})], 2000);
+    const chip = within(screen.getByRole('button', { name: /Oatmeal/ }));
+    expect(chip.getByText('calendar.week_grid.next')).toBeInTheDocument();
+    expect(chip.getByText(/^400\skcal$/)).toBeInTheDocument();
   });
 
   it('totals planned and eaten meals and says how far the day is from the target', () => {
