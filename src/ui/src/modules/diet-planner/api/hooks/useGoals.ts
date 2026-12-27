@@ -65,7 +65,7 @@ export function useCreateGoals() {
       })) as GoalApiResponse;
 
       if (!response.response.ok) {
-        throw new Error('Failed to create goals');
+        throw httpError('Failed to create goals', response.response);
       }
 
       // POST returns 201 Created with a Location header and no response body.
@@ -89,7 +89,7 @@ export function useUpdateGoals() {
       })) as GoalApiResponse;
 
       if (!response.response.ok) {
-        throw new Error('Failed to update goals');
+        throw httpError('Failed to update goals', response.response);
       }
 
       // PUT returns 204 No Content — no body is a success

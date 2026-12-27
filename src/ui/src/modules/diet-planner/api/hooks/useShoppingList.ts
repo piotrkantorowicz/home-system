@@ -93,7 +93,7 @@ export async function putShoppingCheck(params: ShoppingListParams, v: CheckVaria
   const { response } = await api.PUT('/api/v1/meals/shopping-list/checks', {
     body: { from: params.from, to: params.to, ...v, amount: v.amount ?? null },
   });
-  if (!response.ok) throw new Error('Failed to save shopping check');
+  if (!response.ok) throw httpError('Failed to save shopping check', response);
 }
 
 /** Ticks or unticks one row for the whole household; the row flips at once and rolls back if the API refuses. */
@@ -131,7 +131,7 @@ export function useClearShoppingChecks(params: ShoppingListParams) {
       const { response } = await api.DELETE('/api/v1/meals/shopping-list/checks', {
         params: { query: { From: params.from, To: params.to } },
       });
-      if (!response.ok) throw new Error('Failed to clear shopping checks');
+      if (!response.ok) throw httpError('Failed to clear shopping checks', response);
     },
     networkMode: 'always',
     onMutate: async () => {
