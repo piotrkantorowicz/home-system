@@ -951,7 +951,42 @@ namespace DietPlanner.Infrastructure.Migrations
                                 .HasForeignKey("MealEntryId");
                         });
 
+                    b.OwnsOne("DietPlanner.Domain.ValueObjects.NutritionInfo", "EatenProductsNutrition", b1 =>
+                        {
+                            b1.Property<Guid>("MealEntryId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Calories")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_products_calories");
+
+                            b1.Property<decimal>("Carbs")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_products_carbs");
+
+                            b1.Property<decimal>("Fat")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_products_fat");
+
+                            b1.Property<decimal>("Fiber")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_products_fiber");
+
+                            b1.Property<decimal>("Protein")
+                                .HasColumnType("numeric")
+                                .HasColumnName("eaten_products_protein");
+
+                            b1.HasKey("MealEntryId");
+
+                            b1.ToTable("meal_entries");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MealEntryId");
+                        });
+
                     b.Navigation("EatenNutrition");
+
+                    b.Navigation("EatenProductsNutrition");
                 });
 
             modelBuilder.Entity("DietPlanner.Domain.Aggregates.Product", b =>

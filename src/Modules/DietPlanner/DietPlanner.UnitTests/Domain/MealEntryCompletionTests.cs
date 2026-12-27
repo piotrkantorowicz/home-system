@@ -170,7 +170,7 @@ public sealed class MealEntryCompletionTests
     [Fact]
     public void KeepEatenNutrition_WhenPlanned_ThrowsDomainException()
     {
-        var act = () => NewEntry().KeepEatenNutrition(NutritionInfo.Zero);
+        var act = () => NewEntry().KeepEatenNutrition(NutritionInfo.Zero, NutritionInfo.Zero);
 
         act.ShouldThrow<DietPlannerDomainException>();
     }
@@ -181,7 +181,7 @@ public sealed class MealEntryCompletionTests
     {
         var entry = NewEntry();
         entry.MarkDone();
-        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4), NutritionInfo.Zero);
 
         entry.ApplyOverride(RecipeId.New(), []);
 
@@ -194,7 +194,7 @@ public sealed class MealEntryCompletionTests
     {
         var entry = NewEntry();
         entry.MarkDone();
-        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4), NutritionInfo.Zero);
 
         entry.Update(entry.Date.AddDays(1), MealSlotId.New(), entry.RecipeId, entry.Servings, "note", null, null);
 
@@ -207,11 +207,27 @@ public sealed class MealEntryCompletionTests
     {
         var entry = NewEntry();
         entry.ApplyOverride(RecipeId.New(), []);
-        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4), NutritionInfo.Zero);
 
         entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId, 2m, null, null, null);
 
         entry.EatenNutrition.ShouldBe(new NutritionInfo(200, 2, 4, 6, 8));
+    }
+
+    /// <summary>With extra products, the servings change the recipe part only, however often they change.</summary>
+    [Fact]
+    public void Update_WithOtherServingsOnMix_ScalesRecipePartOnly()
+    {
+        var entry = NewEntry();
+        entry.ApplyOverride(RecipeId.New(), [(ProductId.New(), 50m, "g")]);
+        entry.KeepEatenNutrition(new NutritionInfo(400, 10, 20, 30, 40), new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId, 2m, null, null, null);
+        var doubled = entry.EatenNutrition;
+        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId, 3m, null, null, null);
+
+        doubled.ShouldBe(new NutritionInfo(900, 21, 42, 63, 84));
+        entry.EatenNutrition.ShouldBe(new NutritionInfo(1300, 31, 62, 93, 124));
     }
 
     /// <summary>The planned recipe was not eaten, so changing it says nothing about the figures.</summary>
@@ -220,7 +236,7 @@ public sealed class MealEntryCompletionTests
     {
         var entry = NewEntry();
         entry.ApplyOverride(RecipeId.New(), []);
-        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4), NutritionInfo.Zero);
 
         entry.Update(entry.Date, entry.MealSlotId, RecipeId.New(), entry.Servings, null, null, null);
 
@@ -234,7 +250,7 @@ public sealed class MealEntryCompletionTests
         var entry = NewEntry();
         var (recipe, first, second) = (RecipeId.New(), ProductId.New(), ProductId.New());
         entry.ApplyOverride(recipe, [(first, 0.0125m, "kg"), (second, 50m, "g")]);
-        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4), NutritionInfo.Zero);
 
         entry.ApplyOverride(recipe, [(second, 50m, "grams"), (first, 0.0125m, "kg")]);
 
@@ -254,7 +270,7 @@ public sealed class MealEntryCompletionTests
         var entry = NewEntry();
         var (recipe, product) = (RecipeId.New(), ProductId.New());
         entry.ApplyOverride(recipe, [(product, 50m, "g")]);
-        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4));
+        entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4), NutritionInfo.Zero);
 
         entry.ApplyOverride(sameRecipe ? recipe : RecipeId.New(), [.. Enumerable.Repeat((product, (decimal)amount, "g"), lines)]);
 

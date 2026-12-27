@@ -7,7 +7,9 @@ using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.GetNutritionSummary;
 using DietPlanner.Application.Queries.GetWeeklySummary;
 using DietPlanner.Application.Workers;
+using DietPlanner.Infrastructure.Persistence;
 using DietPlanner.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>Eaten meals keep the figures they had when they were eaten; planned meals follow the products and recipes.</summary>
@@ -183,6 +185,43 @@ public sealed class EatenMealFiguresTests : IClassFixture<DatabaseFixture>, IAsy
         (await ReadAsync()).Meals[id].Calories.ShouldBe(250m);
     }
 
+    /// <summary>New servings on such a meal count with what was eaten, not with the recipe and product as they are now.</summary>
+    [Fact]
+    public async Task Update_ServingsOfMixAfterEdits_ScalesKeptRecipePart()
+    {
+        var (id, omelette) = await EatOmeletteWithCheeseAsync();
+        await ChangeOmeletteAndCheeseAsync(omelette);
+
+        await UpdateAsync(id, _recipeId, servings: 2m);
+
+        (await ReadAsync()).Meals[id].Calories.ShouldBe(900m);
+    }
+
+    /// <summary>A meal kept before the products part was stored is calculated again from today's recipe and products.</summary>
+    [Fact]
+    public async Task Update_ServingsOfMixWithoutStoredPart_CalculatesAgain()
+    {
+        var (id, omelette) = await EatOmeletteWithCheeseAsync();
+        await using (var db = new DietPlannerDbContext(
+            new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(_db.ConnectionString).Options))
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE meal_entries SET eaten_products_calories = NULL, eaten_products_protein = NULL,
+                    eaten_products_carbs = NULL, eaten_products_fat = NULL, eaten_products_fiber = NULL
+                WHERE id = {id}
+                """, Ct);
+        }
+
+        await ChangeOmeletteAndCheeseAsync(omelette);
+        var before = (await ReadAsync()).Meals[id].Calories;
+
+        await UpdateAsync(id, _recipeId, servings: 2m);
+
+        // 2 servings of 100 g and 50 g, now at 300 kcal per 100 g.
+        before.ShouldBe(500m);
+        (await ReadAsync()).Meals[id].Calories.ShouldBe(750m);
+    }
+
     /// <summary>A meal replaced by a recipe, by products or by both still says what was planned.</summary>
     [Fact]
     public async Task Override_KeepsPlannedCalories()
@@ -235,6 +274,24 @@ public sealed class EatenMealFiguresTests : IClassFixture<DatabaseFixture>, IAsy
             .GetStatsAsync(TestAuthHandler.PersonIdFor(_subject), Day.AddDays(-6), Day, Ct);
 
         return (meals!.ToDictionary(m => m.Id), summary!.SingleOrDefault()!, weekly!, stats);
+    }
+
+    // One serving of omelette (400 kcal) and 50 g of cheese (100 kcal).
+    private async Task<(Guid MealId, Guid RecipeId)> EatOmeletteWithCheeseAsync()
+    {
+        await EditProductAsync(calories: 200m);
+        var omelette = await PostAsync("/api/v1/recipes",
+            new CreateRecipeRequest("Omelette", null, null, 1, null, [new RecipeIngredientRequest(_productId, 200m, "g")]));
+        var id = await PlanAsync(Day);
+        await OverrideAsync(id, omelette, 50m);
+        return (id, omelette);
+    }
+
+    private async Task ChangeOmeletteAndCheeseAsync(Guid omelette)
+    {
+        await EditProductAsync(calories: 300m);
+        (await _client.PutAsJsonAsync($"/api/v1/recipes/{omelette}",
+            new UpdateRecipeRequest("Omelette", null, null, 1, null, [new RecipeIngredientRequest(_productId, 100m, "g")]), Ct)).EnsureSuccessStatusCode();
     }
 
     private Task<Guid> PlanAsync(DateOnly date)
