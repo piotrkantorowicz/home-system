@@ -84,6 +84,23 @@ public sealed partial class McpToolInvoker : IAsyncDisposable
         }
     }
 
+    /// <summary>Reads what a write would remove, as <paramref name="user"/>, without running it. Throws when that cannot be read.</summary>
+    /// <param name="user">The authenticated caller; only what they may see is returned.</param>
+    /// <param name="name">Tool name from <see cref="Tools"/>.</param>
+    /// <param name="arguments">The arguments the tool would run with.</param>
+    /// <param name="ct">Cancels the read.</param>
+    /// <returns>What is lost, or <see langword="null"/> when no module tells it for this tool.</returns>
+    public async Task<ToolLoss?> ReadLossAsync(
+        ClaimsPrincipal user, string name, IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        await using AsyncServiceScope scope = _scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<McpToolUser>().Set(user);
+        IToolLossReader? reader = scope.ServiceProvider.GetServices<IToolLossReader>().FirstOrDefault(r => r.Tools.Contains(name));
+        return reader is null ? null : await reader.ReadAsync(name, arguments, ct).ConfigureAwait(false);
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _server.DisposeAsync();
 

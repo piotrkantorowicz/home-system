@@ -187,6 +187,65 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
             .ShouldBe(new Dictionary<string, string> { [savings] = $"Savings {_tag}", [bonds] = $"Bonds {_tag}" }, ignoreOrder: true);
     }
 
+    /// <summary>#1192 — the card for a deleted deposit gets its date, amount and direction from the server; the model is not told.</summary>
+    [Fact]
+    public async Task SendMessage_DeleteContribution_SendsWhatIsDeleted()
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        (string wallet, string contribution) = await ContributionAsync(me);
+        _factory.Model.CallsTool("delete_contribution", new() { ["walletId"] = wallet, ["contributionId"] = contribution });
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Delete that withdrawal" });
+
+        JsonElement loss = Data(events, "pending_action").GetProperty("loss");
+        loss.GetProperty("kind").GetString().ShouldBe("deleted");
+        loss.GetProperty("values").Deserialize<Dictionary<string, string>>().ShouldBe(new Dictionary<string, string>
+        {
+            ["date"] = "2026-10-20",
+            ["direction"] = "Withdrawal",
+            ["amount"] = "250.00 PLN",
+            ["note"] = $"Car {_tag}",
+        }, ignoreOrder: true);
+        Data(events, "history").ToString().ShouldNotContain($"Car {_tag}");
+    }
+
+    /// <summary>#1192 — values that cannot be read, missing or not the caller's to see, are reported as unreadable and nothing leaks.</summary>
+    /// <param name="case">Why they cannot be read.</param>
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("other-user")]
+    [InlineData("malformed")]
+    public async Task SendMessage_DeleteContributionThatCannotBeRead_SaysSo(string @case)
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        (string wallet, string contribution) = await ContributionAsync(me);
+        HttpClient caller = @case == "other-user" ? await _factory.HouseholdOwnerAsync() : me;
+        _factory.Model.CallsTool("delete_contribution", new()
+        {
+            ["walletId"] = wallet,
+            ["contributionId"] = @case switch { "missing" => Guid.CreateVersion7().ToString(), "malformed" => "the last one", _ => contribution },
+        });
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(caller, new { message = "Delete it" });
+
+        JsonElement loss = Data(events, "pending_action").GetProperty("loss");
+        loss.GetProperty("kind").GetString().ShouldBe("unreadable");
+        loss.GetProperty("values").EnumerateObject().ShouldBeEmpty();
+        string.Concat(events.Select(e => e.Data)).ShouldNotContain($"Car {_tag}");
+    }
+
+    /// <summary>#1192 — a write that removes nothing sends no loss, so its card stays as it was.</summary>
+    [Fact]
+    public async Task SendMessage_WriteThatRemovesNothing_SendsNoLoss()
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        _factory.Model.CallsTool("create_wallet", Wallet($"Plain {_tag}"));
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
+
+        Data(events, "pending_action").GetProperty("loss").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
     /// <summary>A request must carry exactly one of message, confirm and cancel.</summary>
     [Fact]
     public async Task SendMessage_MessageAndConfirm_Returns400()
@@ -206,6 +265,20 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         _factory.Model.CallsTool("create_wallet", Wallet(name));
         List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
         return (Data(events, "pending_action").GetProperty("token").GetString()!, Data(events, "history").GetProperty("messages"));
+    }
+
+    private async Task<(string Wallet, string Contribution)> ContributionAsync(HttpClient me)
+    {
+        await AssistantApiFactory.CreateWalletAsync(me, $"Broker {_tag}");
+        string wallet = (await me.GetFromJsonAsync<JsonElement>("/api/investments/wallets", Ct)).GetProperty("items")
+            .EnumerateArray().Single().GetProperty("id").GetString()!;
+        HttpResponseMessage recorded = await me.PostAsJsonAsync($"/api/investments/wallets/{wallet}/contributions",
+            new { date = "2026-10-20", direction = "Withdrawal", amount = "250.00", note = $"Car {_tag}" }, Ct);
+        recorded.EnsureSuccessStatusCode();
+        // A newer one, so a read that ignores the id is noticed.
+        (await me.PostAsJsonAsync($"/api/investments/wallets/{wallet}/contributions",
+            new { date = "2026-10-21", direction = "Deposit", amount = "10.00", note = $"Other {_tag}" }, Ct)).EnsureSuccessStatusCode();
+        return (wallet, (await recorded.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetString()!);
     }
 
     private static string HeldCallId(JsonElement history)

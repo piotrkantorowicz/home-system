@@ -23,6 +23,11 @@ internal sealed class ListContributionsQueryHandler(InvestmentsAccessService acc
         var page = Math.Max(query.Page, 1);
         var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
         var contributions = db.Contributions.AsNoTracking().Where(c => c.WalletId == walletId);
+        if (query.ContributionId is { } rawId)
+        {
+            var id = ContributionId.From(rawId);
+            contributions = contributions.Where(c => c.Id == id);
+        }
 
         var total = await contributions.CountAsync(ct);
         var rows = await contributions

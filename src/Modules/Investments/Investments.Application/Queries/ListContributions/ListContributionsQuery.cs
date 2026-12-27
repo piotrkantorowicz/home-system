@@ -8,5 +8,7 @@ using Shared.Abstractions.Cqrs;
 /// <param name="WalletId">The wallet; not-found when missing or invisible.</param>
 /// <param name="Page">1-based page number.</param>
 /// <param name="PageSize">Items per page.</param>
-public sealed record ListContributionsQuery(string AuthSubject, Guid WalletId, int Page = 1, int PageSize = 20)
+/// <param name="ContributionId">Only this one; all when <see langword="null"/>.</param>
+public sealed record ListContributionsQuery(
+    string AuthSubject, Guid WalletId, int Page = 1, int PageSize = 20, Guid? ContributionId = null)
     : IQuery<PagedList<ContributionDto>>;

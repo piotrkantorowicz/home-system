@@ -165,6 +165,11 @@
     "not_set": "not set",
     "yes": "yes",
     "no": "no",
+    "loss": {
+      "cleared": "These saved values will be cleared:",
+      "deleted": "This will be deleted and cannot be restored:",
+      "unreadable": "The saved values could not be read. This change may remove more than the card shows."
+    },
     "reason": {
       "invalid": "A value was missing or not accepted.",
       "not_found": "The item was not found.",
