@@ -239,7 +239,7 @@ export default function BudgetPage() {
                   />
                 </div>
               )}
-              <LoadError queries={[settlement]} title={t('settlement_title')} />
+              <LoadError queries={[settlement]} title={t('settlement_nav')} />
               {settleLine && (
                 <Link
                   to="/budget/settlement"

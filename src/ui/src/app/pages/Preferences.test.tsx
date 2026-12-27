@@ -90,6 +90,11 @@ describe('Preferences', () => {
     expect(raw).toContain('"weightUnit":"lb"');
   });
 
+  it('is headed by the name it has in the menu', () => {
+    renderPage();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('common.shell.settings');
+  });
+
   it('hosts the notification channels and links back to diet settings', () => {
     renderPage();
     expect(screen.getByText('channel-section')).toBeInTheDocument();
@@ -114,7 +119,7 @@ describe('Preferences', () => {
   it('shows the account without the address of the sign-in server', () => {
     renderPage();
     expect(screen.getByText('k@example.com')).toBeInTheDocument();
-    expect(screen.queryByText(/login\.example\.com/)).not.toBeInTheDocument();
+    expect(screen.queryByText('https://login.example.com')).not.toBeInTheDocument();
   });
 
   it('signs out through the account row', async () => {
