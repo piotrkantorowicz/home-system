@@ -18,7 +18,8 @@ panel shows a card; only `Confirm` records it. Keep three layers in step when yo
    records (an import's rows) renders as a compact table via `RowsTable`; columns ending
    in `Key` are hidden, since matching keys mean nothing to the user. Nested values go through
    `ArgumentValue`, never `JSON.stringify`. A new tool needs a name under `assistant.tools` in the
-   shared `en` and `pl` locales (`actionText.test.ts` fails without it). Id columns show names, which
+   shared `en` and `pl` locales (`actionText.test.ts` fails without it), and
+   each argument of a held tool, nested ones too, a label under `assistant.arguments` (same test). Id columns show names, which
    `HeldNames.cs` reads from the tool results of the conversation; a new read tool must put the name
    beside the id (`walletId` + `walletName`, or `id` + `name`) for that to work.
 3. **Tests** — the held turn asserts `pending_action` and nothing persisted; Confirm then records.
