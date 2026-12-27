@@ -36,15 +36,27 @@ vi.mock('@modules/diet-planner/components/dashboard/WeekReviewCard', () => ({
   WeekReviewCard: () => <div data-testid="week-review" />,
 }));
 vi.mock('@modules/diet-planner/components/diet-plans/MealForm', () => ({
-  MealForm: ({ onSubmit }: { onSubmit: (data: { mealTime: string }) => void }) => (
-    <button
-      type="button"
-      onClick={() => {
-        onSubmit({ mealTime: '10:45' });
-      }}
-    >
-      submit-meal
-    </button>
+  MealForm: ({
+    onSubmit,
+    onClose,
+  }: {
+    onSubmit: (data: { mealTime: string }) => void;
+    onClose: () => void;
+  }) => (
+    <>
+      <input aria-label="meal-notes" />
+      <button type="button" onClick={onClose}>
+        close-meal
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onSubmit({ mealTime: '10:45' });
+        }}
+      >
+        submit-meal
+      </button>
+    </>
   ),
 }));
 vi.mock('@modules/diet-planner/components/settings', () => ({
@@ -77,6 +89,24 @@ describe('Dashboard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'submit-meal' }));
 
     expect(createMeal).toHaveBeenCalledWith({ mealTime: '10:45', sequenceOrder: null });
+  });
+
+  it('starts with an empty meal form each time it opens', async () => {
+    const Dashboard = (await import('./Dashboard')).default;
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    );
+    const open = screen.getByRole('button', { name: 'dashboard.log_meal' });
+
+    await userEvent.click(open);
+    await userEvent.type(screen.getByLabelText('meal-notes'), 'left over');
+    expect(screen.getByLabelText('meal-notes')).toHaveValue('left over');
+    await userEvent.click(screen.getByRole('button', { name: 'close-meal' }));
+    await userEvent.click(open);
+
+    expect(screen.getByLabelText('meal-notes')).toHaveValue('');
   });
 
   it('adds the week of the plan to the subtitle only when a start date exists', async () => {

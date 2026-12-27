@@ -123,8 +123,9 @@ export function MealForm({
       servings: Number(form.servings),
       notes: form.notes,
       mealTime: form.mealTime || null,
+    }).finally(() => {
+      setIsSubmitting(false);
     });
-    setIsSubmitting(false);
     // Closed meanwhile, and perhaps opened again for another meal: that one stays.
     if (saved && isStillOpen()) onClose();
   };

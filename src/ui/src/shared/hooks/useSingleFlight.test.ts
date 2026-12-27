@@ -27,4 +27,19 @@ describe('useSingleFlight', () => {
 
     expect(action).toHaveBeenCalledTimes(2);
   });
+
+  it('runs again after an action that throws before it returns a promise', async () => {
+    const { result } = renderHook(() => useSingleFlight());
+    const action = vi
+      .fn<() => Promise<unknown>>()
+      .mockImplementationOnce(() => {
+        throw new Error('broken');
+      })
+      .mockResolvedValue(undefined);
+
+    await expect(result.current(action)).rejects.toThrow('broken');
+    await result.current(action);
+
+    expect(action).toHaveBeenCalledTimes(2);
+  });
 });

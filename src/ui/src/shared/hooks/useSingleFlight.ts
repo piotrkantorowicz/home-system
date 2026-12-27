@@ -9,7 +9,10 @@ export function useSingleFlight() {
   return async (action: () => Promise<unknown>): Promise<void> => {
     if (inFlight.current) return;
     inFlight.current = true;
-    await action().finally(() => {
+    // Inside a promise, an action that throws at once gives the lock back too.
+    await new Promise((resolve) => {
+      resolve(action());
+    }).finally(() => {
       inFlight.current = false;
     });
   };
