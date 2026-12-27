@@ -42,6 +42,7 @@ export const budgetModule: AppModule = {
       icon: Receipt,
       translationKey: 'expenses_nav',
       mobileTab: true,
+      activePaths: ['/budget/import'],
     },
     {
       name: 'Settle up',

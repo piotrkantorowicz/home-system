@@ -44,6 +44,24 @@ describe('AppShell skip link', () => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
+  it('says that the app is offline, and stops when the connection is back', () => {
+    renderShell();
+    const goes = (online: boolean) => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+      act(() => {
+        window.dispatchEvent(new Event(online ? 'online' : 'offline'));
+      });
+    };
+    expect(screen.queryByText(/You are offline/)).not.toBeInTheDocument();
+
+    goes(false);
+    expect(screen.getByRole('status')).toHaveTextContent(/You are offline/);
+
+    goes(true);
+    expect(screen.queryByText(/You are offline/)).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
   it('is named in Polish', async () => {
     await act(() => i18n.changeLanguage('pl'));
     renderShell();

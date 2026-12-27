@@ -102,9 +102,23 @@ public sealed class DietReminderSettingsTests
         act.ShouldThrow<DietPlannerDomainException>();
     }
 
-    /// <summary>When water window end not after start: <c>Create</c> throws domain exception.</summary>
+    /// <summary>An end earlier than the start is a window that runs past midnight.</summary>
     [Fact]
-    public void Create_WhenWaterWindowEndNotAfterStart_ThrowsDomainException()
+    public void Create_WhenWaterWindowRunsPastMidnight_KeepsIt()
+    {
+        var settings = DietReminderSettings.Create(
+            DietReminderSettingsId.New(), Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"),
+            TestClock.UtcNow,
+            waterWindowStart: new TimeOnly(20, 0),
+            waterWindowEnd: new TimeOnly(4, 0));
+
+        settings.WaterWindowStart.ShouldBe(new TimeOnly(20, 0));
+        settings.WaterWindowEnd.ShouldBe(new TimeOnly(4, 0));
+    }
+
+    /// <summary>When the water window is empty: <c>Create</c> throws domain exception.</summary>
+    [Fact]
+    public void Create_WhenWaterWindowIsEmpty_ThrowsDomainException()
     {
         var act = () => DietReminderSettings.Create(
             DietReminderSettingsId.New(), Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"),
@@ -148,9 +162,9 @@ public sealed class DietReminderSettingsTests
         settings.UpdatedAt.ShouldNotBeNull();
     }
 
-    /// <summary>When water window end not after start: <c>Update</c> throws domain exception.</summary>
+    /// <summary>When the water window is empty: <c>Update</c> throws domain exception.</summary>
     [Fact]
-    public void Update_WhenWaterWindowEndNotAfterStart_ThrowsDomainException()
+    public void Update_WhenWaterWindowIsEmpty_ThrowsDomainException()
     {
         var settings = DietReminderSettings.Create(DietReminderSettingsId.New(), Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"), TestClock.UtcNow);
 
@@ -161,7 +175,7 @@ public sealed class DietReminderSettingsTests
             waterRemindersEnabled: true,
             waterReminderIntervalMinutes: 60,
             waterWindowStart: new TimeOnly(12, 0),
-            waterWindowEnd: new TimeOnly(11, 0),
+            waterWindowEnd: new TimeOnly(12, 0),
             weeklySummaryEnabled: true,
             weeklySummaryDayOfWeek: DayOfWeek.Sunday,
             weeklySummaryTimeOfDay: new TimeOnly(8, 0),

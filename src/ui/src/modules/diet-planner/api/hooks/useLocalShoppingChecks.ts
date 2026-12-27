@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 /** A number is a tick covering that amount; `true` is a tick saved before amounts were kept. */
 type LocalCheck = boolean | number;
@@ -9,55 +9,113 @@ export const toCheck = (kept: LocalCheck) => ({
   amount: typeof kept === 'number' ? kept : undefined,
 });
 
-/** Check-offs the shared API refused, kept on this device per household and date range. */
+const PREFIX = 'home-system-shopping-local:';
+
+/** Check-offs that did not reach the shared API, kept on this device per household and date range. */
 export const localChecksKey = (householdId: string, from: string, to: string) =>
-  `home-system-shopping-local:${householdId}:${from}:${to}`;
+  `${PREFIX}${householdId}:${from}:${to}`;
 
 export const rowKey = (productId: string, unit: string) => `${productId}|${unit}`;
 
-function read(key: string): LocalChecks {
+const listeners = new Set<() => void>();
+// Storage blocked or full: remembered until the page is reloaded.
+const unsaved = new Map<string, string>();
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  // Another tab may have sent them.
+  window.addEventListener('storage', onChange);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
+function readRaw(key: string): string | null {
+  const kept = unsaved.get(key);
+  if (kept !== undefined) return kept;
   try {
-    const raw = window.localStorage.getItem(key);
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function parse(raw: string | null): LocalChecks {
+  try {
     return raw ? (JSON.parse(raw) as LocalChecks) : {};
   } catch {
     return {};
   }
 }
 
-function write(key: string, value: LocalChecks) {
+function update(key: string, fn: (c: LocalChecks) => LocalChecks) {
+  const next = fn(parse(readRaw(key)));
+  const empty = Object.keys(next).length === 0;
+  unsaved.delete(key);
   try {
-    if (Object.keys(value).length === 0) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, JSON.stringify(value));
+    if (empty) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, JSON.stringify(next));
   } catch {
-    // Storage blocked or full: the row simply is not remembered locally.
+    unsaved.set(key, JSON.stringify(next));
   }
+  listeners.forEach((notify) => {
+    notify();
+  });
+}
+
+const without = (checks: LocalChecks, row: string) =>
+  Object.fromEntries(Object.entries(checks).filter(([k]) => k !== row));
+
+export interface KeptCheck {
+  key: string;
+  row: string;
+  from: string;
+  to: string;
+  productId: string;
+  unit: string;
+  kept: LocalCheck;
+}
+
+/** Everything of one household that still has to be sent, whatever range it was ticked in. */
+export function listKeptChecks(householdId: string): KeptCheck[] {
+  const prefix = `${PREFIX}${householdId}:`;
+  const keys = new Set(unsaved.keys());
+  try {
+    Object.keys(window.localStorage).forEach((key) => keys.add(key));
+  } catch {
+    // Storage blocked: only what this page remembers.
+  }
+  return [...keys]
+    .filter((key) => key.startsWith(prefix))
+    .flatMap((key) => {
+      const [from = '', to = ''] = key.slice(prefix.length).split(':');
+      return Object.entries(parse(readRaw(key))).map(([row, kept]) => {
+        const [productId = '', unit = ''] = row.split('|');
+        return { key, row, from, to, productId, unit, kept };
+      });
+    });
+}
+
+/** Forgets a check that was sent, unless the row was ticked again in the meantime. */
+export function forgetKeptCheck({ key, row, kept }: KeptCheck) {
+  update(key, (checks) => (checks[row] === kept ? without(checks, row) : checks));
 }
 
 export function useLocalShoppingChecks(householdId: string, from: string, to: string) {
   const key = localChecksKey(householdId, from, to);
-  const [state, setState] = useState({ key, checks: read(key) });
-  // Another household or range: load its own entries (derived state, no effect needed).
-  if (state.key !== key) setState({ key, checks: read(key) });
-  const checks = state.key === key ? state.checks : read(key);
-
-  const update = (fn: (c: LocalChecks) => LocalChecks) => {
-    const next = fn(read(key));
-    write(key, next);
-    setState({ key, checks: next });
-  };
+  const checks = parse(useSyncExternalStore(subscribe, () => readRaw(key)));
 
   return {
     checks,
     set: (productId: string, unit: string, kept: LocalCheck) => {
-      update((c) => ({ ...c, [rowKey(productId, unit)]: kept }));
+      update(key, (c) => ({ ...c, [rowKey(productId, unit)]: kept }));
     },
     clear: (productId: string, unit: string) => {
-      update((c) =>
-        Object.fromEntries(Object.entries(c).filter(([k]) => k !== rowKey(productId, unit))),
-      );
+      update(key, (c) => without(c, rowKey(productId, unit)));
     },
     clearAll: () => {
-      update(() => ({}));
+      update(key, () => ({}));
     },
   };
 }

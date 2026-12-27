@@ -37,9 +37,11 @@ out of the fill cycle, or give each row a legend swatch.
 ## Contrast
 
 [`theme-contrast.test.ts`](../../src/ui/src/theme-contrast.test.ts) checks the listed text and
-surface pairs at 4.5:1 in every theme and palette, and fails on a macro token used as text.
+surface pairs at 4.5:1 in every theme and palette, control edges at 3:1, and fails on a macro token used as text.
 
 - A new text colour on a new surface gets its pair in `PAIRS`.
+- The frame of a field and the track of a switch that is off use `input`, which `EDGES` checks at
+  3:1. `border` and `border-strong` are for cards, dividers and placeholders, and stay light.
 - A translucent fill is blended over what is behind it before it is measured. The test blends
   `water/45` over `card`.
 

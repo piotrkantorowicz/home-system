@@ -39,7 +39,7 @@ export function useUpdateDietReminderSettings() {
       const response = await api.PUT('/api/v1/diet-reminder-settings', { body: data });
 
       if (!response.response.ok) {
-        throw new Error('Failed to update diet reminder settings');
+        throw httpError('Failed to update diet reminder settings', response.response);
       }
     },
     onSuccess: () => {

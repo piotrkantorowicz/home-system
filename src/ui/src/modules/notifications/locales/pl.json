@@ -52,12 +52,11 @@
     "open_aria": "Otwórz powiadomienia",
     "title": "Powiadomienia",
     "subtitle": "Twoje najnowsze aktualizacje",
-    "view_all": "Zobacz wszystkie",
-    "preferences_link": "Preferencje kanałów"
+    "view_all": "Zobacz wszystkie"
   },
   "actions": {
     "open_today": "Otwórz dziś",
     "log_water": "Zapisz wodę",
-    "see_nutrition": "Zobacz odżywianie"
+    "see_nutrition": "Zobacz żywienie"
   }
 }

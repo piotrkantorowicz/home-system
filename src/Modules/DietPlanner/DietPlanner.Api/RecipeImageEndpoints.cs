@@ -5,6 +5,7 @@ using DietPlanner.Application.Commands.RemoveRecipeImage;
 using DietPlanner.Application.Commands.UploadRecipeImage;
 using DietPlanner.Application.Images;
 using DietPlanner.Application.Queries.GetRecipeImage;
+using DietPlanner.Application.Queries.GetRecipeImageSettings;
 using DietPlanner.Application.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -29,6 +30,8 @@ internal static class RecipeImageEndpoints
             .AddOpenApiOperationTransformer(DocumentJpegAsync);
         group.MapGet("/{id:guid}/image/thumbnail", ReadThumbnail).WithName("GetRecipeImageThumbnail")
             .AddOpenApiOperationTransformer(DocumentJpegAsync);
+        group.MapGet("/image-settings", ReadSettings).WithName("GetRecipeImageSettings")
+            .WithSummary("Whether recipe photos can be uploaded: photo storage is optional");
         group.MapDelete("/{id:guid}/image", Remove).WithName("RemoveRecipeImage");
     }
 
@@ -62,6 +65,10 @@ internal static class RecipeImageEndpoints
         http.Response.RegisterForDispose(image);
         return TypedResults.Stream(image.Content, "image/jpeg", enableRangeProcessing: false);
     }
+
+    private static async Task<Ok<RecipeImageSettingsDto>> ReadSettings(IQueryDispatcher dispatcher, CancellationToken ct)
+        => TypedResults.Ok(await dispatcher.SendAsync<GetRecipeImageSettingsQuery, RecipeImageSettingsDto>(
+            new GetRecipeImageSettingsQuery(), ct));
 
     private static async Task<NoContent> Remove(Guid id, ClaimsPrincipal user,
         ICommandDispatcher dispatcher, CancellationToken ct)

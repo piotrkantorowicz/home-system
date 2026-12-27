@@ -20,7 +20,7 @@ import { BudgetSetup } from './BudgetSetup';
 const TITLES: Record<string, string> = {
   expenses: 'expenses',
   envelopes: 'envelopes',
-  settlement: 'settlement_title',
+  settlement: 'settlement_nav',
   import: 'import_title',
 };
 
@@ -36,7 +36,7 @@ function BudgetPageHeader() {
 
   return (
     <>
-      <PageHeader title={t(TITLES[section] ?? 'budget_nav')} />
+      <PageHeader title={t(TITLES[section] ?? 'overview_nav')} />
       {hasMonth && (
         <div className="mb-6">
           <MonthStepper

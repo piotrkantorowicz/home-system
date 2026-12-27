@@ -37,7 +37,8 @@ export default function ProductCreate() {
       return;
     }
     toast.success(t('product_form.create_success'));
-    void navigate('/diet-planner/products');
+    // Not a transition: that would keep this form on screen, open for a second save, while the list loads.
+    void navigate('/diet-planner/products', { flushSync: true });
   };
 
   return (

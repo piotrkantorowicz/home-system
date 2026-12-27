@@ -1,4 +1,5 @@
 import {
+  type MealEntryDto,
   type OverrideMealEntryRequest,
   useOverrideMeal,
 } from '@modules/diet-planner/api/hooks/useMeals';
@@ -31,7 +32,8 @@ const NO_RECIPE: PickedItem = { id: '', name: '' };
 export interface MealOverrideDialogProps {
   open: boolean;
   onClose: () => void;
-  mealEntryId: string;
+  /** The entry as it is now: a modified one opens with what was recorded. */
+  meal: Pick<MealEntryDto, 'id' | 'status' | 'actualRecipe' | 'actualProducts'>;
 }
 
 interface ProductRow {
@@ -50,13 +52,28 @@ const newRow = (): ProductRow => ({
   unit: 'g',
 });
 
-export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideDialogProps) {
+function savedRows(meal: MealOverrideDialogProps['meal']): ProductRow[] {
+  if (meal.status !== 'Modified') return [];
+  return meal.actualProducts.map((p) => ({
+    id: p.id,
+    productId: p.productId,
+    productName: p.productName,
+    amount: String(p.amount),
+    unit: p.unit,
+  }));
+}
+
+export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const overrideMutation = useOverrideMeal();
 
-  const [recipe, setRecipe] = useState(NO_RECIPE);
-  const [productRows, setProductRows] = useState<ProductRow[]>([]);
+  const [recipe, setRecipe] = useState(
+    meal.status === 'Modified' && meal.actualRecipe
+      ? { id: meal.actualRecipe.id, name: meal.actualRecipe.name }
+      : NO_RECIPE,
+  );
+  const [productRows, setProductRows] = useState(() => savedRows(meal));
 
   const products = productRows.filter((r) => r.productId !== '' && Number(r.amount) > 0);
   // Something was typed that would not be sent: a name without a pick, or a product without an amount.
@@ -66,17 +83,12 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
       (r) => !products.includes(r) && (r.productName.trim() !== '' || r.amount !== ''),
     );
   const tooLarge = products.find((r) => Number(r.amount) > maxAmount(r.unit));
+  // Several products can share a name, such as other people's private ones: then the row says which.
+  const tooLargeName =
+    tooLarge && products.some((r) => r !== tooLarge && r.productName === tooLarge.productName)
+      ? t('override_dialog.product_row', { number: productRows.indexOf(tooLarge) + 1 })
+      : tooLarge?.productName;
   const isValid = !isIncomplete && !tooLarge && (recipe.id !== '' || products.length > 0);
-
-  const reset = () => {
-    setRecipe(NO_RECIPE);
-    setProductRows([]);
-  };
-
-  const handleClose = () => {
-    reset();
-    onClose();
-  };
 
   const handleSubmit = async () => {
     const body: OverrideMealEntryRequest = {
@@ -89,9 +101,9 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
     };
 
     try {
-      await overrideMutation.mutateAsync({ id: mealEntryId, data: body });
+      await overrideMutation.mutateAsync({ id: meal.id, data: body });
       toast.success(t('calendar.meal_action_success.override'));
-      handleClose();
+      onClose();
     } catch {
       toast.error(t('calendar.meal_action_error.override'));
     }
@@ -101,7 +113,8 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
     <Dialog
       open={open}
       onOpenChange={(v) => {
-        if (!v) handleClose();
+        // Closed while saving, it could be reopened with the old entry and then closed by this save.
+        if (!v && !overrideMutation.isPending) onClose();
       }}
     >
       <DialogContent
@@ -131,7 +144,7 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
 
           <section className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>{t('override_dialog.add_products.heading')}</Label>
+              <h3 className="text-sm font-medium">{t('override_dialog.add_products.heading')}</h3>
               <Button
                 type="button"
                 variant="ghost"
@@ -144,9 +157,17 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
                 {t('override_dialog.add_products.add_button')}
               </Button>
             </div>
-            {productRows.map((row) => (
-              <div key={row.id} className="flex items-start gap-2">
-                <div className="flex-1">
+            {productRows.map((row, index) => (
+              <div
+                key={row.id}
+                role="group"
+                aria-label={t('override_dialog.product_row', { number: index + 1 })}
+                className="flex flex-wrap items-end gap-2"
+              >
+                <div className="min-w-40 flex-1 space-y-1">
+                  <Label htmlFor={`override-product-${row.id}`}>
+                    {t('override_dialog.product')}
+                  </Label>
                   <ProductPicker
                     id={`override-product-${row.id}`}
                     value={{ id: row.productId, name: row.productName }}
@@ -161,32 +182,36 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
                     }}
                   />
                 </div>
-                <Input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  className="w-20"
-                  aria-invalid={Number(row.amount) > maxAmount(row.unit)}
-                  placeholder={t('override_dialog.amount')}
-                  value={row.amount}
-                  onChange={(e) => {
-                    setProductRows((rows) =>
-                      rows.map((r) => (r.id === row.id ? { ...r, amount: e.target.value } : r)),
-                    );
-                  }}
-                />
-                <Select
-                  className="w-32"
-                  aria-label={t('override_dialog.unit')}
-                  value={row.unit}
-                  onChange={(e) => {
-                    setProductRows((rows) =>
-                      rows.map((r) => (r.id === row.id ? { ...r, unit: e.target.value } : r)),
-                    );
-                  }}
-                >
-                  <UnitOptions />
-                </Select>
+                <div className="w-20 space-y-1">
+                  <Label htmlFor={`override-amount-${row.id}`}>{t('override_dialog.amount')}</Label>
+                  <Input
+                    id={`override-amount-${row.id}`}
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    aria-invalid={Number(row.amount) > maxAmount(row.unit)}
+                    value={row.amount}
+                    onChange={(e) => {
+                      setProductRows((rows) =>
+                        rows.map((r) => (r.id === row.id ? { ...r, amount: e.target.value } : r)),
+                      );
+                    }}
+                  />
+                </div>
+                <div className="w-32 space-y-1">
+                  <Label htmlFor={`override-unit-${row.id}`}>{t('override_dialog.unit')}</Label>
+                  <Select
+                    id={`override-unit-${row.id}`}
+                    value={row.unit}
+                    onChange={(e) => {
+                      setProductRows((rows) =>
+                        rows.map((r) => (r.id === row.id ? { ...r, unit: e.target.value } : r)),
+                      );
+                    }}
+                  >
+                    <UnitOptions current={row.unit} />
+                  </Select>
+                </div>
                 <Button
                   type="button"
                   variant="ghost"
@@ -194,7 +219,7 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
                   onClick={() => {
                     setProductRows((rows) => rows.filter((r) => r.id !== row.id));
                   }}
-                  aria-label="remove"
+                  aria-label={t('override_dialog.remove_product', { number: index + 1 })}
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -209,13 +234,13 @@ export function MealOverrideDialog({ open, onClose, mealEntryId }: MealOverrideD
               : isIncomplete
                 ? t('override_dialog.validation.incomplete')
                 : tooLarge
-                  ? `${tooLarge.productName}: ${t('form_errors.max_value', { max: maxAmount(tooLarge.unit) })}`
+                  ? `${String(tooLargeName)}: ${t('form_errors.max_value', { max: maxAmount(tooLarge.unit) })}`
                   : t('override_dialog.validation.empty')}
           </p>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={handleClose} disabled={overrideMutation.isPending}>
+          <Button variant="outline" onClick={onClose} disabled={overrideMutation.isPending}>
             {t('override_dialog.cancel')}
           </Button>
           <Button

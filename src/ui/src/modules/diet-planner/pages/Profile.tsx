@@ -8,7 +8,8 @@ import {
   WeightHistorySection,
 } from '@modules/diet-planner/components/settings';
 import { PageContainer } from '@shared/components/ui';
-import { useEffect } from 'react';
+import { centerInScroller } from '@shared/lib/centerInScroller';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router-dom';
 
@@ -32,6 +33,14 @@ export default function Profile() {
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [hash]);
+
+  // On a phone the tabs scroll sideways; the active one must not start off-screen.
+  const tabsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const tabs = tabsRef.current;
+    const current = tabs?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (tabs && current) centerInScroller(tabs, current);
+  }, [hash, legacy]);
 
   if (legacy !== null) {
     const anchor = LEGACY_SECTION_ANCHOR[legacy] ?? 'profile';
@@ -63,11 +72,12 @@ export default function Profile() {
   return (
     <PageContainer className="animate-fade-in flex flex-col gap-6">
       <div>
-        <h1 className="text-26px font-bold">{t('profile.settings_title')}</h1>
+        <h1 className="text-26px font-bold">{t('common.diet_settings')}</h1>
         <p className="text-muted-foreground mt-1 text-sm">{t('profile.settings_subtitle')}</p>
       </div>
 
       <nav
+        ref={tabsRef}
         aria-label={t('profile.tabs')}
         className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0"
       >
@@ -84,7 +94,7 @@ export default function Profile() {
       </nav>
 
       <section aria-labelledby={`${active.id}-h`}>
-        <h2 id={`${active.id}-h`} className="text-18px mb-4 font-bold">
+        <h2 id={`${active.id}-h`} className="sr-only">
           {active.label}
         </h2>
         <div className="flex flex-col gap-4">{active.body}</div>

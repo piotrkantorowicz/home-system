@@ -1,8 +1,9 @@
 import { useChangeRecipeImage } from '@modules/diet-planner/api/hooks/useRecipeImage';
 import { recipeOptions, useUpdateRecipe } from '@modules/diet-planner/api/hooks/useRecipes';
-import { PageContainer } from '@shared/components/ui';
+import { EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { BookOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from 'react-oidc-context';
@@ -104,7 +105,12 @@ function RecipeEditContent() {
   if (!recipe) {
     return (
       <PageContainer width="form">
-        <div className="text-destructive text-lg">{t('recipe_detail.not_found')}</div>
+        <PageHeader title={t('recipes.title')} />
+        <EmptyState
+          icon={BookOpen}
+          title={t('recipe_detail.not_found')}
+          action={{ label: t('recipe_detail.back'), href: '/diet-planner/recipes' }}
+        />
       </PageContainer>
     );
   }

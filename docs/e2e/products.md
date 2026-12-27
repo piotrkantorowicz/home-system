@@ -55,7 +55,7 @@
 
 - **Given** a product `Delete Product <ts>` exists
 - **When** `deleteProduct(name)` opens the confirm dialog and clicks Delete
-- **Then** after re-navigating to the list and searching, `expectProductNotVisible(name)` passes
+- **Then** after re-navigating to the list, `expectProductNotFound(name)` searches for the name and sees the empty state
 - **Selectors**: `openRowMenu(row)` → `getByRole('menuitem', { name: /^delete$/i })` → confirm dialog is `getByRole('dialog')` containing `/delete product/i`; the inner Delete button is matched by `/^delete$/i`
 - **API**: `DELETE /api/v1/products/{id}`
 

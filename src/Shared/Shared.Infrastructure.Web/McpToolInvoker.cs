@@ -3,6 +3,7 @@ namespace Shared.Infrastructure.Web;
 using System.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
@@ -16,6 +17,14 @@ using ModelContextProtocol.Server;
 /// </summary>
 public sealed partial class McpToolInvoker : IAsyncDisposable
 {
+    /// <summary>
+    /// Key in an error result's <c>Meta</c> holding the kind of failure, a code that is safe to show:
+    /// <c>invalid</c>, <c>not_found</c>, <c>forbidden</c>, <c>conflict</c>, <c>rule</c>, <c>rejected</c>
+    /// (the tool raised the error without naming a kind, possibly after it saved something) or
+    /// <c>unexpected</c>. Only this in-process path sets it.
+    /// </summary>
+    public const string ErrorKindKey = "errorKind";
+
     private readonly Dictionary<string, McpServerTool> _tools;
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<McpToolInvoker> _logger;
@@ -82,7 +91,7 @@ public sealed partial class McpToolInvoker : IAsyncDisposable
         ClaimsPrincipal user, string name, IReadOnlyDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
         if (!_tools.TryGetValue(name, out McpServerTool? tool))
-            return Error($"Unknown tool '{name}'.");
+            return Error($"Unknown tool '{name}'.", "unexpected");
 
         await using AsyncServiceScope scope = _scopes.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<McpToolUser>().Set(user);
@@ -101,17 +110,22 @@ public sealed partial class McpToolInvoker : IAsyncDisposable
         }
         catch (McpException ex)
         {
-            return Error($"An error occurred invoking '{name}': {ex.Message}");
+            return Error($"An error occurred invoking '{name}': {ex.Message}", ex.Data[McpErrors.KindKey] as string ?? "rejected");
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             LogFailure(_logger, name, ex);
-            return Error($"An error occurred invoking '{name}'.");
+            return Error($"An error occurred invoking '{name}'.", "unexpected");
         }
     }
 
-    private static CallToolResult Error(string message)
-        => new() { IsError = true, Content = [new TextContentBlock { Text = message }] };
+    private static CallToolResult Error(string message, string kind)
+        => new()
+        {
+            IsError = true,
+            Content = [new TextContentBlock { Text = message }],
+            Meta = new JsonObject { [ErrorKindKey] = kind },
+        };
 
     [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "In-process MCP tool {Tool} failed")]
     private static partial void LogFailure(ILogger logger, string tool, Exception exception);

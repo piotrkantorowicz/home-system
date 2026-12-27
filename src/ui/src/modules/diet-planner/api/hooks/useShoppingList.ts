@@ -11,6 +11,7 @@ import { api } from '../client';
 import { queryKeys } from '../queryKeys';
 
 import type { components } from '../generated/schema';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 export type ShoppingListItemDto = components['schemas']['ShoppingListItemDto'];
 
@@ -34,6 +35,15 @@ export function shoppingListOptions(params: ShoppingListParams) {
 
 /** How often the open list picks up what other members ticked. */
 const POLL_MS = 10_000;
+
+/**
+ * A saved change waits for the fresh list. A failed one does not: offline the list is retried for
+ * seconds, and until the caller hears of the failure the tick is nowhere a reload would find it.
+ */
+function refreshAfter(queryClient: QueryClient, queryKey: QueryKey, error: Error | null) {
+  const refreshed = queryClient.invalidateQueries({ queryKey });
+  return error ? undefined : refreshed;
+}
 
 const checksKey = (params: ShoppingListParams) =>
   ['shopping-checks', params.from, params.to] as const;
@@ -79,18 +89,22 @@ export function useShoppingList(params: ShoppingListParams) {
   return { ...query, data };
 }
 
+export async function putShoppingCheck(params: ShoppingListParams, v: CheckVariables) {
+  const { response } = await api.PUT('/api/v1/meals/shopping-list/checks', {
+    body: { from: params.from, to: params.to, ...v, amount: v.amount ?? null },
+  });
+  if (!response.ok) throw httpError('Failed to save shopping check', response);
+}
+
 /** Ticks or unticks one row for the whole household; the row flips at once and rolls back if the API refuses. */
 export function useSetShoppingCheck(params: ShoppingListParams) {
   const queryClient = useQueryClient();
   const key = queryKeys.shoppingList.detail(params);
   return useMutation({
     mutationKey: checksKey(params),
-    mutationFn: async (v: CheckVariables) => {
-      const { response } = await api.PUT('/api/v1/meals/shopping-list/checks', {
-        body: { from: params.from, to: params.to, ...v, amount: v.amount ?? null },
-      });
-      if (!response.ok) throw new Error('Failed to save shopping check');
-    },
+    mutationFn: (v: CheckVariables) => putShoppingCheck(params, v),
+    // Offline it fails at once, so the page can keep the tick on the device; paused, a reload loses it.
+    networkMode: 'always',
     onMutate: async (v) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<ShoppingListItemDto[]>(key);
@@ -104,7 +118,7 @@ export function useSetShoppingCheck(params: ShoppingListParams) {
     onError: (_e, _v, ctx) => {
       queryClient.setQueryData(key, ctx?.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    onSettled: (_data, error) => refreshAfter(queryClient, key, error),
   });
 }
 
@@ -117,8 +131,9 @@ export function useClearShoppingChecks(params: ShoppingListParams) {
       const { response } = await api.DELETE('/api/v1/meals/shopping-list/checks', {
         params: { query: { From: params.from, To: params.to } },
       });
-      if (!response.ok) throw new Error('Failed to clear shopping checks');
+      if (!response.ok) throw httpError('Failed to clear shopping checks', response);
     },
+    networkMode: 'always',
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<ShoppingListItemDto[]>(key);
@@ -130,6 +145,6 @@ export function useClearShoppingChecks(params: ShoppingListParams) {
     onError: (_e, _v, ctx) => {
       queryClient.setQueryData(key, ctx?.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    onSettled: (_data, error) => refreshAfter(queryClient, key, error),
   });
 }

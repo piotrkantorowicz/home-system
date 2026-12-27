@@ -40,7 +40,7 @@ export function useCreateProfile() {
       const response = await api.POST('/api/v1/profile', { body: data });
 
       if (!response.response.ok) {
-        throw new Error('Failed to create profile');
+        throw httpError('Failed to create profile', response.response);
       }
 
       return response.data;
@@ -60,7 +60,7 @@ export function useUpdateProfile() {
       const response = await api.PUT('/api/v1/profile', { body: data });
 
       if (!response.response.ok) {
-        throw new Error('Failed to update profile');
+        throw httpError('Failed to update profile', response.response);
       }
     },
     onSuccess: () => {

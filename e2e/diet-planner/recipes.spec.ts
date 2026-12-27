@@ -67,7 +67,7 @@ test.describe('Recipes CRUD', () => {
 
     await recipesPage.deleteRecipe(recipeName);
 
-    await recipesPage.expectRecipeNotVisible(recipeName);
+    await recipesPage.expectRecipeNotFound(recipeName);
   });
 
   test('mixed-unit ingredients, instructions, and per-serving nutrition survive edits', async ({

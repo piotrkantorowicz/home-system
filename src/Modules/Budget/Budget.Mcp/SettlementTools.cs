@@ -4,7 +4,6 @@ using System.ComponentModel;
 using Budget.Application.Queries.GetSettlement;
 using Budget.Application.Queries.ListRepayments;
 using Microsoft.AspNetCore.Authorization;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Shared.Abstractions.Core.Pagination;
 using Shared.Abstractions.Cqrs;
@@ -37,9 +36,9 @@ internal sealed class SettlementTools
         CancellationToken ct = default)
     {
         if (page < 1)
-            throw new McpException("page must be 1 or greater.");
+            throw McpErrors.Failure("invalid", "page must be 1 or greater.");
         if (pageSize is < 1 or > ListRepaymentsQuery.MaxPageSize)
-            throw new McpException($"pageSize must be between 1 and {ListRepaymentsQuery.MaxPageSize}.");
+            throw McpErrors.Failure("invalid", $"pageSize must be between 1 and {ListRepaymentsQuery.MaxPageSize}.");
 
         return await McpErrors.AsToolErrorsAsync(() => dispatcher.SendAsync<ListRepaymentsQuery, PagedList<RepaymentDto>>(
             new ListRepaymentsQuery(user.AuthSubject(), page, pageSize), ct));

@@ -44,6 +44,7 @@ const meal = (over: Partial<MealEntryDto>): MealEntryDto =>
     mealTime: null,
     recipeName: 'Oatmeal',
     status: 'Planned',
+    actualProducts: [],
     calories: 400,
     protein: 15,
     carbs: 60,

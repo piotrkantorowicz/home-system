@@ -111,9 +111,10 @@ export function useCreateRecipe() {
 
       if (!response.response.ok || !response.data) {
         const detail = (response.error as { detail?: string } | undefined)?.detail ?? '';
-        throw new Error(`Failed to create recipe${detail ? `: ${detail}` : ''}`, {
-          cause: response.error,
-        });
+        throw Object.assign(
+          httpError(`Failed to create recipe${detail ? `: ${detail}` : ''}`, response.response),
+          { cause: response.error },
+        );
       }
 
       return response.data;
@@ -137,7 +138,9 @@ export function useUpdateRecipe(id: string) {
       });
 
       if (!response.response.ok) {
-        throw new Error('Failed to update recipe', { cause: response.error });
+        throw Object.assign(httpError('Failed to update recipe', response.response), {
+          cause: response.error,
+        });
       }
 
       return response.data;
@@ -158,7 +161,8 @@ export function useShareRecipe(id: string) {
     mutationFn: async () => {
       // The update replaces the whole recipe, so it must not send back a cached, older one.
       const recipe = await queryClient.query({ ...recipeOptions(id), staleTime: 0 });
-      if (!recipe) throw new Error('Recipe not found');
+      // The query turns a 404 into null.
+      if (!recipe) throw httpError('Recipe not found', { status: 404 });
       // Shared elsewhere in the meantime, maybe with everyone: do not narrow that.
       if (recipe.visibility !== 'Private') {
         void queryClient.invalidateQueries({ queryKey: queryKeys.recipes.all() });
@@ -195,7 +199,7 @@ export function useDeleteRecipe() {
       // The problem body says where the item is still used.
       // Without a body there is no `error`, only the status.
       if (!response.response.ok) {
-        throw errorBody(response.error, 'Failed to delete recipe');
+        throw errorBody(response.error, 'Failed to delete recipe', response.response);
       }
 
       return response.data;

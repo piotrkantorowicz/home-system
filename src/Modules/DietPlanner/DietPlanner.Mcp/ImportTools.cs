@@ -67,7 +67,7 @@ internal sealed class ImportTools
         }
         catch (McpException ex) when (tokenError is not null && ex.Message == ExecutePreviewedImportCommand.PreviewRequired)
         {
-            throw new McpException(tokenError);
+            throw McpErrors.Failure("invalid", tokenError);
         }
     }
 }

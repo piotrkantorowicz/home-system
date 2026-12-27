@@ -6,6 +6,9 @@ using DietPlanner.Application.Storage;
 public sealed class UnavailableImageObjectStorage : IImageObjectStorage
 {
     /// <inheritdoc/>
+    public bool IsEnabled => false;
+
+    /// <inheritdoc/>
     public async Task PutAsync(string key, Stream content, string contentType, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

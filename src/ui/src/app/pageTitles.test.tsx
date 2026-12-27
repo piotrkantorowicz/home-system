@@ -5,16 +5,22 @@ import { householdModule } from '@modules/household';
 import { investmentsModule } from '@modules/investments';
 import { notificationsModule } from '@modules/notifications';
 import { PageTitle } from '@shared/components/layout/PageTitle';
+import {
+  getActiveModule,
+  isNavItemActive,
+  SETTINGS_HREF,
+} from '@shared/components/layout/navModel';
 import { initI18n } from '@shared/lib/i18n';
 import { getModules, registerModule } from '@shared/lib/module-registry';
 import { act, render, waitFor } from '@testing-library/react';
 import i18n from 'i18next';
 import { isValidElement } from 'react';
-import { createMemoryRouter, Navigate, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, Navigate, parsePath, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { createRouter } from './router';
 
+import type { NavItem } from '@shared/lib/module-registry';
 import type { RouteObject } from 'react-router-dom';
 
 // Not pages: the auth callbacks, the redirect from `/`, and the dev-only component gallery.
@@ -92,12 +98,45 @@ describe('page titles', () => {
     });
   });
 
+  it.each(['en', 'pl'])('uses the browser title as the menu name in %s', (lng) => {
+    const t = i18n.getFixedT(lng);
+    const items = getModules().flatMap((mod) => mod.navItems);
+    expect(items.length).toBeGreaterThan(10);
+    for (const item of items) {
+      const path = parsePath(item.href).pathname;
+      const page = found.find((candidate) => candidate.path === path);
+      expect(t(item.translationKey), item.href).toBe(
+        t(page ? (titleOf(page)?.titleKey ?? '') : ''),
+      );
+    }
+  });
+
+  it('highlights exactly one menu item on every page', () => {
+    for (const { path } of found.filter((page) => page.path !== '/*')) {
+      const pathname = path.replace(':id', '42');
+      const mod = getActiveModule(pathname);
+      const navItems: readonly Pick<NavItem, 'href' | 'activePaths'>[] = mod?.navItems ?? [
+        { href: SETTINGS_HREF },
+      ];
+      const active = navItems.filter((item) =>
+        isNavItemActive(pathname, {
+          href: item.href,
+          end: item.href === mod?.basePath,
+          activePaths: item.activePaths,
+        }),
+      );
+      expect(active, pathname).toHaveLength(1);
+    }
+  });
+
   it.each([
     ['/diet-planner', 'Today'],
     ['/budget', 'Overview'],
     ['/investments', 'Net worth'],
     ['/admin', 'Failed messages'],
-    ['/settings/app', 'App & account'],
+    ['/settings/app', 'Settings'],
+    ['/diet-planner/profile', 'Diet settings'],
+    ['/diet-planner/hydration', 'Water'],
     ['/*', 'Page not found'],
   ])('titles %s as %s', (path, title) => {
     const page = found.find((candidate) => candidate.path === path);

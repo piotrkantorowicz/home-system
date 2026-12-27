@@ -3,6 +3,7 @@ import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18next from 'i18next';
 import { http, HttpResponse } from 'msw';
 import { lazy } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -10,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
-import { currentMonth, shiftMonth } from '../lib/dates';
+import { currentMonth, formatMonth, shiftMonth } from '../lib/dates';
 
 import BudgetPage from './BudgetPage';
 import EnvelopesPage from './EnvelopesPage';
@@ -94,6 +95,7 @@ function ui(path: string) {
             <Route path="/budget" element={<BudgetLayout />}>
               <Route index element={<BudgetPage />} />
               <Route path="envelopes" element={<EnvelopesPage />} />
+              <Route path="settlement" element={null} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -247,7 +249,7 @@ describe('Budget gate', () => {
     server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.error()));
     renderAt();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Check your connection/);
-    expect(screen.getByRole('heading', { level: 1, name: 'Budget' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
 
     server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));
@@ -257,11 +259,14 @@ describe('Budget gate', () => {
     expect(summaryParams[0]?.get('month')).toBe(shiftMonth(currentMonth(), -1));
   });
 
-  it("shows the page's own title, without a month switch where the page has none", async () => {
+  it.each([
+    ['envelopes', 'Envelopes'],
+    ['settlement', 'Settle up'],
+  ])('titles /budget/%s as %s, without a month switch', async (path, title) => {
     server.use(http.get(`${BASE}/api/budget`, () => new HttpResponse(null, { status: 500 })));
-    renderAt('/budget/envelopes');
+    renderAt(`/budget/${path}`);
     await screen.findByRole('alert');
-    expect(screen.getByRole('heading', { level: 1, name: 'Envelopes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument();
   });
 
@@ -280,6 +285,155 @@ describe('Budget gate', () => {
         .map((q) => q.queryKey[3]);
       expect(keys).not.toContain('h1');
     });
+  });
+});
+
+describe("Copying last month's limits", () => {
+  const month = currentMonth();
+  const previous = shiftMonth(month, -1);
+  let limits: Record<string, unknown[]>;
+  let copies: { month: unknown; body: unknown }[];
+
+  const summaryFor = (envelopes: unknown[], params: URLSearchParams) =>
+    HttpResponse.json({
+      month: params.get('month'),
+      scope: params.get('scope'),
+      currency: 'PLN',
+      totalSpent: '0.00',
+      expenseCount: 0,
+      envelopes,
+      categories: [],
+    });
+
+  beforeEach(() => {
+    limits = {
+      [month]: [envelopeSummary(shared, 0, null)],
+      [previous]: [envelopeSummary(shared, 0, '0.00')],
+    };
+    copies = [];
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        return summaryFor(limits[params.get('month') ?? ''] ?? [], params);
+      }),
+      http.post(`${BASE}/api/budget/limits/:month/copy-previous`, async ({ request, params }) => {
+        copies.push({ month: params.month, body: await request.json() });
+        limits[month] = [envelopeSummary(shared, 0, '0.00')];
+        return HttpResponse.json([{ accountId: 'a1', month, amount: '0.00', revision: 1 }]);
+      }),
+    );
+  });
+
+  const button = () => screen.findByRole('button', { name: "Copy last month's limits" });
+  const noButton = async () => {
+    await screen.findByRole('heading', { name: 'Envelopes' });
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
+    expect(screen.queryByRole('button', { name: /last month/ })).not.toBeInTheDocument();
+  };
+
+  it('copies the shown scope in one click and then withdraws the offer', async () => {
+    renderAt();
+
+    await userEvent.click(await button());
+
+    expect(await screen.findByText('Copied 1 limit.')).toBeInTheDocument();
+    await noButton();
+    expect(copies).toEqual([{ month, body: { scope: 'shared', ownerPersonId: null } }]);
+  });
+
+  it("copies a managed member's limits when their spending is shown", async () => {
+    renderAt('/budget?scope=personal&owner=kid');
+
+    await userEvent.click(await button());
+
+    await waitFor(() => {
+      expect(copies).toEqual([{ month, body: { scope: 'personal', ownerPersonId: 'kid' } }]);
+    });
+  });
+
+  it('is not offered when the month already has a limit, even behind a filter', async () => {
+    limits[month] = [envelopeSummary(shared, 0, null), envelopeSummary(holidays, 0, '5.00')];
+    renderAt('/budget?show=over');
+
+    await noButton();
+  });
+
+  it.each([
+    ['had no limit', envelopeSummary(shared, 0, null)],
+    ['had a limit only on an archived envelope', envelopeSummary(archived, 0, '5.00')],
+  ])('is not offered when the previous month %s', async (_, envelope) => {
+    limits[previous] = [envelope];
+    renderAt();
+
+    await noButton();
+  });
+
+  it('says when the copy failed and keeps the button', async () => {
+    server.use(
+      http.post(
+        `${BASE}/api/budget/limits/:month/copy-previous`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    renderAt();
+
+    await userEvent.click(await button());
+
+    expect(await screen.findByText('Could not copy the limits. Try again.')).toBeInTheDocument();
+    expect(await button()).toBeEnabled();
+  });
+
+  it('neither offers a copy nor reports an error in the first month the API accepts', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if ((params.get('month') ?? '') < '2000-01') return new HttpResponse(null, { status: 400 });
+        return summaryFor([envelopeSummary(shared, 0, null)], params);
+      }),
+    );
+    renderAt('/budget?month=2000-01');
+
+    await noButton();
+    expect(screen.queryByRole('button', { name: 'Retry: December 1999' })).not.toBeInTheDocument();
+  });
+
+  it('says when the month before did not load, and offers the copy after a retry', async () => {
+    let failing = true;
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (failing && params.get('month') === previous)
+          return new HttpResponse(null, { status: 500 });
+        return summaryFor(limits[params.get('month') ?? ''] ?? [], params);
+      }),
+    );
+    renderAt();
+    const retry = await screen.findByRole('button', {
+      name: `Retry: ${formatMonth(previous, 'en')}`,
+    });
+    expect(screen.queryByRole('button', { name: /last month/ })).not.toBeInTheDocument();
+
+    failing = false;
+    await userEvent.click(retry);
+
+    expect(await button()).toBeEnabled();
+  });
+
+  it('offers the copy in Polish', async () => {
+    await i18next.changeLanguage('pl');
+    try {
+      renderAt();
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Skopiuj limity z poprzedniego miesiąca' }),
+      );
+
+      expect(await screen.findByText('Skopiowano 1 limit.')).toBeInTheDocument();
+    } finally {
+      await i18next.changeLanguage('en');
+    }
   });
 });
 
@@ -506,6 +660,22 @@ describe('Envelopes', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'New envelope' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Enter a name.');
+  });
+
+  it('says at the name when another envelope already has it', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/accounts`, () =>
+        HttpResponse.json({ code: 'budget.duplicate_envelope_name' }, { status: 422 }),
+      ),
+    );
+    renderAt('/budget/envelopes');
+    await userEvent.click(await screen.findByRole('button', { name: 'New envelope' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'everyday');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(/Another envelope already has this name/)).toBeVisible();
+    expect(screen.getByLabelText('Name')).toBeInvalid();
+    expect(screen.getByLabelText('Name')).toHaveValue('everyday');
   });
 
   it('renames with the expected revision', async () => {

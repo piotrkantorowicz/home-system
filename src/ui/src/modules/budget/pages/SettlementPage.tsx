@@ -90,7 +90,7 @@ export default function SettlementPage() {
   return (
     <PageContainer width="narrow">
       <PageHeader
-        title={t('settlement_title')}
+        title={t('settlement_nav')}
         subtitle={
           query.isSuccess ? t('settlement_subtitle', { currency: query.data.currency }) : undefined
         }

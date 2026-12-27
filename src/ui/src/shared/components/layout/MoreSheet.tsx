@@ -93,6 +93,7 @@ export function MoreSheet({ open, onOpenChange, mod, nav, returnFocusTo }: MoreS
                 key={item.href}
                 href={item.href}
                 end={item.end}
+                activePaths={item.activePaths}
                 className={itemClass}
                 onNavigate={close}
               >

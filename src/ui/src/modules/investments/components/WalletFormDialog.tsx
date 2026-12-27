@@ -17,7 +17,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
-import { errorStatus } from '../api/client';
+import { errorCode, errorStatus } from '../api/client';
 import { useLoadWallet, useWalletMutation } from '../api/queries';
 import {
   WALLET_CURRENCIES,
@@ -100,6 +100,8 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
     defaultValues: valuesOf(shown),
   });
   const visibility = useWatch({ control, name: 'visibility' });
+  const nameTaken = errorCode(mutation.error) === 'investments.duplicate_wallet_name';
+  const nameError = errors.name?.message ?? (nameTaken ? t('name_taken') : undefined);
   // A disabled field registered with react-hook-form submits as undefined, so fixed fields are
   // shown unregistered; their values stay in the form from defaultValues.
   const fixed = (name: keyof z.infer<typeof schema>) =>
@@ -225,12 +227,12 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
             void handleSubmit(save)(event);
           }}
         >
-          <Field id="wallet-name" label={t('name')} error={errors.name?.message}>
+          <Field id="wallet-name" label={t('name')} error={nameError}>
             <Input
               id="wallet-name"
               {...register('name')}
               maxLength={NAME_MAX}
-              aria-invalid={!!errors.name}
+              aria-invalid={!!nameError}
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -308,6 +310,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
             />
           )}
           {mutation.isError &&
+            !nameTaken &&
             // These three have the notice above.
             !(editing && [403, 404, 409].includes(errorStatus(mutation.error) ?? 0)) && (
               <Banner variant="error">{t('save_error')}</Banner>

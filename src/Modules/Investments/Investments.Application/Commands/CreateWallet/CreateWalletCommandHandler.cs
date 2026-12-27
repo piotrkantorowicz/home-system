@@ -24,6 +24,8 @@ internal sealed class CreateWalletCommandHandler(
         if (!caller.ManagedOwnerIds.Contains(owner))
             throw new ForbiddenException("You can only create a wallet for yourself or a member you manage.");
 
+        await db.EnsureNameIsFreeAsync(caller, command.Name, except: null, ct);
+
         // Validated by CreateWalletCommandValidator.
         var wallet = Wallet.Create(
             WalletId.New(),
