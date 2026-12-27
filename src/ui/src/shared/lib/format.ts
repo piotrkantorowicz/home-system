@@ -298,7 +298,7 @@ export function toDate(value: Date | string | null | undefined): Date | null {
   else if (DATE_ONLY.test(value)) {
     const [y = 0, m = 1, day = 1] = value.split('-').map(Number);
     d = new Date(y, m - 1, day);
-    if (d.getMonth() !== m - 1 || d.getDate() !== day) return null;
+    if (d.getFullYear() !== y || d.getMonth() !== m - 1 || d.getDate() !== day) return null;
   } else d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
 }

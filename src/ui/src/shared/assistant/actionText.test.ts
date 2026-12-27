@@ -127,6 +127,8 @@ describe('actionText', () => {
     ['name', '2026-12-22'],
     ['note', '2026-12'],
     ['date', '2026-02-30'],
+    ['date', '0026-12-22'],
+    ['month', '0026-12'],
     ['date', 'tomorrow'],
   ])('leaves the %s "%s" as it was sent, not as a date', (argument, value) => {
     expect(argumentText(i18n.getFixedT('pl'), 'pl', argument, value)).toBe(value);
