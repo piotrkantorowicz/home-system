@@ -14,19 +14,26 @@ internal sealed class MealNutritionService(IDietPlannerReadDbContext dbContext) 
         IReadOnlyList<MealNutritionSource> meals, CancellationToken ct)
     {
         List<MealNutritionSource> live = meals.Where(m => m.KeptNutrition is null).ToList();
-        Dictionary<RecipeId, RecipeSource> recipes = await LoadRecipesAsync(live, ct);
-        Dictionary<ProductId, ProductSource> products = await LoadProductsAsync(live, recipes, ct);
+        var calculated = new Queue<MealFigures>(await CalculateAsync(live, ct));
 
-        return [.. meals.Select(m => m.KeptNutrition ?? Calculate(m, recipes, products))];
+        return [.. meals.Select(m => m.KeptNutrition ?? calculated.Dequeue().Total)];
     }
 
     public async Task KeepEatenFiguresAsync(IReadOnlyCollection<MealEntry> entries, CancellationToken ct)
     {
         List<MealEntry> missing = entries.Where(e => e.IsEaten && e.EatenNutrition is null).ToList();
-        IReadOnlyList<NutritionInfo> figures = await GetAsync(missing.ConvertAll(e => ToSource(e)), ct);
+        List<MealFigures> figures = await CalculateAsync(missing.ConvertAll(e => ToSource(e)), ct);
 
-        foreach ((MealEntry entry, NutritionInfo nutrition) in missing.Zip(figures))
-            entry.KeepEatenNutrition(nutrition);
+        foreach ((MealEntry entry, MealFigures meal) in missing.Zip(figures))
+            entry.KeepEatenNutrition(meal.Recipe, meal.Products);
+    }
+
+    private async Task<List<MealFigures>> CalculateAsync(List<MealNutritionSource> meals, CancellationToken ct)
+    {
+        Dictionary<RecipeId, RecipeSource> recipes = await LoadRecipesAsync(meals, ct);
+        Dictionary<ProductId, ProductSource> products = await LoadProductsAsync(meals, recipes, ct);
+
+        return meals.ConvertAll(m => Calculate(m, recipes, products));
     }
 
     // Query filters are ignored: a deleted recipe or product still counts in the meals that use it.
@@ -79,23 +86,24 @@ internal sealed class MealNutritionService(IDietPlannerReadDbContext dbContext) 
             .ToDictionaryAsync(p => p.Id, ct);
     }
 
-    private static NutritionInfo Calculate(
+    private static MealFigures Calculate(
         MealNutritionSource meal,
         Dictionary<RecipeId, RecipeSource> recipes,
         Dictionary<ProductId, ProductSource> products)
     {
-        NutritionInfo total = NutritionInfo.Zero;
+        NutritionInfo recipePart = NutritionInfo.Zero;
 
         if (meal.EffectiveRecipeId is { } recipeId
             && recipes.TryGetValue(recipeId, out RecipeSource? recipe)
             && recipe.Servings > 0)
         {
-            total = Sum(recipe.Ingredients, meal.Servings / recipe.Servings, products);
+            recipePart = Sum(recipe.Ingredients, meal.Servings / recipe.Servings, products);
         }
 
-        return meal.Status == MealEntryStatus.Modified
-            ? total.Add(Sum(meal.ActualProducts, 1m, products))
-            : total;
+        NutritionInfo productsPart = meal.Status == MealEntryStatus.Modified
+            ? Sum(meal.ActualProducts, 1m, products)
+            : NutritionInfo.Zero;
+        return new MealFigures(recipePart, productsPart);
     }
 
     private static NutritionInfo Sum(
@@ -119,6 +127,11 @@ internal sealed class MealNutritionService(IDietPlannerReadDbContext dbContext) 
         }
 
         return total;
+    }
+
+    private sealed record MealFigures(NutritionInfo Recipe, NutritionInfo Products)
+    {
+        public NutritionInfo Total => Recipe.Add(Products);
     }
 
     private sealed class RecipeSource
