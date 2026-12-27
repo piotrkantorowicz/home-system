@@ -448,7 +448,7 @@ export interface paths {
         get: operations["GetMealSchedule"];
         /**
          * Create or update meal schedule configuration
-         * @description Sets the meal slots for the current user, or for the managed member given by `personId` (Owner/Adult only). Replaces all existing slots.
+         * @description Sets the meal slots for the current user, or for the managed member given by `personId` (Owner/Adult only). Replaces all existing slots. Slots are ordered by their default time, not by their place in the list.
          */
         put: operations["UpdateMealSchedule"];
         post?: never;

@@ -45,6 +45,36 @@ public sealed class MealScheduleConfigTests
         slots[2].Name.ShouldBe("Dinner");
     }
 
+    /// <summary>Slots given out of order: <c>Create</c> orders them by time, and equal times keep the given order.</summary>
+    [Fact]
+    public void Create_WithSlotsOutOfOrder_OrdersThemByTime()
+    {
+        MealScheduleConfig config = MealScheduleConfig.Create(MealScheduleConfigId.New(), Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"),
+            [("Dinner", new TimeOnly(19, 0)), ("Lunch", new TimeOnly(12, 0)), ("Other", new TimeOnly(12, 0)), ("Breakfast", new TimeOnly(7, 0))],
+            TestClock.UtcNow);
+
+        config.Slots.OrderBy(s => s.SortOrder).Select(s => s.Name).ShouldBe(["Breakfast", "Lunch", "Other", "Dinner"]);
+    }
+
+    /// <summary>A late addition and a changed time: <c>ApplyUpdate</c> orders all slots by time and keeps their ids.</summary>
+    [Fact]
+    public void ApplyUpdate_WithSnackAddedLast_PutsItBetweenBreakfastAndLunch()
+    {
+        MealScheduleConfig config = MealScheduleConfig.Create(MealScheduleConfigId.New(), Guid.Parse("d35a2a2a-d1d1-55ed-90a7-348c3da59deb"), DefaultSlots, TestClock.UtcNow);
+        var existing = config.Slots.OrderBy(s => s.SortOrder).ToList();
+
+        config.ApplyUpdate(Upserts(
+            (existing[0].Id, "Breakfast", existing[0].DefaultTime),
+            (existing[1].Id, "Lunch", new TimeOnly(20, 0)),
+            (existing[2].Id, "Dinner", existing[2].DefaultTime),
+            (null, "Snack", new TimeOnly(10, 30))), TestClock.UtcNow);
+
+        var slots = config.Slots.OrderBy(s => s.SortOrder).ToList();
+        slots.Select(s => s.Name).ShouldBe(["Breakfast", "Snack", "Dinner", "Lunch"]);
+        slots.Select(s => s.SortOrder).ShouldBe([0, 1, 2, 3]);
+        slots[3].Id.ShouldBe(existing[1].Id);
+    }
+
     /// <summary>With eight slots: <c>Create</c> succeeds.</summary>
     [Fact]
     public void Create_WithEightSlots_Succeeds()
@@ -124,7 +154,7 @@ public sealed class MealScheduleConfigTests
         config.Slots.Count.ShouldBe(4);
         var newSlot = config.Slots.Single(s => s.Name == "Snack");
         newSlot.Id.ShouldNotBeNull();
-        newSlot.SortOrder.ShouldBe(3);
+        newSlot.SortOrder.ShouldBe(2);
     }
 
     /// <summary>Omitting slot: <c>ApplyUpdate</c> removes it.</summary>
