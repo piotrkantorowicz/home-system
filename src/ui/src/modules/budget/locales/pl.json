@@ -124,6 +124,7 @@
   "paid_from_household": "Zapłacono ze wspólnych środków",
   "voided": "Anulowany",
   "back_to_expenses": "Wróć do wydatków",
+  "expense_not_found_title": "Nie znaleziono wydatku",
   "expense_not_found": "Ten wydatek nie istnieje lub go nie widzisz.",
   "recorded_by_label": "Zapisał(a)",
   "shares": "Udziały",
