@@ -5,6 +5,7 @@ using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
@@ -204,7 +205,7 @@ internal sealed partial class AssistantAgent(
             {
                 yield return Event("tool_call", new { name = action.Tool, summary = Summary(Arguments(action.Arguments)) });
                 CallToolResult run = await RunHeldAsync(user, action, ct);
-                yield return Event("tool_result", new { name = action.Tool, ok = run.IsError != true });
+                yield return ToolResult(action.Tool, run);
                 result = Text(run);
             }
 
@@ -299,7 +300,7 @@ internal sealed partial class AssistantAgent(
                 if (document is not null && Accepts(call.Name, StatementArgument))
                     arguments[StatementArgument] = JsonSerializer.SerializeToElement(document.Text);
                 CallToolResult result = await RunToolAsync(user, call.Name, arguments, ct);
-                yield return Event("tool_result", new { name = call.Name, ok = result.IsError != true });
+                yield return ToolResult(call.Name, result);
                 results.Add(new FunctionResultContent(call.CallId, Text(result)));
             }
 
@@ -415,7 +416,12 @@ internal sealed partial class AssistantAgent(
         // The name is the model's text: only a tool this deployment offers may reach a tag.
         string tagged = _gate.ContainsKey(name) ? name : AssistantTelemetry.UnknownTool;
         telemetry.EndToolCall(AssistantTelemetry.StartToolCall(tagged), tagged, AssistantTelemetry.ToolRefused);
-        return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = $"Tool '{name}' is not available to the assistant." }] };
+        return new CallToolResult
+        {
+            IsError = true,
+            Content = [new TextContentBlock { Text = $"Tool '{name}' is not available to the assistant." }],
+            Meta = new JsonObject { [McpToolInvoker.ErrorKindKey] = "not_available" },
+        };
     }
 
     // The operation key is minted when the call is held, so a retried confirm replays the original
@@ -451,6 +457,15 @@ internal sealed partial class AssistantAgent(
         string summary = string.Join(", ", arguments.Select(a => $"{a.Key}: {a.Value}"));
         return summary.Length <= maxLength ? summary : string.Concat(summary.AsSpan(0, maxLength - 1), "…");
     }
+
+    // The panel gets a code to translate, never the message: it is English and may carry ids or names.
+    private static SseItem<object> ToolResult(string name, CallToolResult result)
+        => Event("tool_result", new
+        {
+            name,
+            ok = result.IsError != true,
+            reason = result.IsError == true ? (string?)result.Meta?[McpToolInvoker.ErrorKindKey] : null,
+        });
 
     private static SseItem<object> Event(string type, object data) => new(data, type);
 

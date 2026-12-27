@@ -27,7 +27,7 @@ test('a week planned through the assistant shows up in the planner, not eaten', 
   await assistant.open();
   await assistant.ask(recipe);
 
-  await expect(assistant.pendingCard).toContainText('execute_plan_import');
+  await expect(assistant.pendingCard).toContainText('Import a meal plan');
   await expect(assistant.message).toBeDisabled();
   await assistant.confirmButton.click();
   await expect(assistant.conversation).toContainText('Done. The week is in your planner.');

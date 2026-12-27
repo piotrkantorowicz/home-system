@@ -10,6 +10,9 @@ using Shared.Abstractions.Cqrs;
 /// </summary>
 public static class McpErrors
 {
+    /// <summary>Key in <see cref="Exception.Data"/> under which the thrown <see cref="McpException"/> keeps what kind of failure it was.</summary>
+    internal const string KindKey = "kind";
+
     /// <summary>Runs <paramref name="action"/>, mapping validation and domain failures to <see cref="McpException"/>.</summary>
     /// <typeparam name="T">The tool result type.</typeparam>
     /// <param name="action">The dispatcher call.</param>
@@ -24,11 +27,25 @@ public static class McpErrors
         }
         catch (CommandValidationException ex)
         {
-            throw new McpException(string.Join(" ", ex.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")));
+            throw Failure("invalid", string.Join(" ", ex.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")));
         }
         catch (Exception ex) when (ex is DomainException or ConflictException or ForbiddenException or NotFoundException)
         {
-            throw new McpException(ex.Message);
+            string kind = ex switch
+            {
+                NotFoundException => "not_found",
+                ForbiddenException => "forbidden",
+                ConflictException => "conflict",
+                _ => "rule",
+            };
+            throw Failure(kind, ex.Message);
         }
+    }
+
+    private static McpException Failure(string kind, string message)
+    {
+        var failure = new McpException(message);
+        failure.Data[KindKey] = kind;
+        return failure;
     }
 }

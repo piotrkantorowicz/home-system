@@ -2,6 +2,7 @@ import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18n from 'i18next';
 import { http, HttpResponse } from 'msw';
 
 import { AssistantPanel, OPEN_ASSISTANT_EVENT } from './AssistantPanel';
@@ -148,7 +149,7 @@ describe('AssistantPanel', () => {
     });
 
     expect(await screen.findByText('You have')).toBeInTheDocument();
-    expect(screen.getByText('list_wallets')).toBeInTheDocument();
+    expect(screen.getByText('List wallets')).toBeVisible();
     expect(screen.getByLabelText('Done')).toBeInTheDocument();
 
     act(() => {
@@ -249,6 +250,79 @@ describe('AssistantPanel', () => {
     expect(window.localStorage.getItem('home-system-assistant:user-a')).toBeNull();
   });
 
+  describe('tool lines', () => {
+    afterEach(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    async function answerWith(...events: Uint8Array[]) {
+      server.use(http.post(`${BASE}/messages`, () => eventStream(...events, sse('done', {}))));
+      renderPanel();
+      await openPanel();
+      await userEvent.type(screen.getByRole('textbox'), 'Go');
+      await userEvent.keyboard('{Enter}');
+    }
+
+    it('keeps the technical details behind a row that opens on request', async () => {
+      await answerWith(
+        sse('tool_call', { name: 'preview_plan_import', summary: 'plan: { "products": [' }),
+        sse('tool_result', { name: 'preview_plan_import', ok: true }),
+      );
+
+      const name = await screen.findByText('Preview a meal plan import');
+      const details = screen.getByText(/"products"/);
+      expect(details).not.toBeVisible();
+
+      await userEvent.click(name);
+
+      expect(details).toBeVisible();
+      expect(details.parentElement).toHaveTextContent('preview_plan_import');
+    });
+
+    it.each([
+      ['en', 'List wallets', 'The item was not found.'],
+      ['pl', 'Lista portfeli', 'Nie znaleziono tej pozycji.'],
+    ])('says in %s why a step failed', async (lng, name, reason) => {
+      await answerWith(
+        sse('tool_call', { name: 'list_wallets', summary: '' }),
+        sse('tool_result', { name: 'list_wallets', ok: false, reason: 'not_found' }),
+      );
+      await screen.findByRole('img', { name: 'Failed' });
+
+      await act(() => i18n.changeLanguage(lng));
+
+      expect(await screen.findByText(reason)).toBeVisible();
+      expect(screen.getByText(name)).toBeVisible();
+    });
+
+    it('names a tool it does not know as another action', async () => {
+      await answerWith(sse('tool_call', { name: 'brand_new_tool', summary: '' }));
+
+      expect(await screen.findByText('Other action')).toBeVisible();
+      expect(screen.getByText('brand_new_tool')).not.toBeVisible();
+    });
+
+    it('gives a general reason for a failure stored before reasons were sent', async () => {
+      window.localStorage.setItem(
+        'home-system-assistant:alex',
+        JSON.stringify({
+          history: [],
+          entries: [
+            {
+              role: 'assistant',
+              text: '',
+              tools: [{ name: 'list_wallets', summary: '', ok: false }],
+            },
+          ],
+        }),
+      );
+      renderPanel();
+      await openPanel();
+
+      expect(screen.getByText('Something went wrong.')).toBeVisible();
+    });
+  });
+
   describe('pending actions', () => {
     const held = {
       token: 'signed-token',
@@ -286,7 +360,8 @@ describe('AssistantPanel', () => {
       await ask('Create a wallet');
 
       const card = await screen.findByRole('region', { name: 'Confirm this change' });
-      expect(card).toHaveTextContent('create_wallet');
+      expect(card).toHaveTextContent('Add a wallet');
+      expect(card).not.toHaveTextContent('create_wallet');
       expect(card).toHaveTextContent('Savings');
       expect(card).toHaveTextContent('PLN');
       expect(card).not.toHaveTextContent('op-key-123');
@@ -396,7 +471,7 @@ describe('AssistantPanel', () => {
       holdThen(() =>
         eventStream(
           HELD_CALL,
-          sse('tool_result', { name: 'create_wallet', ok: false }),
+          sse('tool_result', { name: 'create_wallet', ok: false, reason: 'conflict' }),
           sse('text', { text: 'The name is taken.' }),
           sse('done', {}),
         ),
@@ -405,6 +480,10 @@ describe('AssistantPanel', () => {
 
       expect(await screen.findByText('The name is taken.')).toBeInTheDocument();
       expect(within(card()).getByText('The change failed.')).toBeInTheDocument();
+      expect(
+        within(card()).getByText('It clashes with what is already saved.'),
+      ).toBeInTheDocument();
+      expect(stored()).toContain('"reason":"conflict"');
       expect(screen.queryByText('Confirmed')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
     });
@@ -618,6 +697,24 @@ describe('AssistantPanel', () => {
             .getAllByRole('cell')
             .map((cell) => cell.textContent),
         );
+
+    it('shows a nested plan as readable lines, not as JSON', async () => {
+      const card = await holdRows('execute_plan_import', {
+        plan: {
+          products: [{ name: 'Oats', fiberPer100g: null }],
+          recipes: [{ name: 'Porridge', ingredients: [{ product: 'Oats', amount: 80 }] }],
+          schedule: [],
+        },
+        appendToOccupiedSlots: false,
+      });
+
+      expect(card).toHaveTextContent('Import a meal plan');
+      expect(card).toHaveTextContent('Porridge');
+      expect(card).toHaveTextContent('80');
+      expect(card).toHaveTextContent('none');
+      expect(card.textContent).not.toMatch(/[{}[\]"]/);
+      expect(card).not.toHaveTextContent('fiberPer100g');
+    });
 
     it('names the wallet on every row of a check-in', async () => {
       const card = await holdRows(

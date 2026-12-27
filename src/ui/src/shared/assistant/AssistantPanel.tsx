@@ -12,6 +12,7 @@ import { isSubmitEnter } from '@shared/lib/keyboard';
 import { cn } from '@shared/lib/utils';
 import {
   Check,
+  ChevronRight,
   CircleHelp,
   FileText,
   ImageIcon,
@@ -26,14 +27,18 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ArgumentValue } from './ArgumentValue';
+import { actionName, failureReason } from './actionText';
 import { useAssistantStatus } from './assistantStatus';
 import { clearAllConversations } from './conversation';
 import { ACCEPTED_IMAGE_TYPES, downscaleImage } from './downscaleImage';
+import { nameOf } from './nameOf';
 import { ACCEPTED_DOCUMENT_TYPES, readDocument } from './readDocument';
 import { useAssistantChat } from './useAssistantChat';
 
 import type { AssistantEntry, PendingAction, ToolActivity } from './conversation';
 import type { AttachedImage } from './downscaleImage';
+import type { Names } from './nameOf';
 import type { AttachedDocument } from './readDocument';
 
 export const OPEN_ASSISTANT_EVENT = 'home-system:open-assistant';
@@ -360,21 +365,38 @@ function ToolLine({ tool, live }: { tool: ToolActivity; live: boolean }) {
   const Icon = { running: Loader2, unknown: CircleHelp, ok: Check, failed: X }[state];
 
   return (
-    <li className="text-muted-foreground flex items-center gap-1.5 text-xs">
-      <Wrench className="size-3.5 shrink-0" />
-      <span className="truncate">
-        <span className="text-foreground font-medium">{tool.name}</span>
-        {tool.summary ? ` · ${tool.summary}` : ''}
-      </span>
-      <Icon
-        aria-label={t(`assistant.tool_${state}`)}
-        className={cn(
-          'size-3.5 shrink-0',
-          state === 'running' && 'animate-spin motion-reduce:animate-none',
-          state === 'failed' && 'text-destructive',
-        )}
-      />
+    <li className="text-muted-foreground text-xs">
+      <details className="group">
+        <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm focus-visible:ring-2 focus-visible:outline-none sm:min-h-7 [&::-webkit-details-marker]:hidden">
+          <Wrench aria-hidden className="size-3.5 shrink-0" />
+          <span className="text-foreground font-medium">{actionName(t, tool.name)}</span>
+          <Icon
+            role="img"
+            aria-label={t(`assistant.tool_${state}`)}
+            className={cn(
+              'size-3.5 shrink-0',
+              state === 'running' && 'animate-spin motion-reduce:animate-none',
+              state === 'failed' && 'text-destructive',
+            )}
+          />
+          <ChevronRight aria-hidden className="size-3.5 shrink-0 group-open:rotate-90" />
+        </summary>
+        <TechnicalText name={tool.name} summary={tool.summary} />
+      </details>
+      {state === 'failed' && (
+        <p className="text-destructive ps-5">{failureReason(t, tool.reason)}</p>
+      )}
     </li>
+  );
+}
+
+/** The tool's own name and arguments, for whoever asks for them. */
+function TechnicalText({ name, summary }: { name: string; summary?: string }) {
+  return (
+    <p className="ps-5 font-mono wrap-anywhere">
+      <span>{name}</span>
+      {summary ? <span> · {summary}</span> : null}
+    </p>
   );
 }
 
@@ -403,7 +425,15 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
         {action.destructive && <ShieldAlert className="text-destructive size-4 shrink-0" />}
         {t(action.destructive ? 'assistant.pending_destructive' : 'assistant.pending_title')}
       </h3>
-      <p className="text-muted-foreground text-xs">{action.name}</p>
+      <p className="text-muted-foreground text-xs">{actionName(t, action.name)}</p>
+      {actionName(t, action.name) === t('assistant.other_action') && (
+        <details className="text-muted-foreground text-xs">
+          <summary className="focus-visible:ring-ring cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:outline-none">
+            {t('assistant.details')}
+          </summary>
+          <TechnicalText name={action.name} />
+        </details>
+      )}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
         {Object.entries(action.arguments)
           // Server-minted keys for retries and plan previews; they mean nothing to the user.
@@ -417,11 +447,7 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
                 </dd>
               ) : (
                 <dd className="wrap-anywhere">
-                  {isTexts(value)
-                    ? value.map((text) => nameOf(action.names ?? {}, text, text)).join(', ')
-                    : typeof value === 'string'
-                      ? nameOf(action.names ?? {}, value, value)
-                      : JSON.stringify(value)}
+                  <ArgumentValue value={value} names={action.names ?? {}} />
                 </dd>
               )}
             </div>
@@ -460,6 +486,9 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
           )}
         >
           {t(`assistant.action_${action.status}`)}
+          {action.status === 'failed' && (
+            <span className="block">{failureReason(t, action.reason)}</span>
+          )}
         </p>
       )}
     </section>
@@ -474,19 +503,6 @@ function isRows(value: unknown): value is Row[] {
     value.length > 0 &&
     value.every((item) => typeof item === 'object' && item !== null && !Array.isArray(item))
   );
-}
-
-function isTexts(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string')
-  );
-}
-
-type Names = NonNullable<PendingAction['names']>;
-
-function nameOf(names: Names, id: string, fallback: string): string {
-  const name = Object.hasOwn(names, id) ? names[id] : undefined;
-  return typeof name === 'string' ? name : fallback;
 }
 
 /** Holds ids (`walletId`, `participantIds`, `id`): the card shows the names behind them. */
@@ -521,13 +537,15 @@ function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
                 : null;
               return (
                 <td key={column} className="pe-2 align-top">
-                  {ids
-                    ? ids.map((id) => nameOf(names, id, t('assistant.name_not_found'))).join(', ')
-                    : cell === null || cell === undefined
-                      ? ''
-                      : typeof cell === 'string'
-                        ? cell
-                        : JSON.stringify(cell)}
+                  {ids ? (
+                    ids.map((id) => nameOf(names, id, t('assistant.name_not_found'))).join(', ')
+                  ) : cell === null || cell === undefined ? (
+                    ''
+                  ) : typeof cell === 'string' ? (
+                    cell
+                  ) : (
+                    <ArgumentValue value={cell} names={names} />
+                  )}
                 </td>
               );
             })}

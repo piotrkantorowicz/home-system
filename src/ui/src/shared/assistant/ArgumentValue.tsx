@@ -1,0 +1,54 @@
+import { useTranslation } from 'react-i18next';
+
+import { nameOf } from './nameOf';
+
+import type { Names } from './nameOf';
+
+interface ArgumentValueProps {
+  value: unknown;
+  names: Names;
+}
+
+/** One argument of a held write as readable text and lists, never as JSON. */
+export function ArgumentValue({ value, names }: ArgumentValueProps) {
+  const { t } = useTranslation();
+
+  if (value === null || value === undefined) return t('assistant.none');
+  if (typeof value === 'string') return nameOf(names, value, value);
+  if (typeof value === 'boolean') return t(value ? 'assistant.yes' : 'assistant.no');
+  if (typeof value === 'number') return value;
+  // JSON has no other scalar.
+  if (typeof value !== 'object') return null;
+
+  if (Array.isArray(value)) {
+    const items: unknown[] = value;
+    if (items.length === 0) return t('assistant.none');
+    if (items.every((item) => typeof item === 'string'))
+      return items.map((item) => nameOf(names, item, item)).join(', ');
+    return (
+      <ul className="flex flex-col gap-1">
+        {items.map((item, i) => (
+          <li key={i} className="border-border border-s ps-2">
+            <ArgumentValue value={item} names={names} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <dl>
+      {Object.entries(value as Record<string, unknown>)
+        // Matching keys mean nothing to the user, and an unset field records nothing.
+        .filter(([key, field]) => !key.endsWith('Key') && field !== null)
+        .map(([key, field]) => (
+          <div key={key}>
+            <dt className="text-muted-foreground inline">{key}: </dt>
+            <dd className="inline">
+              <ArgumentValue value={field} names={names} />
+            </dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
