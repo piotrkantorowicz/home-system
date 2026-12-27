@@ -223,7 +223,7 @@
           "default": null
         },
         "visibility": {
-          "description": "Private or Household; Household when omitted.",
+          "description": "Private (only the caller sees it) or Household (the caller's household sees it too); Household when omitted. Public is refused: only the app can make an item public.",
           "type": [
             "string",
             "null"
@@ -319,7 +319,7 @@
           "default": null
         },
         "visibility": {
-          "description": "Private or Household; Household when omitted.",
+          "description": "Private (only the caller sees it) or Household (the caller's household sees it too); Household when omitted. Public is refused: only the app can make an item public.",
           "type": [
             "string",
             "null"
@@ -2080,7 +2080,7 @@
           "default": null
         },
         "visibility": {
-          "description": "Private or Household; omit to keep the current one. Only the creator may change it.",
+          "description": "Private (only its creator sees it) or Household (the creator's household sees it too); omit to keep the current one, Public included. Only the creator may change it. Public is refused: only the app can make an item public.",
           "type": [
             "string",
             "null"
@@ -2177,7 +2177,7 @@
           "default": null
         },
         "visibility": {
-          "description": "Private or Household; omit to keep the current one. Only the creator may change it.",
+          "description": "Private (only its creator sees it) or Household (the creator's household sees it too); omit to keep the current one, Public included. Only the creator may change it. Public is refused: only the app can make an item public.",
           "type": [
             "string",
             "null"

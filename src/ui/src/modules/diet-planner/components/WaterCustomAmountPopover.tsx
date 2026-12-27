@@ -55,19 +55,19 @@ export function WaterCustomAmountPopover({
           {t('hydration.custom_trigger')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto">
+      <PopoverContent className="w-auto max-w-(--radix-popover-content-available-width)">
         <div className="flex flex-col gap-3">
           <div className="text-12-5px font-bold">{t('hydration.custom_popover_title')}</div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="border-input bg-card h-42px rounded-13px flex items-center overflow-hidden border">
+            <div className="border-input bg-card h-42px rounded-13px flex items-center overflow-hidden border max-md:h-auto">
               <button
                 type="button"
                 onClick={() => {
                   step(-STEP_ML);
                 }}
                 aria-label={t('hydration.custom_step_down_aria')}
-                className="text-text-2 hover:bg-muted text-17px flex h-full w-9 items-center justify-center"
+                className="text-text-2 hover:bg-muted text-17px flex h-full w-9 items-center justify-center max-md:size-11"
               >
                 <Minus className="size-3.5" />
               </button>
@@ -78,7 +78,7 @@ export function WaterCustomAmountPopover({
                   step(STEP_ML);
                 }}
                 aria-label={t('hydration.custom_step_up_aria')}
-                className="text-text-2 hover:bg-muted text-17px flex h-full w-9 items-center justify-center"
+                className="text-text-2 hover:bg-muted text-17px flex h-full w-9 items-center justify-center max-md:size-11"
               >
                 <Plus className="size-3.5" />
               </button>
@@ -96,7 +96,7 @@ export function WaterCustomAmountPopover({
                     onClick={() => {
                       setAmount(p);
                     }}
-                    className="border-border bg-card hover:border-border-strong tnum h-30px rounded-9px text-12px border px-2.5 font-bold"
+                    className="border-border bg-card hover:border-border-strong tnum h-30px rounded-9px text-12px border px-2.5 font-bold max-md:h-11 max-md:min-w-11"
                   >
                     {p}
                   </button>
@@ -113,7 +113,7 @@ export function WaterCustomAmountPopover({
                 setNote(e.target.value);
               }}
               placeholder={t('hydration.custom_note_placeholder')}
-              className="h-38px text-12-5px flex-1"
+              className="h-38px text-12-5px min-w-0 flex-1"
             />
             <Button type="button" size="sm" onClick={handleAdd} disabled={pending}>
               <Waves className="size-3.5" />
