@@ -19,7 +19,7 @@ internal sealed class DiaryTools
     public const int MaxDays = 31;
 
     [McpServerTool(Name = "get_meal_entries", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Lists the caller's planned and eaten meals between two dates (inclusive, at most 31 days), ordered by date and slot. Use it to find occupied slots before planning.")]
+    [Description("Lists the caller's planned and eaten meals between two dates (inclusive, at most 31 days), ordered by date and slot. Use it to find occupied slots before planning. A Modified meal lists what was eaten instead in actualRecipeId and actualProducts; send those back to override_meal to keep them when changing that meal. It refuses a deleted product or recipe, and a recipe the caller can no longer see.")]
     public static async Task<IReadOnlyList<DiaryMealDto>> GetMealEntries(
         McpCaller caller,
         IQueryDispatcher dispatcher,
