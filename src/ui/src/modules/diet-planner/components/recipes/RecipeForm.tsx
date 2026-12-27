@@ -14,6 +14,7 @@ import {
   Select,
   Textarea,
 } from '@shared/components/ui';
+import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -231,6 +232,7 @@ export function RecipeForm({
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation();
+  const singleFlight = useSingleFlight();
 
   const {
     register,
@@ -271,7 +273,9 @@ export function RecipeForm({
   return (
     <form
       onSubmit={(e) => {
-        void handleSubmit(onSubmit)(e);
+        e.preventDefault();
+        // Covers the validation too, which runs before the save.
+        void singleFlight(() => handleSubmit(onSubmit)(e));
       }}
     >
       {/* Closed while saving: a change made now would be lost, and Cancel would not stop the save. */}

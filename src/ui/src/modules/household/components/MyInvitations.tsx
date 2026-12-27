@@ -1,5 +1,6 @@
 import { Banner, Button } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { useTranslation } from 'react-i18next';
 
 import { useHouseholdMutation, useMyInvitations } from '../api/queries';
@@ -10,6 +11,7 @@ export function MyInvitations() {
   const toast = useToast();
   const query = useMyInvitations(true);
   const mutation = useHouseholdMutation();
+  const singleFlight = useSingleFlight();
 
   // Only a confirmed empty result hides the panel — a slow or failed request must stay visible,
   // or an invited user could create their own household while unable to see the one they were
@@ -53,13 +55,15 @@ export function MyInvitations() {
                 size="sm"
                 disabled={mutation.isPending}
                 onClick={() => {
-                  mutation.mutate(
-                    { kind: 'decline-invitation', invitationId: invitation.id },
-                    {
-                      onSuccess: () => {
-                        toast.success(t('invitation_declined'));
-                      },
-                    },
+                  void singleFlight(() =>
+                    mutation
+                      .mutateAsync({ kind: 'decline-invitation', invitationId: invitation.id })
+                      .then(
+                        () => {
+                          toast.success(t('invitation_declined'));
+                        },
+                        () => undefined, // shown through mutation.isError
+                      ),
                   );
                 }}
               >
@@ -70,14 +74,16 @@ export function MyInvitations() {
                 disabled={mutation.isPending}
                 onClick={() => {
                   // Not mutate's callback: joining swaps this panel out, which would drop it.
-                  mutation
-                    .mutateAsync({ kind: 'accept-invitation', invitationId: invitation.id })
-                    .then(
-                      () => {
-                        toast.success(t('joined', { name: invitation.householdName }));
-                      },
-                      () => undefined, // shown through mutation.isError
-                    );
+                  void singleFlight(() =>
+                    mutation
+                      .mutateAsync({ kind: 'accept-invitation', invitationId: invitation.id })
+                      .then(
+                        () => {
+                          toast.success(t('joined', { name: invitation.householdName }));
+                        },
+                        () => undefined, // shown through mutation.isError
+                      ),
+                  );
                 }}
               >
                 {t('accept')}

@@ -76,9 +76,10 @@ export default function Dashboard() {
     try {
       await createMeal.mutateAsync({ ...data, sequenceOrder: null });
       toast.success(t('meal_form.add_success'));
-      setMealFormOpen(false);
+      return true;
     } catch {
       toast.error(t('meal_form.add_error'));
+      return false;
     }
   };
 
@@ -166,16 +167,15 @@ export default function Dashboard() {
       </Sheet>
 
       <MealForm
+        // A new form each time it opens, as in the calendar.
+        key={String(mealFormOpen)}
         open={mealFormOpen}
         mode="create"
         initialDate={today}
         onClose={() => {
           setMealFormOpen(false);
         }}
-        onSubmit={(data) => {
-          void handleCreateMeal(data);
-        }}
-        isSubmitting={createMeal.isPending}
+        onSubmit={handleCreateMeal}
       />
     </PageContainer>
   );
