@@ -232,9 +232,9 @@ public sealed class MealEndpointsTests : IClassFixture<DatabaseFixture>
         item.ProductName.ShouldNotBeNullOrWhiteSpace();
     }
 
-    /// <summary><c>GET</c> shopping list ignores overrides and uses planned recipe.</summary>
+    /// <summary><c>GET</c> shopping list leaves out a meal that was replaced.</summary>
     [Fact]
-    public async Task GET_ShoppingList_IgnoresOverridesAndUsesPlannedRecipe()
+    public async Task GET_ShoppingList_LeavesOutAReplacedMeal()
     {
         var client = FreshClient($"meal-{Guid.NewGuid():N}");
         var slotId = await EnsureBreakfastSlotAsync(client);
@@ -245,7 +245,6 @@ public sealed class MealEndpointsTests : IClassFixture<DatabaseFixture>
         mealResp.StatusCode.ShouldBe(HttpStatusCode.Created);
         var mealId = Guid.Parse((await mealResp.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Trim('"'));
 
-        // Override with ad-hoc products — should be ignored by shopping list.
         var replacementRecipeId = await CreateRecipeAsync(client, $"ReplacementRecipe-{Guid.NewGuid():N}");
         var overrideResp = await client.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override", new OverrideMealEntryRequest(replacementRecipeId, []), cancellationToken: TestContext.Current.CancellationToken);
         overrideResp.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -253,9 +252,7 @@ public sealed class MealEndpointsTests : IClassFixture<DatabaseFixture>
         var items = await client.GetFromJsonAsync<List<ShoppingListItemDto>>($"/api/v1/meals/shopping-list?From={date:yyyy-MM-dd}&To={date:yyyy-MM-dd}", cancellationToken: TestContext.Current.CancellationToken);
 
         items.ShouldNotBeNull();
-        // Only the planned recipe's ingredient should appear (80g), not the replacement.
-        items.Count.ShouldBe(1);
-        items.Single().TotalAmount.ShouldBe(80m);
+        items.ShouldBeEmpty();
     }
 
     /// <summary><c>GET</c> shopping list empty range and returns empty.</summary>

@@ -134,6 +134,12 @@ describe('units', () => {
     expect(formatQuantity(12.5, 'Gram', en)).toBe('12.5 g');
     expect(formatQuantity(Number.NaN, 'Gram', en)).toBe(NO_VALUE);
   });
+  it('never shows a small amount as 0', () => {
+    expect(formatQuantity(0.04, 'g', en)).toBe('0.04 g');
+    expect(formatQuantity(0.01, 'ml', en)).toBe('0.01 ml');
+    expect(formatQuantity(0.05, 'g', en)).toBe('0.1 g');
+    expect(formatQuantity(0, 'g', en)).toBe('0 g');
+  });
   it('accepts the lowercase units ingredients and the shopping list use', () => {
     expect(formatQuantity(1200, 'g', en)).toBe('1.2 kg');
     expect(formatQuantity(250, 'ml', en)).toBe('250 ml');

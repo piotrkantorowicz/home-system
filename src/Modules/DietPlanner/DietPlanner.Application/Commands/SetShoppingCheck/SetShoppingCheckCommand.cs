@@ -14,6 +14,7 @@ using Shared.Abstractions.Cqrs;
 /// <param name="Unit">The unit of the row; the same product in another unit is a separate row.</param>
 /// <param name="IsChecked"><see langword="true"/> to mark bought, <see langword="false"/> to clear it.</param>
 /// <param name="Amount">The amount shown when ticking, in <paramref name="Unit"/>. The row returns to the list once more is needed; without it the tick covers any amount.</param>
+/// <param name="EatenAmount">The amount already eaten that the list reported when ticking, or <see langword="null"/> when unknown. A tick that arrives late needs it to cover the right meals.</param>
 public sealed record SetShoppingCheckCommand(
     Guid PersonId,
     string AuthSubject,
@@ -22,4 +23,5 @@ public sealed record SetShoppingCheckCommand(
     Guid ProductId,
     string Unit,
     bool IsChecked,
-    decimal? Amount = null) : ICommand;
+    decimal? Amount = null,
+    decimal? EatenAmount = null) : ICommand;

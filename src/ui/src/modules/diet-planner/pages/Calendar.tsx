@@ -45,16 +45,7 @@ import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
 import { MealScheduleForm } from '../components/settings/MealScheduleForm';
 import { canWriteLibrary, mealAccess, plannableMembers } from '../utils/householdAccess';
-
-function getWeekStart(date: Date, weekStart: 'monday' | 'sunday') {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay();
-  const diff =
-    weekStart === 'sunday' ? d.getDate() - day : d.getDate() - day + (day === 0 ? -6 : 1);
-  d.setDate(diff);
-  return d;
-}
+import { getWeekStart } from '../utils/week';
 
 function formatLocalDate(date: Date) {
   const year = date.getFullYear();

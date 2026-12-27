@@ -44,12 +44,15 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
     }
 
     /// <summary>Plans one meal per (unit, amount) line, all of one new product, and returns the product id.</summary>
-    private static async Task<Guid> PlanAsync(HttpClient client, DateOnly date, params (string Unit, decimal Amount)[] lines)
+    private static Task<Guid> PlanAsync(HttpClient client, DateOnly date, params (string Unit, decimal Amount)[] lines)
+        => PlanAsync(client, date, null, lines);
+
+    private static async Task<Guid> PlanAsync(HttpClient client, DateOnly date, decimal? density, params (string Unit, decimal Amount)[] lines)
     {
         (await client.PutAsJsonAsync("/api/v1/meal-schedule", new UpdateMealScheduleRequest([new MealSlotRequest(null, "Breakfast", "07:00")]), Ct))
             .EnsureSuccessStatusCode();
         var slotId = (await client.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", Ct))!.Slots[0].Id;
-        var product = await client.PostAsJsonAsync("/api/v1/products", new CreateProductRequest($"chk-{Guid.NewGuid():N}", 100m, 5m, 10m, 2m, 1m, "g", null, null), Ct);
+        var product = await client.PostAsJsonAsync("/api/v1/products", new CreateProductRequest($"chk-{Guid.NewGuid():N}", 100m, 5m, 10m, 2m, 1m, "g", density, null), Ct);
         product.EnsureSuccessStatusCode();
         var productId = Guid.Parse((await product.Content.ReadAsStringAsync(Ct)).Trim('"'));
 
@@ -80,8 +83,8 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
     private static async Task<List<ShoppingListItemDto>> ListAsync(HttpClient client, DateOnly from, DateOnly to)
         => (await client.GetFromJsonAsync<List<ShoppingListItemDto>>($"/api/v1/meals/shopping-list?{Range(from, to)}", Ct))!;
 
-    private static Task<HttpResponseMessage> TickAsync(HttpClient client, DateOnly from, DateOnly to, Guid product, string unit, bool isChecked, decimal? amount = null)
-        => client.PutAsJsonAsync("/api/v1/meals/shopping-list/checks", new SetShoppingCheckRequest(from, to, product, unit, isChecked, amount), Ct);
+    private static Task<HttpResponseMessage> TickAsync(HttpClient client, DateOnly from, DateOnly to, Guid product, string unit, bool isChecked, decimal? amount = null, decimal? eaten = null)
+        => client.PutAsJsonAsync("/api/v1/meals/shopping-list/checks", new SetShoppingCheckRequest(from, to, product, unit, isChecked, amount, eaten), Ct);
 
     /// <summary>A member's tick is visible to the owner; repeating is a no-op; unticking clears it for both.</summary>
     [Fact]
@@ -216,6 +219,152 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
         item.CheckedAmount.ShouldBeNull();
     }
 
+    /// <summary>With the density known, a product planned in g and ml is one row, and its tick outlives a meal in the other unit.</summary>
+    [Fact]
+    public async Task List_WhenUnitsConvert_SumsOneRowAndKeepsItsTick()
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var product = await PlanAsync(owner, day, 1.03m, ("g", 100m));
+        await TickAsync(owner, day, day, product, "g", true, 100m);
+
+        await MealAsync(owner, day, await RecipeAsync(owner, product, "ml", 200m));
+
+        var item = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        (item.TotalAmount, item.Unit, item.CheckedAmount, item.IsChecked).ShouldBe((306m, "g", 100m, false));
+    }
+
+    /// <summary>An amount too small for two decimals still gives a row that can be ticked.</summary>
+    [Fact]
+    public async Task List_WithATinyAmount_NeverShowsZero()
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var product = await PlanAsync(owner, day, 0.01m, ("ml", 0.1m));
+
+        var item = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+
+        item.TotalAmount.ShouldBe(0.01m);
+        (await TickAsync(owner, day, day, product, item.Unit, true, item.TotalAmount)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>A meal marked eaten is no longer on the list; what is still planned stays.</summary>
+    [Fact]
+    public async Task List_WhenAMealIsEaten_LeavesItOut()
+    {
+        var (owner, member, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var product = await PlanAsync(owner, day, ("g", 100m));
+        var eaten = await MealAsync(owner, day, await RecipeAsync(owner, product, "g", 50m));
+
+        (await owner.PatchAsync($"/api/v1/meals/{eaten}/complete", null, Ct)).EnsureSuccessStatusCode();
+
+        (await ListAsync(member, day, day)).ShouldHaveSingleItem().TotalAmount.ShouldBe(100m);
+    }
+
+    /// <summary>Eating a bought meal uses up its part of the tick: what is still to buy for another meal stays open (#958).</summary>
+    [Fact]
+    public async Task Check_WhenABoughtMealIsEaten_KeepsTheRestToBuy()
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var (product, bought) = await PlanOneAsync(owner, day, 100m);
+        await TickAsync(owner, day, day, product, "g", true, 100m);
+        await MealAsync(owner, day, await RecipeAsync(owner, product, "g", 50m));
+
+        await EatAsync(owner, bought);
+
+        var open = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        (open.TotalAmount, open.CheckedAmount, open.IsChecked).ShouldBe((50m, null, false));
+
+        await TickAsync(owner, day, day, product, "g", true, 50m);
+        (await ListAsync(owner, day, day)).ShouldHaveSingleItem().IsChecked.ShouldBeTrue();
+
+        (await owner.PatchAsync($"/api/v1/meals/{bought}/reset", null, Ct)).EnsureSuccessStatusCode();
+        var reset = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        (reset.TotalAmount, reset.CheckedAmount, reset.IsChecked).ShouldBe((150m, 150m, true));
+    }
+
+    /// <summary>A meal planned after the bought one was eaten is still to buy.</summary>
+    [Fact]
+    public async Task Check_WhenAMealIsPlannedAfterTheBoughtOneWasEaten_IsToBuy()
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var (product, bought) = await PlanOneAsync(owner, day, 500m);
+        await TickAsync(owner, day, day, product, "g", true, 500m);
+        await EatAsync(owner, bought);
+
+        await MealAsync(owner, day, await RecipeAsync(owner, product, "g", 400m));
+
+        var item = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        (item.TotalAmount, item.CheckedAmount, item.IsChecked).ShouldBe((400m, null, false));
+    }
+
+    /// <summary>A meal eaten before the tick was never part of it, so the tick holds and covers only what was ticked.</summary>
+    [Fact]
+    public async Task Check_WhenAMealWasEatenBeforeTheTick_CoversWhatWasTicked()
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var (product, eaten) = await PlanOneAsync(owner, day, 100m);
+        await EatAsync(owner, eaten);
+        await MealAsync(owner, day, await RecipeAsync(owner, product, "g", 50m));
+
+        await TickAsync(owner, day, day, product, "g", true, 50m);
+
+        var item = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        (item.TotalAmount, item.CheckedAmount, item.IsChecked).ShouldBe((50m, 50m, true));
+    }
+
+    /// <summary>A tick kept offline and sent after one of its meals was eaten covers that meal, and nothing planned since.</summary>
+    [Fact]
+    public async Task Check_WhenSentAfterAMealWasEaten_CoversOnlyWhatWasBought()
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var (product, eaten) = await PlanOneAsync(owner, day, 100m);
+        var recipe = await RecipeAsync(owner, product, "g", 50m);
+        await MealAsync(owner, day, recipe);
+        await EatAsync(owner, eaten);
+
+        await TickAsync(owner, day, day, product, "g", true, 150m);
+        (await ListAsync(owner, day, day)).ShouldHaveSingleItem().IsChecked.ShouldBeTrue();
+        await MealAsync(owner, day, recipe);
+
+        var item = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        (item.TotalAmount, item.CheckedAmount, item.IsChecked).ShouldBe((100m, 50m, false));
+    }
+
+    /// <summary>A tick made before its meal was eaten, and sent after another was planned, covers only its own meal.</summary>
+    [Theory]
+    [InlineData(100, 50)]
+    [InlineData(50, 60)]
+    [InlineData(100, 100)]
+    public async Task Check_WhenSentAfterItsMealWasEatenAndAnotherPlanned_LeavesTheOtherToBuy(int ticked, int plannedSince)
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var (product, eaten) = await PlanOneAsync(owner, day, ticked);
+        var seen = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        await MealAsync(owner, day, await RecipeAsync(owner, product, "g", plannedSince));
+        await EatAsync(owner, eaten);
+
+        await TickAsync(owner, day, day, product, "g", true, seen.TotalAmount, seen.EatenAmount ?? 0m);
+
+        var item = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        (item.TotalAmount, item.CheckedAmount, item.IsChecked, item.EatenAmount).ShouldBe((plannedSince, null, false, ticked));
+    }
+
+    private static async Task<(Guid ProductId, Guid MealId)> PlanOneAsync(HttpClient client, DateOnly date, decimal grams)
+    {
+        var product = await PlanAsync(client, date);
+        return (product, await MealAsync(client, date, await RecipeAsync(client, product, "g", grams)));
+    }
+
+    private static async Task EatAsync(HttpClient client, Guid mealId)
+        => (await client.PatchAsync($"/api/v1/meals/{mealId}/complete", null, Ct)).EnsureSuccessStatusCode();
+
     /// <summary>A blank unit or an inverted range is a validation error.</summary>
     [Fact]
     public async Task Check_RejectsInvalidInput()
@@ -225,6 +374,7 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
 
         (await TickAsync(owner, day, day, Guid.NewGuid(), " ", true)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await TickAsync(owner, day.AddDays(1), day, Guid.NewGuid(), "g", true)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await TickAsync(owner, day, day, Guid.NewGuid(), "g", true, 1m, -1m)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     private sealed record IdBody(Guid Id, string? Email = null);
