@@ -226,7 +226,7 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         save.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
-    /// <summary>Another adult saves a managed member's meal again and the products they cannot see stay as they are.</summary>
+    /// <summary>Another adult saves a managed member's meal again: products they cannot see are kept, with the amounts that were sent.</summary>
     [Fact]
     public async Task Override_KeepingAnotherAdultsPrivateProducts_Succeeds()
     {
