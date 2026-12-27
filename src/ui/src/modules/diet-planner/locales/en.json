@@ -276,6 +276,7 @@
     "add_meal": "Add meal",
     "person_for": "For",
     "this_week": "This week",
+    "planned_meal": "Planned: {{name}}",
     "week_meters_title": "This week, planned and eaten",
     "week_status": {
       "over": "{{amount}} over",
@@ -297,6 +298,8 @@
       "add_button": "Add product"
     },
     "product": "Product",
+    "product_row": "Product {{number}}",
+    "remove_product": "Remove product {{number}}",
     "amount": "Amount",
     "unit": "Unit",
     "submit": "Save override",

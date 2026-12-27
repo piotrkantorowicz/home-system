@@ -30,6 +30,7 @@ using DietPlanner.Application.Images;
 /// <param name="Fiber">Fibre this entry contributes, grams.</param>
 /// <param name="RecipeImage">Photo metadata of the planned recipe; <see langword="null"/> without a photo or when the caller may not see the recipe.</param>
 /// <param name="RecipeHidden">The planned recipe is another person's private one, so the caller gets no name and cannot open it.</param>
+/// <param name="PlannedCalories">Energy of the meal as planned, kcal; differs from <paramref name="Calories"/> only when modified.</param>
 public sealed record MealEntryDto(
     Guid Id,
     Guid PersonId,
@@ -55,7 +56,8 @@ public sealed record MealEntryDto(
     decimal Fat,
     decimal Fiber,
     RecipeImageDto? RecipeImage,
-    bool RecipeHidden);
+    bool RecipeHidden,
+    decimal PlannedCalories);
 
 /// <summary>
 /// The recipe eaten instead of the planned one.

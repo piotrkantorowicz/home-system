@@ -116,9 +116,17 @@ internal sealed class GetMealEntriesQueryHandler(
             .ToDictionaryAsync(r => r.Id, r => RecipeImageDto.From(r.Image), ct);
 
         // Phase 3 — project rows into DTOs with their macros.
-        var totals = await nutrition.GetAsync(rows.ConvertAll(ToNutritionSource), ct);
+        // A modified meal's own figures are what was eaten, so what was planned is calculated beside them.
+        var modified = rows.Where(r => r.Status == MealEntryStatus.Modified).ToList();
+        var totals = await nutrition.GetAsync(
+            [.. rows.Select(ToNutritionSource), .. modified.Select(ToPlannedSource)], ct);
+        var planned = modified
+            .Zip(totals.Skip(rows.Count))
+            .ToDictionary(x => x.First.Id, x => x.Second.Calories);
         return rows
-            .Zip(totals, (row, total) => BuildDto(row, personId, personName, actualRecipes, images, total))
+            .Zip(totals, (row, total) => BuildDto(
+                row, personId, personName, actualRecipes, images, total,
+                planned.GetValueOrDefault(row.Id, total.Calories)))
             .ToList();
     }
 
@@ -134,13 +142,22 @@ internal sealed class GetMealEntriesQueryHandler(
         EatenNutrition = row.EatenNutrition,
     };
 
+    private static MealNutritionSource ToPlannedSource(RowProjection row) => new()
+    {
+        Date = row.Date,
+        Status = MealEntryStatus.Planned,
+        Servings = row.Servings,
+        PlannedRecipeId = row.RecipeId,
+    };
+
     private static MealEntryDto BuildDto(
         RowProjection row,
         Guid personId,
         string? personName,
         Dictionary<RecipeId, ActualRecipeRow> actualRecipes,
         Dictionary<RecipeId, RecipeImageDto?> images,
-        NutritionInfo total)
+        NutritionInfo total,
+        decimal plannedCalories)
     {
         ActualRecipeDto? actualRecipe = null;
         if (row.ActualRecipeId is not null
@@ -181,7 +198,8 @@ internal sealed class GetMealEntriesQueryHandler(
             Math.Round(total.Fat, 1),
             Math.Round(total.Fiber, 1),
             images.GetValueOrDefault(row.RecipeId),
-            row.RecipeHidden);
+            row.RecipeHidden,
+            Math.Round(plannedCalories, 1));
     }
 
     private sealed class RowProjection

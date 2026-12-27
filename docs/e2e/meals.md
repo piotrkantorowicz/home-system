@@ -50,7 +50,8 @@ tests use `planData.recipeNames[1]` (Chicken Rice).
 - **`day navigation and meal status changes persist with consumed nutrition`** —
   add a second Monday meal; switch week → day and use Back to restore week
   with the same selected date. Mark breakfast done, record an actual recipe,
-  reload, and confirm Modified status and the day card's Eaten calories. Revert
+  reload, and confirm Modified status and the day card's Eaten calories. Open the
+  dialog again and confirm it holds the saved recipe. Revert
   to planned, reload, and confirm zero eaten calories. Bulk-complete Monday,
   reload, and confirm both meals Done and the day card equals their sum.
   Reads the real meals API to verify persisted status after each stage.

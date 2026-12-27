@@ -24,6 +24,8 @@ vi.mock('@shared/api/tokenInterceptor', () => ({
   redirectToLogin: vi.fn(),
 }));
 
+const meal = { id: 'm1', status: 'Planned', actualRecipe: null, actualProducts: [] };
+
 describe('MealOverrideDialog', () => {
   it('offers the supported units instead of free text', async () => {
     const user = userEvent.setup();
@@ -32,7 +34,7 @@ describe('MealOverrideDialog', () => {
       <Wrapper>
         <HouseholdWrapper>
           <ToastProvider>
-            <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
+            <MealOverrideDialog open onClose={vi.fn()} meal={meal} />
           </ToastProvider>
         </HouseholdWrapper>
       </Wrapper>,
@@ -68,7 +70,7 @@ describe('MealOverrideDialog', () => {
       <Wrapper>
         <HouseholdWrapper>
           <ToastProvider>
-            <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
+            <MealOverrideDialog open onClose={vi.fn()} meal={meal} />
           </ToastProvider>
         </HouseholdWrapper>
       </Wrapper>,
@@ -84,7 +86,7 @@ describe('MealOverrideDialog', () => {
     await user.click(screen.getByRole('button', { name: /add_products.add_button/ }));
     await user.type(screen.getByRole('combobox', { name: 'override_dialog.product' }), 'ban');
     await user.click(await screen.findByRole('option', { name: 'Banana' }));
-    await user.type(screen.getByPlaceholderText('override_dialog.amount'), '2');
+    await user.type(screen.getByRole('spinbutton', { name: 'override_dialog.amount' }), '2');
     await user.click(screen.getByRole('button', { name: 'override_dialog.submit' }));
 
     await vi.waitFor(() => {
@@ -111,7 +113,7 @@ describe('MealOverrideDialog', () => {
       <Wrapper>
         <HouseholdWrapper>
           <ToastProvider>
-            <MealOverrideDialog open onClose={vi.fn()} mealEntryId="m1" />
+            <MealOverrideDialog open onClose={vi.fn()} meal={meal} />
           </ToastProvider>
         </HouseholdWrapper>
       </Wrapper>,
@@ -123,16 +125,19 @@ describe('MealOverrideDialog', () => {
     await user.type(screen.getByRole('combobox', { name: 'override_dialog.product' }), 'ban');
     await user.click(await screen.findByRole('option', { name: 'Banana' }));
     expect(submit).toBeDisabled();
-    await user.type(screen.getByPlaceholderText('override_dialog.amount'), '2');
+    await user.type(screen.getByRole('spinbutton', { name: 'override_dialog.amount' }), '2');
     expect(submit).toBeEnabled();
     const hint = screen.getAllByRole('status').find((element) => element.textContent === '');
     expect(hint).toBeDefined();
 
-    await user.type(screen.getByPlaceholderText('override_dialog.amount'), '00000');
+    await user.type(screen.getByRole('spinbutton', { name: 'override_dialog.amount' }), '00000');
     expect(submit).toBeDisabled();
     expect(hint).toHaveTextContent('Banana: form_errors.max_value');
-    expect(screen.getByPlaceholderText('override_dialog.amount')).toBeInvalid();
-    await user.type(screen.getByPlaceholderText('override_dialog.amount'), '{Backspace}');
+    expect(screen.getByRole('spinbutton', { name: 'override_dialog.amount' })).toBeInvalid();
+    await user.type(
+      screen.getByRole('spinbutton', { name: 'override_dialog.amount' }),
+      '{Backspace}',
+    );
     expect(submit).toBeEnabled();
 
     await user.type(recipe, 'Oatmeal');

@@ -58,6 +58,8 @@ const meal = (over: Partial<MealEntryDto>): MealEntryDto =>
     recipeName: 'Something',
     status: 'Planned',
     calories: 500,
+    plannedCalories: over.calories ?? 500,
+    actualProducts: [],
     protein: 30,
     carbs: 50,
     fat: 15,

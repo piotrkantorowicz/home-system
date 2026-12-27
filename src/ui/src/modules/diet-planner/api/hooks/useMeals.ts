@@ -157,10 +157,13 @@ export function useOverrideMeal() {
       });
       if (!response.response.ok) throw new Error('Failed to override meal');
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.nutritionSummary.all() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.all() });
+    // Awaited: the dialog opens from the cached entry, which must be the saved one.
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.nutritionSummary.all() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.all() }),
+      ]);
     },
   });
 }
