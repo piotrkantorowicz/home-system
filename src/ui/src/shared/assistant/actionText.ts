@@ -32,6 +32,45 @@ export function argumentLabel(t: TFunction, argument: string): string {
     : t('assistant.other_value');
 }
 
+/** The codes the tools take, by argument, so that a name or a note that equals a code stays as it is. */
+const CODES: Record<string, readonly string[]> = {
+  activityLevel: ['Sedentary', 'LightlyActive', 'ModeratelyActive', 'VeryActive', 'ExtraActive'],
+  category: [
+    'Groceries',
+    'Housing',
+    'Utilities',
+    'Transport',
+    'Health',
+    'Leisure',
+    'Education',
+    'Other',
+  ],
+  direction: ['Deposit', 'Withdrawal'],
+  fundingSource: ['Individual', 'HouseholdFunds'],
+  gender: ['Male', 'Female', 'Other'],
+  kind: ['Brokerage', 'IKE', 'IKZE', 'PPK', 'TreasuryBonds', 'Savings', 'Cash'],
+  scope: ['shared', 'personal'],
+  visibility: ['Private', 'Household', 'Public', 'Shared', 'Personal'],
+  weeklySummaryDayOfWeek: [
+    'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+  ],
+};
+
+/** A fixed code in the user's language; any other text as it was sent. */
+export function argumentValue(t: TFunction, argument: string, value: string): string {
+  const codes = Object.hasOwn(CODES, argument) ? CODES[argument] : undefined;
+  // The server ignores case and outer spaces, so the model may send `deposit`.
+  const sent = value.trim().toLowerCase();
+  const code = codes?.find((known) => known.toLowerCase() === sent);
+  return code === undefined ? value : t(`assistant.values.${argument}.${code}`);
+}
+
 /** Why a step failed; the general text when there is no code, or one this build does not know. */
 export function failureReason(t: TFunction, reason: string | undefined): string {
   const code = reason !== undefined && REASONS.includes(reason) ? reason : 'unexpected';

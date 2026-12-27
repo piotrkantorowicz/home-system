@@ -28,7 +28,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ArgumentValue } from './ArgumentValue';
-import { actionName, argumentLabel, failureReason } from './actionText';
+import { actionName, argumentLabel, argumentValue, failureReason } from './actionText';
 import { useAssistantStatus } from './assistantStatus';
 import { clearAllConversations } from './conversation';
 import { ACCEPTED_IMAGE_TYPES, downscaleImage } from './downscaleImage';
@@ -505,7 +505,7 @@ function LossBlock({ loss }: { loss: PendingLoss }) {
           <div key={key} className="contents">
             <dt className="text-muted-foreground">{argumentLabel(t, key)}</dt>
             <dd className="wrap-anywhere">
-              <ArgumentValue value={value} names={{}} />
+              <ArgumentValue name={key} value={value} names={{}} />
             </dd>
           </div>
         ))}
@@ -538,7 +538,7 @@ function Argument({ name, value, names }: { name: string; value: unknown; names:
               <div className="overflow-x-auto pt-1">{rows}</div>
             ) : (
               <div className="pt-1 wrap-anywhere">
-                <ArgumentValue value={value} names={names} />
+                <ArgumentValue name={name} value={value} names={names} />
               </div>
             )}
           </FoldedDetails>
@@ -554,7 +554,7 @@ function Argument({ name, value, names }: { name: string; value: unknown; names:
         <dd className="col-span-2 overflow-x-auto">{rows}</dd>
       ) : (
         <dd className="wrap-anywhere">
-          <ArgumentValue value={value} names={names} />
+          <ArgumentValue name={name} value={value} names={names} />
         </dd>
       )}
     </div>
@@ -610,9 +610,9 @@ function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
                   ) : cell === null || cell === undefined ? (
                     ''
                   ) : typeof cell === 'string' ? (
-                    cell
+                    argumentValue(t, column, cell)
                   ) : (
-                    <ArgumentValue value={cell} names={names} />
+                    <ArgumentValue name={column} value={cell} names={names} />
                   )}
                 </td>
               );

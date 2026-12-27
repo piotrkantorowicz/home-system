@@ -1,11 +1,12 @@
 import { initI18n } from '@shared/lib/i18n';
 import i18n from 'i18next';
 
-import { actionName, argumentLabel, failureReason } from './actionText';
+import { actionName, argumentLabel, argumentValue, failureReason } from './actionText';
 
 interface Schema {
   properties?: Record<string, Schema>;
   items?: Schema;
+  enum?: (string | null)[];
 }
 
 interface Tool {
@@ -20,6 +21,12 @@ const catalogs = import.meta.glob<Tool[]>(
   { eager: true, import: 'default' },
 );
 const toolProjects = import.meta.glob('../../../../Modules/*/*.Mcp/*.csproj', { query: '?raw' });
+// The codes themselves: the catalog names most of them only in a description.
+const enums = import.meta.glob<string>('../../../../Modules/*/*.Domain/ValueObjects/*.cs', {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+});
 const catalog = Object.values(catalogs).flat();
 const tools = catalog.map((tool) => tool.name);
 
@@ -82,6 +89,93 @@ describe('actionText', () => {
       expect(argumentLabel(i18n.getFixedT('en'), name)).toBe('Other value');
     },
   );
+
+  it.each([
+    ['visibility', 'Household', 'Household', 'Gospodarstwo'],
+    ['visibility', 'Shared', 'Shared with the household', 'Wspólny dla gospodarstwa'],
+    ['visibility', 'Personal', 'Personal', 'Osobista'],
+    ['direction', 'Deposit', 'Deposit', 'Wpłata'],
+    ['fundingSource', 'HouseholdFunds', 'Household funds', 'Wspólne środki domu'],
+    ['category', 'Groceries', 'Groceries', 'Zakupy spożywcze'],
+    ['gender', 'Other', 'Other', 'Inna'],
+    ['activityLevel', 'ModeratelyActive', 'Moderately Active', 'Umiarkowanie Aktywny'],
+    ['scope', 'shared', 'Shared', 'Wspólne'],
+    ['scope', 'personal', 'Personal', 'Osobiste'],
+    ['kind', 'TreasuryBonds', 'Treasury bonds', 'Obligacje skarbowe'],
+    ['weeklySummaryDayOfWeek', 'Sunday', 'Sunday', 'Niedziela'],
+  ])('shows the %s code %s as text in both languages', (argument, code, en, pl) => {
+    expect(argumentValue(i18n.getFixedT('en'), argument, code)).toBe(en);
+    expect(argumentValue(i18n.getFixedT('pl'), argument, code)).toBe(pl);
+  });
+
+  it('knows a code however the model spells its case, as the server does', () => {
+    expect(argumentValue(i18n.getFixedT('pl'), 'direction', ' deposit ')).toBe('Wpłata');
+  });
+
+  it.each([
+    ['category', 'Pets'],
+    ['category', 'constructor'],
+    ['category', 'a.b:c'],
+    ['name', 'Shared'],
+    ['note', 'Deposit'],
+    ['constructor', 'name'],
+  ])('leaves the %s "%s" as it was sent', (argument, value) => {
+    expect(argumentValue(i18n.getFixedT('pl'), argument, value)).toBe(value);
+  });
+
+  it.each([
+    ['activityLevel', 'DietPlanner', 'ActivityLevel'],
+    ['category', 'Budget', 'ExpenseCategory'],
+    ['direction', 'Investments', 'ContributionDirection'],
+    ['fundingSource', 'Budget', 'FundingSource'],
+    ['gender', 'DietPlanner', 'Gender'],
+    ['kind', 'Investments', 'WalletKind'],
+    ['visibility', 'Budget', 'AccountVisibility'],
+    ['visibility', 'DietPlanner', 'Visibility'],
+    ['visibility', 'Investments', 'WalletVisibility'],
+  ])('has a text for every %s code of %s', (argument, module, type) => {
+    const path = `../../../../Modules/${module}/${module}.Domain/ValueObjects/${type}.cs`;
+    const codes = [...(enums[path] ?? '').matchAll(/^ {4}([A-Z]\w*)(?: = \d+)?,?\r?$/gm)].map(
+      ([, code]) => code ?? '',
+    );
+    const keys = i18n.getFixedT('cimode');
+
+    expect(codes.length).toBeGreaterThan(1);
+    // `cimode` gives the key, which only a known code has.
+    expect(codes.map((code) => argumentValue(keys, argument, code))).toEqual(
+      codes.map((code) => `assistant.values.${argument}.${code}`),
+    );
+    for (const lng of ['en', 'pl'])
+      expect(
+        codes.filter(
+          (code) => !i18n.exists(`assistant.values.${argument}.${code}`, { lng, fallbackLng: [] }),
+        ),
+      ).toEqual([]);
+  });
+
+  it.each(['en', 'pl'])('has a text for every code the catalog lists in %s', (lng) => {
+    const listed = (schema: Schema): [string, string][] =>
+      Object.entries(schema.properties ?? {})
+        .flatMap(([name, value]) => [
+          ...(value.enum ?? [])
+            .filter((code) => code !== null)
+            .map((code): [string, string] => [name, code]),
+          ...listed(value),
+        ])
+        .concat(schema.items ? listed(schema.items) : []);
+    const codes = held.flatMap((tool) => listed(tool.inputSchema));
+    const keys = i18n.getFixedT('cimode');
+
+    expect(codes).toContainEqual(['weeklySummaryDayOfWeek', 'Wednesday']);
+    expect(
+      codes.filter(([argument, code]) => {
+        const key = `assistant.values.${argument}.${code}`;
+        return (
+          argumentValue(keys, argument, code) !== key || !i18n.exists(key, { lng, fallbackLng: [] })
+        );
+      }),
+    ).toEqual([]);
+  });
 
   // `direction` is Deposit or Withdrawal, and nothing else on a delete card says which.
   it.each([
