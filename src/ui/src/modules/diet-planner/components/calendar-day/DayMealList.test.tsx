@@ -183,4 +183,20 @@ describe('DayMealList meal photo', () => {
     expect(await screen.findAllByRole('presentation', { hidden: true })).toHaveLength(1);
     expect(requested).toEqual(['other']);
   });
+
+  it('shows no photo of the planned recipe when only products were eaten', async () => {
+    const requested = serveRecipePhotos();
+    const productsOnly = meal({
+      recipeId: 'planned',
+      recipeImage,
+      status: 'Modified',
+      actualRecipe: null,
+      actualProducts: [
+        { id: 'line', productId: 'p1', productName: 'Banana', amount: 2, unit: 'piece' },
+      ],
+    });
+    setup({ meals: [productsOnly, meal({ id: 'm2', recipeId: 'other', recipeImage })] });
+    expect(await screen.findAllByRole('presentation', { hidden: true })).toHaveLength(1);
+    expect(requested).toEqual(['other']);
+  });
 });
