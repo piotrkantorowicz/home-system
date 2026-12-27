@@ -639,11 +639,13 @@ describe('Envelope order and empty envelopes', () => {
     await userEvent.click(await toggle('Show 2 empty'));
     const before = shownNames();
 
-    envelopes = mixed().toReversed();
-    summaryParams = [];
+    // Car's new amount keeps it in its group and shows that the refetched list is on screen.
+    envelopes = mixed()
+      .toReversed()
+      .map((e) => (e.name === 'Car' ? { ...e, spent: '4.00' } : e));
     await client.invalidateQueries();
 
-    expect(summaryParams.length).toBeGreaterThan(0);
+    expect(await within(section()).findByText('4.00')).toBeInTheDocument();
     expect(shownNames()).toEqual(before);
   });
 

@@ -177,7 +177,7 @@ Store one optional limit per `(BudgetAccountId, MonthStart)`. There is no rollov
 
 When no active envelope in the shown scope (shared, the caller’s own, or a managed member’s) has a limit for the month and the month before had one, the overview offers “Copy last month’s limits”. It is one explicit action and one atomic operation on that scope: it gives each active envelope without a limit the previous month’s amount, never changes a limit that is already set, and adds no unspent money. It works for any month.
 
-The overview lists envelopes over the limit first, then near it (80% of the limit or more), then those with spending, then the rest, by name inside each group. Envelopes with no spending and no limit are collapsed behind a button. The limit summary shows only when an envelope has a limit.
+The overview lists envelopes over the limit first, then near it (80% of the limit or more), then those with spending, then the rest, by name inside each group. Envelopes with no spending and no limit are collapsed behind a button. The limit summary shows only when an active envelope has a limit.
 
 `spent = sum(active expenses in the selected envelope/month)` and `remaining = limit - spent`. Settlements never count as spending. Corrections affect the purchase month, not the correction timestamp's month. Future-dated expenses count in their specified month. Overspending is visible text as well as color. Private-envelope limits have the same privacy as their expenses.
 
