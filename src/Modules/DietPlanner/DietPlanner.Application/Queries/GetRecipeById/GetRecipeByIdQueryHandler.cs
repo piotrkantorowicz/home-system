@@ -31,10 +31,11 @@ internal sealed class GetRecipeByIdQueryHandler
         if (recipe is null)
             return null;
 
-        // Resolve product names and nutrition by joining with the Products table
+        // Deleted products count too: a recipe outside the household does not stop a product from being deleted.
         var productIds = recipe.Ingredients.Select(i => i.ProductId).ToList();
         var products = await _dbContext.Products
             .AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, ct);
 

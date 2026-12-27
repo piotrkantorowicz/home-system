@@ -68,6 +68,7 @@ internal sealed class SearchRecipesQueryHandler
             .ToListAsync(ct);
 
         // Batch-resolve products so list nutrition uses same conversion rules as detail.
+        // Deleted products count too, as in the detail.
         var allProductIds = recipes
             .SelectMany(r => r.Ingredients.Select(i => i.ProductId))
             .Distinct()
@@ -75,6 +76,7 @@ internal sealed class SearchRecipesQueryHandler
 
         var products = await _dbContext.Products
             .AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(p => allProductIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, ct);
 
@@ -99,6 +101,7 @@ internal sealed class SearchRecipesQueryHandler
         var productIds = candidates.SelectMany(c => c.Ingredients.Select(i => i.ProductId)).Distinct().ToList();
         var products = await _dbContext.Products
             .AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, ct);
 
