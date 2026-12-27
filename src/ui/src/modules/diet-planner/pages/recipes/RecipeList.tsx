@@ -28,6 +28,7 @@ import {
   Skeleton,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { usePageInRange } from '@shared/hooks/usePageInRange';
 import { cn } from '@shared/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Plus, Search } from 'lucide-react';
@@ -53,6 +54,7 @@ export default function RecipeList() {
     page,
     pageSize,
     setPage,
+    replacePage,
     setPageSize,
     setSearch,
     update,
@@ -80,6 +82,14 @@ export default function RecipeList() {
   });
   // Undefined in every error, so that no count, row or page number stays beside it.
   const data = loadFailed(listQuery) ? undefined : listQuery.data;
+  const pastEnd = usePageInRange({
+    page,
+    pageSize,
+    data,
+    isFetching: listQuery.isFetching,
+    isPlaceholderData: listQuery.isPlaceholderData,
+    goToPage: replacePage,
+  });
   const deleteMutation = useDeleteRecipe();
 
   const items: RecipeCardData[] = data?.items ?? [];
@@ -152,7 +162,7 @@ export default function RecipeList() {
 
       {loadFailed(listQuery) ? (
         <LoadError queries={[listQuery]} />
-      ) : listQuery.isPending ? (
+      ) : listQuery.isPending || pastEnd ? (
         <div className="gap-18px grid sm:[grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="rounded-22px h-44 sm:h-80" />
@@ -207,7 +217,7 @@ export default function RecipeList() {
         </div>
       )}
 
-      {data ? (
+      {data && !pastEnd ? (
         <Pagination
           page={page}
           pageSize={pageSize}
