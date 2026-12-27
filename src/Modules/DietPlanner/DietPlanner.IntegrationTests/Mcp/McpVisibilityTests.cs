@@ -45,6 +45,21 @@ public sealed class McpVisibilityTests(DatabaseFixture db) : IClassFixture<Datab
         recipes.Items.Select(r => (r.Name, r.Visibility)).ShouldBe([($"Porridge {_tag}", "Private")]);
     }
 
+    /// <summary>The two allowed names are accepted in any casing and stored under their own spelling.</summary>
+    [Theory]
+    [InlineData("private", "Private")]
+    [InlineData("HOUSEHOLD", "Household")]
+    public async Task CreateProduct_WithAnotherCasing_StoresTheVisibility(string visibility, string stored)
+    {
+        await using var client = await _mcp.ConnectAsync($"vis-case-{_tag}", WriteScopes);
+
+        await McpTestHost.CallAsync<CreatedProductDto>(client, "create_product",
+            With(ProductFields($"New {_tag}"), ("operationKey", Guid.CreateVersion7().ToString()), ("visibility", visibility)));
+
+        var products = await McpTestHost.CallAsync<CatalogPageDto<CatalogProductDto>>(client, "search_products", new() { ["query"] = _tag });
+        products.Items.ShouldHaveSingleItem().Visibility.ShouldBe(stored);
+    }
+
     /// <summary>An item made public in the app can still be changed by an agent that leaves visibility out, and stays public.</summary>
     [Fact]
     public async Task UpdateTools_WithoutVisibility_KeepAnItemPublic()

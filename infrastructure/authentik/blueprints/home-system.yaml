@@ -272,7 +272,7 @@ entries:
       name: "home-system-mcp: budget write"
     attrs:
       scope_name: "mcp:budget:write"
-      description: "Record, change and void expenses, record and void repayments, and create, rename, archive and restore envelopes and set or clear their limits. Owners and adults of your household can see what is written to household envelopes"
+      description: "Record, change and void expenses, record and void repayments, and create, rename, archive and restore envelopes and set or clear their limits. Owners and adults of your household can see repayments and what is written to household envelopes"
       expression: |
         # Authentik keeps granted scopes off the JWT; the API reads them from this claim.
         # Discovery evaluates mappings without a token, so return nothing there.
