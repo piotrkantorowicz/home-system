@@ -4,7 +4,7 @@ import {
   useUpdateMealSchedule,
 } from '@modules/diet-planner/api/hooks/useMealSchedule';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
-import { loadFailed } from '@shared/api/httpError';
+import { loadFailed, saveErrorKey } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Banner, Card, CardContent, Button, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
@@ -123,7 +123,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
     } catch (error) {
       const names = restoreSlots(slotsInUse(error));
       if (names.length > 0) setSlotsKept(names);
-      else toast.error(t('meal_schedule.save_error'));
+      else toast.error(t(saveErrorKey(error, 'meal_schedule.save_error')));
       return;
     }
     settledAt.current = receivedAt.current;

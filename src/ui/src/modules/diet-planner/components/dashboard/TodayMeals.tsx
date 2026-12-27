@@ -5,6 +5,7 @@ import {
 } from '@modules/diet-planner/api/hooks/useMeals';
 import { isConsumed } from '@modules/diet-planner/utils/consumedNutrition';
 import { eatenName, isReplaced } from '@modules/diet-planner/utils/eatenMeal';
+import { saveErrorKey } from '@shared/api/httpError';
 import { Button, Card, Skeleton } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
@@ -22,6 +23,10 @@ interface TodayMealsProps {
   /** Daily calorie target; `null` when no goal is set. */
   target: number | null;
   loading: boolean;
+  /** Whether the caller may add meals. */
+  canPlan?: boolean;
+  /** Whether the caller may mark meals as eaten. */
+  canLog?: boolean;
   onAddMeal: () => void;
 }
 
@@ -32,7 +37,14 @@ function mealTime(meal: MealEntryDto): string {
 }
 
 /** Every slot of today as a row with a check toggle; the next uneaten meal is emphasised. Never struck through. */
-export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProps) {
+export function TodayMeals({
+  meals,
+  target,
+  loading,
+  canPlan = true,
+  canLog = true,
+  onAddMeal,
+}: TodayMealsProps) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const toast = useToast();
@@ -63,8 +75,8 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
     try {
       await complete.mutateAsync(meal.id);
       completed = true;
-    } catch {
-      toast.error(t('dashboard.meal_mark_error'));
+    } catch (error) {
+      toast.error(t(saveErrorKey(error, 'dashboard.meal_mark_error')));
     }
     pendingIds.current.delete(meal.id);
     setPending(new Set(pendingIds.current));
@@ -90,8 +102,8 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
           available = false;
           clearTimeout(closeUndoWindow);
           reset.mutate(meal.id, {
-            onError: () => {
-              toast.error(t('calendar.meal_action_error.reset'));
+            onError: (error) => {
+              toast.error(t(saveErrorKey(error, 'calendar.meal_action_error.reset')));
             },
           });
         },
@@ -106,8 +118,8 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
     pendingIds.current.add(meal.id);
     setPending(new Set(pendingIds.current));
     reset.mutate(meal.id, {
-      onError: () => {
-        toast.error(t('calendar.meal_action_error.reset'));
+      onError: (error) => {
+        toast.error(t(saveErrorKey(error, 'calendar.meal_action_error.reset')));
       },
       onSettled: () => {
         pendingIds.current.delete(meal.id);
@@ -139,9 +151,11 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
       ) : ordered.length === 0 ? (
         <div className="flex flex-col items-start gap-4">
           <p className="text-text-2 text-sm">{t('dashboard.no_meals')}</p>
-          <Button variant="outline" onClick={onAddMeal}>
-            {t('dashboard.log_meal')}
-          </Button>
+          {canPlan && (
+            <Button variant="outline" onClick={onAddMeal}>
+              {t('dashboard.log_meal')}
+            </Button>
+          )}
         </div>
       ) : (
         <>
@@ -151,6 +165,20 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
               const isNext = meal.id === next?.id;
               const name = meal.actualRecipe?.name ?? meal.recipeName;
               const modified = meal.status === 'Modified';
+              const mark = (
+                <span
+                  className={cn(
+                    'grid size-7 place-items-center rounded-full border-2',
+                    consumed
+                      ? 'bg-series-2 border-series-2 text-highlight-ink'
+                      : isNext
+                        ? 'border-primary'
+                        : 'border-input',
+                  )}
+                >
+                  {consumed && <Check className="size-4" strokeWidth={3} />}
+                </span>
+              );
               return (
                 <li
                   key={meal.id}
@@ -211,7 +239,7 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
                     )}
                   </div>
                   <div className="flex items-center gap-2 max-sm:-mr-2">
-                    {isNext ? (
+                    {isNext && canLog ? (
                       <Button
                         className="max-sm:hidden"
                         disabled={pending.has(meal.id)}
@@ -222,33 +250,34 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
                         {t('dashboard.mark_eaten')}
                       </Button>
                     ) : null}
-                    <button
-                      type="button"
-                      aria-pressed={consumed}
-                      aria-label={t(consumed ? 'dashboard.meal_unmark' : 'dashboard.meal_mark', {
-                        name,
-                      })}
-                      title={modified ? t('dashboard.meal_modified_hint') : undefined}
-                      disabled={pending.has(meal.id) || modified}
-                      onClick={() => {
-                        if (consumed) unmark(meal);
-                        else void markEaten(meal, false);
-                      }}
-                      className="focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
-                    >
-                      <span
-                        className={cn(
-                          'grid size-7 place-items-center rounded-full border-2',
-                          consumed
-                            ? 'bg-series-2 border-series-2 text-highlight-ink'
-                            : isNext
-                              ? 'border-primary'
-                              : 'border-input',
-                        )}
+                    {canLog ? (
+                      <button
+                        type="button"
+                        aria-pressed={consumed}
+                        aria-label={t(consumed ? 'dashboard.meal_unmark' : 'dashboard.meal_mark', {
+                          name,
+                        })}
+                        title={modified ? t('dashboard.meal_modified_hint') : undefined}
+                        disabled={pending.has(meal.id) || modified}
+                        onClick={() => {
+                          if (consumed) unmark(meal);
+                          else void markEaten(meal, false);
+                        }}
+                        className="focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
                       >
-                        {consumed && <Check className="size-4" strokeWidth={3} />}
+                        {mark}
+                      </button>
+                    ) : (
+                      <span
+                        role="img"
+                        aria-label={t(
+                          `calendar.meal_status.${modified ? 'modified' : consumed ? 'done' : 'planned'}`,
+                        )}
+                        className="grid size-11 shrink-0 place-items-center"
+                      >
+                        {mark}
                       </span>
-                    </button>
+                    )}
                   </div>
                 </li>
               );

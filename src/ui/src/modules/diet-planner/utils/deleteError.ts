@@ -1,3 +1,4 @@
+import { saveErrorKey } from '@shared/api/httpError';
 import { formatDayShort, type Lang } from '@shared/lib/format';
 
 import type { TFunction } from 'i18next';
@@ -10,7 +11,7 @@ export function deleteErrorMessage(error: unknown, t: TFunction, lang: Lang): st
   const recipes = errors?.recipes?.join(', ');
   const dates = errors?.dates?.map((date) => formatDayShort(date, lang)).join(', ');
   const more = errors?.more?.[0];
-  if (!recipes && !dates && !more) return t('common.delete_error');
+  if (!recipes && !dates && !more) return t(saveErrorKey(error, 'common.delete_error'));
 
   const where = recipes
     ? t('products.delete_in_use', { items: recipes })

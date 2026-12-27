@@ -737,3 +737,15 @@ describe('InvestmentsPage archiving', () => {
     }
   });
 });
+
+it('shows a child only their own net worth, whatever the address says', async () => {
+  household.myRole = 'Child';
+  renderPage('/?scope=household');
+
+  expect(await screen.findByRole('heading', { name: 'Wallets' })).toBeInTheDocument();
+  await waitFor(() => {
+    expect(netWorthScopes).toEqual(['mine']);
+  });
+  expect(historyQueries.at(-1)?.get('scope')).toBe('mine');
+  expect(screen.queryByRole('group', { name: 'Whose net worth' })).not.toBeInTheDocument();
+});

@@ -1,4 +1,8 @@
 {
+  "guest_access": {
+    "body": "Guests can look at the meal plan, recipes and products, but not add to them.",
+    "back": "Back to Today"
+  },
   "diet_planner_description": "Meals, recipes, nutrition, water",
   "dashboard": {
     "title": "Dashboard",

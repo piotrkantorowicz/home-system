@@ -1,4 +1,8 @@
 {
+  "guest_access": {
+    "body": "Gość może przeglądać plan posiłków, przepisy i produkty, ale nie może nic dodawać.",
+    "back": "Wróć do strony Dziś"
+  },
   "diet_planner_description": "Posiłki, przepisy, odżywianie, woda",
   "dashboard": {
     "title": "Panel Główny",

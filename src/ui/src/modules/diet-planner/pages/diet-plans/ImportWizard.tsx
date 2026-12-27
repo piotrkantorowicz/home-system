@@ -1,4 +1,5 @@
 import { useValidateImport, useExecuteImport } from '@modules/diet-planner/api/hooks/useMeals';
+import { saveErrorKey } from '@shared/api/httpError';
 import { Banner, Button, Card, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
@@ -132,8 +133,8 @@ export default function ImportWizard() {
     try {
       await importMutation.mutateAsync(parsed);
       setStep('done');
-    } catch {
-      const msg = t('import_wizard.import_error');
+    } catch (error) {
+      const msg = t(saveErrorKey(error, 'import_wizard.import_error'));
       setImportError(msg);
       toast.error(msg);
     }

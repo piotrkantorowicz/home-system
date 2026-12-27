@@ -26,4 +26,8 @@ describe('deleteErrorMessage', () => {
     );
     expect(deleteErrorMessage(new Error('boom'), t, 'en')).toBe('common.delete_error');
   });
+
+  it('says that the permission is missing', () => {
+    expect(deleteErrorMessage({ status: 403 }, t, 'en')).toBe('common.forbidden_action');
+  });
 });

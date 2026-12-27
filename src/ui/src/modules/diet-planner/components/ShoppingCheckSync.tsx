@@ -1,4 +1,5 @@
 import { useHousehold } from '@modules/household';
+import { isForbidden } from '@shared/api/httpError';
 import { useOnline } from '@shared/hooks/useOnline';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -41,8 +42,10 @@ export function ShoppingCheckSync() {
       const value = toCheck(check.kept);
       try {
         await putShoppingCheck({ from, to }, { productId, unit, ...value });
-      } catch {
-        // It stays on the device, marked on its row, for the next attempt.
+      } catch (error) {
+        // A guest may not tick: sending it again would never help.
+        if (isForbidden(error)) forgetKeptCheck(check);
+        // Otherwise it stays on the device, marked on its row, for the next attempt.
         return;
       }
       // Into the list first, so that the row does not flip back until the list is loaded again.

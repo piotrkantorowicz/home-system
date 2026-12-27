@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 
+import type { ComponentType } from 'react';
+
+import { HouseholdWrapper } from '@/test/utils/householdWrapper';
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
@@ -30,7 +34,9 @@ vi.mock('@modules/diet-planner/components/dashboard/TodaySummary', () => ({
   TodaySummary: () => <div data-testid="today-summary" />,
 }));
 vi.mock('@modules/diet-planner/components/dashboard/TodayMeals', () => ({
-  TodayMeals: () => <div data-testid="today-meals" />,
+  TodayMeals: ({ canPlan, canLog }: { canPlan: boolean; canLog: boolean }) => (
+    <div data-testid="today-meals">{`plan ${String(canPlan)}, log ${String(canLog)}`}</div>
+  ),
 }));
 vi.mock('@modules/diet-planner/components/dashboard/WeekReviewCard', () => ({
   WeekReviewCard: () => <div data-testid="week-review" />,
@@ -63,14 +69,20 @@ vi.mock('@modules/diet-planner/components/settings', () => ({
   GoalsForm: () => null,
 }));
 
+function renderDashboard(Dashboard: ComponentType, myRole = 'Owner') {
+  return render(
+    <HouseholdWrapper myRole={myRole}>
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>
+    </HouseholdWrapper>,
+  );
+}
+
 describe('Dashboard', () => {
   it('renders the Today screen with the summary, meals and week review', async () => {
     const Dashboard = (await import('./Dashboard')).default;
-    render(
-      <MemoryRouter>
-        <Dashboard />
-      </MemoryRouter>,
-    );
+    renderDashboard(Dashboard);
 
     expect(screen.getByRole('heading', { name: 'dashboard.today_title' })).toBeInTheDocument();
     expect(screen.getByTestId('today-summary')).toBeInTheDocument();
@@ -80,11 +92,7 @@ describe('Dashboard', () => {
 
   it('sends the meal time entered in the form', async () => {
     const Dashboard = (await import('./Dashboard')).default;
-    render(
-      <MemoryRouter>
-        <Dashboard />
-      </MemoryRouter>,
-    );
+    renderDashboard(Dashboard);
 
     await userEvent.click(screen.getByRole('button', { name: 'submit-meal' }));
 
@@ -93,11 +101,7 @@ describe('Dashboard', () => {
 
   it('starts with an empty meal form each time it opens', async () => {
     const Dashboard = (await import('./Dashboard')).default;
-    render(
-      <MemoryRouter>
-        <Dashboard />
-      </MemoryRouter>,
-    );
+    renderDashboard(Dashboard);
     const open = screen.getByRole('button', { name: 'dashboard.log_meal' });
 
     await userEvent.click(open);
@@ -111,19 +115,28 @@ describe('Dashboard', () => {
 
   it('adds the week of the plan to the subtitle only when a start date exists', async () => {
     const Dashboard = (await import('./Dashboard')).default;
-    const renderDashboard = () =>
-      render(
-        <MemoryRouter>
-          <Dashboard />
-        </MemoryRouter>,
-      );
-
-    const without = renderDashboard();
+    const without = renderDashboard(Dashboard);
     expect(screen.queryByText(/dashboard\.plan_week/)).not.toBeInTheDocument();
     without.unmount();
 
     goals.data = { planStartDate: '2026-01-01' };
-    renderDashboard();
+    renderDashboard(Dashboard);
     expect(screen.getByText(/dashboard\.plan_week/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Child', true],
+    ['Guest', false],
+  ])('offers a %s to log a meal: %s', async (role, offered) => {
+    const Dashboard = (await import('./Dashboard')).default;
+    renderDashboard(Dashboard, role);
+
+    expect(screen.queryAllByRole('button', { name: 'dashboard.log_meal' })).toHaveLength(
+      offered ? 1 : 0,
+    );
+    expect(screen.getByTestId('today-meals')).toHaveTextContent(
+      `plan ${String(offered)}, log ${String(offered)}`,
+    );
+    expect(screen.getByRole('link', { name: 'dashboard.log_water' })).toBeInTheDocument();
   });
 });

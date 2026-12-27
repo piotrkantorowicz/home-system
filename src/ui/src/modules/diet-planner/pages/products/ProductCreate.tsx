@@ -1,5 +1,6 @@
 import { useCreateProduct } from '@modules/diet-planner/api/hooks/useProducts';
 import { isNameTaken } from '@modules/diet-planner/utils/isNameTaken';
+import { saveErrorKey } from '@shared/api/httpError';
 import { PageContainer } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useState } from 'react';
@@ -33,7 +34,7 @@ export default function ProductCreate() {
       await createMutation.mutateAsync(request);
     } catch (error) {
       if (isNameTaken(error)) setNameError('product_form.name_taken');
-      else toast.error(t('product_form.create_error'));
+      else toast.error(t(saveErrorKey(error, 'product_form.create_error')));
       return;
     }
     toast.success(t('product_form.create_success'));
