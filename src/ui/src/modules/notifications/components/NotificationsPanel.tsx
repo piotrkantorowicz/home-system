@@ -126,14 +126,14 @@ export function NotificationsPanel() {
           <Link
             to="/notifications"
             onClick={close}
-            className="text-primary focus-visible:ring-primary hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            className="text-primary touch-target focus-visible:ring-primary relative hover:underline focus-visible:ring-2 focus-visible:outline-none"
           >
             {t('panel.view_all')}
           </Link>
           <Link
             to="/settings/app"
             onClick={close}
-            className="text-primary focus-visible:ring-primary hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            className="text-primary touch-target focus-visible:ring-primary relative hover:underline focus-visible:ring-2 focus-visible:outline-none"
           >
             {tShared('common.shell.settings')} →
           </Link>

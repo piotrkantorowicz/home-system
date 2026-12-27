@@ -333,7 +333,7 @@ export function ProductForm({
 
 function inputClass(invalid: boolean): string {
   return cn(
-    'h-42px w-full rounded-13px border px-3 text-13px outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+    'h-42px max-md:min-h-11 w-full rounded-13px border px-3 text-13px outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
     invalid ? 'border-destructive' : 'border-input bg-secondary',
   );
 }
