@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 
 import { SegmentedControl } from './SegmentedControl';
@@ -9,6 +10,28 @@ const options = [
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
 ] as const;
+
+function ViewMode() {
+  const [value, setValue] = useState<(typeof options)[number]['value']>('week');
+  return (
+    <>
+      <SegmentedControl
+        options={[...options]}
+        value={value}
+        onChange={setValue}
+        label="View mode"
+      />
+      <button
+        type="button"
+        onClick={() => {
+          setValue('day');
+        }}
+      >
+        Reset
+      </button>
+    </>
+  );
+}
 
 describe('SegmentedControl', () => {
   it('marks the selected option as checked', () => {
@@ -46,6 +69,45 @@ describe('SegmentedControl', () => {
     screen.getByRole('radio', { name: 'Week' }).focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(onChange).toHaveBeenCalledWith('month');
+  });
+
+  it.each([
+    ['{ArrowRight}', 'Month'],
+    ['{ArrowDown}', 'Month'],
+    ['{ArrowLeft}', 'Day'],
+    ['{ArrowUp}', 'Day'],
+    ['{ArrowRight}{ArrowRight}', 'Day'],
+  ])('moves selection and focus together between radios on %s', async (keys, name) => {
+    render(<ViewMode />);
+    await userEvent.tab();
+    expect(screen.getByRole('radio', { name: 'Week' })).toHaveFocus();
+
+    await userEvent.keyboard(keys);
+
+    expect(screen.getByRole('radio', { name })).toBeChecked();
+    expect(screen.getByRole('radio', { name })).toHaveFocus();
+  });
+
+  it('goes back to the selected option after the value changed elsewhere', async () => {
+    render(<ViewMode />);
+    await userEvent.click(screen.getByRole('radio', { name: 'Month' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+
+    await userEvent.tab({ shift: true });
+
+    expect(screen.getByRole('radio', { name: 'Day' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Day' })).toBeChecked();
+  });
+
+  it('keeps the selection when the context menu is opened on another option', async () => {
+    render(<ViewMode />);
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByRole('radio', { name: 'Month' }),
+    });
+
+    expect(screen.getByRole('radio', { name: 'Week' })).toBeChecked();
   });
 
   it('renders tabs that point at their panel when asked to', () => {
