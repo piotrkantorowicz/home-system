@@ -48,7 +48,9 @@ export function useUpdateMealSchedule(personId?: string) {
       if (!response.response.ok) {
         // The problem body carries the `code` the form reads; an answer without a body has none.
         const problem: unknown = response.error;
-        throw Object.assign(new Error('Failed to update meal schedule'), { problem });
+        throw Object.assign(httpError('Failed to update meal schedule', response.response), {
+          problem,
+        });
       }
 
       return null;

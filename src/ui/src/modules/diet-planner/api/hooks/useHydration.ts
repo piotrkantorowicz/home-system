@@ -105,7 +105,7 @@ export function useUpdateHydrationConfig() {
       })) as UpdateHydrationConfigApiResponse;
 
       if (!response.response.ok) {
-        throw new Error('Failed to update hydration config');
+        throw httpError('Failed to update hydration config', response.response);
       }
 
       return response.data;
@@ -156,7 +156,7 @@ export function useLogWaterIntake() {
       })) as LogWaterIntakeApiResponse;
 
       if (!response.response.ok) {
-        throw new Error('Failed to log water intake');
+        throw httpError('Failed to log water intake', response.response);
       }
 
       return response.data;
@@ -181,7 +181,7 @@ export function useDeleteWaterIntake() {
       )) as DeleteWaterIntakeApiResponse;
 
       if (!response.response.ok) {
-        throw new Error('Failed to delete water intake entry');
+        throw httpError('Failed to delete water intake entry', response.response);
       }
 
       return date;

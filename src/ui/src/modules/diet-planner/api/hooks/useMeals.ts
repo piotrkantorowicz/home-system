@@ -90,7 +90,7 @@ export function useCreateMeal() {
   return useMutation({
     mutationFn: async (data: CreateMealEntryRequest): Promise<MealEntry> => {
       const response = await api.POST('/api/v1/meals', { body: data });
-      if (!response.response.ok) throw new Error('Failed to create meal entry');
+      if (!response.response.ok) throw httpError('Failed to create meal entry', response.response);
       return response.data as unknown as MealEntry;
     },
     onSuccess: () => {
@@ -116,7 +116,7 @@ export function useUpdateMeal() {
         params: { path: { id } },
         body: data,
       });
-      if (!response.response.ok) throw new Error('Failed to update meal entry');
+      if (!response.response.ok) throw httpError('Failed to update meal entry', response.response);
       return response.data as unknown as MealEntry;
     },
     onSuccess: () => {
@@ -135,7 +135,7 @@ export function useCompleteMeal() {
       const response = await api.PATCH('/api/v1/meals/{id}/complete', {
         params: { path: { id } },
       });
-      if (!response.response.ok) throw new Error('Failed to complete meal');
+      if (!response.response.ok) throw httpError('Failed to complete meal', response.response);
     },
     onSuccess: async () => {
       await Promise.all([
@@ -162,7 +162,7 @@ export function useOverrideMeal() {
         params: { path: { id } },
         body: data,
       });
-      if (!response.response.ok) throw new Error('Failed to override meal');
+      if (!response.response.ok) throw httpError('Failed to override meal', response.response);
     },
     // Awaited: the dialog opens from the cached entry, which must be the saved one.
     onSuccess: async () => {
@@ -183,7 +183,7 @@ export function useResetMeal() {
       const response = await api.PATCH('/api/v1/meals/{id}/reset', {
         params: { path: { id } },
       });
-      if (!response.response.ok) throw new Error('Failed to reset meal');
+      if (!response.response.ok) throw httpError('Failed to reset meal', response.response);
     },
     onSuccess: async () => {
       await Promise.all([
@@ -209,7 +209,8 @@ export function useBulkCompleteMeals() {
       const response = await api.POST('/api/v1/meals/bulk-complete', {
         body: { date, personId: personId ?? null },
       });
-      if (!response.response.ok || !response.data) throw new Error('Failed to bulk complete meals');
+      if (!response.response.ok || !response.data)
+        throw httpError('Failed to bulk complete meals', response.response);
       return response.data;
     },
     onSuccess: () => {
@@ -228,7 +229,7 @@ export function useDeleteMeal() {
       const response = await api.DELETE('/api/v1/meals/{id}', {
         params: { path: { id } },
       });
-      if (!response.response.ok) throw new Error('Failed to delete meal entry');
+      if (!response.response.ok) throw httpError('Failed to delete meal entry', response.response);
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() });
@@ -266,7 +267,7 @@ export function useValidateImport() {
       });
 
       if (!response.response.ok) {
-        throw new Error('Validation API call failed');
+        throw httpError('Validation API call failed', response.response);
       }
 
       if (!response.data) {
@@ -287,7 +288,7 @@ export function useExecuteImport() {
         body: importData,
       });
 
-      if (!response.response.ok) throw new Error('Import failed');
+      if (!response.response.ok) throw httpError('Import failed', response.response);
       return response.data;
     },
     onSuccess: () => {
