@@ -11,6 +11,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('./WaterSummary', () => ({ WaterSummary: () => <div data-testid="water" /> }));
+vi.mock('./WeightSummary', () => ({ WeightSummary: () => <div data-testid="weight" /> }));
 
 const goals = {
   id: 'g1',
@@ -50,10 +51,12 @@ describe('TodaySummary', () => {
     expect(screen.getByText('dashboard.goals_cta_title')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'dashboard.goals_cta_button' })).toBeInTheDocument();
     expect(screen.getByTestId('water')).toBeInTheDocument();
+    expect(screen.getByTestId('weight')).toBeInTheDocument();
   });
 
   it('shows kcal left and a within-budget pill when under target', () => {
     renderSummary(1240);
+    expect(screen.getByTestId('weight')).toBeInTheDocument();
     expect(screen.getByText('760')).toBeInTheDocument();
     expect(screen.getByText('dashboard.hero_within_budget')).toBeInTheDocument();
     expect(screen.getByText(/dashboard.hero_left_unit/)).toBeInTheDocument();

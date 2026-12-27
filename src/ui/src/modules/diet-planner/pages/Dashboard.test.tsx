@@ -27,8 +27,13 @@ vi.mock('@modules/diet-planner/api/hooks/useMeals', () => ({
   useCreateMeal: () => ({ mutateAsync: createMeal, isPending: false }),
 }));
 
-vi.mock('@modules/diet-planner/components/dashboard/TodayKpis', () => ({
-  TodayKpis: () => <div data-testid="today-kpis" />,
+vi.mock('@modules/diet-planner/api/hooks/useMealSchedule', () => ({
+  useMealSchedule: () => ({
+    data: { slots: [{ id: 'only-slot', name: 'Lunch', defaultTime: '12:00:00', sortOrder: 0 }] },
+  }),
+}));
+vi.mock('@modules/diet-planner/components/dashboard/LogWaterButton', () => ({
+  LogWaterButton: ({ date }: { date: string }) => <button type="button">{`water ${date}`}</button>,
 }));
 vi.mock('@modules/diet-planner/components/dashboard/TodaySummary', () => ({
   TodaySummary: () => <div data-testid="today-summary" />,
@@ -45,12 +50,15 @@ vi.mock('@modules/diet-planner/components/diet-plans/MealForm', () => ({
   MealForm: ({
     onSubmit,
     onClose,
+    initialMealSlotId,
   }: {
+    initialMealSlotId?: string;
     onSubmit: (data: { mealTime: string }) => void;
     onClose: () => void;
   }) => (
     <>
       <input aria-label="meal-notes" />
+      <output aria-label="meal-slot">{initialMealSlotId}</output>
       <button type="button" onClick={onClose}>
         close-meal
       </button>
@@ -90,6 +98,13 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('week-review')).toBeInTheDocument();
   });
 
+  it('opens the meal form on a slot of today that is still free', async () => {
+    const Dashboard = (await import('./Dashboard')).default;
+    renderDashboard(Dashboard);
+
+    expect(screen.getByRole('status', { name: 'meal-slot' })).toHaveTextContent('only-slot');
+  });
+
   it('sends the meal time entered in the form', async () => {
     const Dashboard = (await import('./Dashboard')).default;
     renderDashboard(Dashboard);
@@ -102,7 +117,7 @@ describe('Dashboard', () => {
   it('starts with an empty meal form each time it opens', async () => {
     const Dashboard = (await import('./Dashboard')).default;
     renderDashboard(Dashboard);
-    const open = screen.getByRole('button', { name: 'dashboard.log_meal' });
+    const open = screen.getByRole('button', { name: 'dashboard.plan_meal' });
 
     await userEvent.click(open);
     await userEvent.type(screen.getByLabelText('meal-notes'), 'left over');
@@ -127,16 +142,16 @@ describe('Dashboard', () => {
   it.each([
     ['Child', true],
     ['Guest', false],
-  ])('offers a %s to log a meal: %s', async (role, offered) => {
+  ])('offers a %s to plan a meal: %s', async (role, offered) => {
     const Dashboard = (await import('./Dashboard')).default;
     renderDashboard(Dashboard, role);
 
-    expect(screen.queryAllByRole('button', { name: 'dashboard.log_meal' })).toHaveLength(
+    expect(screen.queryAllByRole('button', { name: 'dashboard.plan_meal' })).toHaveLength(
       offered ? 1 : 0,
     );
     expect(screen.getByTestId('today-meals')).toHaveTextContent(
       `plan ${String(offered)}, log ${String(offered)}`,
     );
-    expect(screen.getByRole('link', { name: 'dashboard.log_water' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^water \d{4}-\d\d-\d\d$/ })).toBeInTheDocument();
   });
 });

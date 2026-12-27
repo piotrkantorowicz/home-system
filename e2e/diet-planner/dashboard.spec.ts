@@ -12,16 +12,19 @@ test.describe('Dashboard', () => {
     await dashboard.goto();
 
     await expect(dashboard.heading).toBeVisible();
-    await expect(dashboard.logWaterLink).toBeVisible();
-    await expect(dashboard.logMealButton).toBeVisible();
+    await expect(dashboard.logWaterButton).toBeVisible();
+    await expect(dashboard.planMealButton).toBeVisible();
   });
 
-  test('the KPI row shows its four tiles', async ({ page }) => {
+  test('each figure of the summary appears once, and meals follow it', async ({ page }) => {
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
+    // The macros show only with goals.
+    await seedGoals(page, { planStartDate: daysAgo(10) });
+    await page.reload();
 
-    for (const name of [/calories (left|over)/i, 'Protein', 'Water', 'Weight']) {
-      await expect(dashboard.kpiRow.getByRole('group', { name })).toBeVisible();
+    for (const name of ['Calories', 'Water', 'Weight', 'Macros', 'Meals']) {
+      await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(1);
     }
   });
 
@@ -78,19 +81,21 @@ test.describe('Dashboard', () => {
     await expect(page).toHaveURL('/diet-planner/calendar');
   });
 
-  test('"Log water" opens the hydration page', async ({ page }) => {
+  test('"Log water" opens the amount popover on the same page', async ({ page }) => {
+    await ensureDailyGoal(page);
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
 
-    await dashboard.logWaterLink.click();
-    await expect(page).toHaveURL('/diet-planner/hydration');
+    await dashboard.logWaterButton.click();
+    await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+    await expect(page).toHaveURL('/diet-planner');
   });
 
-  test('"Log a meal" opens the meal form sheet', async ({ page }) => {
+  test('"Plan a meal" opens the meal form sheet', async ({ page }) => {
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
 
-    await dashboard.logMealButton.click();
+    await dashboard.planMealButton.click();
     await expect(page.getByRole('dialog')).toBeVisible();
   });
 });

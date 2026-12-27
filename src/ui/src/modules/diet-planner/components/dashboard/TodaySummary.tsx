@@ -1,4 +1,5 @@
 import { WaterSummary } from '@modules/diet-planner/components/dashboard/WaterSummary';
+import { WeightSummary } from '@modules/diet-planner/components/dashboard/WeightSummary';
 import { Button, Card, MacroBar, StatusPill, type Macro } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences } from '@shared/hooks/usePreferences';
@@ -13,7 +14,7 @@ import type { DailyNutrition } from '@modules/diet-planner/api/hooks/useMeals';
 interface TodaySummaryProps {
   goals: Goal | null;
   nutrition: DailyNutrition | undefined;
-  /** Local calendar day, `YYYY-MM-DD`, whose water is shown. */
+  /** Local calendar day, `YYYY-MM-DD`, whose water and weight are shown. */
   date: string;
   onSetGoals: () => void;
 }
@@ -27,7 +28,7 @@ interface MacroRow {
   kind: GoalKind;
 }
 
-/** Calories, macros and water for today on one surface. */
+/** Calories, weight, macros and water for today on one surface: the only place that shows them. */
 export function TodaySummary({ goals, nutrition, date, onSetGoals }: TodaySummaryProps) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -92,6 +93,9 @@ export function TodaySummary({ goals, nutrition, date, onSetGoals }: TodaySummar
           <Button size="xl" onClick={onSetGoals}>
             {t('dashboard.goals_cta_button')}
           </Button>
+          <div className="border-border w-full border-t pt-3">
+            <WeightSummary date={date} />
+          </div>
         </div>
       ) : (
         <>
@@ -136,9 +140,15 @@ export function TodaySummary({ goals, nutrition, date, onSetGoals }: TodaySummar
               <span>{t('dashboard.hero_eaten_amount', { amount: figure(eaten) })}</span>
               <span>{t('dashboard.hero_target_amount', { amount: fmt.energy(target) })}</span>
             </p>
+            <div className="border-border mt-3 border-t pt-3">
+              <WeightSummary date={date} />
+            </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-3">
-            <h2 className="text-label font-semibold">{t('dashboard.macros_title')}</h2>
+          {/* Two columns while the summary is stacked, so that the meals below start higher. */}
+          <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] content-start gap-x-4 gap-y-3 lg:grid-cols-1">
+            <h2 className="text-label col-span-full font-semibold">
+              {t('dashboard.macros_title')}
+            </h2>
             {macros.map((macro) =>
               macro.target === null ? null : (
                 <MacroBar

@@ -2,10 +2,12 @@ import { useHydrationConfig, useWaterIntake } from '@modules/diet-planner/api/ho
 import { useWaterActions } from '@modules/diet-planner/api/hooks/useWaterActions';
 import { DEFAULT_GLASS_ML } from '@modules/diet-planner/components/GlassRow';
 import { WaterCustomAmountPopover } from '@modules/diet-planner/components/WaterCustomAmountPopover';
+import { isWaterBehind } from '@modules/diet-planner/utils/todayKpis';
 import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
-import { Button, Skeleton } from '@shared/components/ui';
+import { Button, Skeleton, StatusPill } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -39,6 +41,8 @@ export function WaterSummary({ date }: { date: string }) {
       </div>
     );
 
+  const glassesToGo = target === null ? 0 : Math.ceil((target - total) / glass);
+
   // "1.3 of 2.5 L": the first token is the figure that gets the large type.
   const [amount = '', ...rest] = (
     target === null ? fmt.volume(total) : fmt.waterProgress(total, target, t('dashboard.water_of'))
@@ -61,19 +65,33 @@ export function WaterSummary({ date }: { date: string }) {
           </Link>
         </p>
       ) : (
-        <div
-          role="progressbar"
-          aria-label={t('dashboard.water_title')}
-          aria-valuemin={0}
-          aria-valuemax={target}
-          aria-valuenow={Math.min(total, target)}
-          className="bg-track h-2 overflow-hidden rounded-full"
-        >
+        <>
           <div
-            className="bg-water h-full rounded-full"
-            style={{ width: `${String(target > 0 ? Math.min(100, (total / target) * 100) : 0)}%` }}
-          />
-        </div>
+            role="progressbar"
+            aria-label={t('dashboard.water_title')}
+            aria-valuemin={0}
+            aria-valuemax={target}
+            aria-valuenow={Math.min(total, target)}
+            className="bg-track h-2 overflow-hidden rounded-full"
+          >
+            <div
+              className="bg-water h-full rounded-full"
+              style={{
+                width: `${String(target > 0 ? Math.min(100, (total / target) * 100) : 0)}%`,
+              }}
+            />
+          </div>
+          <p className="text-text-2 flex flex-wrap items-center gap-2 text-sm">
+            {isWaterBehind(total, target, new Date()) && (
+              <StatusPill variant="over" icon={Clock}>
+                {t('dashboard.water_behind')}
+              </StatusPill>
+            )}
+            {glassesToGo > 0
+              ? t('dashboard.water_glasses', { count: glassesToGo })
+              : t('dashboard.water_reached')}
+          </p>
+        </>
       )}
       <div className="flex flex-wrap gap-2">
         {QUICK_ADD_ML.map((ml) => (

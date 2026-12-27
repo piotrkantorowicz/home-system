@@ -129,7 +129,7 @@ export function TodayMeals({
   };
 
   return (
-    <Card className="flex min-w-0 flex-col gap-3 p-5 sm:p-6">
+    <Card className="@container flex min-w-0 flex-col gap-3 p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold">
           {t('dashboard.meals_title')}
@@ -153,7 +153,7 @@ export function TodayMeals({
           <p className="text-text-2 text-sm">{t('dashboard.no_meals')}</p>
           {canPlan && (
             <Button variant="outline" onClick={onAddMeal}>
-              {t('dashboard.log_meal')}
+              {t('dashboard.plan_meal')}
             </Button>
           )}
         </div>
@@ -185,6 +185,8 @@ export function TodayMeals({
                   className={cn(
                     'grid min-w-0 grid-cols-[2.5rem_3rem_minmax(0,1fr)_auto] items-center gap-x-2 border-t py-2.5 first:border-t-0 sm:gap-x-3',
                     isNext && 'bg-accent -mx-2 rounded-xl border-t-0 px-2',
+                    // Room for the button beside the name; in a narrower card it stands below it.
+                    isNext && canLog && '@2xl:grid-cols-[2.5rem_3rem_minmax(0,1fr)_auto_auto]',
                   )}
                 >
                   <time
@@ -238,18 +240,23 @@ export function TodayMeals({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 max-sm:-mr-2">
-                    {isNext && canLog ? (
-                      <Button
-                        className="max-sm:hidden"
-                        disabled={pending.has(meal.id)}
-                        onClick={() => {
-                          void markEaten(meal, true);
-                        }}
-                      >
-                        {t('dashboard.mark_eaten')}
-                      </Button>
-                    ) : null}
+                  {isNext && canLog ? (
+                    <Button
+                      className="col-start-3 row-start-2 mt-2 justify-self-start max-sm:hidden @2xl:col-start-4 @2xl:row-start-1 @2xl:mt-0"
+                      disabled={pending.has(meal.id)}
+                      onClick={() => {
+                        void markEaten(meal, true);
+                      }}
+                    >
+                      {t('dashboard.mark_eaten')}
+                    </Button>
+                  ) : null}
+                  <div
+                    className={cn(
+                      'col-start-4 row-start-1 max-sm:-mr-2',
+                      isNext && canLog && '@2xl:col-start-5',
+                    )}
+                  >
                     {canLog ? (
                       <button
                         type="button"

@@ -1,21 +1,11 @@
 import { normalizeWeight } from './normalizeWeight';
 import { lastDates } from './waterHistory';
 
-import type { DailyNutrition } from '../api/hooks/useMeals';
 import type { WeightEntryDto } from '../api/hooks/useWeightEntries';
 
 // ponytail: a fixed 08:00–22:00 drinking day; no user setting for it exists yet.
 const DAY_START_HOUR = 8;
 const DAY_END_HOUR = 22;
-
-/** Protein eaten today minus yesterday; `null` when either day has nothing logged. */
-export function proteinDelta(week: DailyNutrition[], today: string): number | null {
-  const [yesterday] = lastDates(today, 2);
-  const on = (date: string | undefined) => week.find((d) => d.date.slice(0, 10) === date);
-  const current = on(today);
-  const previous = on(yesterday);
-  return current && previous ? current.protein - previous.protein : null;
-}
 
 export interface WeightSummary {
   latestKg: number;

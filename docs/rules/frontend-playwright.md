@@ -40,12 +40,12 @@ docs/e2e/README.md            prerequisites, env vars, per-area notes
 import { expect, test } from './fixtures';
 import { DashboardPage } from './pages';
 
-test('Log water opens hydration', async ({ page }) => {
+test('Open meal plan opens the calendar', async ({ page }) => {
   const dashboard = new DashboardPage(page);
   await dashboard.goto();
 
-  await dashboard.logWaterLink.click();
-  await expect(page).toHaveURL('/diet-planner/hydration');
+  await dashboard.fullPlanLink.click();
+  await expect(page).toHaveURL('/diet-planner/calendar');
 });
 ```
 
