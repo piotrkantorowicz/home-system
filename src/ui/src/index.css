@@ -449,6 +449,46 @@
   main:focus-visible {
     outline: none;
   }
+
+  /* The selected one of several choices is drawn with a fill, which is replaced here. Not every
+     pressed button: outside a group its icon already shows the state. */
+  [role='group'] > [aria-pressed='true'],
+  [role='radio'][aria-checked='true'],
+  [role='tab'][aria-selected='true'],
+  label:has(> input.sr-only:checked) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+
+  /* A switch is made of fills only. */
+  [role='switch'] {
+    border: 1px solid ButtonText;
+    background-color: ButtonFace;
+  }
+
+  [role='switch'] > span {
+    background-color: ButtonText;
+  }
+
+  [role='switch'][aria-checked='true'] {
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  [role='switch'][aria-checked='true'] > span {
+    background-color: HighlightText;
+  }
+
+  [role='switch']:disabled {
+    border-color: GrayText;
+  }
+
+  [role='switch']:disabled:not([aria-checked='true']) > span {
+    background-color: GrayText;
+  }
 }
 
 /* Native form controls follow the active theme — fixes white option list / spinner
