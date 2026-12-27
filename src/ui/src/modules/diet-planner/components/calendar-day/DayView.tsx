@@ -24,7 +24,7 @@ export interface DayViewProps {
   onDeleteMeal: (meal: MealEntryDto) => void;
   onCompleteMeal: (meal: MealEntryDto) => void;
   onResetMeal: (meal: MealEntryDto) => void;
-  onOverrideMeal: (mealId: string) => void;
+  onOverrideMeal: (meal: MealEntryDto) => void;
   canPlan?: boolean;
   canLog?: boolean;
   /** Viewing someone else's plan: badge meals, hide the caller-only summary card. */

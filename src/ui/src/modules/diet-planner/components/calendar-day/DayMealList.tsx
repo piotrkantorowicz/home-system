@@ -8,11 +8,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
 import { Check, Ellipsis, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { eatenProductsText, isReplaced } from '../../utils/eatenMeal';
 import { MealStatusBadge, type MealStatus } from '../diet-plans/MealStatusBadge';
 import { MealThumbnail } from '../recipes/MealThumbnail';
 
@@ -33,7 +35,7 @@ export interface DayMealListProps {
   onDeleteMeal: (meal: MealEntryDto) => void;
   onCompleteMeal: (meal: MealEntryDto) => void;
   onResetMeal: (meal: MealEntryDto) => void;
-  onOverrideMeal: (mealId: string) => void;
+  onOverrideMeal: (meal: MealEntryDto) => void;
   /** Add, edit, delete controls (default true). */
   canPlan?: boolean;
   /** Complete, override, reset controls (default true). */
@@ -124,7 +126,7 @@ export function DayMealList({
                     onResetMeal(meal);
                   }}
                   onOverride={() => {
-                    onOverrideMeal(meal.id);
+                    onOverrideMeal(meal);
                   }}
                 />
               ))
@@ -158,8 +160,9 @@ function MealRow({
   onOverride,
 }: MealRowProps) {
   const { t } = useTranslation();
+  const fmt = useFormat();
   const status = (meal.status as MealStatus | undefined) ?? 'Planned';
-  const isModified = status === 'Modified' && meal.actualRecipe;
+  const products = eatenProductsText(meal, fmt.quantity);
   const consumed = status === 'Done' || status === 'Modified';
   const name = meal.actualRecipe?.name ?? meal.recipeName;
   // The slot heading already shows the slot's time; only a different one is worth repeating.
@@ -172,14 +175,12 @@ function MealRow({
         <MealStatusBadge status={status} className="mt-1 shrink-0" />
 
         <div className="min-w-0 flex-1">
-          {isModified && meal.actualRecipe ? (
+          {isReplaced(meal) ? (
             <>
-              <RecipeName {...meal.actualRecipe} />
-              <span
-                title={meal.recipeName}
-                className="text-muted-foreground/70 block truncate text-xs"
-              >
-                {meal.recipeName}
+              {meal.actualRecipe && <RecipeName {...meal.actualRecipe} />}
+              {products && <span className="block font-medium break-words">{products}</span>}
+              <span className="text-text-2 block text-xs break-words">
+                {t('calendar.planned_meal', { name: meal.recipeName })}
               </span>
             </>
           ) : (

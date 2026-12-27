@@ -202,6 +202,14 @@ test.describe('Calendar CRUD & Navigation', () => {
       expect(actual?.status).toBe('Modified');
       await expect(calendar.dayEaten).toHaveText(String(Math.round(Number(actual?.calories))));
 
+      // Opened again, the dialog holds what was saved.
+      await calendar.dayMealMenuAction('Record what was actually eaten');
+      await expect(
+        override.getByRole('combobox', { name: 'Replace with a different recipe' }),
+      ).toHaveValue(recipeName);
+      await override.getByRole('button', { name: 'Cancel' }).click();
+      await expect(override).toBeHidden();
+
       await calendar.dayMealMenuAction('Revert to planned');
       await calendar.confirmRevert();
       await expect(page.getByLabel('Planned', { exact: true })).toHaveCount(2);

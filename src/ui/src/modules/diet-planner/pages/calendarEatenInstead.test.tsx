@@ -1,0 +1,321 @@
+/**
+ * What was eaten instead of a planned meal: shown on Today, day and week, kept when the dialog
+ * is opened again, and never counted as planned (#973).
+ */
+import { dietPlannerModule } from '@modules/diet-planner';
+import { ToastProvider } from '@shared/context/ToastContext';
+import i18n, { initI18n } from '@shared/lib/i18n';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
+
+import { HouseholdWrapper } from '../../../test/utils/householdWrapper';
+import { createWrapper } from '../../../test/utils/queryWrapper';
+import { TodayMeals } from '../components/dashboard/TodayMeals';
+import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
+
+import Calendar from './Calendar';
+
+import type { MealEntryDto } from '../api/hooks/useMeals';
+
+import { server } from '@/test/mocks/server';
+
+const BASE = 'http://localhost:5050';
+
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
+vi.mock('@shared/api/tokenInterceptor', () => ({
+  getValidToken: vi.fn().mockResolvedValue(null),
+  tryRenewToken: vi.fn().mockResolvedValue(null),
+  redirectToLogin: vi.fn(),
+}));
+
+beforeAll(() => {
+  initI18n([dietPlannerModule]);
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  });
+});
+
+afterAll(async () => {
+  await i18n.changeLanguage('en');
+});
+
+function todayStr() {
+  const d = new Date();
+  return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate(),
+  ).padStart(2, '0')}`;
+}
+
+const planned: MealEntryDto = {
+  id: 'meal-1',
+  personId: 'person-1',
+  personName: 'Me',
+  date: todayStr(),
+  mealSlotId: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+  mealSlotName: 'Breakfast',
+  mealSlotDefaultTime: '08:00:00',
+  mealSlotSortOrder: 0,
+  recipeId: 'recipe-1',
+  recipeName: 'Oatmeal',
+  servings: 1,
+  notes: null,
+  mealTime: null,
+  sequenceOrder: null,
+  createdAt: '2026-01-01T00:00:00Z',
+  status: 'Planned',
+  actualRecipe: null,
+  actualProducts: [],
+  calories: 300,
+  protein: 10,
+  carbs: 50,
+  fat: 5,
+  fiber: 4,
+  recipeImage: null,
+  recipeHidden: false,
+  plannedCalories: 300,
+};
+
+const banana = {
+  id: 'line-1',
+  productId: 'product-1',
+  productName: 'Banana',
+  amount: 2,
+  unit: 'piece',
+};
+
+const productsOnly: MealEntryDto = {
+  ...planned,
+  status: 'Modified',
+  actualProducts: [banana],
+  calories: 180,
+};
+
+const recipeAndProducts: MealEntryDto = {
+  ...productsOnly,
+  actualRecipe: { id: 'recipe-2', name: 'Soup', image: null, hidden: false },
+};
+
+const texts = {
+  en: {
+    banana: 'Banana (2 pcs)',
+    planned: 'Planned: Oatmeal',
+    footer: 'Planned for today: 300 kcal',
+    override: 'Record what was actually eaten',
+    menu: 'Actions for Oatmeal',
+  },
+  pl: {
+    banana: 'Banana (2 szt.)',
+    planned: 'Zaplanowano: Oatmeal',
+    footer: 'Zaplanowano na dziś: 300 kcal',
+    override: 'Zapisz co naprawdę zjadłeś',
+    menu: 'Akcje dla: Oatmeal',
+  },
+} as const;
+
+function renderCalendar(view: 'day' | 'week', meals: MealEntryDto[]) {
+  server.use(http.get(`${BASE}/api/v1/meals`, () => HttpResponse.json(meals)));
+  const router = createMemoryRouter([{ path: '/calendar', element: <Calendar /> }], {
+    initialEntries: [`/calendar?view=${view}&date=${todayStr()}`],
+  });
+  const Wrapper = createWrapper();
+  render(
+    <Wrapper>
+      <HouseholdWrapper>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </HouseholdWrapper>
+    </Wrapper>,
+  );
+}
+
+function renderToday(meals: MealEntryDto[]) {
+  const Wrapper = createWrapper();
+  render(
+    <Wrapper>
+      <HouseholdWrapper>
+        <ToastProvider>
+          <MemoryRouter>
+            <TodayMeals meals={meals} target={null} loading={false} onAddMeal={vi.fn()} />
+          </MemoryRouter>
+        </ToastProvider>
+      </HouseholdWrapper>
+    </Wrapper>,
+  );
+}
+
+describe.each(['en', 'pl'] as const)('what was eaten instead (%s)', (language) => {
+  const text = texts[language];
+
+  beforeEach(async () => {
+    await i18n.changeLanguage(language);
+  });
+
+  it('is named on Today, with the planned meal beside it', () => {
+    renderToday([productsOnly]);
+
+    expect(screen.getByRole('heading', { name: text.banana })).toBeInTheDocument();
+    expect(screen.getByText(text.planned)).toBeInTheDocument();
+  });
+
+  it('does not count as planned for today', () => {
+    renderToday([productsOnly]);
+
+    expect(screen.getByText(text.footer)).toBeInTheDocument();
+  });
+
+  it('names a replacement recipe together with the products', () => {
+    renderToday([recipeAndProducts]);
+
+    expect(screen.getByRole('heading', { name: `Soup, ${text.banana}` })).toBeInTheDocument();
+  });
+
+  it('is named in the day view', async () => {
+    renderCalendar('day', [productsOnly]);
+
+    expect(await screen.findByText(text.banana)).toBeInTheDocument();
+    expect(screen.getByText(text.planned)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Oatmeal' })).not.toBeInTheDocument();
+  });
+
+  it('shows the replacement recipe and the products in the day view', async () => {
+    renderCalendar('day', [recipeAndProducts]);
+
+    expect(await screen.findByRole('link', { name: 'Soup' })).toBeInTheDocument();
+    expect(screen.getByText(text.banana)).toBeInTheDocument();
+    expect(screen.getByText(text.planned)).toBeInTheDocument();
+  });
+
+  it('is named in the week view', async () => {
+    renderCalendar('week', [productsOnly]);
+
+    const chip = await screen.findByRole('button', { name: /Banana/ });
+    expect(chip).toHaveTextContent(text.banana);
+    expect(chip).not.toHaveTextContent('Oatmeal');
+  });
+
+  it.each(['day', 'week'] as const)(
+    'is in the dialog when it is opened again from the %s view',
+    async (view) => {
+      renderCalendar(view, [recipeAndProducts]);
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: view === 'day' ? text.menu.replace('Oatmeal', 'Soup') : /Soup/,
+        }),
+      );
+      await userEvent.click(screen.getByRole('menuitem', { name: text.override }));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByDisplayValue('Soup')).toBeInTheDocument();
+      expect(within(dialog).getByDisplayValue('Banana')).toBeInTheDocument();
+    },
+  );
+});
+
+describe('MealOverrideDialog with a saved entry', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  function renderDialog(meal: MealEntryDto) {
+    const sent: unknown[] = [];
+    server.use(
+      http.get(`${BASE}/api/v1/recipes`, () => HttpResponse.json({ items: [] })),
+      http.get(`${BASE}/api/v1/products`, ({ request }) => {
+        const search = new URL(request.url).searchParams.get('Search')?.toLowerCase() ?? '';
+        const items = [
+          { id: 'product-1', name: 'Banana' },
+          { id: 'product-2', name: 'Yogurt' },
+        ].filter((p) => p.name.toLowerCase().includes(search));
+        return HttpResponse.json({ items });
+      }),
+      http.patch(`${BASE}/api/v1/meals/meal-1/override`, async ({ request }) => {
+        sent.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const Wrapper = createWrapper();
+    render(
+      <Wrapper>
+        <HouseholdWrapper>
+          <ToastProvider>
+            <MealOverrideDialog open onClose={vi.fn()} meal={meal} />
+          </ToastProvider>
+        </HouseholdWrapper>
+      </Wrapper>,
+    );
+    return sent;
+  }
+
+  const row = (number: number) => screen.getByRole('group', { name: `Product ${String(number)}` });
+
+  it('saves the same entry again when nothing is changed', async () => {
+    const sent = renderDialog(recipeAndProducts);
+
+    expect(within(row(1)).getByRole('spinbutton', { name: 'Amount' })).toHaveValue(2);
+    expect(within(row(1)).getByRole('combobox', { name: 'Unit' })).toHaveValue('piece');
+    await userEvent.click(screen.getByRole('button', { name: 'Save override' }));
+
+    await waitFor(() => {
+      expect(sent).toEqual([
+        {
+          actualRecipeId: 'recipe-2',
+          actualProducts: [{ productId: 'product-1', amount: 2, unit: 'piece' }],
+        },
+      ]);
+    });
+  });
+
+  it('keeps a stored unit that is not in the list', () => {
+    renderDialog({ ...productsOnly, actualProducts: [{ ...banana, unit: 'slice' }] });
+
+    expect(screen.getByRole('combobox', { name: 'Unit' })).toHaveValue('slice');
+  });
+
+  it('starts empty for a meal that was eaten as planned', () => {
+    renderDialog({ ...planned, status: 'Done' });
+
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Replace with a different recipe' })).toHaveValue(
+      '',
+    );
+  });
+
+  it('suggests products for each row on its own, and says when none match', async () => {
+    renderDialog(planned);
+    const add = screen.getByRole('button', { name: 'Add product' });
+    await userEvent.click(add);
+    await userEvent.click(add);
+
+    await userEvent.type(within(row(1)).getByRole('combobox', { name: 'Product' }), 'ban');
+    expect(await within(row(1)).findByRole('option', { name: 'Banana' })).toBeInTheDocument();
+    await userEvent.type(within(row(2)).getByRole('combobox', { name: 'Product' }), 'yog');
+    expect(await within(row(2)).findByRole('option', { name: 'Yogurt' })).toBeInTheDocument();
+    expect(within(row(2)).queryByRole('option', { name: 'Banana' })).not.toBeInTheDocument();
+
+    await userEvent.type(within(row(2)).getByRole('combobox', { name: 'Product' }), 'zzz');
+    expect(await within(row(2)).findByText('No products found')).toBeInTheDocument();
+  });
+
+  it('removes the row whose button is pressed', async () => {
+    renderDialog({
+      ...productsOnly,
+      actualProducts: [
+        banana,
+        { ...banana, id: 'line-2', productId: 'product-2', productName: 'Yogurt' },
+      ],
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove product 1' }));
+
+    expect(screen.getByRole('combobox', { name: 'Product' })).toHaveValue('Yogurt');
+  });
+});

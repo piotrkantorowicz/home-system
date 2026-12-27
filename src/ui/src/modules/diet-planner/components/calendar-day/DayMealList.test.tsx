@@ -32,6 +32,7 @@ const meal = (over: Partial<MealEntryDto> = {}): MealEntryDto =>
     mealSlotId: 's1',
     recipeId: 'r1',
     recipeName: 'Oatmeal',
+    actualProducts: [],
     status: 'Planned',
     servings: 1,
     calories: 400,
@@ -81,7 +82,7 @@ describe('DayMealList meal row', () => {
     await userEvent.click(trigger);
     expect(screen.queryByRole('menuitem', { name: 'calendar.meal_actions.reset' })).toBeNull();
     await userEvent.click(screen.getByRole('menuitem', { name: 'calendar.meal_actions.override' }));
-    expect(h.onOverrideMeal).toHaveBeenCalledWith('m1');
+    expect(h.onOverrideMeal).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }));
 
     await userEvent.click(trigger);
     await userEvent.click(screen.getByRole('menuitem', { name: 'common.edit' }));
