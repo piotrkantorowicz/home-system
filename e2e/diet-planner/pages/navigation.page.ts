@@ -80,9 +80,9 @@ export class NavigationPage extends BasePage {
     return this.page.getByRole('button', { name: /^(EN|PL)$/ });
   }
 
-  get preferencesLink() {
+  get settingsLink() {
     return this.page.getByRole('menuitem', {
-      name: /^(Preferences|Preferencje)$/,
+      name: /^(Settings|Ustawienia)$/,
     });
   }
 

@@ -25,23 +25,16 @@
     "next": "Next",
     "showing_range": "Showing {{start}} to {{end}} of {{total}} items",
     "rows_per_page": "Rows per page",
-    "dashboard": "Dashboard",
     "products": "Products",
     "recipes": "Recipes",
     "calendar": "Calendar",
-    "goals": "Goals",
-    "import_plan": "Import Plan",
-    "nutrition": "Nutrition",
     "logout": "Logout",
     "user_menu": "User menu",
-    "profile": "Profile",
     "welcome_back": "Welcome back, {{name}}!",
     "current": "Current",
     "modules": "Modules",
     "diet_planner": "Diet Planner",
     "notifications": "Notifications",
-    "inbox": "Inbox",
-    "preferences": "Preferences",
     "sidebar": {
       "collapse": "Collapse sidebar",
       "expand": "Expand sidebar"
@@ -52,7 +45,6 @@
       "piece": "piece"
     },
     "home": "Home",
-    "hydration": "Hydration",
     "shopping_list": "Shopping list",
     "meal_plan": "Meal plan",
     "switch_module": "Switch module",
@@ -89,10 +81,10 @@
       "home": "Go to start",
       "not_found_title": "Page not found",
       "not_found_message": "This page doesn't exist or has moved."
-    }
+    },
+    "diet_settings": "Diet settings"
   },
   "preferences": {
-    "title": "App & account",
     "subtitle": "Notifications, appearance, units and your account.",
     "appearance": "Appearance",
     "theme": "Theme",
@@ -116,11 +108,10 @@
     "week_sunday": "Sunday",
     "thin_space": "Thin-space thousands",
     "thin_space_hint": "Show 2 150 instead of 2,150.",
-    "units_note": "Units and number format apply to Today, Week plan, Products, Recipes and Budget. The Water and Nutrition pages still show kcal, g and ml.",
+    "units_note": "Units and number format apply to Today, Meal plan, Products, Recipes and Budget. The Water and Nutrition pages still show kcal, g and ml.",
     "account": "Account",
     "sign_out": "Sign out",
     "notifications": "Where notifications go",
-    "diet_settings": "Diet settings",
     "example": "Example",
     "delete_unavailable": "Account deletion is not available yet."
   },

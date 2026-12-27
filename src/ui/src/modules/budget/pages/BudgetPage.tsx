@@ -136,7 +136,7 @@ export default function BudgetPage() {
   return (
     <PageContainer>
       <PageHeader
-        title={t('budget_nav')}
+        title={t('overview_nav')}
         subtitle={
           household?.name
             ? t('overview_subtitle', { household: household.name, currency })

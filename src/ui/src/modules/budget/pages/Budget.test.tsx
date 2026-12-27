@@ -248,7 +248,7 @@ describe('Budget gate', () => {
     server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.error()));
     renderAt();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Check your connection/);
-    expect(screen.getByRole('heading', { level: 1, name: 'Budget' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
 
     server.use(http.get(`${BASE}/api/budget`, () => HttpResponse.json(budget)));

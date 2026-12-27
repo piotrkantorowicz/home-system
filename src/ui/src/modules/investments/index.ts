@@ -28,6 +28,7 @@ export const investmentsModule: AppModule = {
       icon: TrendingUp,
       translationKey: 'net_worth_nav',
       mobileTab: true,
+      activePaths: ['/investments/wallets', '/investments/check-in'],
     },
   ],
   routes: [
