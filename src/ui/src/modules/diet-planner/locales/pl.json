@@ -164,7 +164,7 @@
     },
     "delete_dialog": {
       "title": "Usuń Produkt",
-      "description": "Tej operacji nie można cofnąć. Nie można usunąć produktu używanego w przepisie.",
+      "description": "Tej operacji nie można cofnąć. Nie można usunąć produktu używanego w przepisach twoich lub twojego gospodarstwa.",
       "confirm": "Usuń",
       "deleting": "Usuwanie..."
     },
@@ -209,7 +209,7 @@
     "view": "Podgląd",
     "delete_dialog": {
       "title": "Usuń Przepis",
-      "description": "Usunąć \"{{name}}\"? Tej operacji nie można cofnąć. Nie można usunąć przepisu zaplanowanego na dziś lub później.",
+      "description": "Usunąć \"{{name}}\"? Tej operacji nie można cofnąć. Nie można usunąć przepisu zaplanowanego w twoim gospodarstwie na dziś lub później.",
       "confirm": "Usuń",
       "deleting": "Usuwanie..."
     },

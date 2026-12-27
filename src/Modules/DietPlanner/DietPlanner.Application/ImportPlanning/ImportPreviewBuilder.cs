@@ -4,14 +4,15 @@ using DietPlanner.Application.Commands.PreviewImport;
 using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.OperationReceipts;
 using DietPlanner.Application.Persistence;
+using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.Domain.Aggregates;
-using DietPlanner.Domain.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 /// <summary>
 /// Describes a strict <see cref="ResolvedImport"/> for review and fingerprints it. Preview and
 /// execution both build it, so execution can prove it is about to write exactly what was previewed.
 /// </summary>
-internal sealed class ImportPreviewBuilder(IProductRepository productRepository)
+internal sealed class ImportPreviewBuilder(IDietPlannerReadDbContext db)
 {
     public async Task<ImportPreviewDto> BuildAsync(
         ResolvedImport resolved, ImportDto import, string userId, Guid personId, bool appendToOccupiedSlots, CancellationToken ct)
@@ -43,7 +44,7 @@ internal sealed class ImportPreviewBuilder(IProductRepository productRepository)
                 resolved.Meals.Count)
             : null;
 
-        var (unknownNutrition, storedProducts) = await ProductsWithUnknownNutritionAsync(resolved, ct);
+        var (unknownNutrition, storedProducts) = await ProductsWithUnknownNutritionAsync(resolved, userId, ct);
         var plannedRecipeIds = resolved.Meals.Select(m => m.RecipeId).ToHashSet();
 
         // Everything execution depends on: who, which policy, which file, and how it resolved today.
@@ -79,7 +80,7 @@ internal sealed class ImportPreviewBuilder(IProductRepository productRepository)
 
     /// <returns>Names of planned products without full nutrition, and the stored products the planned meals use.</returns>
     private async Task<(IReadOnlyList<string> Unknown, IReadOnlyList<Product> Stored)> ProductsWithUnknownNutritionAsync(
-        ResolvedImport resolved, CancellationToken ct)
+        ResolvedImport resolved, string userId, CancellationToken ct)
     {
         var plannedRecipeIds = resolved.Meals.Select(m => m.RecipeId).ToHashSet();
         var usedIds = resolved.Recipes
@@ -97,12 +98,13 @@ internal sealed class ImportPreviewBuilder(IProductRepository productRepository)
             .ToList();
 
         var storedIds = usedIds.Where(id => !newProducts.ContainsKey(id)).ToList();
+        // Deleted products count too: a stored recipe can still contain one.
         IReadOnlyList<Product> stored = storedIds.Count > 0
-            ? [.. (await productRepository.GetByIdsAsync(storedIds, ct)).OrderBy(p => p.Id.Value)]
+            ? [.. (await db.Products.AsNoTracking().IgnoreQueryFilters().Where(p => storedIds.Contains(p.Id)).ToListAsync(ct)).OrderBy(p => p.Id.Value)]
             : [];
         unknown.AddRange(stored
             .Where(p => p.Nutrition.Calories is null || p.Nutrition.Protein is null || p.Nutrition.Carbs is null || p.Nutrition.Fat is null)
-            .Select(p => p.Name));
+            .Select(p => RecipeDtoMapper.NameOf(p, userId)));
 
         return ([.. unknown.Order(NameText.Order)], stored);
     }

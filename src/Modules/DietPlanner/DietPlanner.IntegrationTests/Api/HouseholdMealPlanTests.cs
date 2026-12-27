@@ -293,6 +293,24 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         slot.Id.ShouldBe(kidSlot);
     }
 
+    /// <summary>A future meal of a managed member blocks deleting its recipe only while they are in the household.</summary>
+    [Fact]
+    public async Task DELETE_RecipePlannedForManagedMember_RefusedOnlyWhileTheyAreAMember()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var kidSlot = await PutScheduleAsync(hh.Owner, hh.KidId);
+        await PlanAsync(hh.Owner, kidSlot, hh.KidId, HttpStatusCode.Created, hh.RecipeId);
+        var householdId = (await hh.Owner.GetFromJsonAsync<IdBody>("/api/households/me", ct))!.Id;
+
+        var whileMember = await hh.Owner.DeleteAsync($"/api/v1/recipes/{hh.RecipeId}", ct);
+        (await hh.Owner.DeleteAsync($"/api/households/{householdId}/members/{hh.KidId}", ct)).EnsureSuccessStatusCode();
+        var afterRemoval = await hh.Owner.DeleteAsync($"/api/v1/recipes/{hh.RecipeId}", ct);
+
+        whileMember.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        afterRemoval.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
     private async Task<Home> SetUpHouseholdAsync()
     {
         var ct = TestContext.Current.CancellationToken;
