@@ -51,8 +51,11 @@ test.describe('Hydration', () => {
     const newGlass = currentGlass === '300' ? 250 : 300;
     await settingsPage.updateSettings({ dailyTargetMl: newTarget, glassSizeMl: newGlass });
 
-    // After save the form resets to saved values — field still visible
-    await expect(settingsPage.dailyTargetInput).toBeVisible();
+    await expect(settingsPage.savedToast).toBeVisible();
+
+    await page.reload();
+    await expect(settingsPage.dailyTargetInput).toHaveValue(String(newTarget));
+    await expect(settingsPage.glassSizeInput).toHaveValue(String(newGlass));
   });
 
   test('water entries persist, can be removed, and update the dashboard', async ({ page }) => {
