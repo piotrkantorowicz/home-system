@@ -43,17 +43,19 @@ function PayloadBody<TKey extends QueryKey>({ options, error }: ViewPayloadButto
         <DialogDescription>{t('payload_notice')}</DialogDescription>
       </DialogHeader>
       {error ? (
-        <section>
+        <section className="min-w-0">
           <h3 className="text-label mb-1 font-semibold">{t('last_error')}</h3>
-          <pre className="bg-muted max-h-48 overflow-auto rounded-lg p-3 text-xs break-words whitespace-pre-wrap">
+          <pre className="bg-muted max-h-48 overflow-auto rounded-lg p-3 text-xs wrap-anywhere whitespace-pre-wrap">
             {error}
           </pre>
         </section>
       ) : null}
       {isError && <Banner variant="error">{t('payload_error')}</Banner>}
-      {data?.text && <p className="text-sm whitespace-pre-wrap">{data.text}</p>}
+      {data?.text && (
+        <p className="min-w-0 text-sm wrap-anywhere whitespace-pre-wrap">{data.text}</p>
+      )}
       {data && (
-        <pre className="bg-muted max-h-96 overflow-auto rounded-lg p-3 text-xs">
+        <pre className="bg-muted max-h-96 min-w-0 overflow-auto rounded-lg p-3 text-xs">
           {pretty(data.json)}
         </pre>
       )}
