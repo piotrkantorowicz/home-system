@@ -132,8 +132,10 @@ export default function RecipeDetail() {
       toast.success(t('meal_form.add_success'));
       setPlanOpen(false);
       void navigate(`/diet-planner/calendar?view=day&date=${data.date}`);
+      return true;
     } catch {
       toast.error(t('meal_form.add_error'));
+      return false;
     }
   };
 
@@ -366,10 +368,7 @@ export default function RecipeDetail() {
           onClose={() => {
             if (!createMeal.isPending) setPlanOpen(false);
           }}
-          onSubmit={(data) => {
-            void handleAddToPlan(data);
-          }}
-          isSubmitting={createMeal.isPending}
+          onSubmit={handleAddToPlan}
           initialValues={{
             recipeId: recipe.id,
             recipeName: recipe.name,

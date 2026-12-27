@@ -267,10 +267,10 @@ export default function Calendar() {
         await createMeal.mutateAsync({ ...payload, personId: assignee });
         toast.success(t('meal_form.add_success'));
       }
-      setMealFormOpen(false);
-      setEditingMeal(null);
+      return true;
     } catch {
       toast.error(editingMeal ? t('meal_form.edit_error') : t('meal_form.add_error'));
+      return false;
     }
   };
 
@@ -322,8 +322,6 @@ export default function Calendar() {
       toast.error(t('calendar.bulk_complete.error'));
     }
   };
-
-  const isSubmitting = createMeal.isPending || updateMeal.isPending;
 
   const shiftDate = (days: number) => {
     const d = new Date(selectedDay);
@@ -608,9 +606,7 @@ export default function Calendar() {
             setMealFormOpen(false);
             setEditingMeal(null);
           }}
-          onSubmit={(data) => {
-            void handleFormSubmit(data);
-          }}
+          onSubmit={handleFormSubmit}
           initialDate={editingMeal ? undefined : mealFormDate}
           initialMealSlotId={editingMeal ? undefined : mealFormSlotId}
           initialValues={
@@ -628,7 +624,6 @@ export default function Calendar() {
           }
           assignees={assignees}
           initialPersonId={personId ?? ''}
-          isSubmitting={isSubmitting}
           mode={editingMeal ? 'edit' : 'create'}
           missingSchedule={(id) =>
             missingSchedule(members.find((m) => m.personId === id && m.personId !== myPersonId))

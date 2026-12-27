@@ -14,9 +14,12 @@ import {
 } from '@shared/components/ui/Dialog';
 import { Input } from '@shared/components/ui/Input';
 import { Label } from '@shared/components/ui/Label';
+import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+
+import { useStillOnPage } from '../../hooks/useStillOnPage';
 
 import { PrivateRecipeHint } from './PrivateRecipeHint';
 import { RecipePicker } from './RecipePicker';
@@ -46,14 +49,14 @@ interface MealFormData {
 interface MealFormProps {
   open: boolean;
   onClose: () => void;
-  /** `personId` null = the caller. */
+  /** `personId` null = the caller. Resolves to whether the meal was saved; the form then closes itself. */
   onSubmit: (
     data: Omit<MealFormData, 'recipeName' | 'personId' | 'mealTime' | 'servings'> & {
       servings: number;
       personId: string | null;
       mealTime: string | null;
     },
-  ) => void;
+  ) => Promise<boolean>;
   /** People the caller may plan for; the picker shows when there is a choice (create only). */
   assignees?: MealAssignee[] | undefined;
   /** Whose plan the meal belongs to — also picks the schedule the slots come from. */
@@ -73,7 +76,6 @@ interface MealFormProps {
     | undefined;
   /** Replaces the "no meal times" hint; gets the assignee, `''` = the caller. */
   missingSchedule?: ((personId: string) => ReactNode) | undefined;
-  isSubmitting?: boolean | undefined;
   mode: 'create' | 'edit';
 }
 
@@ -86,11 +88,14 @@ export function MealForm({
   initialDate,
   initialMealSlotId,
   initialValues,
-  isSubmitting,
   mode,
   missingSchedule,
 }: MealFormProps) {
   const { t } = useTranslation();
+  const singleFlight = useSingleFlight();
+  const watchForm = useStillOnPage();
+  // Belongs to this opening of the form: a form that is opened again must not wait for an older save.
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [servingsInvalid, setServingsInvalid] = useState(false);
   const [form, setForm] = useState<MealFormData>({
     personId: initialPersonId,
@@ -107,10 +112,10 @@ export function MealForm({
   const schedule = scheduleQuery.data;
   const slots = schedule?.slots ?? [];
 
-  const handleSubmit = (e: React.SyntheticEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!form.recipeId || !form.date || !form.mealSlotId) return;
-    onSubmit({
+  const save = async () => {
+    const isStillOpen = watchForm();
+    setIsSubmitting(true);
+    const saved = await onSubmit({
       personId: form.personId || null,
       date: form.date,
       mealSlotId: form.mealSlotId,
@@ -119,6 +124,15 @@ export function MealForm({
       notes: form.notes,
       mealTime: form.mealTime || null,
     });
+    setIsSubmitting(false);
+    // Closed meanwhile, and perhaps opened again for another meal: that one stays.
+    if (saved && isStillOpen()) onClose();
+  };
+
+  const handleSubmit = (e: React.SyntheticEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!form.recipeId || !form.date || !form.mealSlotId) return;
+    void singleFlight(save);
   };
 
   const isValid = !!form.recipeId && !!form.date && !!form.mealSlotId;
