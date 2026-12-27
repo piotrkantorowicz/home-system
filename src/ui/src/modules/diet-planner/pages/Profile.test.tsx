@@ -4,6 +4,8 @@ import { describe, it, expect, vi } from 'vitest';
 
 import Profile from './Profile';
 
+import { HouseholdWrapper } from '@/test/utils/householdWrapper';
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
@@ -24,12 +26,14 @@ function Where() {
   return <div data-testid="where">{`${search}|${hash}`}</div>;
 }
 
-function renderAt(url: string) {
+function renderAt(url: string, myRole = 'Owner') {
   return render(
-    <MemoryRouter initialEntries={[url]}>
-      <Profile />
-      <Where />
-    </MemoryRouter>,
+    <HouseholdWrapper myRole={myRole}>
+      <MemoryRouter initialEntries={[url]}>
+        <Profile />
+        <Where />
+      </MemoryRouter>
+    </HouseholdWrapper>,
   );
 }
 
@@ -72,5 +76,12 @@ describe('Profile settings page', () => {
   ])('redirects ?section=%s to %s', (section, hash) => {
     renderAt(`/diet-planner/profile?section=${section}`);
     expect(screen.getByTestId('where')).toHaveTextContent(`|${hash}`);
+  });
+
+  it('has no meal times for a guest, whose change the server refuses', () => {
+    renderAt('/diet-planner/profile#meal-times', 'Guest');
+    expect(screen.queryByRole('link', { name: 'profile.tab_meal_times' })).not.toBeInTheDocument();
+    expect(screen.queryByText('meal-form')).not.toBeInTheDocument();
+    expect(screen.getByText('body-stats-form')).toBeInTheDocument();
   });
 });

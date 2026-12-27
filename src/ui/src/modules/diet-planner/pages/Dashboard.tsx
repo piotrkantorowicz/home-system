@@ -6,7 +6,8 @@ import { TodaySummary } from '@modules/diet-planner/components/dashboard/TodaySu
 import { WeekReviewCard } from '@modules/diet-planner/components/dashboard/WeekReviewCard';
 import { MealForm } from '@modules/diet-planner/components/diet-plans/MealForm';
 import { GoalsForm } from '@modules/diet-planner/components/settings';
-import { loadFailed } from '@shared/api/httpError';
+import { useHousehold } from '@modules/household';
+import { loadFailed, saveErrorKey } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import {
   Button,
@@ -25,6 +26,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { consumedNutrition } from '../utils/consumedNutrition';
+import { mealAccess } from '../utils/householdAccess';
 import { planWeek } from '../utils/planWeek';
 
 function toDateString(date: Date): string {
@@ -36,6 +38,8 @@ function toDateString(date: Date): string {
 export default function Dashboard() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const { myRole, myPersonId } = useHousehold();
+  const { canPlan, canLog } = mealAccess(myRole, myPersonId ?? undefined, undefined);
   const [goalsSheetOpen, setGoalsSheetOpen] = useState(false);
   const [mealFormOpen, setMealFormOpen] = useState(false);
 
@@ -77,8 +81,8 @@ export default function Dashboard() {
       await createMeal.mutateAsync({ ...data, sequenceOrder: null });
       toast.success(t('meal_form.add_success'));
       return true;
-    } catch {
-      toast.error(t('meal_form.add_error'));
+    } catch (error) {
+      toast.error(t(saveErrorKey(error, 'meal_form.add_error')));
       return false;
     }
   };
@@ -100,15 +104,17 @@ export default function Dashboard() {
               {t('dashboard.log_water')}
             </Link>
           </Button>
-          <Button
-            size="xl"
-            onClick={() => {
-              setMealFormOpen(true);
-            }}
-          >
-            <Plus className="size-4" />
-            {t('dashboard.log_meal')}
-          </Button>
+          {canPlan && (
+            <Button
+              size="xl"
+              onClick={() => {
+                setMealFormOpen(true);
+              }}
+            >
+              <Plus className="size-4" />
+              {t('dashboard.log_meal')}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -136,6 +142,8 @@ export default function Dashboard() {
             meals={todayMeals}
             target={goalsData?.dailyCalorieTarget ?? null}
             loading={mealsLoading}
+            canPlan={canPlan}
+            canLog={canLog}
             onAddMeal={() => {
               setMealFormOpen(true);
             }}

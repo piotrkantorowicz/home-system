@@ -1,5 +1,6 @@
 import { productOptions, useUpdateProduct } from '@modules/diet-planner/api/hooks/useProducts';
 import { isNameTaken } from '@modules/diet-planner/utils/isNameTaken';
+import { saveErrorKey } from '@shared/api/httpError';
 import { EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -39,7 +40,7 @@ export default function ProductEdit() {
       await updateMutation.mutateAsync(request);
     } catch (error) {
       if (isNameTaken(error)) setNameError('product_form.name_taken');
-      else toast.error(t('product_form.update_error'));
+      else toast.error(t(saveErrorKey(error, 'product_form.update_error')));
       return;
     }
     toast.success(t('product_form.update_success'));

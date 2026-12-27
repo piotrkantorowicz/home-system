@@ -9,6 +9,7 @@ import {
   Input,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -41,6 +42,7 @@ export function LimitDialog({
   onCloseAutoFocus,
 }: LimitDialogProps) {
   const { t } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useLimitMutation();
   const [amount, setAmount] = useState(limit?.amount ?? '');
@@ -108,7 +110,7 @@ export function LimitDialog({
                 {t('limit_conflict')}
               </Banner>
             ) : (
-              <Banner variant="error">{t('limit_error')}</Banner>
+              <Banner variant="error">{saveErrorText(mutation.error, t('limit_error'))}</Banner>
             ))}
           <div className="flex flex-wrap justify-between gap-2">
             {limit ? (

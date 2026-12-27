@@ -5,6 +5,7 @@ import {
 } from '@modules/diet-planner/api/hooks/useMeals';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
 import { maxAmount } from '@modules/diet-planner/units';
+import { saveErrorKey } from '@shared/api/httpError';
 import { Button } from '@shared/components/ui/Button';
 import {
   Dialog,
@@ -104,8 +105,8 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
       await overrideMutation.mutateAsync({ id: meal.id, data: body });
       toast.success(t('calendar.meal_action_success.override'));
       onClose();
-    } catch {
-      toast.error(t('calendar.meal_action_error.override'));
+    } catch (error) {
+      toast.error(t(saveErrorKey(error, 'calendar.meal_action_error.override')));
     }
   };
 

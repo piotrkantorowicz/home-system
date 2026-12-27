@@ -19,6 +19,9 @@ import pl from './locales/pl.json';
 
 import type { AppModule } from '@shared/lib/module-registry';
 
+const WritersOnly = lazy(() =>
+  import('./components/WritersOnly').then((m) => ({ default: m.WritersOnly })),
+);
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const ProductList = lazy(() => import('./pages/products/ProductList'));
 const ProductCreate = lazy(() => import('./pages/products/ProductCreate'));
@@ -78,6 +81,8 @@ export const dietPlannerModule: AppModule = {
       icon: Upload,
       translationKey: 'import_wizard.title',
       group: 'nav_groups.plan',
+      // The server refuses a guest's import.
+      householdRoles: ['Owner', 'Adult', 'Child'],
     },
     // Library
     {
@@ -139,9 +144,20 @@ export const dietPlannerModule: AppModule = {
     { index: true, Component: Dashboard, handle: { titleKey: 'dashboard.today_title' } },
     { path: 'products', Component: ProductList, handle: { titleKey: 'common.products' } },
     {
-      path: 'products/new',
-      Component: ProductCreate,
-      handle: { titleKey: 'product_form.create_title' },
+      Component: WritersOnly,
+      children: [
+        {
+          path: 'products/new',
+          Component: ProductCreate,
+          handle: { titleKey: 'product_form.create_title' },
+        },
+        {
+          path: 'recipes/new',
+          Component: RecipeCreate,
+          handle: { titleKey: 'recipe_form.create_title' },
+        },
+        { path: 'import', Component: ImportWizard, handle: { titleKey: 'import_wizard.title' } },
+      ],
     },
     { path: 'products/:id', Component: ProductDetail, handle: { titleKey: 'common.products' } },
     {
@@ -150,11 +166,6 @@ export const dietPlannerModule: AppModule = {
       handle: { titleKey: 'product_form.edit_title' },
     },
     { path: 'recipes', Component: RecipeList, handle: { titleKey: 'common.recipes' } },
-    {
-      path: 'recipes/new',
-      Component: RecipeCreate,
-      handle: { titleKey: 'recipe_form.create_title' },
-    },
     { path: 'recipes/:id', Component: RecipeDetail, handle: { titleKey: 'common.recipes' } },
     {
       path: 'recipes/:id/edit',
@@ -167,7 +178,6 @@ export const dietPlannerModule: AppModule = {
       Component: ShoppingList,
       handle: { titleKey: 'common.shopping_list' },
     },
-    { path: 'import', Component: ImportWizard, handle: { titleKey: 'import_wizard.title' } },
     {
       path: 'nutrition',
       Component: NutritionSummary,

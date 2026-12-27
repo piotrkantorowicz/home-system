@@ -15,6 +15,7 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { initials } from '@shared/lib/initials';
 import { cn } from '@shared/lib/utils';
 import { useEffect, useRef, useState } from 'react';
@@ -64,6 +65,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useExpenseMutation();
   const requestId = useRequestId();
@@ -601,7 +603,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
             <Banner variant="error">
               {errorStatus(mutation.error) === 422
                 ? t('expense_rejected')
-                : t('expense_save_error')}
+                : saveErrorText(mutation.error, t('expense_save_error'))}
             </Banner>
           ))}
       </div>

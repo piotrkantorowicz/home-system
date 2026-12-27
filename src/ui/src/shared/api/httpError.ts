@@ -8,6 +8,11 @@ export function isForbidden(error: unknown) {
   return (error as { status?: unknown } | null | undefined)?.status === 403;
 }
 
+/** The text for a refused save: that the permission is missing, or else `fallback`. */
+export function saveErrorKey(error: unknown, fallback: string) {
+  return isForbidden(error) ? 'common.forbidden_action' : fallback;
+}
+
 /** The text for a failed load. `fetch` rejects with a TypeError when no answer came at all. */
 export function loadErrorKey(error: unknown) {
   if (isForbidden(error)) return 'common.load_error.forbidden';

@@ -11,6 +11,7 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -51,6 +52,7 @@ export function RecordRepaymentDialog({
   onClose,
 }: RecordRepaymentDialogProps) {
   const { t } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useRepaymentMutation();
   const requestId = useRequestId();
@@ -151,7 +153,11 @@ export function RecordRepaymentDialog({
             <p className="text-text-2 text-sm">{t('repayment_no_money')}</p>
             {stale && <Banner variant="warning">{t('repayment_stale')}</Banner>}
             {overpays && <Banner variant="warning">{t('repayment_overpay')}</Banner>}
-            {mutation.isError && <Banner variant="error">{t('repayment_save_error')}</Banner>}
+            {mutation.isError && (
+              <Banner variant="error">
+                {saveErrorText(mutation.error, t('repayment_save_error'))}
+              </Banner>
+            )}
             <div className="flex justify-end gap-2">
               <Button
                 type="button"

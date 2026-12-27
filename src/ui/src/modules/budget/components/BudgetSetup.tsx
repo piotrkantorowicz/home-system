@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Banner, Button, Field, Select } from '@shared/components/ui';
+import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -13,6 +14,7 @@ export function BudgetSetup() {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation('budget');
+  const saveErrorText = useSaveErrorText();
   const mutation = useBudgetMutation();
   const { register, handleSubmit } = useForm({
     resolver: zodResolver(schema),
@@ -38,7 +40,9 @@ export function BudgetSetup() {
           ))}
         </Select>
       </Field>
-      {mutation.isError && <Banner variant="error">{t('setup_error')}</Banner>}
+      {mutation.isError && (
+        <Banner variant="error">{saveErrorText(mutation.error, t('setup_error'))}</Banner>
+      )}
       <Button type="submit" disabled={mutation.isPending}>
         {mutation.isPending ? t('saving') : t('setup_submit')}
       </Button>

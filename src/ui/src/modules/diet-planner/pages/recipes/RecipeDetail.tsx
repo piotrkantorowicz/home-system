@@ -9,7 +9,7 @@ import { mealAccess } from '@modules/diet-planner/utils/householdAccess';
 import { macroEnergyShares } from '@modules/diet-planner/utils/macroEnergyShares';
 import { toVisibility } from '@modules/diet-planner/utils/visibility';
 import { useHousehold } from '@modules/household';
-import { loadFailed } from '@shared/api/httpError';
+import { loadFailed, saveErrorKey } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import {
   Button,
@@ -139,8 +139,8 @@ export default function RecipeDetail() {
       setPlanOpen(false);
       void navigate(`/diet-planner/calendar?view=day&date=${data.date}`);
       return true;
-    } catch {
-      toast.error(t('meal_form.add_error'));
+    } catch (error) {
+      toast.error(t(saveErrorKey(error, 'meal_form.add_error')));
       return false;
     }
   };

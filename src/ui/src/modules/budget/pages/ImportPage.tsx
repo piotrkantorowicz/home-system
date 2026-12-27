@@ -1,5 +1,5 @@
 import { useHousehold } from '@modules/household';
-import { loadFailed } from '@shared/api/httpError';
+import { isForbidden, loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import {
   Banner,
@@ -39,12 +39,13 @@ interface ListLink {
   label: string;
 }
 
-type Failure = 'preview' | 'unreadable' | 'conflict' | 'rows' | 'import' | null;
+type Failure = 'preview' | 'unreadable' | 'conflict' | 'rows' | 'import' | 'forbidden' | null;
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
 export default function ImportPage() {
   const { t } = useTranslation('budget');
+  const { t: tCommon } = useTranslation();
   const { dayShort } = useFormat();
   const { members, myPersonId } = useHousehold();
   const accounts = useAccountsQuery();
@@ -114,7 +115,8 @@ export default function ImportPage() {
           setStep({ kind: 'review', preview: data, rows: reviewRows(data.candidates, previous) });
         },
         onError: (error) => {
-          setFailure(errorStatus(error) === 422 ? 'unreadable' : 'preview');
+          if (isForbidden(error)) setFailure('forbidden');
+          else setFailure(errorStatus(error) === 422 ? 'unreadable' : 'preview');
         },
       },
     );
@@ -144,7 +146,8 @@ export default function ImportPage() {
         onError: (error) => {
           const status = errorStatus(error);
           const perRow = rowErrors(errorProblem(error), payload);
-          if (status === 409) setFailure('conflict');
+          if (isForbidden(error)) setFailure('forbidden');
+          else if (status === 409) setFailure('conflict');
           else if (perRow.size > 0) {
             setErrors(perRow);
             setFailure('rows');
@@ -297,6 +300,9 @@ export default function ImportPage() {
             </div>
           </form>
 
+          {failure === 'forbidden' && (
+            <Banner variant="error">{tCommon('common.forbidden_action')}</Banner>
+          )}
           {failure === 'preview' && <Banner variant="error">{t('import_preview_error')}</Banner>}
           {failure === 'unreadable' && <Banner variant="error">{t('import_unreadable')}</Banner>}
 

@@ -1,5 +1,5 @@
 import { useHousehold } from '@modules/household';
-import { loadFailed } from '@shared/api/httpError';
+import { loadFailed, saveErrorKey } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import {
   Select,
@@ -44,7 +44,7 @@ import { DayView } from '../components/calendar-day/DayView';
 import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
 import { MealScheduleForm } from '../components/settings/MealScheduleForm';
-import { mealAccess, plannableMembers } from '../utils/householdAccess';
+import { canWriteLibrary, mealAccess, plannableMembers } from '../utils/householdAccess';
 
 function getWeekStart(date: Date, weekStart: 'monday' | 'sunday') {
   const d = new Date(date);
@@ -268,8 +268,10 @@ export default function Calendar() {
         toast.success(t('meal_form.add_success'));
       }
       return true;
-    } catch {
-      toast.error(editingMeal ? t('meal_form.edit_error') : t('meal_form.add_error'));
+    } catch (error) {
+      toast.error(
+        t(saveErrorKey(error, editingMeal ? 'meal_form.edit_error' : 'meal_form.add_error')),
+      );
       return false;
     }
   };
@@ -280,8 +282,8 @@ export default function Calendar() {
       await deleteMeal.mutateAsync(deletingMeal.id);
       toast.success(t('meal_form.delete_success'));
       setDeletingMeal(null);
-    } catch {
-      toast.error(t('meal_form.delete_error'));
+    } catch (error) {
+      toast.error(t(saveErrorKey(error, 'meal_form.delete_error')));
     }
   };
 
@@ -289,8 +291,8 @@ export default function Calendar() {
     try {
       await completeMeal.mutateAsync(meal.id);
       toast.success(t('calendar.meal_action_success.done'));
-    } catch {
-      toast.error(t('calendar.meal_action_error.done'));
+    } catch (error) {
+      toast.error(t(saveErrorKey(error, 'calendar.meal_action_error.done')));
     }
   };
 
@@ -300,8 +302,8 @@ export default function Calendar() {
       toast.success(t('calendar.meal_action_success.reset'));
       // Another meal's question may have been opened while this one was on its way.
       setResettingMeal((current) => (current?.id === meal.id ? null : current));
-    } catch {
-      toast.error(t('calendar.meal_action_error.reset'));
+    } catch (error) {
+      toast.error(t(saveErrorKey(error, 'calendar.meal_action_error.reset')));
     }
   };
 
@@ -318,8 +320,8 @@ export default function Calendar() {
       if (completed > 0) {
         toast.success(t('calendar.bulk_complete.success', { count: completed }));
       }
-    } catch {
-      toast.error(t('calendar.bulk_complete.error'));
+    } catch (error) {
+      toast.error(t(saveErrorKey(error, 'calendar.bulk_complete.error')));
     }
   };
 
@@ -375,12 +377,14 @@ export default function Calendar() {
         }
         actions={
           <>
-            <Button variant="outline" size="xl" asChild>
-              <Link to="/diet-planner/import">
-                <Upload className="size-4" />
-                {t('calendar.import')}
-              </Link>
-            </Button>
+            {canWriteLibrary(myRole) && (
+              <Button variant="outline" size="xl" asChild>
+                <Link to="/diet-planner/import">
+                  <Upload className="size-4" />
+                  {t('calendar.import')}
+                </Link>
+              </Button>
+            )}
             {viewed?.isManaged && canLog && firstSlot ? (
               <Button
                 variant="outline"

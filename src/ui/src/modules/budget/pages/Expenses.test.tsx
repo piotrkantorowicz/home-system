@@ -799,6 +799,21 @@ describe('Submission failures and retries', () => {
     expect(ids[1]).toBe(ids[0]);
   });
 
+  it('says that the permission is missing when the save is refused', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/expenses`, () => new HttpResponse(null, { status: 403 })),
+    );
+    const dialog = await openAddForm();
+    await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), '20');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: SAVE })).toBeEnabled();
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
+
+    await within(dialog).findByText('You do not have permission to do this.');
+    expect(within(dialog).queryByText(/try again/)).not.toBeInTheDocument();
+  });
+
   it('starts a new request ID when the data changed after a failure', async () => {
     const ids: string[] = [];
     server.use(

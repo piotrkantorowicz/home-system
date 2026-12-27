@@ -225,4 +225,36 @@ describe('TodayMeals', () => {
     expect(await screen.findByRole('presentation', { hidden: true })).toBeInTheDocument();
     expect(requested).toEqual(['eaten']);
   });
+
+  it('shows somebody who may not change them the meals without any action', () => {
+    render(
+      <MemoryRouter>
+        <TodayMeals
+          meals={[meal({ id: 'a', status: 'Done' }), meal({ id: 'b', mealSlotSortOrder: 3 })]}
+          target={null}
+          loading={false}
+          canPlan={false}
+          canLog={false}
+          onAddMeal={vi.fn()}
+        />
+      </MemoryRouter>,
+      { wrapper: createPhotoWrapper() },
+    );
+
+    expect(screen.getByRole('img', { name: 'calendar.meal_status.done' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'calendar.meal_status.planned' })).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('offers no meal form on an empty day to somebody who may not plan', () => {
+    render(
+      <MemoryRouter>
+        <TodayMeals meals={[]} target={null} loading={false} canPlan={false} onAddMeal={vi.fn()} />
+      </MemoryRouter>,
+      { wrapper: createPhotoWrapper() },
+    );
+
+    expect(screen.getByText('dashboard.no_meals')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
 });

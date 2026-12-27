@@ -10,7 +10,7 @@ import {
   useShoppingList,
 } from '@modules/diet-planner/api/hooks/useShoppingList';
 import { useHousehold } from '@modules/household';
-import { loadFailed } from '@shared/api/httpError';
+import { isForbidden, loadFailed, saveErrorKey } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import {
   Button,
@@ -32,9 +32,12 @@ import {
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useOnline } from '@shared/hooks/useOnline';
+import { cn } from '@shared/lib/utils';
 import { CalendarDays, Clipboard, Download, Ellipsis, FileJson, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { mealAccess } from '../utils/householdAccess';
 
 import type { ShoppingListItemDto } from '@modules/diet-planner/api/hooks/useShoppingList';
 
@@ -84,7 +87,10 @@ export default function ShoppingList() {
   const { t } = useTranslation();
   const toast = useToast();
   const { quantity, dayRange } = useFormat();
-  const { household } = useHousehold();
+  const { household, myRole, myPersonId } = useHousehold();
+  // The server lets those tick who may plan their own meals.
+  const canTick = mealAccess(myRole, myPersonId ?? undefined, undefined).canPlan;
+  const Row = canTick ? 'label' : 'div';
   const online = useOnline();
   const defaultRange = getDefaultRange();
 
@@ -123,7 +129,13 @@ export default function ShoppingList() {
       () => {
         local.clear(item.productId, item.unit);
       },
-      () => {
+      (error: unknown) => {
+        // It would be refused again, so it is not kept for later.
+        if (isForbidden(error)) {
+          local.clear(item.productId, item.unit);
+          toast.error(t('common.forbidden_action'));
+          return;
+        }
         local.set(item.productId, item.unit, amount ?? false);
         // Offline, the banner and the mark on the row say it already.
         if (navigator.onLine) toast.error(t('shopping_list.saved_locally_toast'));
@@ -136,8 +148,8 @@ export default function ShoppingList() {
       onSuccess: () => {
         local.clearAll();
       },
-      onError: () => {
-        toast.error(t('shopping_list.check_failed'));
+      onError: (error) => {
+        toast.error(t(saveErrorKey(error, 'shopping_list.check_failed')));
       },
     });
   };
@@ -191,17 +203,22 @@ export default function ShoppingList() {
 
   const renderRow = (item: ShoppingListItemDto & { isLocal: boolean }) => (
     <li key={`${item.productId}-${item.unit}`}>
-      <label
-        className="hover:bg-accent/40 flex min-h-[52px] cursor-pointer items-center gap-3 rounded-lg px-3"
+      <Row
+        className={cn(
+          'flex min-h-[52px] items-center gap-3 rounded-lg px-3',
+          canTick && 'hover:bg-accent/40 cursor-pointer',
+        )}
         data-testid="shopping-list-row"
       >
-        <Checkbox
-          className="size-[22px]"
-          checked={item.isChecked}
-          onChange={(e) => {
-            toggle(item, e.target.checked);
-          }}
-        />
+        {canTick && (
+          <Checkbox
+            className="size-[22px]"
+            checked={item.isChecked}
+            onChange={(e) => {
+              toggle(item, e.target.checked);
+            }}
+          />
+        )}
         <span
           className={`min-w-0 flex-1 font-medium ${item.isChecked ? 'text-muted-foreground' : ''}`}
         >
@@ -224,7 +241,7 @@ export default function ShoppingList() {
         <span className="text-muted-foreground tnum">
           {quantity(Number(item.totalAmount), item.unit)}
         </span>
-      </label>
+      </Row>
     </li>
   );
 
@@ -369,14 +386,16 @@ export default function ShoppingList() {
                 <h2 className="text-muted-foreground text-sm font-semibold">
                   {t('shopping_list.bought', { count: bought.length })}
                 </h2>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={uncheckAll}
-                  data-testid="shopping-list-uncheck-all"
-                >
-                  {t('shopping_list.uncheck_all')}
-                </Button>
+                {canTick && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={uncheckAll}
+                    data-testid="shopping-list-uncheck-all"
+                  >
+                    {t('shopping_list.uncheck_all')}
+                  </Button>
+                )}
               </div>
               <ul>{bought.map(renderRow)}</ul>
             </section>

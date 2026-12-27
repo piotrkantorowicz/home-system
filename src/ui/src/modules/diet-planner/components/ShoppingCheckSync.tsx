@@ -16,6 +16,7 @@ import {
   type ShoppingListItemDto,
 } from '../api/hooks/useShoppingList';
 import { queryKeys } from '../api/queryKeys';
+import { mealAccess } from '../utils/householdAccess';
 
 /** The connection is often reported before requests get through. */
 const RETRY_DELAYS_MS = [0, 2_000, 5_000, 15_000];
@@ -25,14 +26,16 @@ const RETRY_DELAYS_MS = [0, 2_000, 5_000, 15_000];
  * connection returns, on whatever page that happens. Renders nothing.
  */
 export function ShoppingCheckSync() {
-  const { household } = useHousehold();
+  const { household, myRole, myPersonId } = useHousehold();
+  // Somebody else may have made the ticks on this device: a guest neither sends nor drops them.
+  const canTick = mealAccess(myRole, myPersonId ?? undefined, undefined).canPlan;
   const client = useQueryClient();
   const online = useOnline();
   const { pathname } = useLocation();
   const householdId = household?.id;
 
   useEffect(() => {
-    if (!online || !householdId) return;
+    if (!online || !householdId || !canTick) return;
     let stopped = false;
     let timer: number | undefined;
 
@@ -73,7 +76,7 @@ export function ShoppingCheckSync() {
       stopped = true;
       window.clearTimeout(timer);
     };
-  }, [online, householdId, client, pathname]);
+  }, [online, householdId, canTick, client, pathname]);
 
   return null;
 }
