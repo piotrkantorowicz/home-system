@@ -56,6 +56,32 @@ describe('focus ring', () => {
     expect(forcedColors).toMatch(/main:focus-visible \{\s*outline: none;/);
   });
 
+  it('outlines the label of a visually hidden input in forced colours', () => {
+    expect(forcedColors).toMatch(
+      /label:has\(> input\.sr-only:focus-visible\),\s*input\.sr-only:focus-visible \+ label \{\s*outline: 2px solid Highlight;/,
+    );
+  });
+
+  it('keeps every visually hidden input directly in or before its label, where that rule finds it', () => {
+    const inputs = sourceFiles(__dirname).flatMap((path) =>
+      [
+        ...readFileSync(path, 'utf8').matchAll(/<input\b(?:=>|[^>])*?className="[^"]*\bsr-only\b/g),
+      ].map((match) => ({
+        file: relative(__dirname, path),
+        before: match.input.slice(0, match.index),
+        after: match.input.slice(match.index),
+      })),
+    );
+    const outside = inputs.filter(
+      ({ before, after }) =>
+        !/<label\b(?:=>|[^>])*>\s*$/.test(before) &&
+        !/^<input\b(?:=>|[^>])*\/>\s*(<Button\s+asChild\b(?:=>|[^>])*>\s*)?<label\b/.test(after),
+    );
+
+    expect(inputs).toHaveLength(5);
+    expect(outside.map(({ file }) => file)).toEqual([]);
+  });
+
   it('has no `none` shadow, which would stop the ring next to it from being drawn', () => {
     expect(stylesheet).toMatch(/--shadow-sm:/);
     expect(stylesheet).not.toMatch(/--shadow[\w-]*:\s*none/);
