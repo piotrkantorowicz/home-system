@@ -7,7 +7,9 @@ import { Switch } from '@shared/components/ui/Switch';
 import { render, screen } from '@testing-library/react';
 
 const stylesheet = readFileSync(resolve(__dirname, 'index.css'), 'utf8');
-const forcedColors = /@media \(forced-colors: active\) \{[\s\S]*?\n\}/.exec(stylesheet)?.[0] ?? '';
+// At the start of a line, so outside any layer: in one, the utilities of a control would win.
+const forcedColors =
+  /^@media \(forced-colors: active\) \{[\s\S]*?\n\}/m.exec(stylesheet)?.[0] ?? '';
 
 /** The declarations that the forced colours block gives an element, a later rule over an earlier one. */
 function forcedStyle(element: Element): Record<string, string> {
@@ -25,8 +27,10 @@ function forcedStyle(element: Element): Record<string, string> {
 
 const SELECTED = {
   'forced-color-adjust': 'none',
+  'border-color': 'Highlight',
   'background-color': 'Highlight',
   color: 'HighlightText',
+  'box-shadow': 'none',
 };
 
 // jsdom applies no media query, so this matches the rules of the block against real controls.
@@ -58,6 +62,9 @@ describe('forced colours', () => {
         <div role="group" aria-label="Show">
           <Button aria-pressed>All</Button>
           <Button aria-pressed={false}>Over</Button>
+          <div>
+            <Button aria-pressed>Eaten</Button>
+          </div>
         </div>
         <Button aria-pressed>Descending</Button>
       </>,
@@ -65,6 +72,7 @@ describe('forced colours', () => {
 
     expect(forcedStyle(screen.getByRole('button', { name: 'All' }))).toMatchObject(SELECTED);
     expect(forcedStyle(screen.getByRole('button', { name: 'Over' }))).toEqual({});
+    expect(forcedStyle(screen.getByRole('button', { name: 'Eaten' }))).toEqual({});
     expect(forcedStyle(screen.getByRole('button', { name: 'Descending' }))).toEqual({});
   });
 
@@ -92,6 +100,7 @@ describe('forced colours', () => {
         <Switch checked={false} onCheckedChange={vi.fn()} aria-label="Off" />
         <Switch checked onCheckedChange={vi.fn()} aria-label="On" />
         <Switch checked={false} disabled onCheckedChange={vi.fn()} aria-label="Disabled" />
+        <Switch checked disabled onCheckedChange={vi.fn()} aria-label="Disabled, on" />
       </>,
     );
     const look = (name: string) => {
@@ -118,6 +127,11 @@ describe('forced colours', () => {
       track: 'ButtonFace',
       border: 'GrayText',
       thumb: 'GrayText',
+    });
+    expect(look('Disabled, on')).toEqual({
+      track: 'Highlight',
+      border: 'GrayText',
+      thumb: 'HighlightText',
     });
   });
 });
