@@ -1,22 +1,24 @@
 import { useTranslation } from 'react-i18next';
 
-import { argumentLabel } from './actionText';
+import { argumentLabel, argumentValue } from './actionText';
 import { nameOf } from './nameOf';
 
 import type { Names } from './nameOf';
 
 interface ArgumentValueProps {
+  /** The argument or field that holds the value; it decides which codes are known. */
+  name: string;
   value: unknown;
   names: Names;
 }
 
 /** One argument of a held write as readable text and lists, never as JSON. */
-export function ArgumentValue({ value, names }: ArgumentValueProps) {
+export function ArgumentValue({ name, value, names }: ArgumentValueProps) {
   const { t } = useTranslation();
 
   // Not `none`: for several writes a null keeps what is saved or takes a default.
   if (value === null || value === undefined) return t('assistant.not_set');
-  if (typeof value === 'string') return nameOf(names, value, value);
+  if (typeof value === 'string') return nameOf(names, value, argumentValue(t, name, value));
   if (typeof value === 'boolean') return t(value ? 'assistant.yes' : 'assistant.no');
   if (typeof value === 'number') return value;
   // JSON has no other scalar.
@@ -26,12 +28,12 @@ export function ArgumentValue({ value, names }: ArgumentValueProps) {
     const items: unknown[] = value;
     if (items.length === 0) return t('assistant.none');
     if (items.every((item) => typeof item === 'string'))
-      return items.map((item) => nameOf(names, item, item)).join(', ');
+      return items.map((item) => nameOf(names, item, argumentValue(t, name, item))).join(', ');
     return (
       <ul className="flex flex-col gap-1">
         {items.map((item, i) => (
           <li key={i} className="border-border border-s ps-2">
-            <ArgumentValue value={item} names={names} />
+            <ArgumentValue name={name} value={item} names={names} />
           </li>
         ))}
       </ul>
@@ -47,7 +49,7 @@ export function ArgumentValue({ value, names }: ArgumentValueProps) {
           <div key={key}>
             <dt className="text-muted-foreground inline">{argumentLabel(t, key)}: </dt>
             <dd className="inline">
-              <ArgumentValue value={field} names={names} />
+              <ArgumentValue name={key} value={field} names={names} />
             </dd>
           </div>
         ))}

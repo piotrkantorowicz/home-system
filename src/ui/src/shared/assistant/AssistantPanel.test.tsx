@@ -698,6 +698,47 @@ describe('AssistantPanel', () => {
             .map((cell) => cell.textContent),
         );
 
+    describe('in Polish', () => {
+      afterEach(async () => {
+        await act(() => i18n.changeLanguage('en'));
+      });
+
+      it('translates a fixed code, but not a name that reads the same', async () => {
+        const card = await holdRows('create_wallet', { name: 'Shared', visibility: 'Shared' });
+
+        await act(() => i18n.changeLanguage('pl'));
+
+        const values = within(card)
+          .getAllByRole('definition')
+          .map((value) => value.textContent);
+        expect(values).toEqual(['Shared', 'Wspólny dla gospodarstwa']);
+      });
+
+      it('translates codes in the cells of a table, but not a description', async () => {
+        const card = await holdRows('execute_expense_import', {
+          rows: [
+            { description: 'Health', category: 'Health', fundingSource: 'Individual' },
+            { description: 'Cat food', category: 'Pets', fundingSource: 'HouseholdFunds' },
+          ],
+        });
+
+        await act(() => i18n.changeLanguage('pl'));
+
+        expect(cells(card)).toEqual([
+          ['Health', 'Zdrowie', 'Własne pieniądze osoby'],
+          ['Cat food', 'Pets', 'Wspólne środki domu'],
+        ]);
+      });
+
+      it('translates a code inside a nested value', async () => {
+        const card = await holdRows('create_expense', { plan: { category: 'Health' } });
+
+        await act(() => i18n.changeLanguage('pl'));
+
+        expect(card).toHaveTextContent('Kategoria: Zdrowie');
+      });
+    });
+
     it('shows a nested plan as readable lines, not as JSON', async () => {
       const card = await holdRows('execute_plan_import', {
         plan: {
@@ -784,6 +825,20 @@ describe('AssistantPanel', () => {
         await act(() => i18n.changeLanguage(lng));
 
         expect(within(card).getByText(message)).toBeVisible();
+      });
+
+      it('translates a fixed code among the values, but not a note that reads the same', async () => {
+        const card = await holdLoss({
+          kind: 'deleted',
+          values: { direction: 'Deposit', note: 'Deposit' },
+        });
+        onTestFinished(async () => {
+          await i18n.changeLanguage('en');
+        });
+        await act(() => i18n.changeLanguage('pl'));
+
+        expect(within(card).getByText('Wpłata')).toBeVisible();
+        expect(within(card).getByText('Deposit')).toBeVisible();
       });
 
       it('says it no longer once the change is cancelled', async () => {
