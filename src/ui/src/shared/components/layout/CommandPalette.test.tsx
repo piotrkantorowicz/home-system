@@ -43,7 +43,12 @@ describe('CommandPalette keyboard', () => {
       navItems: [
         { name: 'One', href: '/kitchen/one', icon: House, translationKey: 'common.products' },
         { name: 'Two', href: '/kitchen/two', icon: House, translationKey: 'common.recipes' },
-        { name: 'Three', href: '/kitchen/three', icon: House, translationKey: 'common.nutrition' },
+        {
+          name: 'Three',
+          href: '/kitchen/three',
+          icon: House,
+          translationKey: 'common.notifications',
+        },
       ],
     });
     initI18n([]);
@@ -75,7 +80,7 @@ describe('CommandPalette keyboard', () => {
     expect(selected()).toHaveTextContent('Products');
 
     await user.keyboard('{ArrowUp}');
-    expect(selected()).toHaveTextContent('Nutrition');
+    expect(selected()).toHaveTextContent('Notifications');
   });
 
   it('closes with Escape and gives focus back', async () => {

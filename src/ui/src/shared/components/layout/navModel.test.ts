@@ -7,6 +7,7 @@ import {
   getSectionGroups,
   getMobileNav,
   getFooterDestinations,
+  isNavItemActive,
   resolveShellModule,
 } from './navModel';
 
@@ -222,6 +223,20 @@ describe('getActiveModule', () => {
 
   it('returns undefined for an unregistered path', () => {
     expect(getActiveModule('/')).toBeUndefined();
+  });
+});
+
+describe('isNavItemActive', () => {
+  it('ignores the query and the hash of the link', () => {
+    expect(isNavItemActive('/a/profile', { href: '/a/profile#goals', end: false })).toBe(true);
+    expect(isNavItemActive('/a/list', { href: '/a/list?add=1', end: true })).toBe(true);
+  });
+
+  it('counts sub-pages, extra paths, but not a path that only starts the same', () => {
+    const item = { href: '/a', end: true, activePaths: ['/a/import'] };
+    expect(isNavItemActive('/a/import/2', item)).toBe(true);
+    expect(isNavItemActive('/a/other', item)).toBe(false);
+    expect(isNavItemActive('/a/lists', { href: '/a/list', end: false })).toBe(false);
   });
 });
 

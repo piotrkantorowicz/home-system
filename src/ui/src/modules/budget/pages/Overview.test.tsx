@@ -164,6 +164,7 @@ describe('Overview', () => {
   it('shows the server total, categories and the shared scope', async () => {
     renderPage();
     await screen.findByText('12.34');
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Shared', checked: true })).toBeInTheDocument();
     expect(screen.getByText('Groceries')).toBeInTheDocument();
     expect(summaryParams[0]?.get('scope')).toBe('shared');

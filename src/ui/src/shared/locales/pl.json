@@ -25,23 +25,16 @@
     "next": "Następna",
     "showing_range": "Wyświetlono {{start}} do {{end}} z {{total}} elementów",
     "rows_per_page": "Wierszy na stronę",
-    "dashboard": "Panel Główny",
     "products": "Produkty",
     "recipes": "Przepisy",
     "calendar": "Kalendarz",
-    "goals": "Cele",
-    "import_plan": "Importuj Plan",
-    "nutrition": "Żywienie",
     "logout": "Wyloguj",
     "user_menu": "Menu użytkownika",
-    "profile": "Profil",
     "welcome_back": "Witaj ponownie, {{name}}!",
     "current": "Bieżący",
     "modules": "Moduły",
     "diet_planner": "Planer Diety",
     "notifications": "Powiadomienia",
-    "inbox": "Skrzynka",
-    "preferences": "Preferencje",
     "sidebar": {
       "collapse": "Zwiń pasek boczny",
       "expand": "Rozwiń pasek boczny"
@@ -52,7 +45,6 @@
       "piece": "sztuka"
     },
     "home": "Dom",
-    "hydration": "Nawodnienie",
     "shopping_list": "Lista zakupów",
     "meal_plan": "Plan posiłków",
     "switch_module": "Przełącz moduł",
@@ -89,10 +81,10 @@
       "home": "Przejdź do początku",
       "not_found_title": "Nie znaleziono strony",
       "not_found_message": "Ta strona nie istnieje lub została przeniesiona."
-    }
+    },
+    "diet_settings": "Ustawienia diety"
   },
   "preferences": {
-    "title": "Aplikacja i konto",
     "subtitle": "Powiadomienia, wygląd, jednostki i Twoje konto.",
     "appearance": "Wygląd",
     "theme": "Motyw",
@@ -116,11 +108,10 @@
     "week_sunday": "Niedziela",
     "thin_space": "Wąska spacja w tysiącach",
     "thin_space_hint": "Pokaż 2 150 zamiast 2,150.",
-    "units_note": "Jednostki i format liczb dotyczą widoków Dziś, Plan tygodnia, Produkty, Przepisy i Budżet. Strony Woda i Odżywianie nadal pokazują kcal, g i ml.",
+    "units_note": "Jednostki i format liczb dotyczą widoków Dzisiaj, Plan posiłków, Produkty, Przepisy i Budżet. Strony Woda i Żywienie nadal pokazują kcal, g i ml.",
     "account": "Konto",
     "sign_out": "Wyloguj",
     "notifications": "Gdzie trafiają powiadomienia",
-    "diet_settings": "Ustawienia diety",
     "example": "Przykład",
     "delete_unavailable": "Usuwanie konta nie jest jeszcze dostępne."
   },

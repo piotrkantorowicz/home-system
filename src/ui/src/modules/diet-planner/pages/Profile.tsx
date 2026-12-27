@@ -72,7 +72,7 @@ export default function Profile() {
   return (
     <PageContainer className="animate-fade-in flex flex-col gap-6">
       <div>
-        <h1 className="text-26px font-bold">{t('profile.settings_title')}</h1>
+        <h1 className="text-26px font-bold">{t('common.diet_settings')}</h1>
         <p className="text-muted-foreground mt-1 text-sm">{t('profile.settings_subtitle')}</p>
       </div>
 
@@ -94,7 +94,7 @@ export default function Profile() {
       </nav>
 
       <section aria-labelledby={`${active.id}-h`}>
-        <h2 id={`${active.id}-h`} className="text-18px mb-4 font-bold">
+        <h2 id={`${active.id}-h`} className="sr-only">
           {active.label}
         </h2>
         <div className="flex flex-col gap-4">{active.body}</div>

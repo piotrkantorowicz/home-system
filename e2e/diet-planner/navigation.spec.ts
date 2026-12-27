@@ -104,6 +104,6 @@ test('Polish language switches labels and stays usable after reload', async ({ p
   await expect(nav.sectionLink('Produkty')).toBeVisible();
 
   await nav.userMenuButton.click();
-  await nav.preferencesLink.click();
+  await nav.settingsLink.click();
   await expect(page).toHaveURL('/settings/app');
 });

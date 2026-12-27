@@ -36,6 +36,7 @@ function renderAt(url: string) {
 describe('Profile settings page', () => {
   it('shows only the profile tab by default', () => {
     renderAt('/diet-planner/profile');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('common.diet_settings');
     expect(screen.getByText('body-stats-form')).toBeInTheDocument();
     expect(screen.getByText('weight-history')).toBeInTheDocument();
     expect(screen.queryByText('goals-form')).not.toBeInTheDocument();
@@ -58,6 +59,7 @@ describe('Profile settings page', () => {
     expect(screen.getByText(form)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByText(/-form$/)).toHaveLength(1);
+    expect(screen.getByRole('region', { name: tab })).toBeInTheDocument();
   });
 
   it.each([

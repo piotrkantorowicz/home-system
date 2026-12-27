@@ -12,15 +12,11 @@ import { MoreSheet } from './MoreSheet';
 import {
   getFooterDestinations,
   getMobileNav,
+  isNavItemActive,
   readLastModule,
   resolveShellModule,
   SETTINGS_HREF,
 } from './navModel';
-
-const isUnder = (pathname: string, href: string) => {
-  const path = href.split('?')[0] ?? href;
-  return pathname === path || pathname.startsWith(`${path}/`);
-};
 
 /**
  * Phone nav (< 768px): the module's tabs (at most five slots with the optional raised action and
@@ -42,10 +38,10 @@ export function BottomTabBar() {
 
   const nav = getMobileNav(t, mod, householdRole);
   const moreActive =
-    nav.moreGroups.some((g) => g.items.some((i) => isUnder(location.pathname, i.href))) ||
-    isUnder(location.pathname, SETTINGS_HREF) ||
+    nav.moreGroups.some((g) => g.items.some((i) => isNavItemActive(location.pathname, i))) ||
+    isNavItemActive(location.pathname, { href: SETTINGS_HREF, end: false }) ||
     getFooterDestinations(t, labels, roles, householdRole).some((d) =>
-      isUnder(location.pathname, d.href),
+      isNavItemActive(location.pathname, d),
     );
 
   const tabClass = (isActive: boolean) =>
@@ -54,7 +50,13 @@ export function BottomTabBar() {
       isActive ? 'bg-highlight text-highlight-ink' : 'text-muted-foreground',
     );
   const tab = (item: (typeof nav.tabs)[number]) => (
-    <GatedNavLink key={item.href} href={item.href} end={item.end} className={tabClass}>
+    <GatedNavLink
+      key={item.href}
+      href={item.href}
+      end={item.end}
+      activePaths={item.activePaths}
+      className={tabClass}
+    >
       <item.icon className="size-[21px]" strokeWidth={1.9} />
       <span className="max-w-full truncate leading-none">{item.label}</span>
       {item.Badge ? (
