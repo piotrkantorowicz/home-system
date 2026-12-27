@@ -6,10 +6,10 @@ using DietPlanner.Application.Queries.GetRecipeById;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
 using Microsoft.AspNetCore.Authorization;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Shared.Abstractions.Core.Pagination;
 using Shared.Abstractions.Cqrs;
+using Shared.Infrastructure.Web;
 
 /// <summary>
 /// Read-only product and recipe catalog: what the caller may see in the app (their own items and
@@ -51,7 +51,7 @@ internal sealed class CatalogTools
         ProductDto? product = await dispatcher.SendAsync<GetProductByIdQuery, ProductDto?>(
             new GetProductByIdQuery(productId, caller.AuthSubject()), ct);
         return product is null
-            ? throw new McpException($"Product {productId} does not exist or is not visible to you.")
+            ? throw McpErrors.Failure("not_found", $"Product {productId} does not exist or is not visible to you.")
             : CatalogProductDto.From(product);
     }
 
@@ -84,15 +84,15 @@ internal sealed class CatalogTools
         RecipeDto? recipe = await dispatcher.SendAsync<GetRecipeByIdQuery, RecipeDto?>(
             new GetRecipeByIdQuery(recipeId, caller.AuthSubject()), ct);
         return recipe is null
-            ? throw new McpException($"Recipe {recipeId} does not exist or is not visible to you.")
+            ? throw McpErrors.Failure("not_found", $"Recipe {recipeId} does not exist or is not visible to you.")
             : CatalogRecipeDto.From(recipe);
     }
 
     private static void EnsurePage(int page, int pageSize)
     {
         if (page < 1)
-            throw new McpException("page must be 1 or greater.");
+            throw McpErrors.Failure("invalid", "page must be 1 or greater.");
         if (pageSize is < 1 or > MaxPageSize)
-            throw new McpException($"pageSize must be between 1 and {MaxPageSize}.");
+            throw McpErrors.Failure("invalid", $"pageSize must be between 1 and {MaxPageSize}.");
     }
 }

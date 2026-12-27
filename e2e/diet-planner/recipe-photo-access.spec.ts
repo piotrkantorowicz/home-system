@@ -128,7 +128,8 @@ test.describe('Recipe photo access', () => {
 
       // Same browser, same household, another identity: the private recipe and its photo are gone.
       await browserTab.goto(`/diet-planner/recipes/${recipe.id}`);
-      await expect(browserTab.getByRole('button', { name: /user menu/i })).toBeVisible();
+      // The answer for this user, not the page that still loads.
+      await expect(browserTab.getByText('Recipe not found')).toBeVisible();
       await expect(browserTab.getByRole('heading', { name: recipe.name })).toHaveCount(0);
       await expect(recipes.detailPhoto(recipe.name)).toHaveCount(0);
       expect(await photoStatus(browserTab, recipe.id)).toBe(404);

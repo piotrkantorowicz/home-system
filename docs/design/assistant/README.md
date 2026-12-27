@@ -90,7 +90,7 @@ Response: `text/event-stream`, one JSON event per line:
 |---|---|
 | `text` | Model text delta |
 | `tool_call` | Tool name + short argument summary (shown as a line in the panel) |
-| `tool_result` | Tool name + ok / error (results themselves go back to the model, not to the panel) |
+| `tool_result` | Tool name + ok / error, and for an error a `reason` code the panel translates (`invalid`, `not_found`, `forbidden`, `conflict`, `rule`, `rejected`, `not_available`, `unexpected`). The panel shows neither results nor error messages; both reach the browser only inside `history` |
 | `pending_action` | Signed action token, tool name, arguments, names behind their ids, `destructive` flag (§6) |
 | `history` | The messages to append to browser storage for this turn (model text, tool calls and results), so the next request carries them |
 | `usage` | Tokens used by this request and today's total vs budget |

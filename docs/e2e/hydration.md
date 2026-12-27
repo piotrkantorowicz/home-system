@@ -57,9 +57,9 @@ The settings POM uses the shared `gotoProfileSection(page, 'hydration')` helper 
 
 - **Given** the user is on `/diet-planner/profile?section=hydration` with current values loaded
 - **When** the user reads the current daily target (`3000` → set to `2500`, otherwise `3000`) and current glass size (`300` → set to `250`, otherwise `300`), then `updateSettings` fills both fields and clicks Save
-- **Then** after save the daily target input is still visible (form remains mounted, not unmounted on save)
+- **Then** the "Settings saved" message shows, and both fields hold the new values after a reload
 - **API**: `PUT` to the hydration config endpoint (awaited implicitly via React Query mutation)
-- **Notes**: alternating values guarantees the form is always dirty regardless of prior run state — the suite is serial and shares backend state, so a fixed value would no-op on the second run. The post-save visibility check is a weak assertion; the strong check is implicit (no error toast, no exception).
+- **Notes**: alternating values guarantees the form is always dirty regardless of prior run state — the suite is serial and shares backend state, so a fixed value would no-op on the second run.
 
 ### `water entries persist, can be removed, and update the dashboard`
 

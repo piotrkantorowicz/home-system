@@ -1,6 +1,7 @@
 namespace Budget.Application.Commands.CreateAccount;
 
 using Budget.Application.Common;
+using Budget.Application.Persistence;
 using Budget.Application.Queries.GetAccount;
 using Budget.Domain.Abstractions;
 using Budget.Domain.Aggregates;
@@ -13,6 +14,7 @@ internal sealed class CreateAccountCommandHandler(
     IBudgetRepository budgets,
     IBudgetAccountRepository accounts,
     IBudgetUnitOfWork unitOfWork,
+    IBudgetReadDbContext db,
     TimeProvider clock) : ICommandHandler<CreateAccountCommand, AccountDto>
 {
     public async Task<AccountDto> HandleAsync(CreateAccountCommand command, CancellationToken ct = default)
@@ -35,6 +37,8 @@ internal sealed class CreateAccountCommandHandler(
 
         var budget = await budgets.GetByHouseholdAsync(caller.HouseholdId, ct)
             ?? throw new NotFoundException("Budget", caller.HouseholdId);
+
+        await db.EnsureNameIsFreeAsync(caller, budget.Id, command.Name, except: null, ct);
 
         var account = BudgetAccount.Create(
             BudgetAccountId.New(), budget.Id, command.Name, visibility, owner, clock.GetUtcNow().UtcDateTime);

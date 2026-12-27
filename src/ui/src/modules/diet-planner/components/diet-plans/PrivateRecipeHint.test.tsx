@@ -50,7 +50,7 @@ function renderForm() {
               open
               mode="create"
               onClose={vi.fn()}
-              onSubmit={vi.fn()}
+              onSubmit={vi.fn().mockResolvedValue(true)}
               assignees={[
                 { value: '', name: 'Me' },
                 { value: 'adult-1', name: 'Alex' },

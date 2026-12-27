@@ -1,8 +1,8 @@
 import { ToastProvider } from '@shared/context/ToastContext';
-import { initI18n } from '@shared/lib/i18n';
+import i18n, { initI18n } from '@shared/lib/i18n';
 import { registerModule } from '@shared/lib/module-registry';
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -165,6 +165,56 @@ describe('Household UI', () => {
     expect(screen.getByText('Diet planner')).toBeInTheDocument();
   });
 
+  describe('focus after the "Add someone" card', () => {
+    beforeEach(() => {
+      household = { ...structuredClone(fixture), members: fixture.members.slice(0, 1) };
+      server.use(
+        http.post(`${BASE}/api/households/home-1/managed-members`, () => {
+          household = structuredClone(fixture);
+          return new HttpResponse(null, { status: 201 });
+        }),
+        http.post(
+          `${BASE}/api/households/home-1/invitations`,
+          () => new HttpResponse(null, { status: 201 }),
+        ),
+      );
+    });
+
+    it('goes to "Add person" when the first person takes the card away', async () => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Add someone' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Managed member' }));
+      await userEvent.type(screen.getByLabelText('Display name'), 'Sam');
+      await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.queryByRole('button', { name: 'Add someone' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add person' })).toHaveFocus();
+    });
+
+    it('goes back to the card when the dialog is cancelled', async () => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Add someone' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.getByRole('button', { name: 'Add someone' })).toHaveFocus();
+    });
+
+    it('goes back to the card after an invitation, which leaves it in place', async () => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Add someone' }));
+      await userEvent.type(screen.getByLabelText('Email address'), 'sam@example.com');
+      await userEvent.click(screen.getByRole('button', { name: 'Invite by email' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.getByRole('button', { name: 'Add someone' })).toHaveFocus();
+    });
+  });
+
   it('does not join a household just because sync completed', async () => {
     household = null;
     server.use(
@@ -284,6 +334,94 @@ describe('Household UI', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove Sam' }));
     expect(await screen.findByText(warning)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', 'Actions for Sam', 'Rename Sam', 'Display name', 'Save', 'Name saved.'],
+    ['pl', 'Działania dla Sam', 'Zmień imię: Sam', 'Imię lub nazwa', 'Zapisz', 'Zapisano imię.'],
+  ])(
+    'lets an owner rename a managed member in %s',
+    async (language, actions, rename, label, saveName, saved) => {
+      initI18n([householdModule]);
+      await i18n.changeLanguage(language);
+      const put = vi.fn();
+      server.use(
+        http.put(`${BASE}/api/households/home-1/members/child/name`, async ({ request }) => {
+          put(await request.json());
+          household = {
+            ...fixture,
+            members: fixture.members.map((m) =>
+              m.personId === 'child' ? { ...m, displayName: 'Samuel' } : m,
+            ),
+          };
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: actions }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: rename }));
+      const dialog = within(screen.getByRole('dialog', { name: rename }));
+      const name = dialog.getByLabelText(label);
+      const save = dialog.getByRole('button', { name: saveName });
+      expect(name).toHaveValue('Sam');
+      expect(save).toBeDisabled();
+      await userEvent.type(name, 'uel ');
+      await userEvent.click(save);
+      expect(await screen.findByText(saved)).toBeInTheDocument();
+      expect(put).toHaveBeenCalledExactlyOnceWith({ displayName: 'Samuel' });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(await screen.findByText('Samuel')).toBeInTheDocument();
+      await i18n.changeLanguage('en');
+    },
+  );
+
+  it('keeps the rename dialog open with the reason when saving fails', async () => {
+    server.use(
+      http.put(`${BASE}/api/households/home-1/members/child/name`, () =>
+        HttpResponse.json({ code: 'household.member_not_found' }, { status: 422 }),
+      ),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename Sam' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Rename Sam' }));
+    await userEvent.type(dialog.getByLabelText('Display name'), 'uel');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('does not offer to rename a member who has a login', async () => {
+    household = {
+      ...fixture,
+      members: [
+        fixture.members[0],
+        { ...fixture.members[1], isManaged: false },
+      ] as Household['members'],
+    };
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
+    expect(await screen.findByRole('menuitem', { name: 'Remove Sam' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Rename Sam' })).not.toBeInTheDocument();
+  });
+
+  it('offers an adult only Rename for a managed member, and no menu for an account', async () => {
+    household = { ...fixture, myRole: 'Adult' };
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
+    expect(await screen.findByRole('menuitem', { name: 'Rename Sam' })).toBeInTheDocument();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Actions for Alex' })).not.toBeInTheDocument();
+  });
+
+  it.each(['Child', 'Guest'])('offers no member menu to %s members', async (role) => {
+    household = { ...fixture, myRole: role };
+    renderPage();
+    await screen.findByRole('button', { name: 'Leave household' });
+    expect(screen.queryByRole('button', { name: /^Actions for / })).not.toBeInTheDocument();
   });
 
   it.each(['Adult', 'Child', 'Guest'])('hides owner controls from %s members', async (role) => {
@@ -590,6 +728,7 @@ describe('Household UI', () => {
 
   it('accepts a pending invitation and then shows the joined household', async () => {
     household = null;
+    const accept = vi.fn();
     server.use(
       http.get(`${BASE}/api/households/invitations/mine`, async () => {
         // The household reload wins the race, so the invitation list is gone from the page
@@ -607,15 +746,22 @@ describe('Household UI', () => {
         ]);
       }),
       http.post(`${BASE}/api/households/invitations/invite-1/accept`, () => {
+        accept();
         household = { ...fixture, myRole: 'Adult' };
         return new HttpResponse(null, { status: 204 });
       }),
     );
     renderPage();
     await screen.findByText('Our home invited you as Adult');
-    await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    const button = screen.getByRole('button', { name: 'Accept' });
+    act(() => {
+      // Twice before the button is disabled: only one may reach the server.
+      button.click();
+      button.click();
+    });
     expect(await screen.findByText("You've joined the Our home household.")).toBeInTheDocument();
     await screen.findByRole('heading', { name: 'Household', level: 1 });
+    expect(accept).toHaveBeenCalledOnce();
   });
 
   it('declines a pending invitation without joining', async () => {

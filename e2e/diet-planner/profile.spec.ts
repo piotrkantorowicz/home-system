@@ -32,7 +32,7 @@ test.describe('Profile', () => {
     const profilePage = new ProfilePage(page);
     await profilePage.goto();
 
-    await expect(page.getByRole('heading', { level: 1, name: /settings/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Diet settings' })).toBeVisible();
     await expect(profilePage.saveButton).toBeVisible();
     await expect(profilePage.heightInput).toBeVisible();
     await expect(profilePage.genderSelect).toBeVisible();

@@ -75,6 +75,33 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<Datab
         meal.Calories.ShouldBeGreaterThan(0);
     }
 
+    /// <summary>A product that its author made private after the caller ate it is not named in the caller's diary.</summary>
+    [Fact]
+    public async Task GetMealEntries_ProductOfAnotherPersonGonePrivate_HidesItsName()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var author = _mcp.Rest($"diary-maker-{_tag}");
+        var me = $"diary-eater-{_tag}";
+        var rest = _mcp.Rest(me);
+        await PlanMonthAsync(rest, $"Soup {_tag}");
+        var meal = (await rest.GetFromJsonAsync<IReadOnlyList<MealEntryDto>>(
+            "/api/v1/meals?from=2026-10-01&to=2026-10-01", ct))!.Single();
+        var created = await author.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest($"Secret bar {_tag}", 100m, 5m, 10m, 2m, 1m, "g", null, null, "Public"), ct);
+        var productId = await created.Content.ReadFromJsonAsync<Guid>(ct);
+        (await rest.PatchAsJsonAsync($"/api/v1/meals/{meal.Id}/override",
+            new OverrideMealEntryRequest(null, [new ActualProductRequest(productId, 50m, "g")]), ct)).EnsureSuccessStatusCode();
+        (await author.PutAsJsonAsync($"/api/v1/products/{productId}",
+            new UpdateProductRequest($"Secret bar {_tag}", 100m, 5m, 10m, 2m, 1m, "g", null, null, "Private"), ct)).EnsureSuccessStatusCode();
+
+        await using var client = await _mcp.ConnectAsync(me, DietPlannerMcp.ReadScope);
+        var meals = await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", Range("2026-10-01", "2026-10-01"));
+
+        var eaten = meals.ShouldHaveSingleItem();
+        eaten.ActualProducts.ShouldBe(["Private product 50 g"]);
+        eaten.Calories.ShouldBe(50m);
+    }
+
     /// <summary>Daily totals over MCP equal the REST nutrition summary.</summary>
     [Fact]
     public async Task GetNutritionSummary_MatchesRest()

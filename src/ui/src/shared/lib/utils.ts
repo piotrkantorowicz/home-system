@@ -1,6 +1,8 @@
 import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
+import { NNBSP } from './format';
+
 // Named --text-*/--radius-*/--spacing-*/--tracking-* keys added in index.css for the
 // redesign scale (#279). Without this, tailwind-merge's default class-group heuristics
 // can't tell e.g. `text-13px` (font-size) from a text-color utility and silently drops
@@ -112,15 +114,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const THIN_SPACE = ' ';
 const MINUS = '−';
 
 // Mutable so the Preferences "thin-space thousands" toggle can switch every
-// formatted figure in the app at once. Defaults to the thin space (the design).
-let thousandsSeparator: string = THIN_SPACE;
-
-/** The default (design) thousands separator — U+2009 THIN SPACE. */
-export const THIN_SPACE_SEPARATOR = THIN_SPACE;
+// formatted figure in the app at once. Defaults to the narrow space (the design).
+let thousandsSeparator: string = NNBSP;
 
 /** Set the thousands separator used by {@link formatNumber} (Preferences toggle). */
 export function setThousandsSeparator(separator: string): void {

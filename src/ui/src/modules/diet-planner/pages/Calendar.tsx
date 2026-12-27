@@ -197,7 +197,7 @@ export default function Calendar() {
   const completeMeal = useCompleteMeal();
   const resetMeal = useResetMeal();
   const bulkCompleteMeals = useBulkCompleteMeals();
-  const [overrideMealId, setOverrideMealId] = useState<string | null>(null);
+  const [overridingMeal, setOverridingMeal] = useState<MealEntryDto | null>(null);
 
   const weekStartDate = new Date(weekStart);
   const weekEndDate = new Date(weekStartDate);
@@ -267,10 +267,10 @@ export default function Calendar() {
         await createMeal.mutateAsync({ ...payload, personId: assignee });
         toast.success(t('meal_form.add_success'));
       }
-      setMealFormOpen(false);
-      setEditingMeal(null);
+      return true;
     } catch {
       toast.error(editingMeal ? t('meal_form.edit_error') : t('meal_form.add_error'));
+      return false;
     }
   };
 
@@ -322,8 +322,6 @@ export default function Calendar() {
       toast.error(t('calendar.bulk_complete.error'));
     }
   };
-
-  const isSubmitting = createMeal.isPending || updateMeal.isPending;
 
   const shiftDate = (days: number) => {
     const d = new Date(selectedDay);
@@ -548,9 +546,7 @@ export default function Calendar() {
               }}
               onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
               onResetMeal={requestReset}
-              onOverrideMeal={(mealId) => {
-                setOverrideMealId(mealId);
-              }}
+              onOverrideMeal={setOverridingMeal}
               canPlan={canPlan}
               canLog={canLog}
               otherPerson={viewed !== undefined}
@@ -577,9 +573,7 @@ export default function Calendar() {
             }}
             onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
             onResetMeal={requestReset}
-            onOverrideMeal={(mealId) => {
-              setOverrideMealId(mealId);
-            }}
+            onOverrideMeal={setOverridingMeal}
             onDeleteMeal={(meal) => {
               setDeletingMeal(meal as unknown as Meal);
             }}
@@ -608,9 +602,7 @@ export default function Calendar() {
             setMealFormOpen(false);
             setEditingMeal(null);
           }}
-          onSubmit={(data) => {
-            void handleFormSubmit(data);
-          }}
+          onSubmit={handleFormSubmit}
           initialDate={editingMeal ? undefined : mealFormDate}
           initialMealSlotId={editingMeal ? undefined : mealFormSlotId}
           initialValues={
@@ -628,7 +620,6 @@ export default function Calendar() {
           }
           assignees={assignees}
           initialPersonId={personId ?? ''}
-          isSubmitting={isSubmitting}
           mode={editingMeal ? 'edit' : 'create'}
           missingSchedule={(id) =>
             missingSchedule(members.find((m) => m.personId === id && m.personId !== myPersonId))
@@ -664,13 +655,13 @@ export default function Calendar() {
           </DialogContent>
         </Dialog>
 
-        {overrideMealId !== null && (
+        {overridingMeal !== null && (
           <MealOverrideDialog
             open
             onClose={() => {
-              setOverrideMealId(null);
+              setOverridingMeal(null);
             }}
-            mealEntryId={overrideMealId}
+            meal={overridingMeal}
           />
         )}
 

@@ -105,7 +105,7 @@ export function useUpdateHydrationConfig() {
       })) as UpdateHydrationConfigApiResponse;
 
       if (!response.response.ok) {
-        throw new Error('Failed to update hydration config');
+        throw httpError('Failed to update hydration config', response.response);
       }
 
       return response.data;
@@ -146,6 +146,8 @@ export function useLogWaterIntake() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Offline it fails and says so; paused, the button would stay disabled without a word.
+    networkMode: 'always',
     mutationFn: async (data: LogWaterIntakeData) => {
       // REASON: /api/v1/hydration/intake is not in the generated openapi schema — regenerate schema to remove this cast
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
@@ -154,7 +156,7 @@ export function useLogWaterIntake() {
       })) as LogWaterIntakeApiResponse;
 
       if (!response.response.ok) {
-        throw new Error('Failed to log water intake');
+        throw httpError('Failed to log water intake', response.response);
       }
 
       return response.data;
@@ -169,6 +171,8 @@ export function useDeleteWaterIntake() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Offline it fails and says so; paused, the button would stay disabled without a word.
+    networkMode: 'always',
     mutationFn: async ({ id, date }: { id: string; date: string }) => {
       // REASON: /api/v1/hydration/intake/{id} is not in the generated openapi schema — regenerate schema to remove this cast
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
@@ -177,7 +181,7 @@ export function useDeleteWaterIntake() {
       )) as DeleteWaterIntakeApiResponse;
 
       if (!response.response.ok) {
-        throw new Error('Failed to delete water intake entry');
+        throw httpError('Failed to delete water intake entry', response.response);
       }
 
       return date;

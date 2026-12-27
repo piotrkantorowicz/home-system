@@ -15,6 +15,7 @@ import {
   Skeleton,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { pageFromAddress, usePageInRange } from '@shared/hooks/usePageInRange';
 import { FileUp, Plus, Receipt } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -50,8 +51,7 @@ export default function ExpensesPage() {
   const setAdding = (open: boolean) => {
     set({ add: open ? '1' : null });
   };
-  const rawPage = params.get('page') ?? '';
-  const page = /^[1-9]\d{0,5}$/.test(rawPage) ? Number(rawPage) : 1;
+  const page = pageFromAddress(params.get('page'));
   const pageSize = PAGE_SIZES.find((s) => String(s) === params.get('pageSize')) ?? 25;
   const category = EXPENSE_CATEGORIES.find((c) => c === params.get('category')) ?? '';
   const rawAccount = params.get('envelope') ?? '';
@@ -92,15 +92,17 @@ export default function ExpensesPage() {
   const query = useExpensesQuery(filters);
   const currency = budget.data?.currency ?? '';
   const accountName = (id: string) => accounts.data?.find((a) => a.id === id)?.name ?? '';
-  // Voiding the last row of the last page leaves a page past the end, with no pager to leave it.
-  const lastPage =
-    query.isSuccess && query.data.items.length === 0 && page > 1
-      ? Math.max(1, Math.ceil(Number(query.data.totalCount) / pageSize))
-      : null;
-  useEffect(() => {
-    if (lastPage !== null && lastPage < page)
-      set({ page: lastPage === 1 ? null : String(lastPage) });
-  }, [lastPage, page, set]);
+  // Voiding the last row of the last page leaves a page past the end too.
+  const pastEnd = usePageInRange({
+    page,
+    pageSize,
+    data: loadFailed(query) ? undefined : query.data,
+    isFetching: query.isFetching,
+    isPlaceholderData: query.isPlaceholderData,
+    goToPage: (last) => {
+      set({ page: last === 1 ? null : String(last) });
+    },
+  });
   const filtered = category !== '' || accountId !== '' || search !== '' || includeVoided;
   // Changing what is listed starts again from the first page.
   const filterBy = (values: Record<string, string | null>) => {
@@ -239,7 +241,7 @@ export default function ExpensesPage() {
         </label>
       </div>
 
-      {query.isPending && !loadFailed(query) && (
+      {((query.isPending && !loadFailed(query)) || pastEnd) && (
         <div role="status" className="space-y-2">
           <span className="sr-only">{t('loading')}</span>
           <Skeleton className="h-16 w-full" />
@@ -251,14 +253,14 @@ export default function ExpensesPage() {
         queries={[query, accounts]}
         {...(loadFailed(query) ? {} : { title: t('envelopes') })}
       />
-      {query.isSuccess && query.data.items.length === 0 && (
+      {query.isSuccess && !pastEnd && query.data.items.length === 0 && (
         <EmptyState
           icon={Receipt}
           title={t(filtered ? 'no_expenses_filtered_title' : 'no_expenses_title')}
           description={t(filtered ? 'no_expenses_filtered_body' : 'no_expenses_body')}
         />
       )}
-      {query.isSuccess && query.data.items.length > 0 && (
+      {query.isSuccess && !pastEnd && query.data.items.length > 0 && (
         <>
           <div className="space-y-4">
             {groups.map((g) => (

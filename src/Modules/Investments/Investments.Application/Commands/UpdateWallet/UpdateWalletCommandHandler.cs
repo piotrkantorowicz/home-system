@@ -26,8 +26,14 @@ internal sealed class UpdateWalletCommandHandler(
         if (visibility != wallet.Visibility && !caller.CanChangeVisibility(wallet.OwnerPersonId))
             throw new ForbiddenException("Only the wallet's owner, or an adult managing them, can change its visibility.");
 
+        var previousName = wallet.Name;
         wallet.Rename(command.Name);
         wallet.ChangeVisibility(visibility);
+
+        // A wallet that shared its name before this rule existed can still change its visibility.
+        if (wallet.Name != previousName)
+            await db.EnsureNameIsFreeAsync(caller, wallet.Name, wallet.Id, ct);
+
         await unitOfWork.CommitOrThrowConflictAsync(ct);
 
         return await db.ReadWalletAsync(caller, wallet.Id.Value, ct);

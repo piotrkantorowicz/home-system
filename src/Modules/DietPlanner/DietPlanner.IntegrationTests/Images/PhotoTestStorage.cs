@@ -8,6 +8,8 @@ internal sealed class PhotoTestStorage(IImageObjectStorage inner) : IImageObject
     internal bool FailDelete { get; set; }
     internal Func<string, CancellationToken, Task>? BeforeDelete { get; set; }
 
+    public bool IsEnabled => inner.IsEnabled;
+
     public async Task PutAsync(string key, Stream content, string contentType, CancellationToken ct)
     {
         if (BeforePut is not null) await BeforePut(key, ct);

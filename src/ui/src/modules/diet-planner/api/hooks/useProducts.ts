@@ -170,7 +170,7 @@ export function useCreateProduct() {
 
       if (!response.response.ok) {
         // The problem body says which field was refused.
-        throw errorBody(response.error, 'Failed to create product');
+        throw errorBody(response.error, 'Failed to create product', response.response);
       }
 
       return response.data;
@@ -195,7 +195,7 @@ export function useUpdateProduct(id: string) {
 
       if (!response.response.ok) {
         // The problem body says which field was refused.
-        throw errorBody(response.error, 'Failed to update product');
+        throw errorBody(response.error, 'Failed to update product', response.response);
       }
 
       return response.data;
@@ -221,7 +221,7 @@ export function useDeleteProduct() {
       // The problem body says where the item is still used.
       // Without a body there is no `error`, only the status.
       if (!response.response.ok) {
-        throw errorBody(response.error, 'Failed to delete product');
+        throw errorBody(response.error, 'Failed to delete product', response.response);
       }
 
       return response.data;

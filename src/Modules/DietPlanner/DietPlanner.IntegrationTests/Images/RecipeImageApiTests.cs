@@ -7,6 +7,7 @@ using DietPlanner.Api;
 using DietPlanner.Application.Images;
 using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetMealSchedule;
+using DietPlanner.Application.Queries.GetRecipeImageSettings;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.Application.Storage;
 using DietPlanner.Domain.Ledgers;
@@ -14,6 +15,7 @@ using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
 using DietPlanner.Infrastructure.Images;
 using DietPlanner.Infrastructure.Persistence;
+using DietPlanner.Infrastructure.Storage;
 using DietPlanner.IntegrationTests.Infrastructure;
 using Household.Contracts.Interfaces;
 using Microsoft.AspNetCore.Authentication;
@@ -523,6 +525,20 @@ public sealed class RecipeImageApiTests(DatabaseFixture database, ImageStorageFi
         await CleanupAsync(restored);
         (await fresh.GetByteArrayAsync($"/api/v1/recipes/{id}/image", Ct)).ShouldBe(detail);
         (await DetailAsync(fresh, id)).Image.ShouldBe(backup);
+    }
+
+    /// <summary>The settings tell a client whether to offer an upload at all.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ImageSettings_TellWhetherStorageIsOn(bool enabled)
+    {
+        IImageObjectStorage storage = enabled ? objects.CreateStorage() : new UnavailableImageObjectStorage();
+        using HttpClient client = Host($"photo-{Guid.CreateVersion7():N}", storage).CreateClient();
+
+        var settings = await client.GetFromJsonAsync<RecipeImageSettingsDto>("/api/v1/recipes/image-settings", Ct);
+
+        settings!.Enabled.ShouldBe(enabled);
     }
 
     /// <summary>OpenAPI includes binary JPEG responses and the multipart upload field.</summary>

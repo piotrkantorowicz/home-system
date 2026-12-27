@@ -13,7 +13,7 @@ public sealed record MealSlotInput(Guid? Id, string Name, string DefaultTime);
 /// Replaces the caller's meal schedule with the given slots (1–8), creating the schedule on first use. Slots omitted from the list are removed, which fails if any meal entry still references them.
 /// </summary>
 /// <param name="PersonId">Person identifier of the caller.</param>
-/// <param name="Slots">The desired slots in display order.</param>
+/// <param name="Slots">The desired slots; they are shown in order of their default time.</param>
 /// <param name="AuthSubject">Auth subject of the caller; resolves their household.</param>
 /// <param name="ForPersonId">Whose schedule to replace: the caller when <see langword="null"/>, otherwise a managed member the caller (Owner/Adult) looks after.</param>
 public sealed record UpdateMealScheduleCommand(

@@ -2,6 +2,8 @@ import { cn } from '@shared/lib/utils';
 import { type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { Button } from './Button';
+
 export interface EmptyStateProps {
   icon: LucideIcon;
   title: string;
@@ -23,23 +25,16 @@ export function EmptyState({ icon: Icon, title, description, action, className }
         <Icon className="text-muted-foreground h-8 w-8" />
       </div>
       <h3 className="mb-1 text-lg font-semibold">{title}</h3>
-      {description && <p className="text-muted-foreground mb-4 max-w-sm text-sm">{description}</p>}
+      {description && <p className="text-muted-foreground max-w-sm text-sm">{description}</p>}
       {action &&
         (action.href ? (
-          <Link
-            to={action.href}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-          >
-            {action.label}
-          </Link>
+          <Button asChild className="mt-4">
+            <Link to={action.href}>{action.label}</Link>
+          </Button>
         ) : (
-          <button
-            type="button"
-            onClick={action.onClick}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-          >
+          <Button type="button" className="mt-4" onClick={action.onClick}>
             {action.label}
-          </button>
+          </Button>
         ))}
     </div>
   );

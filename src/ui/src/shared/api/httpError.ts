@@ -1,5 +1,5 @@
-/** An error carrying the HTTP status, which the query client needs to tell 403/404 apart. */
-export function httpError(message: string, response: Response) {
+/** An error carrying the HTTP status, by which the app tells 403/404 apart. */
+export function httpError(message: string, response: Pick<Response, 'status'>) {
   return Object.assign(new Error(message), { status: response.status });
 }
 

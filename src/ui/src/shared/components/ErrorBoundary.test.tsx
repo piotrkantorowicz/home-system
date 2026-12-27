@@ -1,3 +1,4 @@
+import { initI18n } from '@shared/lib/i18n';
 import { render, screen } from '@testing-library/react';
 
 import { AppErrorBoundary } from './ErrorBoundary';
@@ -10,6 +11,10 @@ function ThrowingComponent({ shouldThrow }: { shouldThrow: boolean }) {
 }
 
 describe('AppErrorBoundary', () => {
+  beforeAll(() => {
+    initI18n([]);
+  });
+
   // Suppress console.error for expected errors in tests
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -37,9 +42,8 @@ describe('AppErrorBoundary', () => {
     );
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-    // The error message appears in a <p> element (and optionally in a <pre> stack trace in DEV)
-    const errorMessages = screen.getAllByText(/Test error message/);
-    expect(errorMessages.length).toBeGreaterThan(0);
+    // Outside the stack trace, which only a development build shows.
+    expect(screen.queryByText(/Test error message/, { ignore: 'pre' })).not.toBeInTheDocument();
   });
 
   it('shows retry button in error fallback', () => {

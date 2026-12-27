@@ -1,10 +1,18 @@
 import { useHousehold } from '@modules/household';
 import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
-import { Badge, Banner, Button, MoneyText, PageContainer, PageHeader } from '@shared/components/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  MoneyText,
+  PageContainer,
+  PageHeader,
+} from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
+import { Receipt } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useLocation } from 'react-router-dom';
@@ -45,7 +53,12 @@ export default function ExpenseDetailPage() {
       <PageContainer width="narrow">
         <PageHeader title={t('expenses')} />
         {errorStatus(query.error) === 404 ? (
-          <Banner variant="warning">{t('expense_not_found')}</Banner>
+          <EmptyState
+            icon={Receipt}
+            title={t('expense_not_found_title')}
+            description={t('expense_not_found')}
+            action={{ label: t('back_to_expenses'), href: `/budget/expenses${from}` }}
+          />
         ) : (
           <LoadError queries={[query]} />
         )}

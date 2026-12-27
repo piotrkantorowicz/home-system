@@ -33,9 +33,7 @@ export function Switch({
       }}
       className={cn(
         'focus-visible:ring-ring w-42px p-3px flex h-6 flex-none items-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
-        checked
-          ? 'bg-primary justify-end'
-          : 'bg-border-strong dark:bg-muted dark:border-border-strong justify-start dark:border',
+        checked ? 'bg-primary justify-end' : 'bg-input justify-start',
         className,
       )}
     >

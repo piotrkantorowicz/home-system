@@ -12,7 +12,7 @@ const Inbox = lazy(() => import('./pages/Inbox'));
 
 export { ChannelPreferencesSection } from './components/ChannelPreferencesSection';
 
-// Channel preferences now live in App & account (#502).
+// Channel preferences now live in Settings (#502).
 const APP_SETTINGS_PATH = '/settings/app';
 
 export const notificationsModule: AppModule = {
@@ -32,7 +32,7 @@ export const notificationsModule: AppModule = {
       name: 'Inbox',
       href: '/notifications',
       icon: InboxIcon,
-      translationKey: 'common.inbox',
+      translationKey: 'common.notifications',
       Badge: UnreadBadge,
     },
   ],
