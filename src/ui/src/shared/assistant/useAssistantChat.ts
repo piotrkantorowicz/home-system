@@ -71,7 +71,12 @@ function applyEvent(reply: AssistantReply, event: ServerEvent): AssistantReply {
         index--;
       if (index === -1) return reply;
       const ok = field(event.data, 'ok') === true;
-      return { ...reply, tools: reply.tools.map((t, i) => (i === index ? { ...t, ok } : t)) };
+      const reason = text(event.data, 'reason');
+      const result = { ok, ...(reason ? { reason } : {}) };
+      return {
+        ...reply,
+        tools: reply.tools.map((t, i) => (i === index ? { ...t, ...result } : t)),
+      };
     }
     case 'pending_action': {
       const args = field(event.data, 'arguments');
@@ -105,10 +110,11 @@ function withStatus(
   entries: AssistantEntry[],
   index: number,
   status: PendingStatus,
+  reason: string,
 ): AssistantEntry[] {
   return entries.map((entry, i) =>
     i === index && entry.role === 'assistant' && entry.pending
-      ? { ...entry, pending: { ...entry.pending, status } }
+      ? { ...entry, pending: { ...entry.pending, status, ...(reason ? { reason } : {}) } }
       : entry,
   );
 }
@@ -148,9 +154,13 @@ export function useAssistantChat(subject: string): AssistantChat {
     let reply: AssistantReply = { role: 'assistant', text: '', tools: [] };
     let history = base;
     let status: PendingStatus | undefined = decision?.status;
+    let reason = '';
     const current = (): Conversation => ({
       history,
-      entries: [...(decision && status ? withStatus(shown, decision.index, status) : shown), reply],
+      entries: [
+        ...(decision && status ? withStatus(shown, decision.index, status, reason) : shown),
+        reply,
+      ],
     });
     const show = () => {
       setConversation(current());
@@ -208,6 +218,7 @@ export function useAssistantChat(subject: string): AssistantChat {
           // The first result of a confirm turn is the held call's; later ones are the model's reads.
           if (status === 'running' && event.type === 'tool_result') {
             status = field(event.data, 'ok') === true ? 'confirmed' : 'failed';
+            reason = text(event.data, 'reason');
             saveConversation(subject, current());
           }
           show();

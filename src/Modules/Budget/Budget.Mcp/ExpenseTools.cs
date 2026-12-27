@@ -4,7 +4,6 @@ using System.ComponentModel;
 using Budget.Application.Queries.GetExpense;
 using Budget.Application.Queries.ListExpenses;
 using Microsoft.AspNetCore.Authorization;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Shared.Abstractions.Cqrs;
 using Shared.Infrastructure.Web;
@@ -33,9 +32,9 @@ internal sealed class ExpenseTools
         CancellationToken ct = default)
     {
         if (page < 1)
-            throw new McpException("page must be 1 or greater.");
+            throw McpErrors.Failure("invalid", "page must be 1 or greater.");
         if (pageSize is < 1 or > ListExpensesQuery.MaxPageSize)
-            throw new McpException($"pageSize must be between 1 and {ListExpensesQuery.MaxPageSize}.");
+            throw McpErrors.Failure("invalid", $"pageSize must be between 1 and {ListExpensesQuery.MaxPageSize}.");
 
         return await McpErrors.AsToolErrorsAsync(() => dispatcher.SendAsync<ListExpensesQuery, ExpenseListDto>(
             new ListExpensesQuery(user.AuthSubject(), page, pageSize, accountId, category, amount, from, to,

@@ -7,7 +7,6 @@ using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.GetProfile;
 using DietPlanner.Application.Queries.GetWeightPrediction;
 using Microsoft.AspNetCore.Authorization;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Shared.Abstractions.Cqrs;
 using Shared.Infrastructure.Web;
@@ -53,5 +52,5 @@ internal sealed class DietContextTools
         CancellationToken ct = default)
         => await McpErrors.AsToolErrorsAsync(() => dispatcher.SendAsync<GetWeightPredictionQuery, WeightPredictionDto?>(
                 new GetWeightPredictionQuery(caller.PersonId(), dailyCalorieTarget), ct))
-            ?? throw new McpException("The profile is missing date of birth, gender, height, current weight or activity level; set them with set_profile first.");
+            ?? throw McpErrors.Failure("invalid", "The profile is missing date of birth, gender, height, current weight or activity level; set them with set_profile first.");
 }
