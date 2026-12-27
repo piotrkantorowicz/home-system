@@ -58,6 +58,8 @@ Visibility is separate from ownership:
 
 Owner, kind, and currency are immutable after creation. The owner (or an adult managing a managed owner) may change visibility; privacy is the owner's decision. Changing visibility does not rewrite history; it changes who can read it from the next request.
 
+A child creates only private wallets and cannot change a wallet to `Shared`. A wallet that a child shared before stays shared until the child, or an adult managing them, makes it private.
+
 ### Permission matrix
 
 Follows the Budget-specific exception recorded in the Household design: shared financial data is Owner/Adult only.
@@ -68,7 +70,8 @@ Follows the Budget-specific exception recorded in the Household design: shared f
 | Own private wallets | Read/write | Read/write | No access |
 | Wallets owned by a current managed member | Read/write | No access | No access |
 | Another independent person's private wallet | No access | No access | No access |
-| Create wallet | For self or a managed member | For self only | Not allowed |
+| Create wallet | For self or a managed member | For self only, `Private` only | Not allowed |
+| Change a wallet to `Shared` | Own or a managed member's | Not allowed | Not allowed |
 
 Owner role does not unlock another adult's private wallet. Unknown role strings deny access.
 

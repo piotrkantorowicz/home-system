@@ -25,6 +25,9 @@ internal sealed class UpdateWalletCommandHandler(
         var visibility = EnumValue.Parse<WalletVisibility>(command.Visibility); // validated
         if (visibility != wallet.Visibility && !caller.CanChangeVisibility(wallet.OwnerPersonId))
             throw new ForbiddenException("Only the wallet's owner, or an adult managing them, can change its visibility.");
+        // A wallet that a child shared before this rule stays shared until somebody makes it private.
+        if (visibility != wallet.Visibility && visibility == WalletVisibility.Shared && !caller.CanShare)
+            throw new ForbiddenException(InvestmentsCaller.SharingRefused);
 
         var previousName = wallet.Name;
         wallet.Rename(command.Name);

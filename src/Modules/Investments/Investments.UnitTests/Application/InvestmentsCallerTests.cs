@@ -53,6 +53,14 @@ public sealed class InvestmentsCallerTests
     public void CanChangeVisibility_OwnerOrManagingAdult(string caller, string owner, bool expected)
         => As(Member(caller)).CanChangeVisibility(Member(owner).PersonId).ShouldBe(expected);
 
+    /// <summary>Only owners and adults share wallets with the household.</summary>
+    [Theory]
+    [InlineData("Owner", true)]
+    [InlineData("Adult", true)]
+    [InlineData("Child", false)]
+    public void CanShare_OnlyOwnerOrAdult(string caller, bool expected)
+        => As(Member(caller)).CanShare.ShouldBe(expected);
+
     /// <summary>Guests and unknown roles are not adults and manage no one.</summary>
     [Theory]
     [InlineData("Guest")]
