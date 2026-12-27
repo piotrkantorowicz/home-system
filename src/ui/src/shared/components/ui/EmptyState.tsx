@@ -25,14 +25,14 @@ export function EmptyState({ icon: Icon, title, description, action, className }
         <Icon className="text-muted-foreground h-8 w-8" />
       </div>
       <h3 className="mb-1 text-lg font-semibold">{title}</h3>
-      {description && <p className="text-muted-foreground mb-4 max-w-sm text-sm">{description}</p>}
+      {description && <p className="text-muted-foreground max-w-sm text-sm">{description}</p>}
       {action &&
         (action.href ? (
-          <Button asChild>
+          <Button asChild className="mt-4">
             <Link to={action.href}>{action.label}</Link>
           </Button>
         ) : (
-          <Button type="button" onClick={action.onClick}>
+          <Button type="button" className="mt-4" onClick={action.onClick}>
             {action.label}
           </Button>
         ))}
