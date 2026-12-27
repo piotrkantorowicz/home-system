@@ -16,7 +16,8 @@
  *   --text          → foreground / *-foreground
  *   --muted         → muted-foreground (darkened to meet AA)
  *   --border        → border, --border-strong → border-strong
- *   (none)          → input: frame of a field and track of a switch that is off, 3:1 on every surface
+ *   (none)          → input: frame of a field and track of a switch that is off, 3:1 on card,
+ *                     popover, background, secondary and muted; not on the soft fills
  *   --hl / --hl2    → highlight / highlight-strong (actionable fills only)
  *   --ink           → highlight-ink (text on highlight)
  *   --c1..--c4      → series-1..4 (chart data series)
