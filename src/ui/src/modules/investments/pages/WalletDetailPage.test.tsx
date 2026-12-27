@@ -522,11 +522,15 @@ describe('WalletDetailPage', () => {
     expect(within(section).queryByText('No balances recorded yet.')).not.toBeInTheDocument();
   });
 
-  it('shows not-found for a missing or private wallet', async () => {
+  it('shows not-found for a missing or private wallet, with a way back', async () => {
     wallet = null;
     renderPage();
 
     expect(await screen.findByText('Wallet not found')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to wallets' })).toHaveAttribute(
+      'href',
+      '/investments',
+    );
   });
 });
 

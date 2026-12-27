@@ -120,6 +120,7 @@
   "paid_from_household": "Paid from household funds",
   "voided": "Voided",
   "back_to_expenses": "Back to expenses",
+  "expense_not_found_title": "Expense not found",
   "expense_not_found": "This expense doesn't exist or you can't see it.",
   "recorded_by_label": "Recorded by",
   "shares": "Shares",

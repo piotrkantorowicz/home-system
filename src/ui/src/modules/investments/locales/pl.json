@@ -70,6 +70,7 @@
   "unsaved_name": "Twoja niezapisana nazwa: „{{name}}”.",
   "unsaved_visibility": "Twój niezapisany wybór, kto widzi portfel: {{visibility}}.",
   "wallet": "Portfel",
+  "back_to_wallets": "Wróć do portfeli",
   "wallet_not_found_title": "Nie znaleziono portfela",
   "wallet_not_found_body": "Mógł zostać usunięty albo jest prywatny dla kogoś innego.",
   "wallet_load_error": "Nie udało się wczytać portfela.",

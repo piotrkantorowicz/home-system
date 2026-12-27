@@ -983,12 +983,17 @@ describe('Expense detail', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('is a 404 state for an invisible expense', async () => {
+  it('says that an unknown expense was not found and links back to the list', async () => {
     server.use(
       http.get(`${BASE}/api/budget/expenses/e1`, () => new HttpResponse(null, { status: 404 })),
     );
     renderAt('/budget/expenses/e1');
-    await screen.findByText("This expense doesn't exist or you can't see it.");
+
+    expect(await screen.findByRole('heading', { name: 'Expense not found' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses',
+    );
   });
 
   it('corrects with a reason and the expected revision, excluding itself from duplicate hints', async () => {
