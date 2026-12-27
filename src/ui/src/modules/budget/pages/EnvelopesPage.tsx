@@ -14,6 +14,7 @@ import {
   useAccountsQuery,
   useBudgetMutation,
   useBudgetQuery,
+  useMemberSummariesQueries,
   useSummaryQuery,
 } from '../api/queries';
 import { budgetQueryKeys } from '../api/queryKeys';
@@ -42,9 +43,21 @@ export default function EnvelopesPage() {
   const level = useBudgetAccess().level;
   const sharedSummary = useSummaryQuery(month, 'shared', null, level === 'adult');
   const personalSummary = useSummaryQuery(month, 'personal', null);
+  // An adult also sees the envelopes of managed members; the server sums one person at a time.
+  const memberIds = [
+    ...new Set(
+      (query.data ?? []).flatMap((a) =>
+        a.visibility === 'Personal' && a.ownerPersonId !== null && a.ownerPersonId !== myPersonId
+          ? [a.ownerPersonId]
+          : [],
+      ),
+    ),
+  ];
+  const memberSummaries = useMemberSummariesQueries(month, memberIds);
   const summaryEnvelopes = [
     ...(sharedSummary.data?.envelopes ?? []),
     ...(personalSummary.data?.envelopes ?? []),
+    ...memberSummaries.flatMap((summary) => summary.data?.envelopes ?? []),
   ];
   const summaryById = new Map(summaryEnvelopes.map((e) => [e.accountId, e]));
   const limitEnvelope = summaryById.get(limitFor ?? '');
@@ -55,12 +68,13 @@ export default function EnvelopesPage() {
     timeZone: 'UTC',
   }).format(new Date(`${month}-01T00:00:00Z`));
 
+  const memberName = (personId: string | null) =>
+    members.find((m) => m.personId === personId)?.displayName ?? '';
+
   const ownerLabel = (account: Account) => {
     if (account.visibility === 'Household') return t('audience_shared');
     const owner =
-      account.ownerPersonId === myPersonId
-        ? t('you')
-        : (members.find((m) => m.personId === account.ownerPersonId)?.displayName ?? '');
+      account.ownerPersonId === myPersonId ? t('you') : memberName(account.ownerPersonId);
     return t('personal_of', { name: owner });
   };
 
@@ -151,6 +165,13 @@ export default function EnvelopesPage() {
         )}
         {query.isPending && !loadFailed(query) && <p role="status">{t('loading')}</p>}
         <LoadError queries={[query, sharedSummary, personalSummary]} />
+        {memberSummaries.map((summary, index) => (
+          <LoadError
+            key={memberIds[index]}
+            queries={[summary]}
+            title={t('envelopes_of', { name: memberName(memberIds[index] ?? null) })}
+          />
+        ))}
         {query.isSuccess && active.length === 0 && (
           <EmptyState
             icon={Wallet}
