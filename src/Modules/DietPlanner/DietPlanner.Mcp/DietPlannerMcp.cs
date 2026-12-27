@@ -12,7 +12,7 @@ public static class DietPlannerMcp
     /// <summary>Read planning context, catalog and diary.</summary>
     public const string ReadScope = "mcp:diet:read";
 
-    /// <summary>Create catalog items and plan meals.</summary>
+    /// <summary>Create, change and delete catalog items, planned meals and diary entries, and change the diet setup.</summary>
     public const string WriteScope = "mcp:diet:write";
 
     /// <summary>Execute a previewed bulk import; requires <see cref="WriteScope"/> as well.</summary>
