@@ -29,9 +29,15 @@ internal sealed class GetMealEntriesQueryHandler(
         // Another person's private recipe or product stays in the plan, but without its name.
         var caller = query.AuthSubject;
 
+        var meals = dbContext.MealEntries.AsNoTracking();
+        if (query.MealId is { } rawMealId)
+        {
+            var mealId = MealEntryId.From(rawMealId);
+            meals = meals.Where(me => me.Id == mealId);
+        }
+
         // Phase 1 — pull entries + denormalised slot/recipe/actual-recipe/actual-product data.
-        var rows = await dbContext.MealEntries
-            .AsNoTracking()
+        var rows = await meals
             .Where(me => me.PersonId == personId
                 && (query.From == null || me.Date >= query.From)
                 && (query.To == null || me.Date <= query.To))

@@ -10,9 +10,11 @@ using Shared.Abstractions.Cqrs;
 /// <param name="To">Last day to include, or <see langword="null"/> for no upper bound.</param>
 /// <param name="AuthSubject">Auth subject of the caller; resolves their household.</param>
 /// <param name="ForPersonId">Household member whose meals to list; the caller when <see langword="null"/>.</param>
+/// <param name="MealId">Only this meal; all meals when <see langword="null"/>.</param>
 public sealed record GetMealEntriesQuery(
     Guid PersonId,
     DateOnly? From,
     DateOnly? To,
     string AuthSubject,
-    Guid? ForPersonId = null) : IQuery<IReadOnlyList<MealEntryDto>>;
+    Guid? ForPersonId = null,
+    Guid? MealId = null) : IQuery<IReadOnlyList<MealEntryDto>>;
