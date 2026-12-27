@@ -469,9 +469,17 @@
   /* `forced-color-adjust` is inherited, so a part with its own colours would keep them on the fill. */
   [role='option'][data-highlighted] *,
   :is(a, button)[aria-current] * {
-    border-color: HighlightText;
+    border-color: currentColor;
     background-color: transparent;
-    color: HighlightText;
+    color: inherit;
+  }
+
+  /* Faded, the text and the fill would be hard to tell apart. */
+  [role='option'][data-highlighted]:disabled {
+    border-color: GrayText;
+    background-color: GrayText;
+    color: Canvas;
+    opacity: 1;
   }
 
   /* A frame, so that today is not taken for the chosen day. */

@@ -48,9 +48,9 @@ const SELECTED = {
 };
 
 const ON_SELECTED = {
-  'border-color': 'HighlightText',
+  'border-color': 'currentColor',
   'background-color': 'transparent',
-  color: 'HighlightText',
+  color: 'inherit',
 };
 
 // jsdom applies no media query, so this matches the rules of the block against real controls.
@@ -264,5 +264,38 @@ describe('forced colours', () => {
     expect(forcedStyle(screen.getByRole('link', { name: 'Recipes' }))).toMatchObject(SELECTED);
     expect(forcedStyle(screen.getByText('Recipes'))).toEqual(ON_SELECTED);
     expect(forcedStyle(screen.getByRole('link', { name: 'Products' }))).toEqual({});
+  });
+
+  it('marks a button for the current page or module, but no breadcrumb or step', () => {
+    render(
+      <>
+        <button aria-current="page">More</button>
+        <button aria-current="true">Budget</button>
+        <span aria-current="page">Recipes</span>
+        <ol>
+          <li aria-current="step">Review</li>
+        </ol>
+      </>,
+    );
+
+    expect(forcedStyle(screen.getByRole('button', { name: 'More' }))).toMatchObject(SELECTED);
+    expect(forcedStyle(screen.getByRole('button', { name: 'Budget' }))).toMatchObject(SELECTED);
+    expect(forcedStyle(screen.getByText('Recipes'))).toEqual({});
+    expect(forcedStyle(screen.getByText('Review'))).toEqual({});
+  });
+
+  it('fills a highlighted option that is disabled in grey, without fading it', () => {
+    render(
+      <button role="option" aria-selected data-highlighted disabled>
+        Recipes
+      </button>,
+    );
+
+    expect(forcedStyle(screen.getByRole('option'))).toMatchObject({
+      opacity: '1',
+      'border-color': 'GrayText',
+      'background-color': 'GrayText',
+      color: 'Canvas',
+    });
   });
 });
