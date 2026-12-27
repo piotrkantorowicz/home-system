@@ -598,6 +598,7 @@
     "private_recipe_shared": "Recipe shared with your household",
     "private_recipe_share_error": "Failed to share the recipe. Try again.",
     "private_recipe_limit_error": "This recipe has values outside the allowed limits, so it cannot be shared. Edit the recipe and correct them first.",
+    "private_recipe_unit_error": "This recipe has an ingredient with an unknown unit, so it cannot be shared. Edit the recipe and choose a unit from the list first.",
     "no_recipes": "No recipes found",
     "servings_range": "Enter a number from {{min}} to {{max}}.",
     "schedule_required": "Add a meal slot before planning a meal.",
