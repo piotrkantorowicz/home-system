@@ -265,7 +265,8 @@
       "next": "Next",
       "total_over": "{{amount}} over",
       "total_onTarget": "on target",
-      "total_under": "{{amount}} under"
+      "total_under": "{{amount}} under",
+      "has_note": "Has a note"
     },
     "choose_day": "Choose a day",
     "day_view": "Day",
