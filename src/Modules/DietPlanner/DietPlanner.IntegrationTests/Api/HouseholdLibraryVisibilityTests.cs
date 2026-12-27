@@ -4,13 +4,16 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using DietPlanner.Api;
+using DietPlanner.Application.Commands.PreviewImport;
 using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Shared.Abstractions.Core.Pagination;
+using Shared.Abstractions.Cqrs;
 
 /// <summary>
 /// #230 — recipes and products carry a visibility: <c>Private</c> (creator only), <c>Household</c>
@@ -290,6 +293,40 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
 
+    /// <summary>An import that plans a former member's recipe lists its deleted product when the nutrition is unknown.</summary>
+    [Fact]
+    public async Task ImportPreview_RecipeWithDeletedProduct_ListsItsUnknownNutrition()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductWithoutNutritionAsync(hh.Owner, "Public");
+        var recipeId = await CreateRecipeAsync(hh.Adult, productId, null);
+        await LeaveAsync(hh.Adult);
+        (await hh.Owner.DeleteAsync($"/api/v1/products/{productId}", Ct)).EnsureSuccessStatusCode();
+        var recipe = await GetAsync<RecipeDto>(hh.Adult, $"/api/v1/recipes/{recipeId}");
+
+        var preview = await PreviewPlanOfAsync(recipe.Name, recipe.CreatedByUserId);
+
+        preview.ProductsWithUnknownNutrition.ShouldBe([recipe.Ingredients.Single().ProductName]);
+        preview.ProductsWithUnknownNutrition.Single().ShouldStartWith("lib-prod-");
+    }
+
+    /// <summary>The import preview shows a housemate's private product under the same name as the recipe page.</summary>
+    [Fact]
+    public async Task ImportPreview_HousematesPrivateProduct_IsShownAsOnTheRecipePage()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductWithoutNutritionAsync(hh.Owner, "Household");
+        var recipeId = await CreateRecipeAsync(hh.Adult, productId, null);
+        (await hh.Owner.PutAsJsonAsync($"/api/v1/products/{productId}",
+            new UpdateProductRequest($"lib-prod-{Guid.NewGuid():N}", null, null, null, null, null, "g", null, null, "Private"), Ct)).EnsureSuccessStatusCode();
+        var recipe = await GetAsync<RecipeDto>(hh.Adult, $"/api/v1/recipes/{recipeId}");
+
+        var preview = await PreviewPlanOfAsync(recipe.Name, recipe.CreatedByUserId);
+
+        recipe.Ingredients.Single().ProductName.ShouldBe("Private product");
+        preview.ProductsWithUnknownNutrition.ShouldBe(["Private product"]);
+    }
+
     /// <summary>A Guest only reads the library: creating a product is 403.</summary>
     [Fact]
     public async Task POST_Product_AsGuest_Returns403()
@@ -424,6 +461,22 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         (await client.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
         (await client.PostAsJsonAsync("/api/households", new { name = "Library Home" }, Ct)).EnsureSuccessStatusCode();
         return client;
+    }
+
+    private async Task<ImportPreviewDto> PreviewPlanOfAsync(string recipeName, string subject)
+    {
+        using var scope = _fx.Factory.Services.CreateScope();
+        var import = new ImportDto([], [], [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", recipeName, 1m, null)])]);
+        return await scope.ServiceProvider.GetRequiredService<ICommandDispatcher>()
+            .SendAsync<PreviewImportCommand, ImportPreviewDto>(new PreviewImportCommand(import, subject, Guid.NewGuid()), Ct);
+    }
+
+    private static async Task<Guid> CreateProductWithoutNutritionAsync(HttpClient client, string visibility)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest($"lib-prod-{Guid.NewGuid():N}", null, null, null, null, null, "g", null, null, visibility), Ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Guid>(Ct);
     }
 
     private static async Task LeaveAsync(HttpClient client)

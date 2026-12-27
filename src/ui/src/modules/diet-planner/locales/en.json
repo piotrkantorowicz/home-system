@@ -162,7 +162,7 @@
     },
     "delete_dialog": {
       "title": "Delete Product",
-      "description": "This action cannot be undone. A product that a recipe uses cannot be deleted.",
+      "description": "This action cannot be undone. A product used in your recipes or your household's cannot be deleted.",
       "confirm": "Delete",
       "deleting": "Deleting..."
     },
@@ -203,7 +203,7 @@
     "view": "View",
     "delete_dialog": {
       "title": "Delete Recipe",
-      "description": "Delete \"{{name}}\"? This action cannot be undone. A recipe planned for today or later cannot be deleted.",
+      "description": "Delete \"{{name}}\"? This action cannot be undone. A recipe planned in your household for today or later cannot be deleted.",
       "confirm": "Delete",
       "deleting": "Deleting..."
     },

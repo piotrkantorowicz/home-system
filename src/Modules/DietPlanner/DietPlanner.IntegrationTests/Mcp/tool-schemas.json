@@ -376,7 +376,7 @@
   {
     "name": "delete_product",
     "title": null,
-    "description": "Deletes a product the caller may edit (their own, or a household product as an adult of that household), with the same rules as the app. Refused while a recipe uses it (change or delete those recipes first). Otherwise it disappears from search; meals already in the diary keep showing it. There is no undo: confirm with the user first. Repeating the call after a successful delete reports not found; the product is already gone.",
+    "description": "Deletes a product the caller may edit (their own, or a household product as an adult of that household), with the same rules as the app. Refused while a recipe of the caller or of somebody in their household uses it (change or delete those recipes first). Otherwise it disappears from search; meals already in the diary and recipes of other people keep showing it. There is no undo: confirm with the user first. Repeating the call after a successful delete reports not found; the product is already gone.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -404,7 +404,7 @@
   {
     "name": "delete_recipe",
     "title": null,
-    "description": "Deletes a recipe the caller may edit (their own, or a household recipe as an adult of that household), with the same rules as the app. Refused while a meal today or later uses it (move or delete those meals first). Otherwise it disappears from search and can no longer be planned; past meals keep showing it. There is no undo: confirm with the user first. Repeating the call after a successful delete reports not found; the recipe is already gone.",
+    "description": "Deletes a recipe the caller may edit (their own, or a household recipe as an adult of that household), with the same rules as the app. Refused while a meal of somebody in the caller's household uses it today or later (move or delete those meals first). Otherwise it disappears from search and can no longer be opened or planned; past meals, and planned meals of other people, keep its name and nutrition. There is no undo: confirm with the user first. Repeating the call after a successful delete reports not found; the recipe is already gone.",
     "inputSchema": {
       "type": "object",
       "properties": {
