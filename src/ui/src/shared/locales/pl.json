@@ -35,6 +35,7 @@
     "modules": "Moduły",
     "diet_planner": "Planer Diety",
     "notifications": "Powiadomienia",
+    "dismiss_notification": "Zamknij powiadomienie",
     "sidebar": {
       "collapse": "Zwiń pasek boczny",
       "expand": "Rozwiń pasek boczny"

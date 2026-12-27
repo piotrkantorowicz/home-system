@@ -267,7 +267,7 @@ export function WeekGrid({
                   disabled={bulkPending}
                   title={t('calendar.bulk_complete.button')}
                   aria-label={t('calendar.bulk_complete.button')}
-                  className="text-muted-foreground hover:text-good absolute top-1.5 right-1.5 grid size-6 place-items-center rounded transition-colors"
+                  className="text-muted-foreground hover:text-good touch-target absolute top-1.5 right-1.5 grid size-6 place-items-center rounded transition-colors"
                 >
                   <CheckCheck className="size-3.5" />
                 </button>

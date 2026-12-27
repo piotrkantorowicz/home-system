@@ -161,6 +161,8 @@
   --spacing-220px: 220px;
   --spacing-280px: 280px;
   --spacing-420px: 420px;
+  /* A day in the date picker on a phone: 44 px, or what lets seven of them fit. */
+  --spacing-day: min(44px, 12.5vw);
 
   --tracking-0-05em: 0.05em;
 
@@ -407,6 +409,22 @@
      key pressed after such a click would draw a ring around the whole page. */
   main:focus-visible {
     outline: none;
+  }
+}
+
+/* A control that looks smaller than 44 px takes taps on 44 px on a phone. It must be positioned itself,
+   and not in a parent that clips. An `input` has no `::after`: there the label is the tap area. */
+@utility touch-target {
+  @media (width < 48rem) {
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      translate: -50% -50%;
+    }
   }
 }
 

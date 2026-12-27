@@ -165,7 +165,7 @@ export function MealForm({
                 onChange={(e) => {
                   setForm((f) => ({ ...f, personId: e.target.value, mealSlotId: '' }));
                 }}
-                className="border-input bg-background text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="border-input bg-background text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11"
               >
                 {assignees.map((a) => (
                   <option key={a.value} value={a.value}>
@@ -213,7 +213,7 @@ export function MealForm({
                 onChange={(e) => {
                   setForm((f) => ({ ...f, mealSlotId: e.target.value }));
                 }}
-                className="border-input bg-background text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="border-input bg-background text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11"
               >
                 <option value="">—</option>
                 {slots.map((slot) => (

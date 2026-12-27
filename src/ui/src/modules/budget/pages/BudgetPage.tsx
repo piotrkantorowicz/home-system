@@ -266,7 +266,10 @@ export default function BudgetPage() {
               <h2 id="envelopes-title" className="text-section font-semibold">
                 {t('envelopes')}
               </h2>
-              <Link to="/budget/envelopes" className="text-primary text-sm underline">
+              <Link
+                to="/budget/envelopes"
+                className="text-primary touch-target relative text-sm underline"
+              >
                 {t('manage_envelopes')}
               </Link>
             </div>
@@ -365,7 +368,7 @@ export default function BudgetPage() {
                   // The list opens on the same month and scope, so its totals match these.
                   search: listParams.toString(),
                 }}
-                className="text-primary text-sm underline"
+                className="text-primary touch-target relative text-sm underline"
               >
                 {t('all_expenses')}
               </Link>
