@@ -49,7 +49,20 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.Property(x => x.IsManaged)
             .HasColumnName("is_managed");
 
+        builder.Property(x => x.HasJoinedHousehold)
+            .HasColumnName("has_joined_household");
+
+        builder.Property(x => x.TakeoverAccountId)
+            .HasConversion(id => id!.Value, value => PersonId.From(value))
+            .HasColumnName("takeover_account_id");
+        builder.HasIndex(x => x.TakeoverAccountId)
+            .HasFilter("takeover_account_id IS NOT NULL")
+            .HasDatabaseName("idx_persons_takeover_account");
+
         builder.Property(x => x.CreatedAt).HasColumnName("created_at");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+
+        // Maps to PostgreSQL's xmin system column, so it needs no column of its own. See Person.Version.
+        builder.Property(x => x.Version).IsRowVersion();
     }
 }

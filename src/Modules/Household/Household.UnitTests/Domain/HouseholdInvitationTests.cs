@@ -240,4 +240,32 @@ public sealed class HouseholdInvitationTests
         invitation.IsAddressedTo(PersonId.New(), otherEmail).ShouldBeFalse();
         invitation.IsAddressedTo(PersonId.New(), email: null).ShouldBeFalse();
     }
+
+    /// <summary>An invitation that names a person follows their login; one that names only an address needs no change.</summary>
+    [Fact]
+    public void FollowInviteeTo_ChangesOnlyANamedPerson()
+    {
+        var profile = PersonId.New();
+        var named = HouseholdInvitation.Create(
+            HouseholdInvitationId.New(), HouseholdId.New(), email: null, targetPersonId: PersonId.New(),
+            HouseholdRole.Adult, PersonId.New(), TestClock.UtcNow);
+        var byEmail = NewInvitation();
+
+        named.FollowInviteeTo(profile);
+        byEmail.FollowInviteeTo(profile);
+
+        named.TargetPersonId.ShouldBe(profile);
+        byEmail.TargetPersonId.ShouldBeNull();
+    }
+
+    /// <summary>A resolved invitation keeps naming the person who answered it.</summary>
+    [Fact]
+    public void FollowInviteeTo_WhenResolved_Throws()
+    {
+        var invitation = NewInvitation();
+        invitation.Revoke(TestClock.UtcNow);
+
+        Should.Throw<HouseholdDomainException>(() => invitation.FollowInviteeTo(PersonId.New()))
+            .Code.ShouldBe(HouseholdErrorCodes.InvitationResolved);
+    }
 }

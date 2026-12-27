@@ -106,7 +106,9 @@ export function HouseholdMembers({ household, canAdd, onLeave }: HouseholdMember
                 </p>
                 <p className="text-muted-foreground text-sm break-words">
                   {member.pendingEmail
-                    ? t('pending_label', { email: member.pendingEmail })
+                    ? t(member.awaitsAcceptance ? 'acceptance_label' : 'pending_label', {
+                        email: member.pendingEmail,
+                      })
                     : t(member.isManaged ? 'managed_label' : 'account_label')}
                 </p>
               </div>

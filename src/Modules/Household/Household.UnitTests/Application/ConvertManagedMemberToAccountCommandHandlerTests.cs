@@ -64,15 +64,24 @@ public sealed class ConvertManagedMemberToAccountCommandHandlerTests
         await _uow.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
-    /// <summary>An address that somebody else already has is refused: the sign-in would never reach this member.</summary>
-    [Fact]
-    public async Task Handle_WhenAnotherPersonHasTheEmail_Throws()
+    /// <summary>With more than one candidate, or another managed member, only chance would decide who gets the profile.</summary>
+    /// <param name="accounts">How many accounts have the address.</param>
+    /// <param name="managedMembers">How many other managed members have it.</param>
+    [Theory]
+    [InlineData(2, 0)]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    public async Task Handle_WhenTheEmailIsAmbiguous_Throws(int accounts, int managedMembers)
     {
+        var email = PersonEmail.Create("kiddo@x.com");
         var managed = Person.CreateManaged(PersonId.New(), "Kiddo", null, TestClock.UtcNow);
         _household.AddMember(managed.Id, HouseholdRole.Child, TestClock.UtcNow);
         _persons.GetByIdAsync(managed.Id, Arg.Any<CancellationToken>()).Returns(managed);
-        _persons.IsEmailUsedByAnotherAsync(PersonEmail.Create("kiddo@x.com"), managed.Id, Arg.Any<CancellationToken>())
-            .Returns(true);
+        _persons.GetOthersByEmailAsync(email, managed.Id, Arg.Any<CancellationToken>()).Returns(
+        [
+            .. Enumerable.Range(0, accounts).Select(i => Person.RegisterFromLogin(PersonId.New(), $"auth|{i}", "Account", email, null, TestClock.UtcNow)),
+            .. Enumerable.Range(0, managedMembers).Select(_ => Person.CreateManaged(PersonId.New(), "Other", email, TestClock.UtcNow)),
+        ]);
 
         var error = await Should.ThrowAsync<HouseholdDomainException>(() =>
             _sut.HandleAsync(Command(managed.Id.Value), TestContext.Current.CancellationToken));

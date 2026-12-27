@@ -157,6 +157,9 @@ existing admin policy, never the everyday write grant).
 | POST | `/api/households/invitations/{invitationId:guid}/decline` | DeclineInvitation | write | tbd | Household epic |
 | POST | `/api/persons/me/sync` | SyncCurrentPerson | excluded | — | Transport-only: SPA login plumbing that links the auth subject to a person; MCP relies on the existing claims pipeline instead |
 | GET | `/api/persons/me` | GetCurrentPerson | read | `get_me` | Household epic |
+| GET | `/api/persons/me/takeover-requests` | ListMyTakeoverRequests | read | tbd | Household epic |
+| POST | `/api/persons/me/takeover-requests/{personId:guid}/accept` | AcceptProfileTakeover | destructive | tbd | Household epic |
+| POST | `/api/persons/me/takeover-requests/{personId:guid}/decline` | DeclineProfileTakeover | write | tbd | Household epic |
 
 ### Investments
 

@@ -11,12 +11,14 @@ internal sealed class AcceptInvitationCommandHandler(
     HouseholdAccessService access,
     IHouseholdInvitationRepository invitations,
     IHouseholdRepository households,
+    IPersonRepository persons,
     IHouseholdUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<AcceptInvitationCommand>
 {
     public async Task HandleAsync(AcceptInvitationCommand command, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow().UtcDateTime;
+        await persons.LockAuthSubjectAsync(command.RequestingAuthSubject, ct);
         var caller = await access.RequirePersonAsync(command.RequestingAuthSubject, ct);
 
         var invitation = await invitations.GetByIdAsync(
@@ -45,6 +47,7 @@ internal sealed class AcceptInvitationCommandHandler(
 
         household.AddMember(caller.Id, invitation.Role, now, invitation.Nickname);
         invitation.Accept(now);
+        await persons.RecordHouseholdMembershipAsync(caller, now, ct);
 
         await unitOfWork.CommitOrThrowConflictAsync(ct);
     }

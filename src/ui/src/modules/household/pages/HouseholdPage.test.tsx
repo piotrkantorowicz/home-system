@@ -42,6 +42,7 @@ const fixture: Household = {
       nickname: null,
       avatarUrl: null,
       pendingEmail: null,
+      awaitsAcceptance: false,
     },
     {
       personId: 'child',
@@ -51,6 +52,7 @@ const fixture: Household = {
       nickname: null,
       avatarUrl: null,
       pendingEmail: null,
+      awaitsAcceptance: false,
     },
   ],
 };
@@ -99,6 +101,7 @@ beforeEach(() => {
     http.post(`${BASE}/api/persons/me/sync`, () => HttpResponse.json({ personId: 'owner' })),
     http.get(`${BASE}/api/households/home-1/invitations`, () => HttpResponse.json([])),
     http.get(`${BASE}/api/households/invitations/mine`, () => HttpResponse.json([])),
+    http.get(`${BASE}/api/persons/me/takeover-requests`, () => HttpResponse.json([])),
   );
 });
 
@@ -438,14 +441,14 @@ describe('Household UI', () => {
         'en',
         ['Actions for Sam', 'Give their own account: Sam', 'Email address', 'Save'],
         /No email is sent/,
-        'Address saved. The first sign-in with it takes over this profile.',
+        'Address saved. The list shows what this person has to do next.',
         'Managed profile · waiting for the first sign-in with sam@example.com',
       ],
       [
         'pl',
         ['Działania dla Sam', 'Przypisz własne konto: Sam', 'Adres e-mail', 'Zapisz'],
         /Nie wysyłamy wiadomości e-mail/,
-        'Zapisano adres. Pierwsze logowanie z tym adresem przejmie ten profil.',
+        'Zapisano adres. Lista pokazuje, co ta osoba ma teraz zrobić.',
         'Profil zarządzany · czeka na pierwsze logowanie: sam@example.com',
       ],
     ] as const)(
@@ -481,6 +484,7 @@ describe('Household UI', () => {
         'Somebody else already uses this email address. Enter another one.',
       ],
       ['household.already_has_account', 'This person already signs in with their own account.'],
+      ['household.account_cannot_take_over', /invite this person by email instead/],
     ])('keeps the dialog open with the reason for %s', async (code, reason) => {
       server.use(http.post(CONVERT, () => HttpResponse.json({ code }, { status: 422 })));
       renderPage();
@@ -537,6 +541,21 @@ describe('Household UI', () => {
 
       expect(await screen.findByText(/first sign-in with sam@example\.com/)).toBeInTheDocument();
       expect(post).toHaveBeenCalledExactlyOnceWith({ email: 'sam@example.com' });
+    });
+
+    it.each([
+      ['en', 'Managed profile · waiting for sam@example.com to sign in and accept'],
+      ['pl', 'Profil zarządzany · czeka, aż sam@example.com zaloguje się i zaakceptuje'],
+    ])('says in %s that an existing account has to accept', async (language, waiting) => {
+      await i18n.changeLanguage(language);
+      household = withPendingEmail('sam@example.com');
+      household.members = household.members.map((m) => ({
+        ...m,
+        awaitsAcceptance: m.personId === 'child',
+      }));
+      renderPage();
+      expect(await screen.findByText(waiting)).toBeInTheDocument();
+      await i18n.changeLanguage('en');
     });
 
     it('is not offered for a member who has a login', async () => {
@@ -961,6 +980,129 @@ describe('Household UI', () => {
     });
   });
 
+  describe('a profile that waits for somebody who signed in too early', () => {
+    const REQUESTS = `${BASE}/api/persons/me/takeover-requests`;
+    let requests: object[];
+
+    beforeEach(() => {
+      household = null;
+      requests = [
+        { personId: 'child', displayName: 'Sam', householdName: 'Our home', role: 'Child' },
+      ];
+      server.use(http.get(REQUESTS, () => HttpResponse.json(requests)));
+    });
+
+    it('is taken over only after a confirmation that says what happens', async () => {
+      const accept = vi.fn();
+      server.use(
+        http.post(`${REQUESTS}/child/accept`, () => {
+          accept();
+          requests = [];
+          household = { ...fixture, myRole: 'Child' };
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderPage();
+      expect(await screen.findByText('Sam in Our home, as Child')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      const dialog = within(screen.getByRole('dialog', { name: 'Take over the profile of Sam' }));
+      expect(dialog.getByText(/This cannot be undone/)).toBeInTheDocument();
+      expect(accept).not.toHaveBeenCalled();
+      await userEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+
+      expect(await screen.findByText("You've joined the Our home household.")).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'People' })).toBeInTheDocument();
+      expect(accept).toHaveBeenCalledOnce();
+    });
+
+    it('says that it is loading, because the form to create a household is already there', async () => {
+      let answer: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      server.use(
+        http.get(REQUESTS, async () => {
+          await held;
+          return HttpResponse.json(requests);
+        }),
+      );
+      renderPage();
+      expect(
+        await screen.findByText('Checking for a profile prepared for you…'),
+      ).toBeInTheDocument();
+
+      answer();
+      expect(await screen.findByText('Sam in Our home, as Child')).toBeInTheDocument();
+      expect(
+        screen.queryByText('Checking for a profile prepared for you…'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('is declined once on a fast second click', async () => {
+      const decline = vi.fn();
+      server.use(
+        http.post(`${REQUESTS}/child/decline`, () => {
+          decline();
+          requests = [];
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderPage();
+      const button = await screen.findByRole('button', { name: 'Decline' });
+      act(() => {
+        button.click();
+        button.click();
+      });
+
+      expect(await screen.findByText('Profile declined.')).toBeInTheDocument();
+      expect(decline).toHaveBeenCalledOnce();
+    });
+
+    it('can be declined', async () => {
+      server.use(
+        http.post(`${REQUESTS}/child/decline`, () => {
+          requests = [];
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Decline' }));
+
+      expect(await screen.findByText('Profile declined.')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText('Sam in Our home, as Child')).not.toBeInTheDocument();
+      });
+    });
+
+    it('says so when the owner has withdrawn it meanwhile', async () => {
+      server.use(
+        http.post(`${REQUESTS}/child/accept`, () =>
+          HttpResponse.json({ code: 'household.takeover_request_not_found' }, { status: 404 }),
+        ),
+      );
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+      const dialog = within(screen.getByRole('dialog'));
+      await userEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+
+      expect(await dialog.findByRole('alert')).toHaveTextContent(
+        'This profile is no longer waiting for you.',
+      );
+    });
+
+    it('does not stay hidden when it cannot be loaded', async () => {
+      server.use(http.get(REQUESTS, () => new HttpResponse(null, { status: 500 })));
+      renderPage();
+      const banner = await screen.findByRole('alert');
+      expect(banner).toHaveTextContent('Could not load the profiles prepared for you.');
+
+      server.use(http.get(REQUESTS, () => HttpResponse.json(requests)));
+      await userEvent.click(within(banner).getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByText('Sam in Our home, as Child')).toBeInTheDocument();
+    });
+  });
+
   it('blocks feature access when person sync fails', async () => {
     server.use(
       http.post(`${BASE}/api/persons/me/sync`, () => new HttpResponse(null, { status: 500 })),
@@ -1059,6 +1201,7 @@ describe('Household UI', () => {
         nickname: null,
         avatarUrl: null,
         pendingEmail: null,
+        awaitsAcceptance: false,
       },
     ];
 

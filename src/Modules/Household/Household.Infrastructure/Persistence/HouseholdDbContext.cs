@@ -3,6 +3,7 @@ namespace Household.Infrastructure.Persistence;
 using Household.Application.Persistence;
 using Household.Domain.Abstractions;
 using Household.Domain.Aggregates;
+using Household.Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Shared.Infrastructure.Messaging.Ef.Inbox;
 using Shared.Infrastructure.Messaging.Ef.Outbox;
@@ -25,5 +26,16 @@ internal sealed class HouseholdDbContext : DbContext, IHouseholdUnitOfWork, IHou
     }
 
     public async Task CommitAsync(CancellationToken ct = default)
-        => await SaveChangesAsync(ct);
+    {
+        try
+        {
+            await SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex) when (ex.Entries.Any(e => e.Entity is Person))
+        {
+            // Here and not in each handler: every command that changes a person can lose this race. What a changed
+            // invitation means depends on the command, so that one is left to the handler.
+            throw new HouseholdDomainException("Somebody else changed this at the same time. Refresh and try again.") { Code = HouseholdErrorCodes.ChangedMeanwhile };
+        }
+    }
 }

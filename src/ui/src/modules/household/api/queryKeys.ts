@@ -6,4 +6,6 @@ export const householdQueryKeys = {
   invitations: (id: string, subject: string | undefined) =>
     ['household', 'invitations', id, subject] as const,
   mine: (subject: string | undefined) => ['household', 'invitations', 'mine', subject] as const,
+  takeoverRequests: (subject: string | undefined) =>
+    ['household', 'takeover-requests', subject] as const,
 } as const;

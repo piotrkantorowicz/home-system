@@ -122,11 +122,13 @@ Household.Application/
     InvitePersonByEmail, RevokeInvitation, AcceptInvitation, DeclineInvitation
     SyncCurrentPerson                      # login-time person upsert
     RemoveMember, ChangeMemberRole, LeaveHousehold
-    ConvertManagedMemberToAccount           # creates pending link
+    ConvertManagedMemberToAccount           # creates pending link or takeover request
+    AcceptProfileTakeover, DeclineProfileTakeover
   Queries/
     GetMyHousehold            -> MyHouseholdDto (household + my role + members)
     ListHouseholdMembers      -> MemberDto[]
     ListPendingInvitations    -> InvitationDto[]
+    ListMyTakeoverRequests    -> TakeoverRequestDto[]
   EventHandlers/
     *DomainEventHandler -> map to integration events, publish via IIntegrationEventBus
 
@@ -184,8 +186,26 @@ Household.Api/
 unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
 `IsManaged = false`. All personal data — keyed by `PersonId` — is untouched.
 
-- An email that any other `Person` has is refused (`household.email_in_use`), also when a
-  managed member is created with one: whoever has it already signs in as that person.
+- An email that another managed `Person` has, or more than one account, is refused
+  (`household.email_in_use`). Creating a managed member with an email that anybody has is refused too.
+- **Somebody who signed in too early (#1241).** When one account has the email and was never in a
+  household, both sides confirm: the managed person gets `TakeoverAccountId`, and only that account
+  can accept (`AcceptProfileTakeover`). `Person.TakeOverWith` then moves the `AuthSubject`. The
+  account's own person stays behind without login, email, avatar and real name. A new login with the same email does not
+  get the profile meanwhile.
+- An account that is or was in a household is refused (`household.account_cannot_take_over`), because
+  personal data under its `PersonId` would be cut off. `Person.HasJoinedHousehold` records this; for
+  everybody from before that column it is true, since nobody knows who had left one.
+- Declining, or joining a household first, drops the email as well. If it stayed, the next new login
+  with it would get the profile unasked.
+- Accepting revokes the household's own pending invitations to that account. Those of other households
+  follow the login to the profile.
+- Two changes to one person at the same time: the first one is saved, the other gets
+  `household.changed_meanwhile` (`Person.Version`, PostgreSQL's `xmin`). A first sign-in tries once more
+  instead. Whatever decides which person an account signs in as, or whether it has a household, also takes
+  the lock of that account first.
+- Going back to a version without `has_joined_household`: set it to `true` for everybody before the newer
+  version runs again. The older one leaves it `false` for people who join a household meanwhile.
 - The first sign-in looks only at managed, unlinked persons, so an account that gets the
   same email later does not hide the managed one.
 - Once they have signed in, another conversion is refused (`household.already_has_account`).
@@ -278,6 +298,8 @@ Follows the module-registry pattern (`shared/lib/module-registry.ts`).
   - `AddMemberDialog` — for an owner tabbed: invite by email · create managed
     member; for an adult only the managed member form. An invite always creates a
     pending invitation (#251) — never immediate membership.
+  - `TakeoverRequests` — shown on `HouseholdPage` when the caller has no household yet; lists the
+    managed profiles they were asked to take over, with accept (after a confirmation) / decline.
   - `MyInvitations` — shown on `HouseholdPage` when the caller has no household
     yet; lists invitations addressed to them with accept / decline actions. The
     "You've joined" toast fires from a successful accept, not globally.

@@ -21,6 +21,14 @@ public interface IHouseholdInvitationRepository
     Task<IReadOnlyList<HouseholdInvitation>> ListForHouseholdAsync(
         HouseholdId householdId, CancellationToken ct = default);
 
+    /// <summary>Loads the pending invitations, of any household, that name this person or this address.</summary>
+    /// <param name="personId">The person.</param>
+    /// <param name="email">Their address, if any.</param>
+    /// <param name="ct">Propagates cancellation to the storage call.</param>
+    /// <returns>The tracked invitations; check each with <see cref="HouseholdInvitation.IsAddressedTo"/>.</returns>
+    Task<IReadOnlyList<HouseholdInvitation>> ListPendingForAsync(
+        PersonId personId, PersonEmail? email, CancellationToken ct = default);
+
     /// <summary>Whether the household already has a pending, unexpired invitation for the address — used to reject duplicates.</summary>
     /// <param name="householdId">The household.</param>
     /// <param name="email">The normalised address.</param>

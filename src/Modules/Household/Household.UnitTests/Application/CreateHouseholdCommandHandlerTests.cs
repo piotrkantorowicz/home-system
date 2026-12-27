@@ -21,13 +21,30 @@ public sealed class CreateHouseholdCommandHandlerTests
     /// <summary>Builds the system under test with substituted collaborators.</summary>
     public CreateHouseholdCommandHandlerTests()
         => _sut = new CreateHouseholdCommandHandler(
-            new HouseholdAccessService(_persons, _households), _households, _uow, _clock);
+            new HouseholdAccessService(_persons, _households), _households, _persons, _uow, _clock);
 
     private Person GivenCaller()
     {
         var person = Person.RegisterFromLogin(PersonId.New(), "auth|1", "Caller", null, null, TestClock.UtcNow);
         _persons.GetByAuthSubjectAsync("auth|1", Arg.Any<CancellationToken>()).Returns(person);
         return person;
+    }
+
+    /// <summary>With a household of their own the caller cannot take over a profile any more, so nobody waits for it.</summary>
+    [Fact]
+    public async Task Handle_RecordsTheMembership_AndWithdrawsTakeoverRequests()
+    {
+        var caller = GivenCaller();
+        var profile = Person.CreateManaged(PersonId.New(), "Kiddo", null, TestClock.UtcNow);
+        profile.MarkPendingAccountLink(PersonEmail.Create("kiddo@x.com"), TestClock.UtcNow, caller);
+        _persons.GetTakeoverRequestsAsync(caller.Id, Arg.Any<CancellationToken>()).Returns([profile]);
+        _households.GetByMemberPersonIdAsync(caller.Id, Arg.Any<CancellationToken>()).Returns((HouseholdAggregate?)null);
+
+        await _sut.HandleAsync(new CreateHouseholdCommand("auth|1", "New Home"), TestContext.Current.CancellationToken);
+
+        caller.HasJoinedHousehold.ShouldBeTrue();
+        profile.TakeoverAccountId.ShouldBeNull();
+        profile.Email.ShouldBeNull();
     }
 
     /// <summary>Creates household, with the caller as owner: <c>Handle</c> commits.</summary>
