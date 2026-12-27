@@ -31,8 +31,9 @@ import {
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
+import { useOnline } from '@shared/hooks/useOnline';
 import { CalendarDays, Clipboard, Download, Ellipsis, FileJson, ShoppingCart } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ShoppingListItemDto } from '@modules/diet-planner/api/hooks/useShoppingList';
@@ -84,6 +85,7 @@ export default function ShoppingList() {
   const toast = useToast();
   const { quantity, dayRange } = useFormat();
   const { household } = useHousehold();
+  const online = useOnline();
   const defaultRange = getDefaultRange();
 
   const [draftFrom, setDraftFrom] = useState(defaultRange.from);
@@ -97,7 +99,7 @@ export default function ShoppingList() {
   const clearChecks = useClearShoppingChecks(appliedRange);
 
   const local = useLocalShoppingChecks(household?.id ?? 'none', appliedRange.from, appliedRange.to);
-  // A check the API refused stays visible, marked as saved on this device only.
+  // A check that did not reach the API stays visible and marked; `ShoppingCheckSync` sends it later.
   const items = (data ?? []).map((i) => {
     const kept = local.checks[rowKey(i.productId, i.unit)];
     return kept === undefined
@@ -105,23 +107,6 @@ export default function ShoppingList() {
       : { ...applyCheck(i, toCheck(kept)), isLocal: true };
   });
 
-  // Re-sync once per household and range: push kept checks, and drop each one the API accepts.
-  const synced = useRef('');
-  useEffect(() => {
-    const scope = `${household?.id ?? 'none'}|${appliedRange.from}|${appliedRange.to}`;
-    if (!data || synced.current === scope) return;
-    synced.current = scope;
-    for (const [k, kept] of Object.entries(local.checks)) {
-      const [productId = '', unit = ''] = k.split('|');
-      setCheck.mutateAsync({ productId, unit, ...toCheck(kept) }).then(
-        () => {
-          local.clear(productId, unit);
-        },
-        () => undefined,
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- REASON: run once per scope when its data first arrives
-  }, [data]);
   const todo = items.filter((i) => !i.isChecked);
   const bought = items.filter((i) => i.isChecked);
   const rangeInvalid = !draftFrom || !draftTo || draftFrom > draftTo;
@@ -140,7 +125,8 @@ export default function ShoppingList() {
       },
       () => {
         local.set(item.productId, item.unit, amount ?? false);
-        toast.error(t('shopping_list.saved_locally_toast'));
+        // Offline, the banner and the mark on the row say it already.
+        if (navigator.onLine) toast.error(t('shopping_list.saved_locally_toast'));
       },
     );
   };
@@ -217,9 +203,9 @@ export default function ShoppingList() {
           }}
         />
         <span
-          className={`min-w-0 flex-1 font-medium ${item.isChecked ? 'text-muted-foreground line-through' : ''}`}
+          className={`min-w-0 flex-1 font-medium ${item.isChecked ? 'text-muted-foreground' : ''}`}
         >
-          {item.productName}
+          <span className={item.isChecked ? 'line-through' : ''}>{item.productName}</span>
           {partlyBought(item) !== null ? (
             <span className="text-muted-foreground block text-xs font-normal">
               {t('shopping_list.more_needed', {
@@ -230,8 +216,8 @@ export default function ShoppingList() {
             </span>
           ) : null}
           {item.isLocal ? (
-            <span className="text-muted-foreground block text-xs font-normal no-underline">
-              {t('shopping_list.saved_locally')}
+            <span className="text-muted-foreground block text-xs font-normal">
+              {t(online ? 'shopping_list.saved_locally' : 'shopping_list.waiting_to_sync')}
             </span>
           ) : null}
         </span>

@@ -1,3 +1,4 @@
+import { ShoppingCheckSync } from '@modules/diet-planner/components/ShoppingCheckSync';
 import { HouseholdProvider, HouseholdRequired } from '@modules/household';
 import { AuthCallback } from '@shared/auth/AuthCallback';
 import { ProtectedRoute } from '@shared/auth/ProtectedRoute';
@@ -56,6 +57,7 @@ export function createRouter() {
       element: (
         <ProtectedRoute>
           <HouseholdProvider>
+            <ShoppingCheckSync />
             <AppShell />
           </HouseholdProvider>
         </ProtectedRoute>
