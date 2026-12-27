@@ -153,6 +153,29 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         forAdult.Calories.ShouldBeGreaterThan(0);
     }
 
+    /// <summary>Renaming a managed member keeps their meal slots and planned meals, which show the new name.</summary>
+    [Fact]
+    public async Task Rename_OfManagedMember_KeepsMealsAndScheduleUnderTheNewName()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var kidSlot = await PutScheduleAsync(hh.Owner, hh.KidId);
+        var entryId = await PlanAsync(hh.Owner, kidSlot, hh.KidId, HttpStatusCode.Created);
+        var householdId = (await hh.Owner.GetFromJsonAsync<IdBody>("/api/households/me", ct))!.Id;
+
+        var rename = await hh.Owner.PutAsJsonAsync(
+            $"/api/households/{householdId}/members/{hh.KidId}/name", new { displayName = "Adam" }, ct);
+        var meals = await hh.Owner.GetFromJsonAsync<List<MealEntryDto>>($"/api/v1/meals?personId={hh.KidId}", ct);
+        var schedule = await hh.Owner.GetFromJsonAsync<MealScheduleConfigDto>($"/api/v1/meal-schedule?personId={hh.KidId}", ct);
+
+        rename.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var meal = meals.ShouldNotBeNull().ShouldHaveSingleItem();
+        meal.Id.ShouldBe(entryId);
+        meal.PersonName.ShouldBe("Adam");
+        var slot = schedule.ShouldNotBeNull().Slots.ShouldHaveSingleItem();
+        slot.Id.ShouldBe(kidSlot);
+    }
+
     private async Task<Home> SetUpHouseholdAsync()
     {
         var ct = TestContext.Current.CancellationToken;
