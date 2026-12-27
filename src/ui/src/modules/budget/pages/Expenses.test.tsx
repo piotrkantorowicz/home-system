@@ -696,6 +696,27 @@ describe('Expense list state in the address', () => {
     return router;
   }
 
+  it('never calls a page past the end an empty list', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, async ({ request }) => {
+        const asked = new URL(request.url).searchParams.get('page');
+        if (asked === '1') await delay(100);
+        return HttpResponse.json({
+          ...page(asked === '1' ? [expense] : []),
+          totalCount: 25,
+        });
+      }),
+    );
+    const router = renderRouter('/budget/expenses?page=99999999999');
+
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('');
+    });
+    expect(screen.queryByText('No expenses yet')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading');
+    expect(await screen.findByRole('link', { name: /Groceries/ })).toBeInTheDocument();
+  });
+
   it('goes back to the last page that has rows', async () => {
     server.use(
       http.get(`${BASE}/api/budget/expenses`, ({ request }) => {

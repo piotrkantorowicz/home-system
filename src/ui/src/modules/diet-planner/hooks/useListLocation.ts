@@ -1,3 +1,4 @@
+import { pageFromAddress } from '@shared/hooks/usePageInRange';
 import { useEffect, useEffectEvent, useReducer, useState } from 'react';
 import { NavigationType, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 
@@ -107,17 +108,20 @@ export function useListLocation() {
     };
   }, [waiting, field.text]);
 
-  const rawPage = Number(params.get('page') ?? 1);
   const rawSize = Number(params.get('pageSize') ?? 25);
   return {
     params,
     search: field.text,
     debouncedSearch: urlSearch,
     update,
-    page: Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1,
+    page: pageFromAddress(params.get('page')),
     pageSize: [10, 25, 50, 100].includes(rawSize) ? rawSize : 25,
     setPage: (page: number) => {
       update({ page });
+    },
+    /** For a page the list corrects itself: it leaves no history entry. */
+    replacePage: (page: number) => {
+      update({ page: page === 1 ? null : page }, true);
     },
     setPageSize: (pageSize: number) => {
       update({ pageSize, page: null });
