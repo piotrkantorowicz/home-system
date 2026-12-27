@@ -54,6 +54,16 @@ describe('shortWeek', () => {
     expect([0, 1, 2, 3, 4].map((day) => shortWeek(day).start)).toEqual([0, 1, 2, 3, 4]);
   });
 
+  it('leads to the first of the days it then shows', () => {
+    for (const day of [0, 1, 2, 3, 4, 5, 6]) {
+      const { previous, next } = shortWeek(day);
+      for (const target of [previous, next]) {
+        const inWeek = (target + 7) % 7;
+        expect(shortWeek(inWeek).start).toBe(inWeek);
+      }
+    }
+  });
+
   it.each(['next', 'previous'] as const)('skips no day on the way to the %s weeks', (step) => {
     for (const from of [0, 1, 2, 3, 4, 5, 6]) {
       const seen = new Set<number>();

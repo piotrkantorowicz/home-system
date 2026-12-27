@@ -87,6 +87,22 @@ describe('WeekGrid', () => {
     expect(screen.getAllByTitle('meal_form.add_title')).toHaveLength(2);
   });
 
+  it('scrolls today into the middle where the days do not fit', () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const today = this.getAttribute('role') === 'columnheader';
+        return new DOMRect(today ? 900 : 0, 0, today ? 100 : 700, 50);
+      });
+    try {
+      renderGrid([], 2000);
+      // The middle of today is at 950, the middle of the grid at 350.
+      expect(screen.getByRole('grid').parentElement?.scrollLeft).toBe(600);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it('shows the slot with its default time', () => {
     renderGrid([], 2000);
     expect(screen.getByRole('rowheader')).toHaveTextContent('Breakfast');

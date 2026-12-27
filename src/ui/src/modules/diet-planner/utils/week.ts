@@ -27,12 +27,14 @@ export const SHORT_WEEK_DAYS = 3;
  */
 export function shortWeek(day: number) {
   // The last days share one window, so that it is always full.
-  const start = Math.min(day, 7 - SHORT_WEEK_DAYS);
+  const last = 7 - SHORT_WEEK_DAYS;
+  const start = Math.min(day, last);
   return {
     start,
+    // Both lead to the first day of the window they open, which is then the selected one.
     // Into the week before only from its first day, or a step could jump over the days in between.
     previous: start === 0 ? -SHORT_WEEK_DAYS : Math.max(0, start - SHORT_WEEK_DAYS),
-    next: start + SHORT_WEEK_DAYS,
+    next: start === last ? 7 : Math.min(start + SHORT_WEEK_DAYS, last),
   };
 }
 

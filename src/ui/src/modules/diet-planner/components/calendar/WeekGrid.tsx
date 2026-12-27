@@ -62,6 +62,9 @@ interface WeekGridProps {
   showPerson?: boolean;
 }
 
+/** The slot names stay in view while the days scroll under them. */
+const STICKY_NAMES = 'bg-card sticky left-0 z-10';
+
 /** `eaten` is solid, `next` is outlined, `missed` is a past planned meal never logged, `planned` is dashed. */
 export type MealCellState = 'eaten' | 'next' | 'missed' | 'planned';
 
@@ -163,7 +166,7 @@ export function WeekGrid({
         style={{ gridTemplateColumns: columns }}
       >
         {/* Header row */}
-        {compact ? null : <div className="border-border border-b" />}
+        {compact ? null : <div className={cn('border-border border-b', STICKY_NAMES)} />}
         {weekDays.map((date) => {
           const dateStr = toDateStr(date);
           const isToday = dateStr === todayStr;
@@ -210,7 +213,7 @@ export function WeekGrid({
         <div
           className={cn(
             'border-border text-12px border-t px-3 font-bold',
-            compact ? 'col-span-full pt-3' : 'py-3',
+            compact ? 'col-span-full pt-3' : cn('py-3', STICKY_NAMES),
           )}
         >
           {t('calendar.week_grid.day_total')}
@@ -317,7 +320,7 @@ function SlotRow({
         role="rowheader"
         className={cn(
           'border-border text-12px border-t px-3',
-          compact ? 'col-span-full flex items-baseline gap-2 pt-3 pb-1' : 'py-3',
+          compact ? 'col-span-full flex items-baseline gap-2 pt-3 pb-1' : cn('py-3', STICKY_NAMES),
         )}
       >
         <div className="font-semibold">{slot.name}</div>
@@ -417,11 +420,7 @@ function MealChip({
     <>
       <MealThumbnail meal={meal} className="h-14 w-full" />
       <span className="flex flex-col gap-1 px-2.5 py-2">
-        <span
-          className={cn('font-semibold break-words', compact ? 'line-clamp-6' : 'line-clamp-2')}
-        >
-          {name}
-        </span>
+        <span className={cn('font-semibold break-words', !compact && 'line-clamp-2')}>{name}</span>
         {showPerson && meal.personName !== null && (
           <span className="text-text-2 block truncate font-medium">{meal.personName}</span>
         )}
