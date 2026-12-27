@@ -7,7 +7,7 @@ import i18next from 'i18next';
 import { http, HttpResponse } from 'msw';
 import { lazy } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
@@ -492,6 +492,107 @@ describe('Envelopes', () => {
     await screen.findByText('Sam allowance');
     expect(screen.getByText(/Personal · Sam/)).toBeInTheDocument();
     expect(screen.queryByText('Only you can see these')).not.toBeInTheDocument();
+  });
+
+  describe('with envelopes of two managed members', () => {
+    const allowance = { ...personal, id: 'a5', name: 'Sam allowance', ownerPersonId: 'kid' };
+    const gear = { ...allowance, id: 'a6', name: 'Sam gear' };
+    const toys = { ...allowance, id: 'a7', name: 'Tom toys', ownerPersonId: 'tom' };
+    const { members } = household;
+    let figures: Record<string, () => Response>;
+    let asked: string[];
+
+    const summaryOf = (envelopes: unknown[]) =>
+      HttpResponse.json({
+        month: currentMonth(),
+        scope: 'Personal',
+        currency: 'PLN',
+        totalSpent: '10.00',
+        expenseCount: 4,
+        envelopes,
+        categories: [],
+      });
+
+    beforeEach(() => {
+      household.members = [
+        ...members,
+        { personId: 'tom', displayName: 'Tom', role: 'Child', isManaged: true },
+      ];
+      accounts = [shared, personal, toys, allowance, gear];
+      asked = [];
+      figures = {
+        kid: () =>
+          summaryOf([envelopeSummary(allowance, 4, '50.00'), envelopeSummary(gear, 2, null)]),
+        tom: () => summaryOf([envelopeSummary(toys, 7, null)]),
+      };
+      server.use(
+        http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+          const owner = new URL(request.url).searchParams.get('ownerPersonId');
+          if (owner === null) return undefined;
+          asked.push(owner);
+          return figures[owner]?.();
+        }),
+      );
+    });
+    afterEach(() => {
+      household.members = members;
+    });
+
+    const row = async (name: string) => {
+      const item = (await screen.findByText(name)).closest('li');
+      if (!item) throw new Error('no row');
+      return within(item);
+    };
+
+    it('shows each count and limit, asking once for each member', async () => {
+      renderAt('/budget/envelopes');
+
+      const sam = await row('Sam allowance');
+      expect(await sam.findByText(/4 expenses in .* · .*50\.00/)).toBeInTheDocument();
+      expect(await (await row('Sam gear')).findByText(/2 expenses in /)).toBeInTheDocument();
+      expect(await (await row('Tom toys')).findByText(/7 expenses in /)).toBeInTheDocument();
+      expect(asked.sort()).toEqual(['kid', 'tom']);
+    });
+
+    it('changes the limit and shows the new one', async () => {
+      const put = vi.fn();
+      server.use(
+        http.put(`${BASE}/api/budget/accounts/a5/limits/${currentMonth()}`, async ({ request }) => {
+          put(await request.json());
+          figures.kid = () => summaryOf([envelopeSummary(allowance, 4, '80.00')]);
+          return HttpResponse.json({});
+        }),
+      );
+      renderAt('/budget/envelopes');
+      const sam = await row('Sam allowance');
+      await sam.findByText(/50\.00/);
+      await openMenu('Sam allowance', 'Change limit');
+      const amount = await screen.findByLabelText('Limit (PLN)');
+      await userEvent.clear(amount);
+      await userEvent.type(amount, '80');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(await sam.findByText(/80\.00/)).toBeInTheDocument();
+      expect(put).toHaveBeenCalledWith({ amount: '80', expectedRevision: 2 });
+    });
+
+    it('says once whose figures did not load, keeps the other rows and tries again', async () => {
+      const works = figures.kid;
+      figures.kid = () => new HttpResponse(null, { status: 500 });
+      renderAt('/budget/envelopes');
+
+      expect(await screen.findByText('Envelopes: Sam')).toBeInTheDocument();
+      expect(screen.queryByText('Envelopes: Tom')).not.toBeInTheDocument();
+      expect(await screen.findByText(/3 expenses in /)).toBeInTheDocument();
+      expect(await (await row('Tom toys')).findByText(/7 expenses in /)).toBeInTheDocument();
+      const sam = await row('Sam allowance');
+      expect(sam.queryByText(/expenses in /)).not.toBeInTheDocument();
+
+      if (works) figures.kid = works;
+      await userEvent.click(screen.getByRole('button', { name: /Envelopes: Sam/ }));
+      expect(await sam.findByText(/4 expenses in /)).toBeInTheDocument();
+      expect(screen.queryByText('Envelopes: Sam')).not.toBeInTheDocument();
+    });
   });
 
   it('creates a shared envelope and explains who can see it', async () => {

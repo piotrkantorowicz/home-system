@@ -25,6 +25,7 @@
   "overview_count_other": "{{count}} active envelopes you can see",
   "manage_envelopes": "Manage envelopes",
   "envelopes": "Envelopes",
+  "envelopes_of": "Envelopes: {{name}}",
   "new_envelope": "New envelope",
   "new_description": "Choose a name and who can see it.",
   "rename_envelope": "Rename envelope",
