@@ -11,6 +11,7 @@ using DietPlanner.Application.Queries.GetShoppingList;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.Infrastructure.Persistence;
+using DietPlanner.Infrastructure.Persistence.Repositories;
 using DietPlanner.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -207,25 +208,29 @@ public sealed class PolishNamesTests : IClassFixture<DatabaseFixture>
         await using var factory = new DietPlannerWebApplicationFactory(await CreateCLocaleDatabaseAsync(), disposeAfterTest: false);
         using var me = factory.CreateClient();
         var salmon = await ProductAsync(me, "Łosoś");
-        var rye = await ProductAsync(me, "ŻYTO");
+        await ProductAsync(me, "ŻYTO");
         await RecipeAsync(me, "Śledź po żydowsku", salmon);
-        await ProductAsync(me, "Straße");
 
         // The exact stored name, another case of it, and the same letters without accents.
         var result = await ImportAsync(me, new ImportDto(
-            [Product("Łosoś"), Product("żyto"), Product("Losos"), Product("STRASSE")],
-            [new ImportRecipeDto("Śledź po żydowsku", null, null, 1, null, [new ImportIngredientDto("Łosoś", 100m, "g")])],
+            [Product("Łosoś"), Product("żyto"), Product("Losos")],
+            [
+                new ImportRecipeDto("Śledź po żydowsku", null, null, 1, null, [new ImportIngredientDto("Łosoś", 100m, "g")]),
+                new ImportRecipeDto("Sałatka", null, null, 1, null,
+                    [new ImportIngredientDto("Łosoś", 100m, "g"), new ImportIngredientDto("żyto", 50m, "g"), new ImportIngredientDto("Losos", 10m, "g")])
+            ],
             [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", "ŚLEDŹ PO ŻYDOWSKU", 1m, null)])]));
 
-        result.ShouldBe(new ImportStatsDto(2, 2, 0, 1, 1));
-        (await ProductNamesAsync(me, "sortBy=name")).ShouldBe(["Losos", "Łosoś", "STRASSE", "Straße", "ŻYTO"], ignoreOrder: true);
-        (await RecipeNamesAsync(me, "")).ShouldBe(["Śledź po żydowsku"]);
-        rye.ShouldNotBe(salmon);
+        result.ShouldBe(new ImportStatsDto(1, 2, 1, 1, 1));
+        (await ProductNamesAsync(me, "sortBy=name")).ShouldBe(["Losos", "Łosoś", "ŻYTO"], ignoreOrder: true);
+        var salad = (await me.GetFromJsonAsync<PagedList<RecipeDto>>($"/api/v1/recipes?search={Uri.EscapeDataString("Sałatka")}", Ct))!.Items.Single();
+        // The amounts tell the lines apart: each one must use the product spelled as the line spells it.
+        salad.Ingredients.OrderByDescending(i => i.Amount).Select(i => i.ProductName).ShouldBe(["Łosoś", "ŻYTO", "Losos"]);
     }
 
-    /// <summary>One plan that spells a new name in two cases creates one product and one recipe.</summary>
+    /// <summary>One plan that spells a new name in two cases creates one product and one recipe, which a later plan reuses.</summary>
     [Fact]
-    public async Task CLocaleDatabase_ImportWithOneNameInTwoCases_CreatesItOnce()
+    public async Task CLocaleDatabase_ImportWithOneNameInTwoCases_CreatesItOnceAndReusesIt()
     {
         await using var factory = new DietPlannerWebApplicationFactory(await CreateCLocaleDatabaseAsync(), disposeAfterTest: false);
         using var me = factory.CreateClient();
@@ -238,7 +243,32 @@ public sealed class PolishNamesTests : IClassFixture<DatabaseFixture>
             ],
             [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", "żurek", 1m, null)])]));
 
+        var again = await ImportAsync(me, new ImportDto(
+            [Product("łosoś")],
+            [new ImportRecipeDto("żUREK", null, null, 1, null, [new ImportIngredientDto("ŁOSOŚ", 100m, "g")])],
+            [new ImportScheduleDto("2026-10-02", [new ImportMealDto("Lunch", "ŻUREK", 1m, null)])]));
+
         result.ShouldBe(new ImportStatsDto(1, 0, 1, 0, 1));
+        again.ShouldBe(new ImportStatsDto(0, 1, 0, 1, 1));
+    }
+
+    /// <summary>The lookup by name returns items equal ignoring case only, although <c>upper()</c> also turns ß into SS.</summary>
+    [Fact]
+    public async Task CLocaleDatabase_LookupByNames_ReturnsOnlyNamesEqualIgnoringCase()
+    {
+        var connectionString = await CreateCLocaleDatabaseAsync();
+        await using var factory = new DietPlannerWebApplicationFactory(connectionString, disposeAfterTest: false);
+        using var me = factory.CreateClient();
+        foreach (var name in new[] { "Łosoś", "Straße" })
+            await RecipeAsync(me, name, await ProductAsync(me, name));
+        await using var db = new DietPlannerDbContext(new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(connectionString).Options);
+        string[] wanted = ["ŁOSOŚ", "STRASSE"];
+
+        var products = await new ProductRepository(db).GetByNamesAsync(wanted, TestAuthHandler.TestUserId, Ct);
+        var recipes = await new RecipeRepository(db).GetByNamesAsync(wanted, TestAuthHandler.TestUserId, Ct);
+
+        products.Select(p => p.Name).ShouldBe(["Łosoś"]);
+        recipes.Select(r => r.Name).ShouldBe(["Łosoś"]);
     }
 
     /// <summary>Paging over products and recipes with equal names returns each of them once, in id order.</summary>
