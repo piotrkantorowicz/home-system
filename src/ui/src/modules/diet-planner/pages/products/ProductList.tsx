@@ -289,7 +289,7 @@ export default function ProductList() {
                 {rows.map((p) => (
                   <tr
                     key={p.id}
-                    className="border-border hover:bg-secondary focus-within:ring-primary relative h-11 border-t focus-within:ring-2 focus-within:ring-inset"
+                    className="border-border hover:bg-secondary has-[a:focus-visible]:ring-primary relative h-11 border-t has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset"
                   >
                     <td className="px-4 py-2">
                       <span className="min-w-100px flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -364,7 +364,7 @@ export default function ProductList() {
               {rows.map((p) => (
                 <li
                   key={p.id}
-                  className="focus-within:ring-primary relative flex items-center gap-2 py-2 pr-2 pl-4 focus-within:ring-2 focus-within:ring-inset"
+                  className="has-[a:focus-visible]:ring-primary relative flex items-center gap-2 py-2 pr-2 pl-4 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset"
                 >
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="text-body flex flex-wrap items-center gap-x-2 gap-y-1">
