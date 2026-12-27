@@ -316,8 +316,8 @@ function Entry({ entry, busy, live, onDecide }: EntryProps) {
 
   if (entry.role === 'user') {
     return (
-      <div className="flex max-w-[85%] flex-col items-end gap-1 self-end">
-        <p className="bg-primary text-primary-foreground rounded-lg px-3 py-2 text-sm whitespace-pre-wrap">
+      <div className="flex max-w-[85%] min-w-0 flex-col items-end gap-1 self-end">
+        <p className="bg-primary text-primary-foreground max-w-full rounded-lg px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">
           {entry.text}
         </p>
         {entry.image && (
@@ -328,8 +328,10 @@ function Entry({ entry, busy, live, onDecide }: EntryProps) {
         )}
         {entry.document && (
           <span className="text-muted-foreground flex items-center gap-1 text-xs">
-            <FileText className="size-3.5" />
-            {t('assistant.document_attached', { name: entry.document })}
+            <FileText className="size-3.5 shrink-0" />
+            <span className="min-w-0 wrap-anywhere">
+              {t('assistant.document_attached', { name: entry.document })}
+            </span>
           </span>
         )}
       </div>
@@ -346,11 +348,13 @@ function Entry({ entry, busy, live, onDecide }: EntryProps) {
         </ul>
       )}
       {entry.text && (
-        <p className="bg-muted rounded-lg px-3 py-2 text-sm whitespace-pre-wrap">{entry.text}</p>
+        <p className="bg-muted rounded-lg px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">
+          {entry.text}
+        </p>
       )}
       {entry.pending && <PendingCard action={entry.pending} busy={busy} onDecide={onDecide} />}
       {entry.error && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-destructive text-sm wrap-anywhere">
           {entry.error}
         </p>
       )}
