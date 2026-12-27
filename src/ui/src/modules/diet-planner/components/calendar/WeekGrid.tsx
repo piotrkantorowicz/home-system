@@ -18,6 +18,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  StickyNote,
   Trash2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -396,6 +397,12 @@ function MealChip({
               <span className="text-primary font-bold">{t('calendar.week_grid.next')} ·</span>
             )}
             {fmt.energy(num(meal.calories))}
+            {meal.notes?.trim() ? (
+              <span className="relative ml-auto shrink-0">
+                <StickyNote className="size-3.5" aria-hidden />
+                <span className="sr-only">{t('calendar.week_grid.has_note')}</span>
+              </span>
+            ) : null}
           </span>
         </span>
       </span>
