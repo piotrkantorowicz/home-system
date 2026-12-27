@@ -98,7 +98,7 @@ public sealed class DietReminderSettings : AggregateRoot<DietReminderSettingsId>
     public int WaterReminderIntervalMinutes { get; private set; }
     /// <summary>Earliest local time of day a water reminder may fire.</summary>
     public TimeOnly WaterWindowStart { get; private set; }
-    /// <summary>Latest local time of day a water reminder may fire; always after the start.</summary>
+    /// <summary>Latest local time of day a water reminder may fire. Earlier than the start means the next day; never equal to it.</summary>
     public TimeOnly WaterWindowEnd { get; private set; }
     /// <summary>Whether the weekly summary is sent.</summary>
     public bool WeeklySummaryEnabled { get; private set; }
