@@ -258,6 +258,8 @@
       "void_repayment": "Anulowanie spłaty"
     },
     "other_value": "Inna wartość",
+    "dates": "Daty",
+    "show_values": "Pokaż wszystkie wartości",
     "arguments": {
       "accountId": "Koperta",
       "activityLevel": "Poziom aktywności",

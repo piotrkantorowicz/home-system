@@ -132,7 +132,7 @@ public sealed class McpProductEditToolsTests(DatabaseFixture db) : IClassFixture
         refusedRest.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         problem.ShouldNotBeNull().Errors["recipes"].ShouldBe([recipe]);
         intact.Ingredients.ShouldHaveSingleItem().ProductName.ShouldBe(product);
-        diary.ActualProducts.ShouldBe([$"{product} 50 g"]);
+        diary.ActualProducts.Select(p => (p.ProductName, p.Amount, p.Unit)).ShouldBe([(product, 50m, "g")]);
     }
 
     /// <summary>A household adult may delete a shared product; a guest of the household may not, and it stays.</summary>

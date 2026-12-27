@@ -34,12 +34,14 @@ import { clearAllConversations } from './conversation';
 import { ACCEPTED_IMAGE_TYPES, downscaleImage } from './downscaleImage';
 import { nameOf } from './nameOf';
 import { ACCEPTED_DOCUMENT_TYPES, readDocument } from './readDocument';
+import { isLong, isRows, summariseArgument } from './summariseArgument';
 import { useAssistantChat } from './useAssistantChat';
 
 import type { AssistantEntry, PendingAction, PendingLoss, ToolActivity } from './conversation';
 import type { AttachedImage } from './downscaleImage';
 import type { Names } from './nameOf';
 import type { AttachedDocument } from './readDocument';
+import type { Row } from './summariseArgument';
 
 export const OPEN_ASSISTANT_EVENT = 'home-system:open-assistant';
 
@@ -431,31 +433,18 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
       </h3>
       <p className="text-muted-foreground text-xs">{actionName(t, action.name)}</p>
       {actionName(t, action.name) === t('assistant.other_action') && (
-        <details className="group text-muted-foreground text-xs">
-          <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm focus-visible:ring-2 focus-visible:outline-none sm:min-h-7 [&::-webkit-details-marker]:hidden">
-            {t('assistant.details')}
-            <ChevronRight aria-hidden className="size-3.5 shrink-0 group-open:rotate-90" />
-          </summary>
-          <TechnicalText name={action.name} />
-        </details>
+        <FoldedDetails label={t('assistant.details')}>
+          <div className="text-muted-foreground">
+            <TechnicalText name={action.name} />
+          </div>
+        </FoldedDetails>
       )}
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+      <dl className="grid grid-cols-[fit-content(60%)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
         {Object.entries(action.arguments)
           // Server-minted keys for retries and plan previews; they mean nothing to the user.
           .filter(([key]) => key !== 'operationKey' && key !== 'previewToken')
           .map(([key, value]) => (
-            <div key={key} className="contents">
-              <dt className="text-muted-foreground">{argumentLabel(t, key)}</dt>
-              {isRows(value) ? (
-                <dd className="col-span-2 overflow-x-auto">
-                  <RowsTable rows={value} names={action.names ?? {}} />
-                </dd>
-              ) : (
-                <dd className="wrap-anywhere">
-                  <ArgumentValue value={value} names={action.names ?? {}} />
-                </dd>
-              )}
-            </div>
+            <Argument key={key} name={key} value={value} names={action.names ?? {}} />
           ))}
       </dl>
       {/* Once decided, "will be deleted" is no longer true. */}
@@ -525,13 +514,62 @@ function LossBlock({ loss }: { loss: PendingLoss }) {
   );
 }
 
-type Row = Record<string, unknown>;
+/** One argument: a label with its value, and a long value as a summary with the rest folded below it. */
+function Argument({ name, value, names }: { name: string; value: unknown; names: Names }) {
+  const { t } = useTranslation();
+  const rows = isRows(value) ? <RowsTable rows={value} names={names} /> : null;
 
-function isRows(value: unknown): value is Row[] {
+  if (isLong(value)) {
+    return (
+      <div className="contents">
+        <dt className={cn('text-muted-foreground', !rows && 'col-span-2')}>
+          {argumentLabel(t, name)}
+        </dt>
+        <dd className={cn('wrap-anywhere', !rows && 'col-span-2')}>
+          {summariseArgument(t, value).map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
+        </dd>
+        <dd className="col-span-2">
+          <FoldedDetails label={t('assistant.show_values')}>
+            {rows ? (
+              <div className="overflow-x-auto pt-1">{rows}</div>
+            ) : (
+              <div className="pt-1 wrap-anywhere">
+                <ArgumentValue value={value} names={names} />
+              </div>
+            )}
+          </FoldedDetails>
+        </dd>
+      </div>
+    );
+  }
+
   return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((item) => typeof item === 'object' && item !== null && !Array.isArray(item))
+    <div className="contents">
+      <dt className="text-muted-foreground">{argumentLabel(t, name)}</dt>
+      {rows ? (
+        <dd className="col-span-2 overflow-x-auto">{rows}</dd>
+      ) : (
+        <dd className="wrap-anywhere">
+          <ArgumentValue value={value} names={names} />
+        </dd>
+      )}
+    </div>
+  );
+}
+
+function FoldedDetails({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details className="group text-xs">
+      <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm focus-visible:ring-2 focus-visible:outline-none sm:min-h-7 [&::-webkit-details-marker]:hidden">
+        {label}
+        <ChevronRight aria-hidden className="size-3.5 shrink-0 group-open:rotate-90" />
+      </summary>
+      {children}
+    </details>
   );
 }
 
