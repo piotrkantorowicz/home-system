@@ -146,6 +146,7 @@ beforeEach(() => {
   initI18n([budgetModule]);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   household.myRole = 'Owner';
+  window.localStorage.clear();
   listItems = [];
   listStatus = 200;
   listParams = [];
@@ -219,6 +220,114 @@ describe('Add expense', () => {
       }
     },
   );
+
+  describe('several in a row', () => {
+    const holidays = account('a4', 'Holidays', 'Household');
+    let created: { clientRequestId: string }[];
+
+    beforeEach(() => {
+      created = [];
+      server.use(
+        http.get(`${BASE}/api/budget/accounts`, () =>
+          HttpResponse.json({
+            items: [shared, mine, holidays],
+            totalCount: 3,
+            page: 1,
+            pageSize: 100,
+          }),
+        ),
+        http.post(`${BASE}/api/budget/expenses`, async ({ request }) => {
+          created.push((await request.json()) as { clientRequestId: string });
+          return HttpResponse.json(
+            { expenseId: 'new', revision: 1, created: true },
+            { status: 201 },
+          );
+        }),
+      );
+    });
+
+    it('stays open after Save and add another, with the date and envelope kept', async () => {
+      const dialog = await openAddForm();
+      const amount = within(dialog).getByLabelText('Amount (PLN)');
+      await userEvent.selectOptions(within(dialog).getByLabelText('Envelope'), 'a4');
+      await userEvent.clear(within(dialog).getByLabelText('Purchase date'));
+      await userEvent.type(within(dialog).getByLabelText('Purchase date'), '2026-10-05');
+      await userEvent.type(within(dialog).getByLabelText('What for'), 'Tickets');
+      await userEvent.type(amount, '10');
+      const another = within(dialog).getByRole('button', { name: 'Save and add another' });
+      await waitFor(() => {
+        expect(another).toBeEnabled();
+      });
+      await userEvent.click(another);
+
+      await waitFor(() => {
+        expect(amount).toHaveValue('');
+      });
+      expect(amount).toHaveFocus();
+      expect(within(dialog).getByLabelText('What for')).toHaveValue('');
+      await userEvent.type(amount, '20');
+      const save = within(dialog).getByRole('button', { name: SAVE });
+      await waitFor(() => {
+        expect(save).toBeEnabled();
+      });
+      await userEvent.click(save);
+
+      await waitFor(() => {
+        expect(dialog).not.toBeInTheDocument();
+      });
+      expect(created).toMatchObject([
+        { accountId: 'a4', occurredOn: '2026-10-05', amount: '10', description: 'Tickets' },
+        { accountId: 'a4', occurredOn: '2026-10-05', amount: '20', description: null },
+      ]);
+      expect(created[0]?.clientRequestId).not.toBe(created[1]?.clientRequestId);
+    });
+
+    it('starts the next expense in the envelope used last', async () => {
+      const dialog = await openAddForm();
+      await userEvent.selectOptions(within(dialog).getByLabelText('Envelope'), 'a4');
+      await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), '10');
+      const save = within(dialog).getByRole('button', { name: SAVE });
+      await waitFor(() => {
+        expect(save).toBeEnabled();
+      });
+      await userEvent.click(save);
+      await waitFor(() => {
+        expect(dialog).not.toBeInTheDocument();
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+      const next = await screen.findByRole('dialog');
+      expect(within(next).getByLabelText('Envelope')).toHaveValue('a4');
+    });
+
+    it('ignores the envelope used last when it is not in the scope on screen', async () => {
+      window.localStorage.setItem('home-system-budget-envelope:me', 'a2');
+      const dialog = await openAddForm();
+
+      expect(within(dialog).getByLabelText('Envelope')).toHaveValue('a1');
+    });
+  });
+
+  it('explains that an envelope is needed when there is none to choose', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, () =>
+        HttpResponse.json({
+          items: [{ ...shared, isArchived: true }],
+          totalCount: 1,
+          page: 1,
+          pageSize: 100,
+        }),
+      ),
+    );
+    const dialog = await openAddForm();
+
+    expect(await within(dialog).findByText('No envelope to use')).toBeVisible();
+    expect(within(dialog).getByRole('link', { name: 'Go to envelopes' })).toHaveAttribute(
+      'href',
+      '/budget/envelopes',
+    );
+    expect(within(dialog).queryByLabelText('Envelope')).not.toBeInTheDocument();
+  });
 
   it('opens the form from ?add=1 (the phone tab bar action) and drops the flag on close', async () => {
     renderAt('/budget/expenses?add=1');

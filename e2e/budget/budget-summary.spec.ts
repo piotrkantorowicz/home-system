@@ -16,9 +16,7 @@ test.describe('Budget monthly summary', () => {
     await expect(page.getByRole('radio', { name: 'Shared' })).toBeChecked();
 
     // A limit of zero is a real limit (unlike "No limit").
-    await page
-      .getByRole('button', { name: /^(Set|Change) limit for Everyday$/ })
-      .click();
+    await page.getByRole('button', { name: /^(Set|Change) limit for Everyday$/ }).click();
     const limit = page.getByRole('dialog');
     await limit.getByLabel(/^Limit/).fill('0');
     await limit.getByRole('button', { name: 'Save' }).click();
@@ -31,8 +29,8 @@ test.describe('Budget monthly summary', () => {
     await dialog.getByLabel('Envelope').selectOption({ label: 'Everyday · shared' });
     await dialog.getByText('Household account', { exact: true }).click();
     await dialog.getByLabel(/^Amount/).fill(amount);
-    await expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('button', { name: /^Save( [\d.]+)?$/ })).toBeEnabled();
+    await dialog.getByRole('button', { name: /^Save( [\d.]+)?$/ }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(/over the limit/).first()).toBeVisible();
 

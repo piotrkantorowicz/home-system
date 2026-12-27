@@ -33,8 +33,11 @@ import {
 import { useRequestId } from '../hooks/useRequestId';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { isIsoDate, shiftDays, todayLocal } from '../lib/dates';
+import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
 import { amountErrorKey, minorToDecimal, normalizeAmount, splitEqual, toMinor } from '../lib/money';
 import { EXPENSE_CATEGORIES } from '../types';
+
+import { NoEnvelopes } from './NoEnvelopes';
 
 import type { Expense, ExpenseCategory, ExpenseInput, FundingSource } from '../types';
 
@@ -55,6 +58,7 @@ interface Person {
 const MAX_REASON = 200;
 const MAX_DESCRIPTION = 80;
 const HOUSEHOLD_PAYER = 'household';
+const DEFAULT_CATEGORY: ExpenseCategory = 'Groceries';
 
 function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
@@ -94,17 +98,19 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   }
   const adultIds = people.filter((p) => !p.former).map((p) => p.id);
 
-  // A new expense starts in an envelope of the scope on screen, so it does not vanish from the list.
+  // A new expense starts in an envelope of the scope on screen, so it does not vanish from the list:
+  // the one used last if it is there, otherwise the first.
   const [params] = useSearchParams();
   const view = useSpendingScope(params);
-  const inView = accounts.find((a) =>
+  const inView = accounts.filter((a) =>
     view.scope === 'shared'
       ? a.visibility === 'Household'
       : a.visibility === 'Personal' && a.ownerPersonId === (view.owner ?? myPersonId),
   );
+  const [lastEnvelope] = useState(() => readLastEnvelope(myPersonId));
   const initialAccount =
     expense?.accountId ??
-    inView?.id ??
+    (inView.find((a) => a.id === lastEnvelope) ?? inView[0])?.id ??
     accounts.find((a) => a.visibility === 'Household')?.id ??
     accounts[0]?.id ??
     '';
@@ -145,6 +151,8 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
     control,
     setValue,
     getValues,
+    reset,
+    setFocus,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
@@ -152,7 +160,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
       amount: expense?.amount ?? '',
       description: expense?.description ?? '',
       occurredOn: expense?.occurredOn ?? todayLocal(),
-      category: (expense?.category as ExpenseCategory | undefined) ?? 'Groceries',
+      category: (expense?.category as ExpenseCategory | undefined) ?? DEFAULT_CATEGORY,
       accountId: initialAccount,
       fundingSource: (expense?.fundingSource as FundingSource | undefined) ?? 'Individual',
       paidByPersonId:
@@ -241,48 +249,58 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   const chip =
     'border-border bg-card text-text-2 hover:border-border-strong has-checked:border-primary has-checked:bg-accent has-checked:text-primary has-focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold has-focus-visible:ring-2';
 
+  // `another` keeps the form open for the next receipt: same date, envelope, payer and split.
+  const save = (another: boolean) =>
+    handleSubmit((data) => {
+      if (blocked) return;
+      const note = data.description.trim();
+      const input: ExpenseInput = {
+        accountId: data.accountId,
+        amount: normalizeAmount(data.amount) ?? data.amount,
+        occurredOn: data.occurredOn,
+        category: data.category,
+        fundingSource: personal ? 'Individual' : data.fundingSource,
+        paidByPersonId: split ? data.paidByPersonId : null,
+        participantIds: split ? data.participantIds : [],
+        description: note.length > 0 ? note : null,
+      };
+      const reason = data.reason.trim();
+      const key = requestId.idFor(JSON.stringify([input, reason, expense?.id, expense?.revision]));
+      mutation.mutate(
+        expense
+          ? {
+              kind: 'update',
+              requestId: key,
+              id: expense.id,
+              expectedRevision: Number(expense.revision),
+              reason,
+              input,
+            }
+          : { kind: 'create', requestId: key, input },
+        {
+          onSuccess: () => {
+            requestId.reset();
+            toast.success(t(editing ? 'expense_corrected' : 'expense_added'));
+            if (!editing) rememberEnvelope(myPersonId, input.accountId);
+            if (!another) {
+              onClose();
+              return;
+            }
+            setDecision(null);
+            // First the focus: reset drops the field refs until the next render.
+            setFocus('amount');
+            reset({ ...data, amount: '', description: '', category: DEFAULT_CATEGORY });
+          },
+        },
+      );
+    });
+
   return (
     <form
       className="flex min-h-0 flex-1 flex-col"
       noValidate
       onSubmit={(event) => {
-        void handleSubmit((data) => {
-          if (blocked) return;
-          const note = data.description.trim();
-          const input: ExpenseInput = {
-            accountId: data.accountId,
-            amount: normalizeAmount(data.amount) ?? data.amount,
-            occurredOn: data.occurredOn,
-            category: data.category,
-            fundingSource: personal ? 'Individual' : data.fundingSource,
-            paidByPersonId: split ? data.paidByPersonId : null,
-            participantIds: split ? data.participantIds : [],
-            description: note.length > 0 ? note : null,
-          };
-          const reason = data.reason.trim();
-          const key = requestId.idFor(
-            JSON.stringify([input, reason, expense?.id, expense?.revision]),
-          );
-          mutation.mutate(
-            expense
-              ? {
-                  kind: 'update',
-                  requestId: key,
-                  id: expense.id,
-                  expectedRevision: Number(expense.revision),
-                  reason,
-                  input,
-                }
-              : { kind: 'create', requestId: key, input },
-            {
-              onSuccess: () => {
-                requestId.reset();
-                toast.success(t(editing ? 'expense_corrected' : 'expense_added'));
-                onClose();
-              },
-            },
-          );
-        })(event);
+        void save(false)(event);
       }}
     >
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-2 md:px-6">
@@ -561,7 +579,8 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
             name: members.find((m) => m.personId === myPersonId)?.displayName ?? '',
           })}
         </p>
-        <div className="flex flex-1 gap-2 max-md:w-full md:flex-none">
+        {/* Save comes first on a phone, where the buttons are stacked. */}
+        <div className="flex flex-1 gap-2 max-md:w-full max-md:flex-col-reverse md:flex-none">
           <Button
             type="button"
             variant="outline"
@@ -571,12 +590,20 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
           >
             {t('cancel')}
           </Button>
-          <Button
-            type="submit"
-            size="xl"
-            className="max-md:flex-1"
-            disabled={mutation.isPending || blocked}
-          >
+          {!editing && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xl"
+              disabled={mutation.isPending || blocked}
+              onClick={(event) => {
+                void save(true)(event);
+              }}
+            >
+              {t('save_and_add_another')}
+            </Button>
+          )}
+          <Button type="submit" size="xl" disabled={mutation.isPending || blocked}>
             {saveLabel}
           </Button>
         </div>
@@ -623,7 +650,13 @@ export function ExpenseFormDialog(props: ExpenseFormDialogProps) {
           </DialogDescription>
         </div>
         {accounts.isSuccess ? (
-          <ExpenseForm {...props} />
+          editing || accounts.data.some((a) => !a.isArchived) ? (
+            <ExpenseForm {...props} />
+          ) : (
+            <div className="px-5 pb-6 md:px-6">
+              <NoEnvelopes />
+            </div>
+          )
         ) : (
           <div className="px-5 pb-6 md:px-6">
             {loadFailed(accounts) ? (

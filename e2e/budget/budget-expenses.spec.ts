@@ -19,8 +19,8 @@ test.describe('Budget expenses', () => {
     await dialog.getByText('Household account', { exact: true }).click();
     await dialog.getByLabel(/^Amount/).fill(amount.replace('.', ','));
     await dialog.getByText('Groceries', { exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('button', { name: /^Save( [\d.]+)?$/ })).toBeEnabled();
+    await dialog.getByRole('button', { name: /^Save( [\d.]+)?$/ }).click();
     await expect(dialog).toBeHidden();
     const row = page.getByRole('link', { name: new RegExp(`${amount.replace('.', '\\.')}`) });
     await expect(row.first()).toBeVisible();
@@ -31,7 +31,7 @@ test.describe('Budget expenses', () => {
     await second.getByText('Household account', { exact: true }).click();
     await second.getByLabel(/^Amount/).fill(amount);
     await expect(second.getByText(/similar expense.* already exist/)).toBeVisible();
-    await expect(second.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(second.getByRole('button', { name: /^Save( [\d.]+)?$/ })).toBeDisabled();
     await second.getByRole('button', { name: 'Cancel' }).first().click();
     await expect(second).toBeHidden();
 
@@ -66,6 +66,32 @@ test.describe('Budget expenses', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
+  test('several receipts go into one envelope without choosing it again', async ({ page }) => {
+    const cents = String(10 + (Date.now() % 89));
+
+    await page.goto('/budget');
+    await ensureBudget(page);
+    await page.goto('/budget/expenses');
+    await page.getByRole('button', { name: 'Add expense' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('Household account', { exact: true }).click();
+    await dialog.getByLabel(/^Amount/).fill(`201.${cents}`);
+    await dialog.getByRole('button', { name: 'Save and add another' }).click();
+
+    // The form is ready for the next one: empty amount with the focus, same payer.
+    await expect(dialog.getByLabel(/^Amount/)).toHaveValue('');
+    await expect(dialog.getByLabel(/^Amount/)).toBeFocused();
+    await dialog.getByLabel(/^Amount/).fill(`202.${cents}`);
+    await dialog.getByRole('button', { name: `Save 202.${cents}` }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole('link', { name: new RegExp(`201\\.${cents}`) }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: new RegExp(`202\\.${cents}`) }).first(),
+    ).toBeVisible();
+  });
+
   test('on a short phone viewport the amount takes focus and Save stays reachable', async ({
     page,
   }) => {
@@ -80,6 +106,8 @@ test.describe('Budget expenses', () => {
     await amount.fill('12,50');
 
     // The footer sits outside the scrolling body, so Save is in view without scrolling.
-    await expect(dialog.getByRole('button', { name: /^Save 12\.50$/ })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole('button', { name: /^Save 12\.50$/ })).toBeInViewport({
+      ratio: 1,
+    });
   });
 });
