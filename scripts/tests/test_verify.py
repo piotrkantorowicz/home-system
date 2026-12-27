@@ -85,6 +85,27 @@ class VerifyTests(unittest.TestCase):
                     self.assertIn("ui build", output)
                     self.assertNotIn("e2e tsc", output)
 
+    def test_a_relative_index_path_counts_from_the_folder_of_the_caller(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root, env = self.ui_repo(temp, "exit 0\n")
+            (root / ".git/index").rename(root / "other-index")
+            result = subprocess.run(
+                ["bash", "../../scripts/verify.sh", "--staged"], cwd=root / "src/ui",
+                env={**env, "GIT_INDEX_FILE": "../../other-index"}, capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertIn("ui build", result.stdout)
+
+    def test_an_unreadable_index_fails_the_script(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root, env = self.ui_repo(temp, "exit 0\n")
+            (root / "broken-index").write_text("this is not an index\n" * 10)
+            result = subprocess.run(
+                ["bash", "scripts/verify.sh", "--staged"], cwd=root,
+                env={**env, "GIT_INDEX_FILE": "broken-index"}, capture_output=True, text=True)
+            self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+            self.assertIn("cannot read the staged files", result.stderr)
+            self.assertNotIn("nothing to verify", result.stdout)
+
     def test_module_only_change_builds_and_formats_only_that_module(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
