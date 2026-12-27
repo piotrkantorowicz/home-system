@@ -68,7 +68,7 @@ export function SegmentedControl<T extends string>({
         movedByKey.current = false;
       }}
       className={cn(
-        'border-border bg-card flex max-w-full gap-0.5 overflow-x-auto rounded-md border p-1 max-md:py-0',
+        'border-border bg-card flex max-w-full gap-0.5 overflow-x-auto rounded-md border p-1',
         className,
       )}
     >
@@ -95,8 +95,8 @@ export function SegmentedControl<T extends string>({
               }}
               onClick={select}
               className={cn(
-                // On a phone the clear border is part of the tap area: 44 px to tap, 36 px to see.
-                'max-md:min-h-11 max-md:border-y-4 max-md:border-transparent max-md:bg-clip-padding',
+                // The tap area fills the padding of the track, which would clip anything larger.
+                'touch-target relative max-md:min-h-9',
                 'text-meta focus-visible:ring-ring rounded-9px shrink-0 px-3.5 py-[7px] whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none',
                 active
                   ? 'bg-highlight text-highlight-ink font-semibold'

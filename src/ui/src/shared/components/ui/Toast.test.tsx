@@ -81,7 +81,7 @@ describe('ToastContainer — language', () => {
     await i18n.changeLanguage(lang);
     render(<ToastContainer toasts={[makeToast()]} onDismiss={vi.fn()} />);
 
-    expect(screen.getByLabelText(region)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: region })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: close })).toBeInTheDocument();
   });
 });

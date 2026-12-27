@@ -149,6 +149,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
 
   return createPortal(
     <div
+      role="region"
       aria-label={t('common.notifications')}
       // Below md it stays clear of the tab bar, by as much as the page content does.
       className="pointer-events-none fixed right-4 bottom-28 left-4 z-[9999] flex flex-col gap-2 md:bottom-4 md:left-auto"
