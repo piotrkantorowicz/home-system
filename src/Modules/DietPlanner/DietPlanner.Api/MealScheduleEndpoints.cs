@@ -32,7 +32,7 @@ public static class MealScheduleEndpoints
         group.MapPut("/", UpdateMealSchedule)
             .WithName("UpdateMealSchedule")
             .WithSummary("Create or update meal schedule configuration")
-            .WithDescription("Sets the meal slots for the current user, or for the managed member given by `personId` (Owner/Adult only). Replaces all existing slots.");
+            .WithDescription("Sets the meal slots for the current user, or for the managed member given by `personId` (Owner/Adult only). Replaces all existing slots. Slots are ordered by their default time, not by their place in the list.");
 
         return app;
     }
@@ -78,5 +78,5 @@ public sealed record MealSlotRequest(Guid? Id, string Name, string DefaultTime);
 /// <summary>
 /// Body of the schedule replace; slots omitted from the list are removed.
 /// </summary>
-/// <param name="Slots">The desired slots in display order; 1 to 8.</param>
+/// <param name="Slots">The desired slots, 1 to 8; they are shown in order of their default time.</param>
 public sealed record UpdateMealScheduleRequest(IReadOnlyList<MealSlotRequest> Slots);
