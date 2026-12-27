@@ -268,7 +268,7 @@ export default function ImportWizard() {
                   }}
                   placeholder={t('import_wizard.upload.placeholder')}
                   rows={10}
-                  className="border-border bg-muted rounded-16px text-11-5px focus-visible:ring-ring border p-3 font-mono leading-relaxed outline-none focus-visible:ring-2"
+                  className="border-input bg-muted rounded-16px text-11-5px focus-visible:ring-ring border p-3 font-mono leading-relaxed outline-none focus-visible:ring-2"
                 />
                 <div className="flex justify-end">
                   <Button
