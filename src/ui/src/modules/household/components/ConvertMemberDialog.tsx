@@ -70,7 +70,7 @@ export function ConvertMemberDialog({ householdId, member, onClose }: ConvertMem
                 },
                 {
                   onSuccess: () => {
-                    toast.success(t('convert_saved', { name: member.displayName }));
+                    toast.success(t('convert_saved'));
                     onClose();
                   },
                 },
@@ -84,6 +84,7 @@ export function ConvertMemberDialog({ householdId, member, onClose }: ConvertMem
               {...register('email')}
               type="email"
               aria-invalid={!!errors.email}
+              {...(errors.email ? { 'aria-describedby': 'member-email-error' } : {})}
             />
           </Field>
           {mutation.isError && <Banner variant="error">{t(errorKey(mutation.error))}</Banner>}

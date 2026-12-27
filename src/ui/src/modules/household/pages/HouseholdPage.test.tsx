@@ -427,7 +427,7 @@ describe('Household UI', () => {
       members: fixture.members.map((m) => (m.personId === 'child' ? { ...m, pendingEmail } : m)),
     });
 
-    async function openDialog(actions = 'Actions for Sam', item = 'Give Sam their own account') {
+    async function openDialog(actions = 'Actions for Sam', item = 'Give their own account: Sam') {
       await userEvent.click(await screen.findByRole('button', { name: actions }));
       await userEvent.click(await screen.findByRole('menuitem', { name: item }));
       return within(screen.getByRole('dialog', { name: item }));
@@ -436,16 +436,16 @@ describe('Household UI', () => {
     it.each([
       [
         'en',
-        ['Actions for Sam', 'Give Sam their own account', 'Email address', 'Save'],
+        ['Actions for Sam', 'Give their own account: Sam', 'Email address', 'Save'],
         /No email is sent/,
-        'Address saved. Sam can now sign in with it.',
+        'Address saved. The first sign-in with it takes over this profile.',
         'Managed profile · waiting for the first sign-in with sam@example.com',
       ],
       [
         'pl',
-        ['Działania dla Sam', 'Własne konto: Sam', 'Adres e-mail', 'Zapisz'],
+        ['Działania dla Sam', 'Przypisz własne konto: Sam', 'Adres e-mail', 'Zapisz'],
         /Nie wysyłamy wiadomości e-mail/,
-        'Zapisano adres. Sam: można się już nim zalogować.',
+        'Zapisano adres. Pierwsze logowanie z tym adresem przejmie ten profil.',
         'Profil zarządzany · czeka na pierwsze logowanie: sam@example.com',
       ],
     ] as const)(
@@ -475,21 +475,21 @@ describe('Household UI', () => {
       },
     );
 
-    it('keeps the dialog open with the reason when somebody else has the address', async () => {
-      server.use(
-        http.post(CONVERT, () =>
-          HttpResponse.json({ code: 'household.email_in_use' }, { status: 422 }),
-        ),
-      );
+    it.each([
+      [
+        'household.email_in_use',
+        'Somebody else already uses this email address. Enter another one.',
+      ],
+      ['household.already_has_account', 'This person already signs in with their own account.'],
+    ])('keeps the dialog open with the reason for %s', async (code, reason) => {
+      server.use(http.post(CONVERT, () => HttpResponse.json({ code }, { status: 422 })));
       renderPage();
       const dialog = await openDialog();
       await userEvent.type(dialog.getByLabelText('Email address'), 'alex@example.com');
 
       await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
 
-      expect(await dialog.findByRole('alert')).toHaveTextContent(
-        'Somebody else already uses this email address. Enter another one.',
-      );
+      expect(await dialog.findByRole('alert')).toHaveTextContent(reason);
       expect(dialog.getByLabelText('Email address')).toHaveValue('alex@example.com');
     });
 
@@ -508,11 +508,22 @@ describe('Household UI', () => {
       await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
 
       expect(await dialog.findByText('Enter a valid email address.')).toBeInTheDocument();
+      expect(dialog.getByLabelText('Email address')).toHaveAccessibleDescription(
+        'Enter a valid email address.',
+      );
       expect(post).not.toHaveBeenCalled();
     });
 
     it('lets an owner correct the address until the first sign-in', async () => {
       household = withPendingEmail('sma@example.com');
+      const post = vi.fn();
+      server.use(
+        http.post(CONVERT, async ({ request }) => {
+          post(await request.json());
+          household = withPendingEmail('sam@example.com');
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
       renderPage();
       const dialog = await openDialog();
       const email = dialog.getByLabelText('Email address');
@@ -522,7 +533,10 @@ describe('Household UI', () => {
       await userEvent.clear(email);
       await userEvent.type(email, 'sam@example.com');
 
-      expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByText(/first sign-in with sam@example\.com/)).toBeInTheDocument();
+      expect(post).toHaveBeenCalledExactlyOnceWith({ email: 'sam@example.com' });
     });
 
     it('is not offered for a member who has a login', async () => {
