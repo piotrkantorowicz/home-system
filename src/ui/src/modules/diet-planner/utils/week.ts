@@ -18,6 +18,24 @@ export function getWeekStart(date: Date, weekStart: WeekStart) {
   return d;
 }
 
+/** How many days of the week plan fit on a phone or a tablet. */
+export const SHORT_WEEK_DAYS = 3;
+
+/**
+ * The days of a week shown at once on a small screen, and where its arrows lead. All values count from
+ * the first day of the week; `day` is the selected one, 0 to 6.
+ */
+export function shortWeek(day: number) {
+  // The last days share one window, so that it is always full.
+  const start = Math.min(day, 7 - SHORT_WEEK_DAYS);
+  return {
+    start,
+    // Into the week before only from its first day, or a step could jump over the days in between.
+    previous: start === 0 ? -SHORT_WEEK_DAYS : Math.max(0, start - SHORT_WEEK_DAYS),
+    next: start + SHORT_WEEK_DAYS,
+  };
+}
+
 /** Seven days, the first one `offset` days after `date`. */
 export function sevenDays(date: Date, offset = 0): DateRange {
   const day = (n: number) =>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 
 import { WeekGrid } from './WeekGrid';
@@ -127,6 +127,13 @@ describe('WeekGrid', () => {
       'border-dashed',
     );
     expect(screen.getByRole('button', { name: /Tomorrow/ }).className).toContain('border-dashed');
+  });
+
+  it('says next on a line of its own, apart from the calories', () => {
+    renderGrid([meal({})], 2000);
+    const chip = within(screen.getByRole('button', { name: /Oatmeal/ }));
+    expect(chip.getByText('calendar.week_grid.next')).toBeInTheDocument();
+    expect(chip.getByText(/^400\skcal$/)).toBeInTheDocument();
   });
 
   it('totals planned and eaten meals and says how far the day is from the target', () => {

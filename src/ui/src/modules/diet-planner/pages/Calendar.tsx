@@ -19,9 +19,10 @@ import {
 } from '@shared/components/ui/Dialog';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
+import { useMediaQuery } from '@shared/hooks/useMediaQuery';
 import { usePreferences } from '@shared/hooks/usePreferences';
 import { ChevronLeft, ChevronRight, Clock, Plus, Upload } from 'lucide-react';
-import { useState, useRef, useSyncExternalStore } from 'react';
+import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -45,7 +46,7 @@ import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
 import { MealScheduleForm } from '../components/settings/MealScheduleForm';
 import { canWriteLibrary, mealAccess, plannableMembers } from '../utils/householdAccess';
-import { getWeekStart } from '../utils/week';
+import { getWeekStart, SHORT_WEEK_DAYS, shortWeek } from '../utils/week';
 
 function formatLocalDate(date: Date) {
   const year = date.getFullYear();
@@ -74,18 +75,6 @@ function resolveSelectedDay(dateParam: string | null): Date {
 
 const EMPTY_TOTALS: WeekTotals = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
 
-const narrowQuery = '(max-width: 767px)';
-function subscribeViewport(callback: () => void) {
-  const query = window.matchMedia(narrowQuery);
-  query.addEventListener('change', callback);
-  return () => {
-    query.removeEventListener('change', callback);
-  };
-}
-function isNarrowViewport() {
-  return window.matchMedia(narrowQuery).matches;
-}
-
 type CalendarView = 'week' | 'day';
 
 interface Meal {
@@ -112,7 +101,9 @@ export default function Calendar() {
   const [searchParams, setSearchParams] = useSearchParams();
   const dateHeadingRef = useRef<HTMLHeadingElement>(null);
 
-  const narrow = useSyncExternalStore(subscribeViewport, isNarrowViewport, () => false);
+  const narrow = useMediaQuery('(max-width: 767px)');
+  // Below Tailwind's `lg`, where seven columns do not fit.
+  const compact = useMediaQuery('(width < 64rem)');
   const explicitView = searchParams.get('view');
   const view: CalendarView =
     explicitView === 'day' || explicitView === 'week' ? explicitView : narrow ? 'day' : 'week';
@@ -224,6 +215,10 @@ export default function Calendar() {
     d.setDate(d.getDate() + i);
     return d;
   });
+  const selectedDate = formatLocalDate(selectedDay);
+  const short = shortWeek(weekDays.findIndex((day) => formatLocalDate(day) === selectedDate));
+  // The meals and the meters below stay those of the whole week.
+  const shownDays = compact ? weekDays.slice(short.start, short.start + SHORT_WEEK_DAYS) : weekDays;
 
   const openCreateForm = (date: string, slotId: string) => {
     setEditingMeal(null);
@@ -322,11 +317,18 @@ export default function Calendar() {
     updateParams({ date: formatLocalDate(d) });
   };
 
+  const goToWeekDay = (offset: number) => {
+    const d = new Date(weekStartDate);
+    d.setDate(d.getDate() + offset);
+    updateParams({ date: formatLocalDate(d) });
+  };
   const goToPrevWeek = () => {
-    shiftDate(-7);
+    if (compact) goToWeekDay(short.previous);
+    else shiftDate(-7);
   };
   const goToNextWeek = () => {
-    shiftDate(7);
+    if (compact) goToWeekDay(short.next);
+    else shiftDate(7);
   };
   const goToPrevDay = () => {
     shiftDate(-1);
@@ -353,7 +355,10 @@ export default function Calendar() {
   // Placeholder data is another day or week: on the shown dates it would be an empty plan.
   const planLoading = planQueries.some((query) => query.isPending || query.isPlaceholderData);
 
-  const rangeLabel = fmt.dayRange(weekDays[0], weekDays[6]);
+  const rangeLabel =
+    view === 'week'
+      ? fmt.dayRange(shownDays[0], shownDays.at(-1))
+      : fmt.dayRange(weekDays[0], weekDays[6]);
   const calorieTarget = viewed ? null : (goals?.dailyCalorieTarget ?? null);
   const firstSlot = slots[0];
 
@@ -393,8 +398,8 @@ export default function Calendar() {
                 size="xl"
                 onClick={() => {
                   const today = formatLocalDate(new Date());
-                  const todayShown = today >= weekRange.from && today <= weekRange.to;
-                  const weekDate = todayShown ? today : weekRange.from;
+                  const shown = shownDays.map(formatLocalDate);
+                  const weekDate = shown.includes(today) ? today : (shown[0] ?? weekRange.from);
                   openCreateForm(view === 'day' ? dayDateStr : weekDate, firstSlot.id);
                 }}
               >
@@ -409,13 +414,15 @@ export default function Calendar() {
         {/* Controls */}
         <h2 ref={dateHeadingRef} tabIndex={-1} className="sr-only">
           {view === 'week'
-            ? t('diet_plan_detail.week_of', {
-                date:
-                  weekDays[0]?.toLocaleDateString(i18n.language, {
-                    month: 'long',
-                    day: 'numeric',
-                  }) ?? '',
-              })
+            ? compact
+              ? rangeLabel
+              : t('diet_plan_detail.week_of', {
+                  date:
+                    weekDays[0]?.toLocaleDateString(i18n.language, {
+                      month: 'long',
+                      day: 'numeric',
+                    }) ?? '',
+                })
             : selectedDay.toLocaleDateString(i18n.language, {
                 weekday: 'long',
                 month: 'long',
@@ -471,7 +478,7 @@ export default function Calendar() {
               <ChevronLeft className="size-4" />
             </button>
             <Button variant="outline" className="min-h-11" onClick={goToToday}>
-              {t(view === 'week' ? 'calendar.this_week' : 'calendar.today')}
+              {t(view === 'week' && !compact ? 'calendar.this_week' : 'calendar.today')}
             </Button>
             <button
               type="button"
@@ -551,7 +558,8 @@ export default function Calendar() {
         {view === 'week' && !planFailed && noSchedule ? missingSchedule(viewed) : null}
         {view === 'week' && !planFailed && !noSchedule ? (
           <WeekGrid
-            weekDays={weekDays}
+            weekDays={shownDays}
+            compact={compact}
             slots={slots.map((s) => ({
               id: s.id,
               name: s.name,
