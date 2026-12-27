@@ -72,10 +72,15 @@ const dietReminderSettingsSchema = z
       .number()
       .int()
       .refine((v): v is DayOfWeek => (DAY_OF_WEEK_OPTIONS as readonly number[]).includes(v)),
-    weeklySummaryTimeOfDayLocal: z.string().regex(TIME_HHMM, 'form_errors.required'),
+    weeklySummaryTimeOfDayLocal: z.string(),
     goalAlertsEnabled: z.boolean(),
   })
-  // The window counts only while water reminders are on: its fields are disabled otherwise.
+  // A time counts only while its reminder is on: its field is disabled otherwise.
+  .refine((d) => !d.weeklySummaryEnabled || isTime(d.weeklySummaryTimeOfDayLocal), {
+    ...always,
+    path: ['weeklySummaryTimeOfDayLocal'],
+    error: 'form_errors.required',
+  })
   .refine((d) => !d.waterRemindersEnabled || isTime(d.waterWindowStartLocal), {
     ...always,
     path: ['waterWindowStartLocal'],
@@ -182,16 +187,18 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
   }, [settings, reset]);
 
   const onSubmit = async (values: FormData) => {
-    // Only possible with water reminders off: the last saved window stays.
-    const data = isWaterWindow(values.waterWindowStartLocal, values.waterWindowEndLocal)
-      ? values
-      : {
-          ...values,
-          waterWindowStartLocal:
-            defaultValues?.waterWindowStartLocal ?? DEFAULT_VALUES.waterWindowStartLocal,
-          waterWindowEndLocal:
-            defaultValues?.waterWindowEndLocal ?? DEFAULT_VALUES.waterWindowEndLocal,
-        };
+    // An invalid time only gets here while its reminder is off: the last saved one stays.
+    const saved = { ...DEFAULT_VALUES, ...defaultValues };
+    const data: FormData = {
+      ...values,
+      ...(!isWaterWindow(values.waterWindowStartLocal, values.waterWindowEndLocal) && {
+        waterWindowStartLocal: saved.waterWindowStartLocal,
+        waterWindowEndLocal: saved.waterWindowEndLocal,
+      }),
+      ...(!isTime(values.weeklySummaryTimeOfDayLocal) && {
+        weeklySummaryTimeOfDayLocal: saved.weeklySummaryTimeOfDayLocal,
+      }),
+    };
     try {
       await updateMutation.mutateAsync({
         mealRemindersEnabled: data.mealRemindersEnabled,
@@ -402,7 +409,10 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
 
           {/* Weekly summary row */}
           <div className="flex items-center gap-3 rounded-lg px-1 py-3">
-            <Checkbox id="weeklySummaryEnabled" {...register('weeklySummaryEnabled')} />
+            <Checkbox
+              id="weeklySummaryEnabled"
+              {...register('weeklySummaryEnabled', { deps: ['weeklySummaryTimeOfDayLocal'] })}
+            />
             <Label htmlFor="weeklySummaryEnabled" className="cursor-pointer">
               {t('dietReminderSettings.weekly_summary_label')}
             </Label>

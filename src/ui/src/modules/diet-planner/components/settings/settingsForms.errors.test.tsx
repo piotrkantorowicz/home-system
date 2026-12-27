@@ -396,6 +396,32 @@ describe('reminders: errors next to the field', () => {
     });
   });
 
+  it('keeps the saved summary time over an empty one when the summary is off', async () => {
+    const writes = await renderReminders();
+    type(screen.getByLabelText('Time of day'), '');
+    await userEvent.click(screen.getByRole('checkbox', { name: /weekly/i }));
+
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+
+    await waitFor(() => {
+      expect(writes).toEqual([{ ...REMINDERS, weeklySummaryEnabled: false }]);
+    });
+    expect(screen.getByLabelText('Time of day')).toHaveValue('08:00');
+  });
+
+  it('takes the summary time message away once the summary is turned off', async () => {
+    await renderReminders();
+    type(screen.getByLabelText('Time of day'), '');
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+    await screen.findByRole('alert');
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /weekly/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
   it('asks for every empty time at once', async () => {
     await renderReminders();
     type(screen.getByLabelText('Active from'), '');
