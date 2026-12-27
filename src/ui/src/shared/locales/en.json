@@ -253,6 +253,8 @@
       "void_repayment": "Void a repayment"
     },
     "other_value": "Other value",
+    "dates": "Dates",
+    "show_values": "Show all values",
     "arguments": {
       "accountId": "Envelope",
       "activityLevel": "Activity level",
