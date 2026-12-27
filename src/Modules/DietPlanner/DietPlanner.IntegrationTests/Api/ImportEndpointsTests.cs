@@ -52,6 +52,59 @@ public sealed class ImportEndpointsTests(DatabaseFixture db) : IClassFixture<Dat
         products.ShouldNotContain("Orphan product");
     }
 
+    /// <summary>
+    /// A new recipe that lists one product twice, also with another letter case, is refused by the preview and by the
+    /// import itself, which name the recipe and the product; it used to end in a 500.
+    /// </summary>
+    /// <param name="second">The name on the second line.</param>
+    [Theory]
+    [InlineData("Twice milk")]
+    [InlineData("twice MILK")]
+    public async Task POST_Import_WithProductListedTwice_IsRefusedByPreviewAndImport(string second)
+    {
+        using var factory = Factory(out var client);
+        var import = new ImportDto(
+            [new ImportProductDto("Twice milk", 60m, null, null, null, null, "ml", 1m, null)],
+            [new ImportRecipeDto("Twice pudding", null, null, 1, null,
+                [new ImportIngredientDto("Twice milk", 200m, "ml"), new ImportIngredientDto(second, 50m, "g")])],
+            [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", "Twice pudding", 1m, null)])]);
+
+        var preview = await (await client.PostAsJsonAsync("/api/v1/meals/validate", import, TestContext.Current.CancellationToken))
+            .Content.ReadFromJsonAsync<ValidationResultDto>(TestContext.Current.CancellationToken);
+        var response = await client.PostAsJsonAsync("/api/v1/meals/import", import, TestContext.Current.CancellationToken);
+        var products = await client.GetStringAsync("/api/v1/products?Search=Twice", TestContext.Current.CancellationToken);
+
+        preview.ShouldNotBeNull().CanProceed.ShouldBeFalse();
+        var issue = preview.Issues.Where(i => i.Severity == "error").ShouldHaveSingleItem();
+        issue.Path.ShouldBe("recipes[0].ingredients[1].product");
+        issue.Message.ShouldBe($"Recipe 'Twice pudding' lists '{second}' more than once.");
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("recipes[0].ingredients[1].product");
+        products.ShouldNotContain("Twice milk");
+    }
+
+    /// <summary>Creating or changing a recipe by hand refuses a repeated product on its line.</summary>
+    [Fact]
+    public async Task POST_And_PUT_Recipe_WithProductListedTwice_Return400()
+    {
+        using var factory = Factory(out var client);
+        var ct = TestContext.Current.CancellationToken;
+        var created = await client.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest("Hand milk", 60m, null, null, null, null, "g", null, null), ct);
+        var line = new RecipeIngredientRequest(await created.Content.ReadFromJsonAsync<Guid>(ct), 10m, "g");
+        var recipe = await client.PostAsJsonAsync("/api/v1/recipes", new CreateRecipeRequest("Hand pudding", null, null, 1, null, [line]), ct);
+        var id = await recipe.Content.ReadFromJsonAsync<Guid>(ct);
+
+        var post = await client.PostAsJsonAsync("/api/v1/recipes", new CreateRecipeRequest("Hand cream", null, null, 1, null, [line, line]), ct);
+        var put = await client.PutAsJsonAsync($"/api/v1/recipes/{id}", new UpdateRecipeRequest("Hand pudding", null, null, 1, null, [line, line]), ct);
+
+        foreach (var response in new[] { post, put })
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync(ct)).ShouldContain("Ingredients[1].ProductId");
+        }
+    }
+
     /// <summary>Names resolve against the database ignoring case, so a re-import reuses instead of duplicating.</summary>
     [Fact]
     public async Task POST_Import_WithDifferentlyCasedNames_ReusesCatalog()

@@ -1034,6 +1034,7 @@
     "max_value": "Podaj co najwyżej {{max}}.",
     "too_long": "Wpisz maksymalnie {{max}} znaków.",
     "select_product": "Wybierz produkt z listy.",
+    "product_listed_twice": "Ten produkt jest już na liście. Wpisz całą ilość w jednym wierszu.",
     "ingredient_required": "Dodaj co najmniej jeden składnik.",
     "date_future": "Data nie może być z przyszłości.",
     "invalid_option": "Wybierz opcję z listy."

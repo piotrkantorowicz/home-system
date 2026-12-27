@@ -165,4 +165,48 @@ describe('RecipeForm', () => {
     expect(onSubmit).toHaveBeenCalledOnce();
     saved.resolve(undefined);
   });
+
+  it.each([
+    ['removing the other row', 'remove'],
+    ['picking another product', 'pick'],
+  ])('refuses a product listed twice until it is settled by %s', async (_, way) => {
+    const onSubmit = vi.fn();
+    render(
+      <RecipeForm
+        onSubmit={onSubmit}
+        submitLabel="save"
+        defaultValues={{
+          name: 'Dressing',
+          servings: 1,
+          ingredients: [
+            { productId: 'p2', productName: 'Oil', amount: 2, unit: 'tbsp' },
+            { productId: 'p2', productName: 'Oil', amount: 30, unit: 'g' },
+          ],
+        }}
+      />,
+    );
+    const error = 'form_errors.product_listed_twice';
+
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    const [first, second] = screen.getAllByRole('combobox', { name: 'recipe_form.product_label' });
+    if (!first || !second) throw new Error('Two product fields expected');
+    expect(first).toBeValid();
+    expect(second).toBeInvalid();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    if (way === 'remove') {
+      const [removeFirst] = screen.getAllByRole('button', { name: '' });
+      if (!removeFirst) throw new Error('A remove button expected');
+      await userEvent.click(removeFirst);
+    } else {
+      await userEvent.click(first);
+      await userEvent.click(screen.getByRole('option', { name: 'Egg' }));
+    }
+    await vi.waitFor(() => {
+      expect(screen.queryByText(error)).not.toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
 });

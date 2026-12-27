@@ -29,6 +29,7 @@ import { translateError } from '../translateError';
 const REQUIRED = 'form_errors.required';
 const SELECT_PRODUCT = 'form_errors.select_product';
 const MAX_VALUE = 'form_errors.max_value';
+const LISTED_TWICE = 'form_errors.product_listed_twice';
 
 // Zod also reports a whole number that is too large to be exact here.
 const wholeNumberError = ({ code }: { code?: string }) =>
@@ -58,7 +59,15 @@ const recipeSchema = z.object({
     .int({ error: wholeNumberError })
     .optional(),
   visibility: z.enum(VISIBILITIES),
-  ingredients: z.array(ingredientSchema).min(1, 'form_errors.ingredient_required'),
+  ingredients: z
+    .array(ingredientSchema)
+    .min(1, 'form_errors.ingredient_required')
+    .superRefine((rows, ctx) => {
+      rows.forEach(({ productId }, index) => {
+        if (rows.findIndex((row) => row.productId === productId) < index)
+          ctx.addIssue({ code: 'custom', message: LISTED_TWICE, path: [index, 'productId'] });
+      });
+    }),
 });
 
 export type RecipeFormData = z.infer<typeof recipeSchema>;
@@ -266,6 +275,16 @@ export function RecipeForm({
     name: 'ingredients',
   });
 
+  /** Changing or removing one of two equal rows also settles the error on the other. */
+  const recheckListedTwice = (removed = Infinity) => {
+    errors.ingredients?.forEach?.((row, index) => {
+      if (row?.productId?.message !== LISTED_TWICE || index === removed) return;
+      const now = index > removed ? index - 1 : index;
+      // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
+      void trigger(`ingredients.${now}.productId`);
+    });
+  };
+
   const watchedServings = useWatch({ control, name: 'servings' }) || 1;
   const watchedPrepTime = useWatch({ control, name: 'prepTimeMinutes' });
   const watchedIngredients = useWatch({ control, name: 'ingredients' });
@@ -428,6 +447,7 @@ export function RecipeForm({
                           if (errors.ingredients?.[index]?.amount)
                             // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                             void trigger(`ingredients.${idx}.amount`);
+                          recheckListedTwice();
                         }}
                       />
                       {errors.ingredients?.[index]?.productId && (
@@ -508,6 +528,7 @@ export function RecipeForm({
                       size="icon"
                       onClick={() => {
                         remove(index);
+                        recheckListedTwice(index);
                       }}
                       className="hover:text-destructive mt-8"
                     >
