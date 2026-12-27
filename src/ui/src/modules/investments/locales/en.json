@@ -70,6 +70,7 @@
   "unsaved_name": "Your unsaved name: “{{name}}”.",
   "unsaved_visibility": "Your unsaved choice of who can see it: {{visibility}}.",
   "wallet": "Wallet",
+  "back_to_wallets": "Back to wallets",
   "wallet_not_found_title": "Wallet not found",
   "wallet_not_found_body": "It may have been removed, or it is private to someone else.",
   "wallet_load_error": "Couldn't load this wallet.",
