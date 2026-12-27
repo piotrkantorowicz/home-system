@@ -15,11 +15,11 @@ export function Calendar({
       showOutsideDays={showOutsideDays}
       className={cn('p-3', className)}
       classNames={{
-        months: 'flex flex-col sm:flex-row gap-4',
+        months: 'relative flex flex-col sm:flex-row gap-4',
         month: 'flex flex-col gap-4',
         month_caption: 'flex items-center justify-between gap-2 px-1 pt-1 h-9 max-md:h-12',
         caption_label: 'text-sm font-medium',
-        nav: 'flex items-center gap-1',
+        nav: 'absolute top-1 right-1 flex items-center gap-1',
         button_previous:
           'inline-flex h-7 w-7 max-md:size-11 items-center justify-center rounded-md border p-0 opacity-50 shadow-sm transition-colors hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         button_next:

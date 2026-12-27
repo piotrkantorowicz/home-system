@@ -240,9 +240,40 @@
     "meal_actions": {
       "menu": "Meal actions",
       "menu_for": "Actions for {{name}}",
+      "copy": "Copy to days…",
+      "move": "Move to…",
       "mark_done": "Mark done",
       "override": "Record what was actually eaten",
       "reset": "Revert to planned"
+    },
+    "copy_meal": {
+      "title": "Copy to days",
+      "description": "\"{{name}}\" is planned on each chosen day, in the same meal slot. Meals already there stay.",
+      "next_7_days": "Next 7 days",
+      "selected_one": "{{count}} day selected",
+      "selected_other": "{{count}} days selected",
+      "submit": "Copy",
+      "success_one": "Meal copied to {{count}} day",
+      "success_other": "Meal copied to {{count}} days",
+      "partial": "Copied to {{copied}} of {{total}} days. The other days are still selected: try again.",
+      "error": "Failed to copy the meal"
+    },
+    "copy_week": {
+      "title": "Nothing is planned this week yet",
+      "button_one": "Copy the week before ({{count}} meal)",
+      "button_other": "Copy the week before ({{count}} meals)",
+      "left_out_one": "{{count}} meal with a private recipe is left out.",
+      "left_out_other": "{{count}} meals with a private recipe are left out.",
+      "success_one": "{{count}} meal copied",
+      "success_other": "{{count}} meals copied",
+      "partial": "Copied {{copied}} of {{total}} meals. Add the missing ones by hand.",
+      "error": "Failed to copy the week"
+    },
+    "move_meal": {
+      "title": "Move meal",
+      "submit": "Move",
+      "success": "Meal moved",
+      "error": "Failed to move the meal"
     },
     "reset_confirm": {
       "title": "Revert to planned?",

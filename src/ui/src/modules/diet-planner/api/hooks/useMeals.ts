@@ -103,6 +103,46 @@ export function useCreateMeal() {
   });
 }
 
+export interface CopyMealsResult {
+  copied: number;
+  /** The ones the server did not take, to try again. */
+  failed: CreateMealEntryRequest[];
+  /** Why the first of them failed. */
+  error: unknown;
+}
+
+/** Plans several meals. One that fails does not stop the others, so the result tells both. */
+export function useCopyMeals() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (requests: CreateMealEntryRequest[]): Promise<CopyMealsResult> => {
+      const failed: CreateMealEntryRequest[] = [];
+      let error: unknown;
+      // One at a time: a whole week at once could be dozens of requests.
+      for (const body of requests) {
+        try {
+          const { response } = await api.POST('/api/v1/meals', { body });
+          if (!response.ok) throw httpError('Failed to copy meal entry', response);
+        } catch (reason) {
+          if (failed.length === 0) error = reason;
+          failed.push(body);
+        }
+      }
+      return { copied: requests.length - failed.length, failed, error };
+    },
+    onSuccess: async ({ copied }) => {
+      if (copied === 0) return;
+      await refreshAfterSave(queryClient, [
+        queryKeys.meals.all(),
+        queryKeys.nutritionSummary.all(),
+        queryKeys.shoppingList.all(),
+      ]);
+    },
+  });
+}
+
 export function useUpdateMeal() {
   const queryClient = useQueryClient();
 

@@ -10,7 +10,17 @@ import {
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
-import { Check, Ellipsis, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Ellipsis,
+  MoveRight,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -33,6 +43,8 @@ export interface DayMealListProps {
   onAddMeal: (slotId: string) => void;
   onEditMeal: (meal: MealEntryDto) => void;
   onDeleteMeal: (meal: MealEntryDto) => void;
+  onCopyMeal: (meal: MealEntryDto) => void;
+  onMoveMeal: (meal: MealEntryDto) => void;
   onCompleteMeal: (meal: MealEntryDto) => void;
   onResetMeal: (meal: MealEntryDto) => void;
   onOverrideMeal: (meal: MealEntryDto) => void;
@@ -55,6 +67,8 @@ export function DayMealList({
   onAddMeal,
   onEditMeal,
   onDeleteMeal,
+  onCopyMeal,
+  onMoveMeal,
   onCompleteMeal,
   onResetMeal,
   onOverrideMeal,
@@ -119,6 +133,12 @@ export function DayMealList({
                   onDelete={() => {
                     onDeleteMeal(meal);
                   }}
+                  onCopy={() => {
+                    onCopyMeal(meal);
+                  }}
+                  onMove={() => {
+                    onMoveMeal(meal);
+                  }}
                   onComplete={() => {
                     onCompleteMeal(meal);
                   }}
@@ -144,6 +164,8 @@ interface MealRowProps {
   access: { canPlan: boolean; canLog: boolean; showPerson: boolean };
   onEdit: () => void;
   onDelete: () => void;
+  onCopy: () => void;
+  onMove: () => void;
   onComplete: () => void;
   onReset: () => void;
   onOverride: () => void;
@@ -155,6 +177,8 @@ function MealRow({
   access: { canPlan, canLog, showPerson },
   onEdit,
   onDelete,
+  onCopy,
+  onMove,
   onComplete,
   onReset,
   onOverride,
@@ -259,6 +283,17 @@ function MealRow({
                     <DropdownMenuItem onSelect={onEdit}>
                       <Pencil />
                       {t('common.edit')}
+                    </DropdownMenuItem>
+                    {/* Nobody can plan another person's private recipe, so it cannot be copied either. */}
+                    {!meal.recipeHidden && (
+                      <DropdownMenuItem onSelect={onCopy}>
+                        <Copy />
+                        {t('calendar.meal_actions.copy')}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onSelect={onMove}>
+                      <MoveRight />
+                      {t('calendar.meal_actions.move')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={onDelete}

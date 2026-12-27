@@ -101,6 +101,8 @@ export function DatePicker({
             hideNavigation
             startMonth={new Date(DEFAULT_START_YEAR, 0)}
             endMonth={new Date(DEFAULT_END_YEAR, 11)}
+            // Without it the calendar opens on this month, wherever the chosen day is.
+            {...(selected ? { defaultMonth: selected } : {})}
             selected={selected}
             onSelect={handleSelect}
             disabled={disabledMatchers.length > 0 ? disabledMatchers : disabled}

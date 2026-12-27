@@ -246,9 +246,50 @@
     "meal_actions": {
       "menu": "Akcje posiłku",
       "menu_for": "Akcje dla: {{name}}",
+      "copy": "Skopiuj na dni…",
+      "move": "Przenieś…",
       "mark_done": "Oznacz jako zjedzone",
       "override": "Zapisz co naprawdę zjadłeś",
       "reset": "Cofnij do zaplanowanego"
+    },
+    "copy_meal": {
+      "title": "Skopiuj na dni",
+      "description": "„{{name}}” zostanie zaplanowany w każdym wybranym dniu, o tej samej porze posiłku. Zaplanowane tam posiłki zostaną.",
+      "next_7_days": "Następne 7 dni",
+      "selected_one": "Wybrano {{count}} dzień",
+      "selected_few": "Wybrano {{count}} dni",
+      "selected_many": "Wybrano {{count}} dni",
+      "selected_other": "Wybrano {{count}} dnia",
+      "submit": "Skopiuj",
+      "success_one": "Skopiowano posiłek na {{count}} dzień",
+      "success_few": "Skopiowano posiłek na {{count}} dni",
+      "success_many": "Skopiowano posiłek na {{count}} dni",
+      "success_other": "Skopiowano posiłek na {{count}} dnia",
+      "partial": "Skopiowano na {{copied}} z {{total}} dni. Pozostałe dni są nadal wybrane: spróbuj ponownie.",
+      "error": "Nie udało się skopiować posiłku"
+    },
+    "copy_week": {
+      "title": "W tym tygodniu nic jeszcze nie zaplanowano",
+      "button_one": "Skopiuj poprzedni tydzień ({{count}} posiłek)",
+      "button_few": "Skopiuj poprzedni tydzień ({{count}} posiłki)",
+      "button_many": "Skopiuj poprzedni tydzień ({{count}} posiłków)",
+      "button_other": "Skopiuj poprzedni tydzień ({{count}} posiłku)",
+      "left_out_one": "Pominięty zostanie {{count}} posiłek z prywatnym przepisem.",
+      "left_out_few": "Pominięte zostaną {{count}} posiłki z prywatnym przepisem.",
+      "left_out_many": "Pominiętych zostanie {{count}} posiłków z prywatnym przepisem.",
+      "left_out_other": "Pominięte zostanie {{count}} posiłku z prywatnym przepisem.",
+      "success_one": "Skopiowano {{count}} posiłek",
+      "success_few": "Skopiowano {{count}} posiłki",
+      "success_many": "Skopiowano {{count}} posiłków",
+      "success_other": "Skopiowano {{count}} posiłku",
+      "partial": "Skopiowano {{copied}} z {{total}} posiłków. Brakujące dodaj ręcznie.",
+      "error": "Nie udało się skopiować tygodnia"
+    },
+    "move_meal": {
+      "title": "Przenieś posiłek",
+      "submit": "Przenieś",
+      "success": "Posiłek przeniesiony",
+      "error": "Nie udało się przenieść posiłku"
     },
     "reset_confirm": {
       "title": "Cofnąć do zaplanowanego?",
