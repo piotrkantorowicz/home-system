@@ -90,7 +90,7 @@ public sealed class McpScheduleToolsTests(DatabaseFixture db) : IClassFixture<Da
         context.Reminders.ShouldBe(rest);
     }
 
-    /// <summary>Out-of-range values and a water window that ends before it starts are field errors and save nothing.</summary>
+    /// <summary>Out-of-range values and an empty water window are field errors and save nothing.</summary>
     [Fact]
     public async Task UpdateDietReminders_RejectsInvalidValues()
     {
@@ -98,11 +98,23 @@ public sealed class McpScheduleToolsTests(DatabaseFixture db) : IClassFixture<Da
         await using var client = await _mcp.ConnectAsync(me, WriteScopes);
 
         var lead = await McpTestHost.CallExpectingErrorAsync(client, "update_diet_reminders", Reminders(lead: 500));
-        var window = await McpTestHost.CallExpectingErrorAsync(client, "update_diet_reminders", Reminders(windowStart: "20:00", windowEnd: "08:00"));
+        var window = await McpTestHost.CallExpectingErrorAsync(client, "update_diet_reminders", Reminders(windowStart: "20:00", windowEnd: "20:00"));
 
         lead.ShouldContain("MealReminderLeadTimeMinutes");
         window.ShouldContain("WaterWindowEnd");
         (await McpTestHost.CallAsync<DietContextDto>(client, "get_diet_context", [])).Reminders.ShouldBeNull();
+    }
+
+    /// <summary>A water window that ends before it starts runs past midnight and is saved as given.</summary>
+    [Fact]
+    public async Task UpdateDietReminders_SavesWaterWindowPastMidnight()
+    {
+        await using var client = await _mcp.ConnectAsync($"sc-rem-night-{_tag}", WriteScopes);
+
+        var saved = await McpTestHost.CallAsync<DietReminderSettingsDto>(
+            client, "update_diet_reminders", Reminders(windowStart: "20:00", windowEnd: "04:00"));
+
+        (saved.WaterWindowStart, saved.WaterWindowEnd).ShouldBe((new TimeOnly(20, 0), new TimeOnly(4, 0)));
     }
 
     /// <summary>Each caller only sees and changes their own schedule and reminders.</summary>

@@ -25,7 +25,8 @@ internal sealed class WaterReminderJob(
         foreach (var c in candidates)
         {
             var nowLocal = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(nowUtc, c.TimeZone));
-            if (!IsInWindow(nowLocal, c.WaterWindowStart, c.WaterWindowEnd))
+            // Also handles a window that runs past midnight; the end is exclusive.
+            if (!nowLocal.IsBetween(c.WaterWindowStart, c.WaterWindowEnd))
                 continue;
 
             if (!IsIntervalPassed(nowUtc, c.LastWaterReminderAt, c.WaterReminderIntervalMinutes))
@@ -52,9 +53,6 @@ internal sealed class WaterReminderJob(
         if (publishedAny)
             await unitOfWork.CommitAsync(ct);
     }
-
-    private static bool IsInWindow(TimeOnly now, TimeOnly start, TimeOnly end)
-        => now >= start && now < end;
 
     private static bool IsIntervalPassed(DateTime nowUtc, DateTime? lastAt, int intervalMinutes)
         => lastAt is null || lastAt.Value.AddMinutes(intervalMinutes) <= nowUtc;
