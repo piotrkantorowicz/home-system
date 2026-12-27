@@ -29,6 +29,18 @@ describe('actionText', () => {
     expect(unnamed).toEqual([]);
   });
 
+  // `direction` is Deposit or Withdrawal, and nothing else on a delete card says which.
+  it.each([
+    ['en', 'record_contribution', 'Record a deposit or withdrawal'],
+    ['en', 'delete_contribution', 'Delete a deposit or withdrawal'],
+    ['en', 'list_contributions', 'List deposits and withdrawals'],
+    ['pl', 'record_contribution', 'Zapisanie wpłaty lub wypłaty'],
+    ['pl', 'delete_contribution', 'Usunięcie wpłaty lub wypłaty'],
+    ['pl', 'list_contributions', 'Lista wpłat i wypłat'],
+  ])('names both directions of money in %s for %s', (lng, tool, name) => {
+    expect(actionName(i18n.getFixedT(lng), tool)).toBe(name);
+  });
+
   it.each(['drop_database', 'constructor', 'a.b:c', ''])(
     'calls the unknown tool "%s" another action',
     (tool) => {

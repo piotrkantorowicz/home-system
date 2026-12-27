@@ -20,8 +20,8 @@ public sealed partial class McpToolInvoker : IAsyncDisposable
     /// <summary>
     /// Key in an error result's <c>Meta</c> holding the kind of failure, a code that is safe to show:
     /// <c>invalid</c>, <c>not_found</c>, <c>forbidden</c>, <c>conflict</c>, <c>rule</c>, <c>rejected</c>
-    /// (the tool raised the error itself, possibly after it saved something) or <c>unexpected</c>. Only this
-    /// in-process path sets it.
+    /// (the tool raised the error without naming a kind, possibly after it saved something) or
+    /// <c>unexpected</c>. Only this in-process path sets it.
     /// </summary>
     public const string ErrorKindKey = "errorKind";
 
