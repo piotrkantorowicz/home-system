@@ -158,6 +158,8 @@ middleware with the request path and trace id — do not log them again in the h
 A failure that the UI has to tell apart sets `Code` on its exception (`DomainException`, `ForbiddenException`,
 `NotFoundException`), and the handler sends it as the `code` extension. A module keeps its codes in one class, such as
 `HouseholdErrorCodes`, prefixes them with its name, and the UI shows its own translated text, never `detail`.
+A `NotFoundException` with a code also sends the id that was looked up, as `resourceId`. So give such an exception only an
+id that the caller may know.
 
 The handler owns the status code and the body only. Logging stays with the framework: the host passes
 `ApplicationExceptionHandler.ShouldSuppressDiagnostics` as `ExceptionHandlerOptions.SuppressDiagnosticsCallback`,

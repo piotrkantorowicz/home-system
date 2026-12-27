@@ -147,6 +147,25 @@ export function useCompleteMeal() {
   });
 }
 
+/** A recipe or product that a refused save names, because it is deleted or no longer visible to the caller. */
+export interface UnavailableItem {
+  kind: 'recipe' | 'product';
+  id: string;
+  /** The recorded recipe is private to somebody else by now, or may be, so its name must not be shown. */
+  hidden?: boolean;
+}
+
+const UNAVAILABLE_KINDS: Record<string, UnavailableItem['kind']> = {
+  'diet_planner.recipe_unavailable': 'recipe',
+  'diet_planner.product_unavailable': 'product',
+};
+
+function unavailableItem(problem: unknown): UnavailableItem | undefined {
+  const { code, resourceId } = (problem ?? {}) as { code?: unknown; resourceId?: unknown };
+  const kind = typeof code === 'string' ? UNAVAILABLE_KINDS[code] : undefined;
+  return kind && typeof resourceId === 'string' ? { kind, id: resourceId } : undefined;
+}
+
 export function useOverrideMeal() {
   const queryClient = useQueryClient();
 
@@ -162,7 +181,30 @@ export function useOverrideMeal() {
         params: { path: { id } },
         body: data,
       });
-      if (!response.response.ok) throw httpError('Failed to override meal', response.response);
+      if (!response.response.ok) {
+        const unavailable = unavailableItem(response.error);
+        if (unavailable?.kind === 'recipe') {
+          // Deleted or made private since the meals were loaded: only the entry as it is now tells which.
+          try {
+            await queryClient.invalidateQueries(
+              { queryKey: queryKeys.meals.all() },
+              { throwOnError: true },
+            );
+            unavailable.hidden = queryClient
+              .getQueriesData<MealEntry[]>({ queryKey: queryKeys.meals.all() })
+              .flatMap(([, meals]) => meals ?? [])
+              .some(
+                ({ actualRecipe }) => actualRecipe?.id === unavailable.id && actualRecipe.hidden,
+              );
+          } catch {
+            // Not known, so the name stays out.
+            unavailable.hidden = true;
+          }
+        }
+        throw Object.assign(httpError('Failed to override meal', response.response), {
+          unavailable,
+        });
+      }
     },
     // Awaited: the dialog opens from the cached entry, which must be the saved one.
     onSuccess: async () => {
