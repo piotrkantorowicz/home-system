@@ -1,13 +1,16 @@
 import { useSyncExternalStore } from 'react';
 
-/** A number is a tick covering that amount; `true` is a tick saved before amounts were kept. */
-type LocalCheck = boolean | number;
+/**
+ * A tick with the amount it covers and what was already eaten when it was made. Older versions saved the amount
+ * alone, or `true`. `false` is an untick.
+ */
+type LocalCheck = boolean | number | { amount: number; eatenAmount: number };
 type LocalChecks = Record<string, LocalCheck>;
 
-export const toCheck = (kept: LocalCheck) => ({
-  isChecked: kept !== false,
-  amount: typeof kept === 'number' ? kept : undefined,
-});
+export const toCheck = (kept: LocalCheck) =>
+  typeof kept === 'object'
+    ? { isChecked: true, ...kept }
+    : { isChecked: kept !== false, amount: typeof kept === 'number' ? kept : undefined };
 
 const PREFIX = 'home-system-shopping-local:';
 
@@ -99,7 +102,10 @@ export function listKeptChecks(householdId: string): KeptCheck[] {
 
 /** Forgets a check that was sent, unless the row was ticked again in the meantime. */
 export function forgetKeptCheck({ key, row, kept }: KeptCheck) {
-  update(key, (checks) => (checks[row] === kept ? without(checks, row) : checks));
+  update(key, (checks) =>
+    // Read from storage anew each time, so equal ticks are different objects.
+    JSON.stringify(checks[row]) === JSON.stringify(kept) ? without(checks, row) : checks,
+  );
 }
 
 export function useLocalShoppingChecks(householdId: string, from: string, to: string) {

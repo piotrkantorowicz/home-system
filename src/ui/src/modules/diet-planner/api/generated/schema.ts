@@ -2401,6 +2401,8 @@ export interface components {
             isChecked: boolean;
             /** Format: double */
             amount?: null | number | string;
+            /** Format: double */
+            eatenAmount?: null | number | string;
         };
         SettlementBalanceDto: {
             /** Format: uuid */
@@ -2435,6 +2437,8 @@ export interface components {
             isChecked: boolean;
             /** Format: double */
             checkedAmount?: null | number | string;
+            /** Format: double */
+            eatenAmount?: null | number | string;
         };
         SummaryCategoryDto: {
             category: string;

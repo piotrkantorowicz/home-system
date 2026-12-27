@@ -17,19 +17,25 @@ internal sealed record ShoppingNeed(string ProductName, decimal ToEat, decimal E
     /// <summary>The amount on the list.</summary>
     public decimal Total => StoredAmount.Round(ToEat, Decimals);
 
+    /// <summary>The amount already eaten as the list reports it, or <see langword="null"/> when nothing was.</summary>
+    public decimal? EatenTotal => Eaten > 0 ? StoredAmount.Round(Eaten, Decimals) : null;
+
     /// <summary>
     /// The amount to store for a tick. It counts the meals already eaten too, so that it stays comparable when more are eaten
-    /// or reset later. A tick may arrive late, after some of its meals were eaten; these are not counted twice.
+    /// or reset later. A tick may arrive long after it was made, so it brings along what was eaten by then. Without that,
+    /// meals eaten in the meantime are only recognised when the ticked amount is more than is still needed.
     /// </summary>
     /// <param name="ticked">The amount the row showed when it was ticked.</param>
-    public decimal CoveredBy(decimal ticked)
-        => Math.Round(Math.Max(ticked, Math.Min(ticked, Total) + Eaten), Decimals);
+    /// <param name="eatenByThen"><see cref="EatenTotal"/> when it was ticked, or <see langword="null"/> when the sender does not know.</param>
+    public decimal CoveredBy(decimal ticked, decimal? eatenByThen = null)
+        => StoredAmount.Round(
+            eatenByThen is { } eaten ? ticked + eaten : Math.Max(ticked, Math.Min(ticked, Total) + Eaten), Decimals);
 
     /// <summary>What is left of a tick for the meals still to be eaten, or <see langword="null"/> when they used it up.</summary>
     /// <param name="covered">The stored amount, from <see cref="CoveredBy"/>.</param>
     public decimal? LeftOf(decimal covered)
     {
-        decimal left = Math.Round(covered - Eaten, Decimals);
+        decimal left = Math.Round(covered - Eaten, Decimals, MidpointRounding.AwayFromZero);
         return left > 0 ? left : null;
     }
 

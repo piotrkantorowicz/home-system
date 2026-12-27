@@ -83,8 +83,8 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
     private static async Task<List<ShoppingListItemDto>> ListAsync(HttpClient client, DateOnly from, DateOnly to)
         => (await client.GetFromJsonAsync<List<ShoppingListItemDto>>($"/api/v1/meals/shopping-list?{Range(from, to)}", Ct))!;
 
-    private static Task<HttpResponseMessage> TickAsync(HttpClient client, DateOnly from, DateOnly to, Guid product, string unit, bool isChecked, decimal? amount = null)
-        => client.PutAsJsonAsync("/api/v1/meals/shopping-list/checks", new SetShoppingCheckRequest(from, to, product, unit, isChecked, amount), Ct);
+    private static Task<HttpResponseMessage> TickAsync(HttpClient client, DateOnly from, DateOnly to, Guid product, string unit, bool isChecked, decimal? amount = null, decimal? eaten = null)
+        => client.PutAsJsonAsync("/api/v1/meals/shopping-list/checks", new SetShoppingCheckRequest(from, to, product, unit, isChecked, amount, eaten), Ct);
 
     /// <summary>A member's tick is visible to the owner; repeating is a no-op; unticking clears it for both.</summary>
     [Fact]
@@ -336,6 +336,26 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
         (item.TotalAmount, item.CheckedAmount, item.IsChecked).ShouldBe((100m, 50m, false));
     }
 
+    /// <summary>A tick made before its meal was eaten, and sent after another was planned, covers only its own meal.</summary>
+    [Theory]
+    [InlineData(100, 50)]
+    [InlineData(50, 60)]
+    [InlineData(100, 100)]
+    public async Task Check_WhenSentAfterItsMealWasEatenAndAnotherPlanned_LeavesTheOtherToBuy(int ticked, int plannedSince)
+    {
+        var (owner, _, _) = await HouseholdAsync();
+        var day = TestClock.Today;
+        var (product, eaten) = await PlanOneAsync(owner, day, ticked);
+        var seen = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        await MealAsync(owner, day, await RecipeAsync(owner, product, "g", plannedSince));
+        await EatAsync(owner, eaten);
+
+        await TickAsync(owner, day, day, product, "g", true, seen.TotalAmount, seen.EatenAmount ?? 0m);
+
+        var item = (await ListAsync(owner, day, day)).ShouldHaveSingleItem();
+        (item.TotalAmount, item.CheckedAmount, item.IsChecked, item.EatenAmount).ShouldBe((plannedSince, null, false, ticked));
+    }
+
     private static async Task<(Guid ProductId, Guid MealId)> PlanOneAsync(HttpClient client, DateOnly date, decimal grams)
     {
         var product = await PlanAsync(client, date);
@@ -354,6 +374,7 @@ public sealed class ShoppingChecksTests : IClassFixture<HouseholdShoppingListFix
 
         (await TickAsync(owner, day, day, Guid.NewGuid(), " ", true)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await TickAsync(owner, day.AddDays(1), day, Guid.NewGuid(), "g", true)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await TickAsync(owner, day, day, Guid.NewGuid(), "g", true, 1m, -1m)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     private sealed record IdBody(Guid Id, string? Email = null);

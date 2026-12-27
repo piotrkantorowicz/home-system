@@ -110,23 +110,27 @@ export default function ShoppingList() {
   };
 
   const toggle = (item: ShoppingListItemDto, isChecked: boolean) => {
-    const amount = isChecked ? Number(item.totalAmount) : undefined;
-    setCheck.mutateAsync({ productId: item.productId, unit: item.unit, isChecked, amount }).then(
-      () => {
-        local.clear(item.productId, item.unit);
-      },
-      (error: unknown) => {
-        // It would be refused again, so it is not kept for later.
-        if (isForbidden(error)) {
+    const covered = isChecked
+      ? { amount: Number(item.totalAmount), eatenAmount: Number(item.eatenAmount ?? 0) }
+      : undefined;
+    setCheck
+      .mutateAsync({ productId: item.productId, unit: item.unit, isChecked, ...covered })
+      .then(
+        () => {
           local.clear(item.productId, item.unit);
-          toast.error(t('common.forbidden_action'));
-          return;
-        }
-        local.set(item.productId, item.unit, amount ?? false);
-        // Offline, the banner and the mark on the row say it already.
-        if (navigator.onLine) toast.error(t('shopping_list.saved_locally_toast'));
-      },
-    );
+        },
+        (error: unknown) => {
+          // It would be refused again, so it is not kept for later.
+          if (isForbidden(error)) {
+            local.clear(item.productId, item.unit);
+            toast.error(t('common.forbidden_action'));
+            return;
+          }
+          local.set(item.productId, item.unit, covered ?? false);
+          // Offline, the banner and the mark on the row say it already.
+          if (navigator.onLine) toast.error(t('shopping_list.saved_locally_toast'));
+        },
+      );
   };
 
   const uncheckAll = () => {

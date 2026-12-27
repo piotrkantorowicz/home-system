@@ -9,10 +9,12 @@ namespace DietPlanner.Application.Queries.GetShoppingList;
 /// <param name="Unit"><c>g</c>, <c>ml</c> or <c>piece</c>, by the product's default unit; a unit the app does not know stays as it was entered.</param>
 /// <param name="IsChecked">Whether a household member marked this row (product and unit, for this exact date range) as bought and no more is needed than was bought.</param>
 /// <param name="CheckedAmount">What is left of the amount bought at the last tick after the meals eaten since, or <see langword="null"/> when nothing is left, not ticked or unknown. Below <paramref name="TotalAmount"/>, the difference is still to buy.</param>
+/// <param name="EatenAmount">Quantity of the meals in the range that were already eaten, or <see langword="null"/> when none were. Send it back when ticking.</param>
 public sealed record ShoppingListItemDto(
     Guid ProductId,
     string ProductName,
     decimal TotalAmount,
     string Unit,
     bool IsChecked = false,
-    decimal? CheckedAmount = null);
+    decimal? CheckedAmount = null,
+    decimal? EatenAmount = null);

@@ -231,7 +231,7 @@ describe('ShoppingList', () => {
       expect(screen.getByTestId('shopping-list-progress')).toHaveTextContent('2/3');
     });
     const stored = window.localStorage.getItem('home-system-shopping-local:home-1:' + range());
-    expect(JSON.parse(stored ?? '{}')).toEqual({ 'p-1|g': 1200 });
+    expect(JSON.parse(stored ?? '{}')).toEqual({ 'p-1|g': { amount: 1200, eatenAmount: 0 } });
   });
 
   it('clears the local entry once the API accepts the check', async () => {
@@ -296,6 +296,21 @@ describe('ShoppingList', () => {
       expect(screen.getByTestId('shopping-list-progress')).toHaveTextContent('2/3');
     });
 
+    it('sends what was eaten when it was ticked, not what is eaten by now', async () => {
+      const flour = { productId: 'p-1', productName: 'Flour', unit: 'g', isChecked: false };
+      items = [{ ...flour, totalAmount: 100, eatenAmount: 30 } as (typeof seed)[number]];
+      await tickFlourOffline();
+      items = [{ ...flour, totalAmount: 50, eatenAmount: 130 } as (typeof seed)[number]];
+
+      setOnline(true);
+
+      await waitFor(() => {
+        expect(put).toHaveBeenCalledWith(
+          expect.objectContaining({ productId: 'p-1', amount: 100, eatenAmount: 30 }),
+        );
+      });
+    });
+
     it('keeps the tick at once, not after the retries of the list', async () => {
       // As in the app: a failed query is tried again after a second, then two, then four.
       const client = new QueryClient({
@@ -353,6 +368,18 @@ describe('ShoppingList', () => {
     expect(await screen.findByText('shopping_list.saved_locally')).toBeInTheDocument();
     expect(screen.getByText(/shopping_list.more_needed/)).toBeInTheDocument();
     expect(screen.getByTestId('shopping-list-progress')).toHaveTextContent('1/3');
+  });
+
+  it('does not count a meal eaten since an unsaved tick as bought for another meal', async () => {
+    const key = 'home-system-shopping-local:home-1:' + range();
+    window.localStorage.setItem(key, JSON.stringify({ 'p-1|g': { amount: 100, eatenAmount: 0 } }));
+    const row = { productId: 'p-1', productName: 'Flour', unit: 'g', isChecked: false };
+    items = [{ ...row, totalAmount: 50, eatenAmount: 100 } as (typeof seed)[number]];
+    server.use(http.put(`${LIST}/checks`, () => new HttpResponse(null, { status: 500 })));
+    renderPage();
+    expect(await screen.findByText('shopping_list.saved_locally')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.queryByText(/shopping_list.more_needed/)).not.toBeInTheDocument();
   });
 
   it('keeps entries separate per household and range', async () => {

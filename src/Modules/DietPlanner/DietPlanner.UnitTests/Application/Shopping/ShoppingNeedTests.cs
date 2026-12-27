@@ -23,11 +23,14 @@ public sealed class ShoppingNeedTests
     [InlineData(50, 100)]
     [InlineData(33.335, 66.665)]
     [InlineData(0.001, 0.004)]
+    [InlineData(0.001, 0.015)]
+    [InlineData(0.004, 100.005)]
     public void IsCoveredBy_WhenTickedAfterAMealWasEaten_IsTrue(decimal toEat, decimal eaten)
     {
         var need = new ShoppingNeed("Rice", toEat, eaten);
 
         need.IsCoveredBy(need.CoveredBy(need.Total)).ShouldBeTrue();
+        need.IsCoveredBy(need.CoveredBy(need.Total, need.EatenTotal)).ShouldBeTrue();
     }
 
     /// <summary>A tick that the eaten meals used up leaves nothing for the rest.</summary>
