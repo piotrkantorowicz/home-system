@@ -20,6 +20,13 @@ internal sealed class MonthlyLimitRepository(BudgetDbContext dbContext) : IMonth
         return await dbContext.MonthlyLimits.FirstOrDefaultAsync(l => l.BudgetAccountId == accountId && l.MonthStart == start, ct);
     }
 
+    public async Task<IReadOnlyList<MonthlyLimit>> ListAsync(
+        IReadOnlyCollection<BudgetAccountId> accountIds, BudgetMonth month, CancellationToken ct)
+    {
+        var start = month.Start;
+        return await dbContext.MonthlyLimits.Where(l => accountIds.Contains(l.BudgetAccountId) && l.MonthStart == start).ToListAsync(ct);
+    }
+
     public async Task AddAsync(MonthlyLimit limit, CancellationToken ct)
         => await dbContext.MonthlyLimits.AddAsync(limit, ct);
 

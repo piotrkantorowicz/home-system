@@ -19,12 +19,12 @@ Every tool is a hand-written, typed adapter (see `docs/rules/backend-api-pattern
 |---|---:|---:|---:|---:|
 | DietPlanner | 49 | 14 | 34 | 1 |
 | Household | 18 | 0 | 17 | 1 |
-| Budget | 23 | 0 | 23 | 0 |
+| Budget | 24 | 0 | 24 | 0 |
 | Investments | 12 | 0 | 12 | 0 |
 | Notifications | 11 | 0 | 11 (5 admin) | 0 |
 | Operations | 5 | 0 | 5 (admin) | 0 |
 | Host | 7 | 0 | 0 | 7 |
-| **Total** | **125** | **14** | **102** | **9** |
+| **Total** | **126** | **14** | **103** | **9** |
 
 "In epic #605" counts routes whose behaviour a first-epic tool covers. Several of them
 share one tool: `get_diet_context` reads profile, goals, meal schedule and reminder
@@ -74,6 +74,7 @@ existing admin policy, never the everyday write grant).
 | GET | `/api/budget/limits` | ListBudgetLimits | read | `list_limits` | Budget epic (#662) |
 | PUT | `/api/budget/accounts/{id:guid}/limits/{month}` | SetBudgetLimit | write | `set_limit` | Budget epic (#662) |
 | DELETE | `/api/budget/accounts/{id:guid}/limits/{month}` | ClearBudgetLimit | destructive | `clear_limit` | Budget epic (#662) |
+| POST | `/api/budget/limits/{month}/copy-previous` | CopyPreviousBudgetLimits | write | Tbd | Later (#982 adds REST only) |
 | GET | `/api/budget/settlement` | GetBudgetSettlement | read | `get_settlement` | Budget epic (#663) |
 | GET | `/api/budget/settlements` | ListBudgetRepayments | read | `list_repayments` | Budget epic (#663) |
 | POST | `/api/budget/settlements` | RecordBudgetRepayment | write | `record_repayment` (`operationKey` = ClientRequestId) | Budget epic (#663) |

@@ -30,6 +30,7 @@ import {
   useSummaryQuery,
 } from '../api/queries';
 import { budgetQueryKeys } from '../api/queryKeys';
+import { CopyLimitsOffer } from '../components/CopyLimitsOffer';
 import { EnvelopeSpendingChart } from '../components/EnvelopeSpendingChart';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
@@ -255,6 +256,16 @@ export default function BudgetPage() {
                 {t('manage_envelopes')}
               </Link>
             </div>
+            {previous.isSuccess && (
+              <CopyLimitsOffer
+                key={`${month}:${scope}:${owner ?? ''}`}
+                month={month}
+                scope={scope}
+                owner={personal ? owner : null}
+                envelopes={summary.data.envelopes}
+                previousEnvelopes={previous.data.envelopes}
+              />
+            )}
             {summary.data.envelopes.length > 0 && (
               <div role="group" aria-label={t('envelope_filter')} className="flex flex-wrap gap-2">
                 {ENVELOPE_FILTERS.map((f) => (

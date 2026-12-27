@@ -3,6 +3,7 @@ import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18next from 'i18next';
 import { http, HttpResponse } from 'msw';
 import { lazy } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -280,6 +281,119 @@ describe('Budget gate', () => {
         .map((q) => q.queryKey[3]);
       expect(keys).not.toContain('h1');
     });
+  });
+});
+
+describe("Copying last month's limits", () => {
+  const month = currentMonth();
+  const previous = shiftMonth(month, -1);
+  let limits: Record<string, unknown[]>;
+  let copies: { month: unknown; body: unknown }[];
+
+  const summaryFor = (envelopes: unknown[], params: URLSearchParams) =>
+    HttpResponse.json({
+      month: params.get('month'),
+      scope: params.get('scope'),
+      currency: 'PLN',
+      totalSpent: '0.00',
+      expenseCount: 0,
+      envelopes,
+      categories: [],
+    });
+
+  beforeEach(() => {
+    limits = {
+      [month]: [envelopeSummary(shared, 0, null)],
+      [previous]: [envelopeSummary(shared, 0, '0.00')],
+    };
+    copies = [];
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        return summaryFor(limits[params.get('month') ?? ''] ?? [], params);
+      }),
+      http.post(`${BASE}/api/budget/limits/:month/copy-previous`, async ({ request, params }) => {
+        copies.push({ month: params.month, body: await request.json() });
+        limits[month] = [envelopeSummary(shared, 0, '0.00')];
+        return HttpResponse.json([{ accountId: 'a1', month, amount: '0.00', revision: 1 }]);
+      }),
+    );
+  });
+
+  const button = () => screen.findByRole('button', { name: "Copy last month's limits" });
+  const noButton = async () => {
+    await screen.findByRole('heading', { name: 'Envelopes' });
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
+    expect(screen.queryByRole('button', { name: /last month/ })).not.toBeInTheDocument();
+  };
+
+  it('copies the shown scope in one click and then withdraws the offer', async () => {
+    renderAt();
+
+    await userEvent.click(await button());
+
+    expect(await screen.findByText('Copied 1 limit.')).toBeInTheDocument();
+    await noButton();
+    expect(copies).toEqual([{ month, body: { scope: 'shared', ownerPersonId: null } }]);
+  });
+
+  it("copies a managed member's limits when their spending is shown", async () => {
+    renderAt('/budget?scope=personal&owner=kid');
+
+    await userEvent.click(await button());
+
+    await waitFor(() => {
+      expect(copies).toEqual([{ month, body: { scope: 'personal', ownerPersonId: 'kid' } }]);
+    });
+  });
+
+  it('is not offered when the month already has a limit, even behind a filter', async () => {
+    limits[month] = [envelopeSummary(shared, 0, null), envelopeSummary(holidays, 0, '5.00')];
+    renderAt('/budget?show=over');
+
+    await noButton();
+  });
+
+  it.each([
+    ['had no limit', envelopeSummary(shared, 0, null)],
+    ['had a limit only on an archived envelope', envelopeSummary(archived, 0, '5.00')],
+  ])('is not offered when the previous month %s', async (_, envelope) => {
+    limits[previous] = [envelope];
+    renderAt();
+
+    await noButton();
+  });
+
+  it('says when the copy failed and keeps the button', async () => {
+    server.use(
+      http.post(
+        `${BASE}/api/budget/limits/:month/copy-previous`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    renderAt();
+
+    await userEvent.click(await button());
+
+    expect(await screen.findByText('Could not copy the limits. Try again.')).toBeInTheDocument();
+    expect(await button()).toBeEnabled();
+  });
+
+  it('offers the copy in Polish', async () => {
+    await i18next.changeLanguage('pl');
+    try {
+      renderAt();
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Skopiuj limity z poprzedniego miesiąca' }),
+      );
+
+      expect(await screen.findByText('Skopiowano 1 limit.')).toBeInTheDocument();
+    } finally {
+      await i18next.changeLanguage('en');
+    }
   });
 });
 
