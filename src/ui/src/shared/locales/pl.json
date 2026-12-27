@@ -231,6 +231,7 @@
       "update_wallet": "Zmiana portfela",
       "archive_account": "Archiwizacja koperty",
       "clear_limit": "Usunięcie limitu wydatków",
+      "copy_previous_limits": "Skopiowanie limitów z poprzedniego miesiąca",
       "create_account": "Dodanie koperty",
       "create_expense": "Dodanie wydatku",
       "execute_expense_import": "Import wydatków",
