@@ -180,7 +180,7 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
         var join = byInvitation
             ? s.Early.PostAsync($"/api/households/invitations/{invitationId}/accept", null, Ct)
             : s.Early.PostAsJsonAsync("/api/households", new { name = "Other House" }, Ct);
-        await WaitForBlockedRequestsAsync(db, 2);
+        await RequestRace.WaitForBlockedRequestsAsync(db, 2, Ct);
         await hold.RollbackAsync(Ct);
         var results = await Task.WhenAll(accept, join);
 
@@ -408,19 +408,9 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
             db => db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({subject}, 0))", Ct), first, second);
     }
 
-    private async Task<(HttpResponseMessage First, HttpResponseMessage Second)> RaceAsync(
+    private Task<(HttpResponseMessage First, HttpResponseMessage Second)> RaceAsync(
         Func<HouseholdDbContext, Task> takeLock, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second)
-    {
-        await using var db = Db();
-        await using var hold = await db.Database.BeginTransactionAsync(Ct);
-        await takeLock(db);
-        var firstResponse = first();
-        await WaitForBlockedRequestsAsync(db, 1);
-        var secondResponse = second();
-        await WaitForBlockedRequestsAsync(db, 2);
-        await hold.RollbackAsync(Ct);
-        return (await firstResponse, await secondResponse);
-    }
+        => RequestRace.RunAsync(_connectionString, takeLock, first, second, Ct);
 
     private async Task<string> SubjectAsync(Guid personId)
     {
@@ -433,22 +423,6 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
         var invite = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email, role = "Adult" }, Ct);
         invite.EnsureSuccessStatusCode();
         return (await invite.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
-    }
-
-    /// <summary>Waits until so many requests queue for a lock, on a row or an account. The tests of this class have the database to themselves.</summary>
-    private static async Task WaitForBlockedRequestsAsync(HouseholdDbContext db, int expected)
-    {
-        var waiting = 0;
-        for (var attempt = 0; attempt < 100 && waiting < expected; attempt++)
-        {
-            // The caller has a transaction open, in which PostgreSQL would keep showing the connections of the first look.
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_stat_clear_snapshot(), pg_sleep(0.05)", Ct);
-            waiting = await db.Database
-                .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
-                .SingleAsync(Ct);
-        }
-
-        waiting.ShouldBe(expected);
     }
 
     private static string NewEmail() => $"{Guid.NewGuid():N}@x.com";

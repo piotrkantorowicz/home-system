@@ -135,6 +135,17 @@ public sealed class PersonTests
         person.UpdatedAt.ShouldBe(TestClock.UtcNow);
     }
 
+    /// <summary>Without an email it is still a change, so that a request which adds one at the same time is refused.</summary>
+    [Fact]
+    public void CancelPendingAccountLink_WithoutAnEmail_StampsUpdatedAt()
+    {
+        var person = Person.CreateManaged(PersonId.New(), "Kiddo", null, TestClock.UtcNow);
+
+        person.CancelPendingAccountLink(TestClock.UtcNow);
+
+        person.UpdatedAt.ShouldBe(TestClock.UtcNow);
+    }
+
     /// <summary>The email of a person with an account comes from that account and stays.</summary>
     [Fact]
     public void CancelPendingAccountLink_OnLinkedPerson_KeepsTheEmail()
