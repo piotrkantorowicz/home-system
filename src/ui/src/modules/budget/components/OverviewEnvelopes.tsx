@@ -128,13 +128,22 @@ function EnvelopeCard({
         {status && (
           <p
             className={cn(
-              status.isOver && 'text-destructive flex items-center gap-1 font-semibold',
+              (status.isOver || status.isNear) && 'flex items-center gap-1 font-semibold',
+              status.isOver && 'text-destructive',
+              status.isNear && 'text-warning',
             )}
           >
             {status.isOver ? (
               <>
-                <TriangleAlert className="size-4" aria-hidden="true" />
+                <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
                 {t('over_short', { amount: minor(status.over) })}
+              </>
+            ) : status.isNear ? (
+              <>
+                <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+                {status.left === 0n
+                  ? t('at_limit')
+                  : t('near_limit_left', { amount: minor(status.left) })}
               </>
             ) : (
               t('left_short', { amount: minor(status.left) })
@@ -143,7 +152,15 @@ function EnvelopeCard({
         )}
       </div>
       {status && (
-        <LimitMeter percent={status.percent} over={status.isOver} limitAt={status.limitAt} />
+        <LimitMeter
+          percent={status.percent}
+          over={status.isOver}
+          near={status.isNear}
+          limitAt={status.limitAt}
+        />
+      )}
+      {status && e.isArchived && (
+        <p className="text-text-2 text-meta">{t('archived_limit_not_counted')}</p>
       )}
     </li>
   );

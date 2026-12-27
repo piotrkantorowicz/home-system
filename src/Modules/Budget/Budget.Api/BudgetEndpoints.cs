@@ -71,7 +71,7 @@ internal static class BudgetEndpoints
 
         group.MapGet("/expenses", ListExpenses)
             .WithName("ListBudgetExpenses")
-            .WithSummary("Page visible expenses with exact totals over the whole filter; filter by envelope, category, exact amount, date range and description text (search)");
+            .WithSummary("Page visible expenses with exact totals over the whole filter; filter by envelope, category, exact amount, date range and description text or amount (search)");
         group.MapGet("/expenses/{id:guid}", GetExpense)
             .WithName("GetBudgetExpense")
             .WithSummary("Get one visible expense with its stored shares");

@@ -25,7 +25,7 @@ internal sealed class ExpenseTools
         [Description("Only this exact amount, decimal string such as \"123.45\".")] string? amount = null,
         [Description("Earliest purchase date, YYYY-MM-DD, inclusive.")] DateOnly? from = null,
         [Description("Latest purchase date, YYYY-MM-DD, inclusive.")] DateOnly? to = null,
-        [Description("Case-insensitive text matched against the description.")] string? search = null,
+        [Description("Case-insensitive text matched against the description. A number such as \"12.50\" also finds expenses of exactly that amount.")] string? search = null,
         [Description("Also return voided expenses; they never count towards totals.")] bool includeVoided = false,
         [Description("1-based page number.")] int page = 1,
         [Description("Items per page, 1 to 100.")] int pageSize = 25,

@@ -6,11 +6,16 @@ export interface LimitStatus {
   /** Minor units left under the limit (negative when over). */
   left: bigint;
   isOver: boolean;
+  /** Not over, but from {@link NEAR_LIMIT_PERCENT} of the limit up to the limit itself. */
+  isNear: boolean;
   /** Share of the limit used, 0-100 (a zero limit reads 0 when untouched, 100 once spent). */
   percent: number;
   /** Where the limit sits on a bar sized to the larger of spent and limit, 0-100. */
   limitAt: number;
 }
+
+/** Share of a limit from which an envelope that is not over counts as near it. */
+export const NEAR_LIMIT_PERCENT = 80;
 
 /** Spent against a limit, in exact minor units — no tolerance band, no floats on money. */
 export function limitStatus(spent: string, limit: string): LimitStatus | null {
@@ -20,7 +25,16 @@ export function limitStatus(spent: string, limit: string): LimitStatus | null {
   const over = overspendMinor(s, l);
   const scale = s > l ? s : l;
   const ratio = (n: bigint) => (scale === 0n ? 0 : Number((n * 10000n) / scale) / 100);
-  return { over, left: l - s, isOver: over > 0n, percent: ratio(s), limitAt: ratio(l) };
+  const isOver = over > 0n;
+  const percent = ratio(s);
+  return {
+    over,
+    left: l - s,
+    isOver,
+    isNear: !isOver && percent >= NEAR_LIMIT_PERCENT,
+    percent,
+    limitAt: ratio(l),
+  };
 }
 
 /** Sum of two API decimals' minor units; unparseable input counts as 0. */
@@ -38,9 +52,6 @@ export function monthDelta(spent: string, previous: string): number | null {
 export const ENVELOPE_FILTERS = ['all', 'over', 'near'] as const;
 export type EnvelopeFilter = (typeof ENVELOPE_FILTERS)[number];
 
-/** Share of a limit from which an envelope that is not over counts as near it. */
-export const NEAR_LIMIT_PERCENT = 80;
-
 export function matchesLimitFilter(
   envelope: { spent: string; limit: string | null },
   filter: EnvelopeFilter,
@@ -49,7 +60,7 @@ export function matchesLimitFilter(
   const status = envelope.limit === null ? null : limitStatus(envelope.spent, envelope.limit);
   if (!status) return false;
   if (filter === 'over') return status.isOver;
-  return !status.isOver && status.percent >= NEAR_LIMIT_PERCENT;
+  return status.isNear;
 }
 
 export interface OrderableEnvelope {

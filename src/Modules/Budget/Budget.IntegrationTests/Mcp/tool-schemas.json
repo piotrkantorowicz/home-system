@@ -715,7 +715,7 @@
           "default": null
         },
         "search": {
-          "description": "Case-insensitive text matched against the description.",
+          "description": "Case-insensitive text matched against the description. A number such as \"12.50\" also finds expenses of exactly that amount.",
           "type": [
             "string",
             "null"
