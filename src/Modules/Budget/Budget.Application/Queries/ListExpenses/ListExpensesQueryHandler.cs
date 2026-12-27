@@ -47,7 +47,10 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
         {
             var pattern = $"%{search.ToLowerInvariant().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
 #pragma warning disable CA1304, CA1311 // translated to SQL lower(); EF cannot translate ToLowerInvariant or a culture overload
-            expenses = expenses.Where(e => e.Description != null && EF.Functions.Like(e.Description.ToLower(), pattern, "\\"));
+            // A text that is an amount also finds that exact amount.
+            expenses = SearchAmount.TryParse(search, out var sum)
+                ? expenses.Where(e => e.Amount == sum.Amount || (e.Description != null && EF.Functions.Like(e.Description.ToLower(), pattern, "\\")))
+                : expenses.Where(e => e.Description != null && EF.Functions.Like(e.Description.ToLower(), pattern, "\\"));
 #pragma warning restore CA1304, CA1311
         }
 

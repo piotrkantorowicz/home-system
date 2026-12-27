@@ -16,7 +16,7 @@ using Shared.Abstractions.Cqrs;
 /// <param name="From">Earliest purchase date, inclusive.</param>
 /// <param name="To">Latest purchase date, inclusive.</param>
 /// <param name="ExcludeId">Leave this expense out (the one being corrected).</param>
-/// <param name="Search">Case-insensitive text matched against the description, after visibility and before paging.</param>
+/// <param name="Search">Case-insensitive text matched against the description, or an exact amount with a decimal point or comma; applied after visibility and before paging.</param>
 /// <param name="Scope">
 /// <c>Shared</c> or <c>Personal</c>, as in the monthly summary, so both give the same totals; omitted means
 /// every visible envelope.

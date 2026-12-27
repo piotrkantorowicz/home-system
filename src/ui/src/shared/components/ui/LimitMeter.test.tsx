@@ -18,4 +18,10 @@ describe('LimitMeter', () => {
 
     expect(container.querySelector('[aria-hidden] > div')).toHaveClass('bg-over');
   });
+
+  it('switches the fill to the warning colour near the limit', () => {
+    const { container } = render(<LimitMeter percent={85} near />);
+
+    expect(container.querySelector('[aria-hidden] > div')).toHaveClass('bg-warning');
+  });
 });
