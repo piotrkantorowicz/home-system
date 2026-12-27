@@ -5,13 +5,21 @@ export interface LimitMeterProps {
   percent: number;
   /** Past the limit: red fill, with a tick where the limit sits. */
   over?: boolean;
+  /** Close to the limit or at it, but not past it: amber fill. */
+  near?: boolean;
   /** With `over`, where the limit sits on the bar, 0-100. */
   limitAt?: number;
   className?: string;
 }
 
 /** A decorative bar; the caller writes the status in text so meaning never rests on colour. */
-export function LimitMeter({ percent, over = false, limitAt = 100, className }: LimitMeterProps) {
+export function LimitMeter({
+  percent,
+  over = false,
+  near = false,
+  limitAt = 100,
+  className,
+}: LimitMeterProps) {
   return (
     <div
       aria-hidden="true"
@@ -20,7 +28,7 @@ export function LimitMeter({ percent, over = false, limitAt = 100, className }: 
       <div
         className={cn(
           'motion-safe:animate-bar-fill h-full rounded-full',
-          over ? 'bg-over' : 'bg-primary',
+          over ? 'bg-over' : near ? 'bg-warning' : 'bg-primary',
         )}
         style={{ width: `${String(Math.min(100, Math.max(0, percent)))}%` }}
       />

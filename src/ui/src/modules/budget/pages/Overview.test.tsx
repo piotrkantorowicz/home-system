@@ -574,10 +574,33 @@ describe('Envelope order and empty envelopes', () => {
     expect(shownNames()).toEqual(['ZooArchived', 'Dining', 'Car', 'Old tripArchived', 'Toys']);
   });
 
+  it('says in words that an envelope is near its limit or at it', async () => {
+    envelopes = [
+      named('Calm', '7.99', '10.00'),
+      named('Close', '8.00', '10.00'),
+      named('Full', '10.00', '10.00'),
+      named('Untouched zero', '0.00', '0.00'),
+    ];
+    renderPage();
+    const row = (name: string) =>
+      within(section())
+        .getAllByRole('listitem')
+        .find((li) => within(li).queryByText(name));
+    await screen.findByText('Close');
+    expect(row('Calm')).toHaveTextContent('2.01 left');
+    expect(row('Calm')).not.toHaveTextContent('Near');
+    expect(row('Close')).toHaveTextContent('Near the limit, 2.00 left');
+    expect(row('Full')).toHaveTextContent('At the limit');
+    expect(row('Untouched zero')).toHaveTextContent('0.00 left');
+  });
+
   it('shows no limit summary when only an archived envelope has a limit', async () => {
     envelopes = [{ ...named('Old trip', '0.00', '10.00'), isArchived: true }];
     renderPage();
     expect(await screen.findByText('0.00 of 10.00')).toBeInTheDocument();
+    expect(
+      screen.getByText('Archived, so this limit is not counted in the total.'),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Envelopes with a limit/)).not.toBeInTheDocument();
   });
 

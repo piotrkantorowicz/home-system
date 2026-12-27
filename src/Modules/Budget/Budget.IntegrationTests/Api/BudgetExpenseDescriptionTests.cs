@@ -23,12 +23,12 @@ public sealed class BudgetExpenseDescriptionTests : IClassFixture<BudgetDatabase
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static object CreateBody(Guid accountId, string? description, Guid? requestId = null, string? funding = "HouseholdFunds")
+    private static object CreateBody(Guid accountId, string? description, Guid? requestId = null, string? funding = "HouseholdFunds", string amount = "10.00")
         => new
         {
             clientRequestId = requestId ?? Guid.NewGuid(),
             accountId,
-            amount = "10.00",
+            amount,
             occurredOn = "2026-10-01",
             category = "Groceries",
             fundingSource = funding,
@@ -133,6 +133,23 @@ public sealed class BudgetExpenseDescriptionTests : IClassFixture<BudgetDatabase
         (await SearchAsync(h.Owner, "%")).Items.Select(i => i.Description).ShouldBe(["50% off_deal"]);
         (await SearchAsync(h.Owner, "_")).Items.Select(i => i.Description).ShouldBe(["50% off_deal"]);
         (await SearchAsync(h.Owner, "   ")).TotalCount.ShouldBe(5);
+    }
+
+    /// <summary>A search text that is an amount finds that exact amount or the text in a description.</summary>
+    [Fact]
+    public async Task Search_ByAmount_FindsExactAmountOrDescription()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        await CreatedAsync(h.Owner, CreateBody(account, "Bakery", amount: "12.50"));
+        await CreatedAsync(h.Owner, CreateBody(account, "Cinema", amount: "112.50"));
+        await CreatedAsync(h.Owner, CreateBody(account, "Voucher 12.50", amount: "3.00"));
+        await CreatedAsync(h.Owner, CreateBody(account, null, amount: "12.00"));
+
+        (await SearchAsync(h.Owner, "12.50")).Items.Select(i => i.Description).Order().ShouldBe(["Bakery", "Voucher 12.50"]);
+        (await SearchAsync(h.Owner, "12,5")).Items.Select(i => i.Description).ShouldBe(["Bakery"]);
+        (await SearchAsync(h.Owner, "12")).Items.Select(i => i.Description).Order().ShouldBe([null, "Voucher 12.50"]);
+        (await SearchAsync(h.Owner, "0")).Items.Select(i => i.Description).ShouldBe(["Voucher 12.50"]);
     }
 
     /// <summary>Revisions and rows written before descriptions existed read back with a null description.</summary>

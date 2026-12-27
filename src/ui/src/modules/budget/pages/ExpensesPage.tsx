@@ -16,8 +16,8 @@ import {
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { pageFromAddress, usePageInRange } from '@shared/hooks/usePageInRange';
-import { FileUp, Plus, Receipt } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { FileUp, Plus, Receipt, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -64,8 +64,10 @@ export default function ExpensesPage() {
   const known = envelopes ? envelopes.some((a) => a.id === rawAccount) : GUID.test(rawAccount);
   const accountId = known ? rawAccount : '';
   const includeVoided = params.get('voided') === '1';
+  const allMonths = params.get('months') === 'all';
   const searchText = params.get('search') ?? '';
   const [search, setSearch] = useState(searchText.trim());
+  const searchBox = useRef<HTMLInputElement>(null);
 
   // Typing is applied to the query after a short pause so each keystroke is not a request.
   useEffect(() => {
@@ -80,8 +82,7 @@ export default function ExpensesPage() {
   const filters: ExpenseFilters = {
     page,
     pageSize,
-    from: `${month}-01`,
-    to: monthEnd(month),
+    ...(allMonths ? {} : { from: `${month}-01`, to: monthEnd(month) }),
     scope,
     ...(owner ? { ownerPersonId: owner } : {}),
     ...(category ? { category } : {}),
@@ -108,12 +109,17 @@ export default function ExpensesPage() {
   const filterBy = (values: Record<string, string | null>) => {
     set({ ...values, page: null });
   };
+  const canClear =
+    category !== '' || accountId !== '' || searchText !== '' || includeVoided || allMonths;
 
   const today = todayLocal();
   const dayLabel = (date: string) => {
     if (date === today) return t('day_today', { day: dayShort(date) });
     if (date === shiftDays(today, -1)) return t('day_yesterday', { day: dayShort(date) });
-    return dayShort(date);
+    // Across months the year can be another one.
+    return date.slice(0, 4) === today.slice(0, 4)
+      ? dayShort(date)
+      : `${dayShort(date)} ${date.slice(0, 4)}`;
   };
   // Server totals cover the whole day across every page, so a day split by paging stays correct.
   const dayTotals = new Map(query.data?.dailyTotals.map((d) => [d.date, d.total]));
@@ -159,18 +165,29 @@ export default function ExpensesPage() {
           event.preventDefault();
         }}
       >
-        <MonthStepper
-          label={formatMonth(month, i18n.language)}
-          groupLabel={t('month')}
-          previousLabel={t('previous_month')}
-          nextLabel={t('next_month')}
-          onPrevious={() => {
-            filterBy({ month: monthParam(shiftMonth(month, -1)) });
-          }}
-          onNext={() => {
-            filterBy({ month: monthParam(shiftMonth(month, 1)) });
-          }}
-        />
+        {!allMonths && (
+          <MonthStepper
+            label={formatMonth(month, i18n.language)}
+            groupLabel={t('month')}
+            previousLabel={t('previous_month')}
+            nextLabel={t('next_month')}
+            onPrevious={() => {
+              filterBy({ month: monthParam(shiftMonth(month, -1)) });
+            }}
+            onNext={() => {
+              filterBy({ month: monthParam(shiftMonth(month, 1)) });
+            }}
+          />
+        )}
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <Checkbox
+            checked={allMonths}
+            onChange={(event) => {
+              filterBy({ months: event.target.checked ? 'all' : null });
+            }}
+          />
+          {t('all_months')}
+        </label>
         <ScopeControl
           spending={spending}
           onChange={(values) => {
@@ -179,10 +196,11 @@ export default function ExpensesPage() {
           }}
         />
         <Input
+          ref={searchBox}
           type="search"
           aria-label={t('search_expenses')}
           placeholder={t('search_expenses')}
-          className="w-full sm:w-56"
+          className="w-full sm:w-64"
           value={searchText}
           onChange={(event) => {
             filterBy({ search: event.target.value });
@@ -218,6 +236,27 @@ export default function ExpensesPage() {
             </option>
           ))}
         </Select>
+        {canClear && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="gap-1"
+            onClick={() => {
+              filterBy({
+                search: null,
+                envelope: null,
+                category: null,
+                voided: null,
+                months: null,
+              });
+              // The button is gone with the filters, so the focus needs another place.
+              searchBox.current?.focus();
+            }}
+          >
+            <X className="size-4" aria-hidden="true" />
+            {t('clear_filters')}
+          </Button>
+        )}
       </form>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -258,6 +297,17 @@ export default function ExpensesPage() {
           icon={Receipt}
           title={t(filtered ? 'no_expenses_filtered_title' : 'no_expenses_title')}
           description={t(filtered ? 'no_expenses_filtered_body' : 'no_expenses_body')}
+          action={
+            search !== '' && !allMonths
+              ? {
+                  label: t('search_all_months'),
+                  onClick: () => {
+                    filterBy({ months: 'all' });
+                    searchBox.current?.focus();
+                  },
+                }
+              : undefined
+          }
         />
       )}
       {query.isSuccess && !pastEnd && query.data.items.length > 0 && (

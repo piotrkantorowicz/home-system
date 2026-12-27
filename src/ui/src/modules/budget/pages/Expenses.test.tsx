@@ -874,7 +874,10 @@ describe('Expense list', () => {
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'Health');
     await screen.findByText('No matching expenses');
     expect(listParams.at(-1)?.get('category')).toBe('Health');
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search expenses' }), 'milk');
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Search by note or amount' }),
+      'milk',
+    );
     await waitFor(() => {
       expect(listParams.at(-1)?.get('search')).toBe('milk');
     });
@@ -882,6 +885,58 @@ describe('Expense list', () => {
     await waitFor(() => {
       expect(listParams.at(-1)?.get('includeVoided')).toBe('true');
     });
+  });
+
+  it('searches every month, from the box or from an empty result', async () => {
+    renderAt('/budget/expenses');
+    await screen.findByText('No expenses yet');
+    const search = screen.getByRole('searchbox', { name: 'Search by note or amount' });
+    await userEvent.type(search, 'milk');
+    await userEvent.click(await screen.findByRole('button', { name: 'Search all months' }));
+
+    await waitFor(() => {
+      expect(Object.fromEntries(listParams.at(-1) ?? [])).toEqual({
+        page: '1',
+        pageSize: '25',
+        scope: 'shared',
+        search: 'milk',
+      });
+    });
+    expect(search).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: 'All months' })).toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search all months' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'All months' }));
+    await waitFor(() => {
+      expect(listParams.at(-1)?.get('from')).toBe(`${currentMonth()}-01`);
+    });
+  });
+
+  it('names the year of a day from another year', async () => {
+    listItems = [{ ...expense, occurredOn: '2020-03-04' }];
+    renderAt('/budget/expenses?months=all');
+    expect(await screen.findByRole('heading', { name: /4 Mar 2020$/ })).toBeInTheDocument();
+  });
+
+  it('clears every filter at once and keeps the month and the scope', async () => {
+    renderAt(
+      '/budget/expenses?month=2025-11&scope=personal&category=Health&envelope=a2&voided=1&search=milk&page=2',
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
+
+    await waitFor(() => {
+      expect(Object.fromEntries(listParams.at(-1) ?? [])).toEqual({
+        from: '2025-11-01',
+        to: '2025-11-30',
+        page: '1',
+        pageSize: '25',
+        scope: 'personal',
+      });
+    });
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 
   it('offers retry when loading fails', async () => {
@@ -960,7 +1015,7 @@ describe('Expense list state in the address', () => {
   it('keeps the caret in place while typing in the middle of the search', async () => {
     renderRouter('/budget/expenses?search=milk');
     const box = await screen.findByRole<HTMLInputElement>('searchbox', {
-      name: 'Search expenses',
+      name: 'Search by note or amount',
     });
     // Outside act, as in a browser: act would apply a deferred address change at once.
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
@@ -982,7 +1037,10 @@ describe('Expense list state in the address', () => {
     const router = renderRouter('/budget/expenses');
     await userEvent.click(await screen.findByRole('button', { name: 'Previous month' }));
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'Health');
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search expenses' }), 'milk');
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Search by note or amount' }),
+      'milk',
+    );
     const search = router.state.location.search;
     expect(new URLSearchParams(search).get('month')).toBe(shiftMonth(currentMonth(), -1));
 
@@ -990,7 +1048,7 @@ describe('Expense list state in the address', () => {
     await screen.findByRole('heading', { level: 1, name: 'Groceries' });
     await act(() => router.navigate(-1));
     expect(await screen.findByLabelText('Category')).toHaveValue('Health');
-    expect(screen.getByRole('searchbox', { name: 'Search expenses' })).toHaveValue('milk');
+    expect(screen.getByRole('searchbox', { name: 'Search by note or amount' })).toHaveValue('milk');
 
     await userEvent.click(await screen.findByRole('link', { name: /Groceries/ }));
     await userEvent.click(await screen.findByRole('link', { name: 'Expenses' }));
