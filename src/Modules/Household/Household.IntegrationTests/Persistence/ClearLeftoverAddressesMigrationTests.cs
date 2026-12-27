@@ -1,19 +1,17 @@
 namespace Household.IntegrationTests.Persistence;
 
-using Household.Domain.Aggregates;
-using Household.Domain.ValueObjects;
 using Household.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Testcontainers.PostgreSql;
-using HouseholdAggregate = Household.Domain.Aggregates.Household;
 
-/// <summary>#1258 — upgrades a database with managed people who are in no household but still have an address.</summary>
+/// <summary>
+/// #1258 — upgrades a database with managed people who are in no household but still have an address. It uses SQL only:
+/// the current model may have columns that the schema of this migration does not.
+/// </summary>
 public sealed class ClearLeftoverAddressesMigrationTests
 {
-    private static readonly DateTime Now = new(2026, 12, 27, 12, 0, 0, DateTimeKind.Utc);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Only managed people without a household lose their address and a waiting takeover request.</summary>
@@ -22,41 +20,61 @@ public sealed class ClearLeftoverAddressesMigrationTests
     {
         await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
         await postgres.StartAsync(Ct);
-        await using var db = Db(postgres);
+        await using var db = new HouseholdDbContext(
+            new DbContextOptionsBuilder<HouseholdDbContext>().UseNpgsql(postgres.GetConnectionString()).Options);
         string[] migrations = [.. db.Database.GetMigrations()];
         int target = Array.FindIndex(migrations, m => m.EndsWith("_ClearLeftoverAddresses", StringComparison.Ordinal));
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(migrations[target - 1], Ct);
-        var owner = Account("owner@x.com");
-        var accountWithoutHousehold = Account("early@x.com");
-        var member = Person.CreateManaged(PersonId.New(), "Member", PersonEmail.Create("member@x.com"), Now);
-        var waitingMember = Person.CreateManaged(PersonId.New(), "Waiting member", null, Now);
-        waitingMember.MarkPendingAccountLink(PersonEmail.Create("early@x.com"), Now, accountWithoutHousehold);
-        var gone = Person.CreateManaged(PersonId.New(), "Gone", PersonEmail.Create("gone@x.com"), Now);
-        var waitingGone = Person.CreateManaged(PersonId.New(), "Waiting gone", null, Now);
-        waitingGone.MarkPendingAccountLink(PersonEmail.Create("early@x.com"), Now, accountWithoutHousehold);
-        var household = HouseholdAggregate.Create(HouseholdId.New(), "Home", owner.Id, Now);
-        household.AddMember(member.Id, HouseholdRole.Child, Now);
-        household.AddMember(waitingMember.Id, HouseholdRole.Child, Now);
-        db.Persons.AddRange(owner, accountWithoutHousehold, member, waitingMember, gone, waitingGone);
-        db.Households.Add(household);
-        await db.SaveChangesAsync(Ct);
+        Guid owner = await PersonAsync(db, "Owner", "owner@x.com", managed: false);
+        Guid account = await PersonAsync(db, "Account", "early@x.com", managed: false);
+        Guid member = await PersonAsync(db, "Member", "member@x.com", managed: true);
+        Guid waitingMember = await PersonAsync(db, "Waiting member", "early@x.com", managed: true, account);
+        await PersonAsync(db, "Gone", "gone@x.com", managed: true);
+        await PersonAsync(db, "Waiting gone", "early@x.com", managed: true, account);
+        await HouseholdAsync(db, (owner, "Owner"), (member, "Child"), (waitingMember, "Child"));
 
         await migrator.MigrateAsync(migrations[target], Ct);
 
-        await using var after = Db(postgres);
-        var people = await after.Persons.ToDictionaryAsync(p => p.Id, p => (Email: p.Email?.Value, p.TakeoverAccountId), Ct);
-        people[owner.Id].ShouldBe(("owner@x.com", null));
-        people[accountWithoutHousehold.Id].ShouldBe(("early@x.com", null));
-        people[member.Id].ShouldBe(("member@x.com", null));
-        people[waitingMember.Id].ShouldBe(("early@x.com", accountWithoutHousehold.Id));
-        people[gone.Id].ShouldBe((null, null));
-        people[waitingGone.Id].ShouldBe((null, null));
+        (await PeopleAsync(db)).ShouldBe(
+        [
+            "Account: early@x.com, -",
+            "Gone: -, -",
+            "Member: member@x.com, -",
+            "Owner: owner@x.com, -",
+            "Waiting gone: -, -",
+            "Waiting member: early@x.com, waits",
+        ]);
     }
 
-    private static HouseholdDbContext Db(PostgreSqlContainer postgres)
-        => new(new DbContextOptionsBuilder<HouseholdDbContext>().UseNpgsql(postgres.GetConnectionString()).Options);
+    private static async Task<Guid> PersonAsync(HouseholdDbContext db, string name, string email, bool managed, Guid? takeoverAccount = null)
+    {
+        Guid id = Guid.CreateVersion7();
+        string? subject = managed ? null : $"auth|{name}";
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO persons (id, auth_subject, display_name, email, is_managed, has_joined_household, takeover_account_id, created_at)
+            VALUES ({id}, {subject}, {name}, {email}, {managed}, {managed}, {takeoverAccount}, {DateTime.UnixEpoch})
+            """, Ct);
+        return id;
+    }
 
-    private static Person Account(string email)
-        => Person.RegisterFromLogin(PersonId.New(), $"auth|{email}", "Account", PersonEmail.Create(email), null, Now);
+    private static async Task HouseholdAsync(HouseholdDbContext db, params (Guid PersonId, string Role)[] members)
+    {
+        Guid household = Guid.CreateVersion7();
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO households (id, name, created_at) VALUES ({household}, 'Home', {DateTime.UnixEpoch})", Ct);
+        foreach (var (personId, role) in members)
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO household_members (id, household_id, person_id, role, joined_at)
+                VALUES ({Guid.CreateVersion7()}, {household}, {personId}, {role}, {DateTime.UnixEpoch})
+                """, Ct);
+        }
+    }
+
+    private static Task<List<string>> PeopleAsync(HouseholdDbContext db)
+        => db.Database.SqlQuery<string>($"""
+            SELECT display_name || ': ' || coalesce(email, '-') || ', ' || CASE WHEN takeover_account_id IS NULL THEN '-' ELSE 'waits' END AS "Value"
+            FROM persons ORDER BY display_name COLLATE "C"
+            """).ToListAsync(Ct);
 }
