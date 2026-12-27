@@ -203,9 +203,9 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         save.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    /// <summary>A shared product whose creator left the household is not private, so it keeps its name.</summary>
+    /// <summary>A shared product whose creator left the household is not private: it keeps its name, and the meal that holds it can be saved again.</summary>
     [Fact]
-    public async Task GET_Meals_WithSharedProductOfAFormerMember_KeepsItsName()
+    public async Task SharedProductOfAFormerMember_KeepsItsName_AndCanBeSavedAgain()
     {
         var ct = TestContext.Current.CancellationToken;
         var hh = await SetUpHouseholdAsync();
@@ -221,6 +221,9 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         var product = meal.ActualProducts.ShouldHaveSingleItem();
         product.ProductName.ShouldStartWith("Shared-");
         product.Hidden.ShouldBeFalse();
+        var save = await hh.Owner.PatchAsJsonAsync($"/api/v1/meals/{entryId}/override",
+            new OverrideMealEntryRequest(null, [new ActualProductRequest(theirs, 100m, "g")]), ct);
+        save.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     /// <summary>Another adult saves a managed member's meal again and the products they cannot see stay as they are.</summary>
