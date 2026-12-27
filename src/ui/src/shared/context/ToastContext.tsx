@@ -20,13 +20,23 @@ export interface ToastItem {
 
 type ToastReducerAction = { type: 'ADD'; toast: ToastItem } | { type: 'REMOVE'; id: string };
 
+/** The same message again. Not with an action: each "Undo" belongs to a change of its own. */
+function repeats(shown: ToastItem, added: ToastItem): boolean {
+  return (
+    shown.variant === added.variant &&
+    shown.message === added.message &&
+    !shown.action &&
+    !added.action
+  );
+}
+
 function toastReducer(
   state: { toasts: ToastItem[] },
   action: ToastReducerAction,
 ): { toasts: ToastItem[] } {
   switch (action.type) {
     case 'ADD':
-      return { toasts: [...state.toasts, action.toast] };
+      return { toasts: [...state.toasts.filter((t) => !repeats(t, action.toast)), action.toast] };
     case 'REMOVE':
       return { toasts: state.toasts.filter((t) => t.id !== action.id) };
   }

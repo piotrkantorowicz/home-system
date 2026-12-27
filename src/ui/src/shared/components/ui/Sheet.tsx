@@ -88,7 +88,7 @@ function SheetContent({
         {children}
         <DialogPrimitive.Close
           onClick={onClose}
-          className="ring-offset-background hover:bg-accent focus:ring-ring absolute top-4 right-4 rounded-lg p-1 opacity-70 transition-all duration-200 hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-none"
+          className="ring-offset-background hover:bg-accent focus:ring-ring touch-target absolute top-4 right-4 rounded-lg p-1 opacity-70 transition-all duration-200 hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-none"
           aria-label={t('common.close')}
         >
           <X className="h-4 w-4" />

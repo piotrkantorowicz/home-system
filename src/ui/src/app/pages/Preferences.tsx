@@ -53,7 +53,7 @@ export default function Preferences() {
         <p className="text-muted-foreground mt-1 text-sm">{t('preferences.subtitle')}</p>
         <Link
           to="/diet-planner/profile"
-          className="text-primary focus-visible:ring-ring mt-2 inline-block rounded text-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          className="text-primary focus-visible:ring-ring touch-target relative mt-2 inline-block rounded text-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
         >
           {t('common.diet_settings')} →
         </Link>

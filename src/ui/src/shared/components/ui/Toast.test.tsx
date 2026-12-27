@@ -1,6 +1,7 @@
+import i18n, { initI18n } from '@shared/lib/i18n';
 import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 
 import { ToastContainer } from './Toast';
 
@@ -15,6 +16,10 @@ function makeToast(overrides: Partial<ToastItem> = {}): ToastItem {
     ...overrides,
   };
 }
+
+beforeAll(() => {
+  initI18n([]);
+});
 
 describe('ToastContainer', () => {
   it('renders nothing when the toasts list is empty', () => {
@@ -61,6 +66,23 @@ describe('ToastContainer', () => {
 
     expect(onDismiss).toHaveBeenCalledOnce();
     expect(onDismiss).toHaveBeenCalledWith('toast-99');
+  });
+});
+
+describe('ToastContainer — language', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it.each([
+    ['en', 'Notifications', 'Dismiss notification'],
+    ['pl', 'Powiadomienia', 'Zamknij powiadomienie'],
+  ])('names the region and the close button in %s', async (lang, region, close) => {
+    await i18n.changeLanguage(lang);
+    render(<ToastContainer toasts={[makeToast()]} onDismiss={vi.fn()} />);
+
+    expect(screen.getByLabelText(region)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: close })).toBeInTheDocument();
   });
 });
 
