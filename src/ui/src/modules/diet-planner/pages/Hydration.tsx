@@ -118,15 +118,14 @@ export default function Hydration() {
     goalMl,
   );
   const bars: DailyBar[] = history.days.map((day) => {
-    const d = new Date(`${day.date}T00:00:00`);
     return {
       key: day.date,
-      label: d.toLocaleDateString(undefined, { weekday: 'short' }),
-      sublabel: d.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' }),
+      label: fmt.weekday(day.date),
+      sublabel: fmt.dayMonth(day.date),
       value: day.totalMl,
       text: day.totalMl === null ? '' : fmt.litres(day.totalMl),
       isToday: day.isToday,
-      srText: `${fmt.dayShort(d)}: ${day.totalMl === null ? t('hydration.nothing_logged') : fmt.volume(day.totalMl)}`,
+      srText: `${fmt.dayShort(day.date)}: ${day.totalMl === null ? t('hydration.nothing_logged') : fmt.volume(day.totalMl)}`,
     };
   });
 

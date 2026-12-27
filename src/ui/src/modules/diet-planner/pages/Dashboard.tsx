@@ -20,6 +20,7 @@ import {
   Skeleton,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { Droplet, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,7 +37,8 @@ function toDateString(date: Date): string {
 }
 
 export default function Dashboard() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const fmt = useFormat();
   const toast = useToast();
   const { myRole, myPersonId } = useHousehold();
   const { canPlan, canLog } = mealAccess(myRole, myPersonId ?? undefined, undefined);
@@ -60,12 +62,7 @@ export default function Dashboard() {
   const week = consumedNutrition(mealsQuery.data ?? []);
   const todayNutrition = week.find((d) => d.date.slice(0, 10) === today);
 
-  const dateLabel = now.toLocaleDateString(i18n.language, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const dateLabel = fmt.dayLong(now, { year: true });
 
   const weekOfPlan = goalsData?.planStartDate ? planWeek(goalsData.planStartDate, today) : null;
 

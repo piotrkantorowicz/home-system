@@ -9,6 +9,7 @@ import {
   Input,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +43,7 @@ export function LimitDialog({
   onCloseAutoFocus,
 }: LimitDialogProps) {
   const { t } = useTranslation('budget');
+  const fmt = useFormat();
   const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useLimitMutation();
@@ -66,7 +68,9 @@ export function LimitDialog({
         aria-describedby="limit-description"
         {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
       >
-        <DialogTitle>{t('limit_title', { name: accountName, month })}</DialogTitle>
+        <DialogTitle>
+          {t('limit_title', { name: accountName, month: fmt.month(month) })}
+        </DialogTitle>
         <DialogDescription id="limit-description">{t('limit_description')}</DialogDescription>
         <form
           className="space-y-4"

@@ -1,4 +1,5 @@
 import { Banner, Pagination, Skeleton } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,12 +10,7 @@ import {
   useRetryAllOutboxMessages,
   useRetryOutboxMessage,
 } from '../api/hooks/useOutboxDeadLetters';
-import {
-  eventDisplayName,
-  formatDateTime,
-  shortEventType,
-  sourceDisplayName,
-} from '../utils/format';
+import { eventDisplayName, shortEventType, sourceDisplayName } from '../utils/format';
 
 import { DeadLetterRow } from './DeadLetterRow';
 import { DeadLetterSection } from './DeadLetterSection';
@@ -26,7 +22,8 @@ interface OutboxDeadLettersProps {
 
 /** Dead-lettered integration events of one publishing module, as one section named after it. */
 export function OutboxDeadLetters({ module }: OutboxDeadLettersProps) {
-  const { t, i18n } = useTranslation('admin');
+  const { t } = useTranslation('admin');
+  const { dateTime } = useFormat();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const { data, isLoading, isError, refetch } = useQuery(
@@ -77,7 +74,7 @@ export function OutboxDeadLetters({ module }: OutboxDeadLettersProps) {
                 key={m.id}
                 name={eventDisplayName(m.eventType)}
                 detail={shortEventType(m.eventType)}
-                time={formatDateTime(m.occurredAt, i18n.language)}
+                time={dateTime(m.occurredAt)}
                 attempts={m.attemptCount}
                 retryOf={m.retryOf}
                 error={m.lastError}

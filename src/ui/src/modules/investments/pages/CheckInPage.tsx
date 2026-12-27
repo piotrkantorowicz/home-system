@@ -15,7 +15,7 @@ import {
   useCheckInMutation,
   useWalletsQuery,
 } from '../api/queries';
-import { EARLIEST_AS_OF, formatDate, todayInWarsaw } from '../lib/dates';
+import { EARLIEST_AS_OF, todayInWarsaw } from '../lib/dates';
 import { amountErrorKey, change, normalizeAmount } from '../lib/money';
 
 import type { Wallet } from '../types';
@@ -24,9 +24,9 @@ const NOTE_MAX = 200;
 
 /** One screen to record this month's balance for any subset of wallets, in one request. */
 export default function CheckInPage() {
-  const { t, i18n } = useTranslation('investments');
+  const { t } = useTranslation('investments');
   const saveErrorText = useSaveErrorText();
-  const { money } = useFormat();
+  const { money, date: formatDate } = useFormat();
   const toast = useToast();
   const navigate = useNavigate();
   // Refetched on open: a partner may have recorded a balance since the list was cached.
@@ -176,7 +176,7 @@ export default function CheckInPage() {
                   previous?.amount !== null && previous?.amount !== undefined && previous.asOf
                     ? t('last_balance', {
                         amount: format(previous.amount),
-                        date: formatDate(previous.asOf, i18n.language),
+                        date: formatDate(previous.asOf),
                       })
                     : known
                       ? // With a balance on or after the date, "no balance yet" would be untrue.
@@ -191,7 +191,7 @@ export default function CheckInPage() {
                   existing
                     ? t('check_in_replaces', {
                         amount: format(existing.amount),
-                        date: formatDate(existing.asOf, i18n.language),
+                        date: formatDate(existing.asOf),
                       })
                     : undefined
                 }

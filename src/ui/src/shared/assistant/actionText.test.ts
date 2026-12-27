@@ -1,7 +1,13 @@
 import { initI18n } from '@shared/lib/i18n';
 import i18n from 'i18next';
 
-import { actionName, argumentLabel, argumentValue, failureReason } from './actionText';
+import {
+  actionName,
+  argumentLabel,
+  argumentText,
+  argumentValue,
+  failureReason,
+} from './actionText';
 
 interface Schema {
   properties?: Record<string, Schema>;
@@ -106,6 +112,26 @@ describe('actionText', () => {
   ])('shows the %s code %s as text in both languages', (argument, code, en, pl) => {
     expect(argumentValue(i18n.getFixedT('en'), argument, code)).toBe(en);
     expect(argumentValue(i18n.getFixedT('pl'), argument, code)).toBe(pl);
+  });
+
+  it.each([
+    ['occurredOn', '2026-12-22', '22 Dec 2026', '22 gru 2026'],
+    ['month', '2026-12', 'December 2026', 'grudzień 2026'],
+    ['direction', 'Deposit', 'Deposit', 'Wpłata'],
+  ])('writes out the %s %s in both languages', (argument, value, en, pl) => {
+    expect(argumentText(i18n.getFixedT('en'), 'en', argument, value)).toBe(en);
+    expect(argumentText(i18n.getFixedT('pl'), 'pl', argument, value)).toBe(pl);
+  });
+
+  it.each([
+    ['name', '2026-12-22'],
+    ['note', '2026-12'],
+    ['date', '2026-02-30'],
+    ['date', '0026-12-22'],
+    ['month', '0026-12'],
+    ['date', 'tomorrow'],
+  ])('leaves the %s "%s" as it was sent, not as a date', (argument, value) => {
+    expect(argumentText(i18n.getFixedT('pl'), 'pl', argument, value)).toBe(value);
   });
 
   it('knows a code however the model spells its case, as the server does', () => {

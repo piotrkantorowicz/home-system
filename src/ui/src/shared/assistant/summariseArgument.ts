@@ -1,4 +1,4 @@
-import { argumentLabel } from './actionText';
+import { argumentLabel, argumentText } from './actionText';
 
 import type { TFunction } from 'i18next';
 
@@ -28,13 +28,14 @@ export function isLong(value: unknown): boolean {
 }
 
 /** A plan's schedule says more as its dates and meals than as a number of days. */
-function scheduleLines(t: TFunction, days: Row[]): string[] {
+function scheduleLines(t: TFunction, lang: string, days: Row[]): string[] {
   const dates = days
     .map((day) => day.date)
     .filter((date) => typeof date === 'string')
     .sort();
-  const first = dates.at(0);
-  const last = dates.at(-1);
+  const [first, last] = [dates.at(0), dates.at(-1)].map(
+    (date) => date && argumentText(t, lang, 'date', date),
+  );
   const meals = days.reduce(
     (sum, day) => sum + (Array.isArray(day.meals) ? day.meals.length : 0),
     0,
@@ -48,12 +49,12 @@ function scheduleLines(t: TFunction, days: Row[]): string[] {
 }
 
 /** What a long value holds, in a few lines: a plan's dates and meals, then how many records of each kind. */
-export function summariseArgument(t: TFunction, value: unknown): string[] {
+export function summariseArgument(t: TFunction, lang: string, value: unknown): string[] {
   if (Array.isArray(value)) return [String(value.length)];
   if (!isRecord(value)) return [];
   const { schedule, ...rest } = value;
   return [
-    ...(isRows(schedule) ? scheduleLines(t, schedule) : []),
+    ...(isRows(schedule) ? scheduleLines(t, lang, schedule) : []),
     ...Object.entries(rest)
       .filter(([, field]) => Array.isArray(field))
       .map(([key, field]) => `${argumentLabel(t, key)}: ${String((field as unknown[]).length)}`),

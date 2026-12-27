@@ -1,4 +1,5 @@
 import { ToastProvider } from '@shared/context/ToastContext';
+import { formatMonth } from '@shared/lib/format';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -11,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
-import { currentMonth, formatMonth, shiftMonth } from '../lib/dates';
+import { currentMonth, shiftMonth } from '../lib/dates';
 
 import BudgetPage from './BudgetPage';
 import EnvelopesPage from './EnvelopesPage';
@@ -482,7 +483,9 @@ describe('Envelopes', () => {
   it('sets a limit from the menu', async () => {
     renderAt('/budget/envelopes');
     await openMenu('Holidays', 'Set limit');
-    await screen.findByRole('heading', { name: /Limit for Holidays/ });
+    await screen.findByRole('heading', {
+      name: `Limit for Holidays · ${formatMonth(currentMonth(), 'en')}`,
+    });
   });
 
   it('shows personal envelopes of managed members with their owner, and a softer privacy note', async () => {

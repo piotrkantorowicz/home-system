@@ -3,6 +3,7 @@ import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Banner, Button, EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Wallet } from 'lucide-react';
@@ -28,7 +29,8 @@ import type { Account } from '../types';
 import type { ReactNode } from 'react';
 
 export default function EnvelopesPage() {
-  const { t, i18n } = useTranslation('budget');
+  const { t } = useTranslation('budget');
+  const fmt = useFormat();
   const saveErrorText = useSaveErrorText();
   const client = useQueryClient();
   const budget = useBudgetQuery();
@@ -63,10 +65,7 @@ export default function EnvelopesPage() {
   const limitEnvelope = summaryById.get(limitFor ?? '');
   const currency =
     sharedSummary.data?.currency ?? personalSummary.data?.currency ?? budget.data?.currency ?? '';
-  const monthName = new Intl.DateTimeFormat(i18n.language, {
-    month: 'long',
-    timeZone: 'UTC',
-  }).format(new Date(`${month}-01T00:00:00Z`));
+  const monthName = fmt.monthName(month);
 
   const memberName = (personId: string | null) =>
     members.find((m) => m.personId === personId)?.displayName ?? '';
