@@ -20,9 +20,11 @@ function repeatedKeys(json: string): string[] {
     if (token === '{') open.push(new Set());
     else if (token === '}') open.pop();
     else if (key !== undefined) {
+      // Parsed, because "a" and "\u0061" are one key.
+      const name = JSON.parse(`"${key}"`) as string;
       const seen = open.at(-1);
-      if (seen?.has(key)) repeated.push(key);
-      seen?.add(key);
+      if (seen?.has(name)) repeated.push(name);
+      seen?.add(name);
     }
   }
   return repeated;
@@ -62,6 +64,7 @@ describe('module locales', () => {
   it('finds a key that is defined twice, but not the same key in another object', () => {
     expect(repeatedKeys('{"a": "\\"a\\": {", "b": {"a": "1"}, "a": "2"}')).toEqual(['a']);
     expect(repeatedKeys('{"a": {"x": "a"}, "b": {"x": "a"}}')).toEqual([]);
+    expect(repeatedKeys('{"a": "1", "\\u0061": "2"}')).toEqual(['a']);
   });
 
   it.each(Object.keys(sources))('defines no key twice: %s', (file) => {
@@ -70,6 +73,7 @@ describe('module locales', () => {
 
   it('finds the locale files', () => {
     expect(englishFiles).not.toHaveLength(0);
+    expect(Object.keys(sources)).toEqual(Object.keys(locales));
   });
 
   it.each(englishFiles)('has the same keys in both languages: %s', (file) => {
