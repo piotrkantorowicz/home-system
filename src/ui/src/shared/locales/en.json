@@ -77,7 +77,12 @@
       "server": "The server could not load this data. Try again in a moment.",
       "retry": "Retry"
     },
+    "offline": {
+      "banner": "You are offline. Some things will not load or save until the connection is back.",
+      "page": "You are offline. This page will load when the connection is back."
+    },
     "route_error": {
+      "connection": "The page could not be downloaded. Check your connection and try again.",
       "title": "Something went wrong",
       "message": "We couldn't load this page. Try again, or go back to the start.",
       "retry": "Try again",

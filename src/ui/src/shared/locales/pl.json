@@ -77,7 +77,12 @@
       "server": "Serwer nie mógł wczytać tych danych. Spróbuj ponownie za chwilę.",
       "retry": "Spróbuj ponownie"
     },
+    "offline": {
+      "banner": "Jesteś offline. Dopóki nie wróci połączenie, części rzeczy nie da się wczytać ani zapisać.",
+      "page": "Jesteś offline. Strona wczyta się, gdy wróci połączenie."
+    },
     "route_error": {
+      "connection": "Nie udało się pobrać strony. Sprawdź połączenie i spróbuj ponownie.",
       "title": "Coś poszło nie tak",
       "message": "Nie udało się załadować tej strony. Spróbuj ponownie lub wróć na stronę główną.",
       "retry": "Spróbuj ponownie",
