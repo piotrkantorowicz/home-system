@@ -5,7 +5,14 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
 import { delay, http, HttpResponse } from 'msw';
-import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  parsePath,
+  Route,
+  RouterProvider,
+  Routes,
+} from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
@@ -109,11 +116,11 @@ let listItems: Record<string, unknown>[];
 let listStatus: number;
 let listParams: URLSearchParams[];
 
-function ui(path: string) {
+function ui(path: string, state?: unknown) {
   return (
     <HouseholdStateContext value={{ ...household }}>
       <ToastProvider>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter initialEntries={[{ ...parsePath(path), state }]}>
           <Routes>
             <Route path="/budget" element={<BudgetLayout />}>
               <Route path="expenses" element={<ExpensesPage />} />
@@ -126,9 +133,9 @@ function ui(path: string) {
   );
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, state?: unknown) {
   const Wrapper = createWrapper(client);
-  return render(<Wrapper>{ui(path)}</Wrapper>);
+  return render(<Wrapper>{ui(path, state)}</Wrapper>);
 }
 
 const page = (items: Record<string, unknown>[]) => ({
@@ -983,12 +990,29 @@ describe('Expense detail', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('is a 404 state for an invisible expense', async () => {
+  it('says that an unknown expense was not found and links back to the list', async () => {
     server.use(
       http.get(`${BASE}/api/budget/expenses/e1`, () => new HttpResponse(null, { status: 404 })),
     );
     renderAt('/budget/expenses/e1');
-    await screen.findByText("This expense doesn't exist or you can't see it.");
+
+    expect(await screen.findByRole('heading', { name: 'Expense not found' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses',
+    );
+  });
+
+  it('leads back from an unknown expense to the list with its filters', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/expenses/e1`, () => new HttpResponse(null, { status: 404 })),
+    );
+    renderAt('/budget/expenses/e1', { from: '?month=2026-09&scope=personal' });
+
+    expect(await screen.findByRole('link', { name: 'Back to expenses' })).toHaveAttribute(
+      'href',
+      '/budget/expenses?month=2026-09&scope=personal',
+    );
   });
 
   it('corrects with a reason and the expected revision, excluding itself from duplicate hints', async () => {
