@@ -162,9 +162,11 @@
 
   --tracking-0-05em: 0.05em;
 
-  /* Surfaces are near-flat: only popovers, dialogs and menus (shadow-lg) float. */
-  --shadow-sm: none;
-  --shadow-md: none;
+  /* Surfaces are near-flat: only popovers, dialogs and menus (shadow-lg) float.
+     Not `none`: Tailwind puts this in one list with the `ring-*` shadow, and `none` makes the whole
+     list invalid, so the focus ring of a control with `shadow-sm` would not be drawn. */
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
   /* Per-theme value lives in `--shadow-float` (:root / .dark): Tailwind inlines this into `shadow-lg`. */
   --shadow-lg: var(--shadow-float);
 }
@@ -278,8 +280,8 @@
   --color-tint: #1c2e28;
 
   --shadow: 0 0 0 1px rgb(255 255 255 / 4%);
-  --shadow-sm: none;
-  --shadow-md: none;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
   --shadow-float: 0 2px 4px #0006, 0 24px 48px -20px #000c;
 
   --glass-bg: color-mix(in oklab, var(--color-background) 88%, transparent);
@@ -400,6 +402,19 @@
 
   /* `main` takes focus from the skip link, and from any click inside it. It is no control, and a
      key pressed after such a click would draw a ring around the whole page. */
+  main:focus-visible {
+    outline: none;
+  }
+}
+
+/* Forced colours (Windows high contrast) remove every box-shadow, `ring-*` included. Not in a layer,
+   so that `outline-none` cannot turn this outline off. */
+@media (forced-colors: active) {
+  *:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
   main:focus-visible {
     outline: none;
   }

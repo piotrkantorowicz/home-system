@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-const css = readFileSync(resolve(__dirname, 'index.css'), 'utf8');
+const stylesheet = readFileSync(resolve(__dirname, 'index.css'), 'utf8');
+const forcedColors = /@media \(forced-colors: active\) \{[\s\S]*?\n\}/.exec(stylesheet)?.[0] ?? '';
+const css = stylesheet.replace(forcedColors, '');
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -47,6 +49,30 @@ describe('focus ring', () => {
     const exception = css.search(/main:focus-visible \{\s*outline: none;\s*\}/);
 
     expect(exception).toBeGreaterThan(css.indexOf('*:focus-visible {'));
+  });
+
+  it('keeps an outline outside the layers in forced colours, where no ring is drawn', () => {
+    expect(forcedColors).toMatch(/^ {2}\*:focus-visible \{\s*outline: 2px solid Highlight;/m);
+    expect(forcedColors).toMatch(/main:focus-visible \{\s*outline: none;/);
+  });
+
+  it('has no `none` shadow, which would stop the ring next to it from being drawn', () => {
+    expect(stylesheet).toMatch(/--shadow-sm:/);
+    expect(stylesheet).not.toMatch(/--shadow[\w-]*:\s*none/);
+  });
+
+  it('draws the ring of a card or row only for its link, not for the menu button in it', () => {
+    const frames = lines.filter(
+      ({ file, text }) =>
+        /(RecipeCard|ProductList)\.tsx$/.test(file) &&
+        text.includes('has-[a:focus-visible]:ring-2'),
+    );
+    const around = lines.filter(
+      ({ text }) => /\brelative\b/.test(text) && text.includes('focus-within:ring-'),
+    );
+
+    expect(frames).toHaveLength(3);
+    expect(around.map(({ file }) => file)).toEqual(['shared/components/ui/Calendar.tsx']);
   });
 
   it('leaves no control without a ring', () => {
