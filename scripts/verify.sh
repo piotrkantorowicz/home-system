@@ -19,6 +19,11 @@
 # Exit 0 = everything selected passed. Prints a summary table at the end.
 set -uo pipefail
 
+# `git commit -a` and `git commit <file>` give the hook a temporary index, and only that one holds
+# what gets committed. The path can be relative, so resolve it before the `cd`.
+STAGED_INDEX=${GIT_INDEX_FILE:-}
+[[ -z "$STAGED_INDEX" || "$STAGED_INDEX" == /* ]] || STAGED_INDEX=$PWD/$STAGED_INDEX
+
 # Resolve the repo root from this file, not from git — git hooks export a relative GIT_DIR
 # that breaks `git rev-parse` after any `cd`.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -69,7 +74,11 @@ detect_base() {
 }
 
 case "$MODE" in
-  staged) FILES=$(git diff --cached --name-only --diff-filter=ACDMR) ;;
+  staged)
+    FILES=$(
+      [[ -z "$STAGED_INDEX" ]] || export GIT_INDEX_FILE=$STAGED_INDEX
+      git diff --cached --name-only --diff-filter=ACDMR
+    ) || { echo "cannot read the staged files" >&2; exit 1; } ;;
   branch)
     BASE_REF=${BASE_REF:-$(detect_base)}
     BASE=$(git merge-base HEAD "$BASE_REF") || { echo "no common commit with $BASE_REF" >&2; exit 1; }

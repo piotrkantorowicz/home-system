@@ -52,6 +52,39 @@ class VerifyTests(unittest.TestCase):
                 self.assertIn(expected, result.stdout)
                 self.assertNotIn("nothing to verify", result.stdout)
 
+    def test_the_hook_checks_the_committed_files_however_they_were_chosen(self):
+        for in_worktree in (False, True):
+            for way, args in (("add", []), ("all", ["-a"]), ("file", ["src/ui/changed.ts"])):
+                with self.subTest(in_worktree=in_worktree, way=way), tempfile.TemporaryDirectory() as temp:
+                    root, env = self.ui_repo(temp, "exit 1\n")
+                    def git(*command, cwd=root):
+                        return subprocess.run(
+                            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                             "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={root}/hooks", *command],
+                            cwd=cwd, env=env, capture_output=True, text=True)
+                    (root / "e2e").mkdir()
+                    (root / "e2e/other.spec.ts").write_text("before\n")
+                    git("add", "e2e")
+                    self.assertEqual(0, git("commit", "-m", "test: fixture").returncode)
+                    checkout = root
+                    if in_worktree:
+                        checkout = root / "worktree"
+                        self.assertEqual(0, git("worktree", "add", str(checkout), "-b", "fix/2-other").returncode)
+                    hook = root / "hooks/pre-commit"
+                    hook.parent.mkdir()
+                    hook.write_text('#!/bin/sh\n"$(git rev-parse --show-toplevel)/scripts/verify.sh" --staged\n')
+                    hook.chmod(0o755)
+                    (checkout / "src/ui/changed.ts").write_text("after\n")
+                    if way == "add":
+                        git("add", "src/ui/changed.ts", cwd=checkout)
+                    if way != "all":  # not part of these commits
+                        (checkout / "e2e/other.spec.ts").write_text("after\n")
+                    result = git("commit", "-m", "test: change", *args, cwd=checkout)
+                    output = result.stdout + result.stderr
+                    self.assertNotEqual(0, result.returncode, output)
+                    self.assertIn("ui build", output)
+                    self.assertNotIn("e2e tsc", output)
+
     def test_module_only_change_builds_and_formats_only_that_module(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
