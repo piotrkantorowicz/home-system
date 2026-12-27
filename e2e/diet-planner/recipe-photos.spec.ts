@@ -69,7 +69,7 @@ test.describe('Recipe photos', () => {
     expect((await recipes.uploadPhoto(PHOTO_A)).status()).toBe(200);
     await recipes.goto();
     await recipes.deleteRecipe(name);
-    await recipes.expectRecipeNotVisible(name);
+    await recipes.expectRecipeNotFound(name);
     expect(await photoStatus(page, id)).toBe(404);
     expect(await photoStatus(page, id, 'thumbnail')).toBe(404);
   });

@@ -58,7 +58,7 @@
 
 - **Given** the recipe exists
 - **When** `deleteRecipe(name)` opens the card's "…" menu, clicks the `Delete` menuitem, then confirms in the dialog (button matched by `/^delete$/i`)
-- **Then** `expectRecipeNotVisible(name)` — no `role="listitem"` with that name is visible within 5 s
+- **Then** `expectRecipeNotFound(name)` searches for the name and sees the empty state; no `role="listitem"` with that name is shown
 - **API**: `DELETE /api/v1/recipes/{id}`
 
 ## Acceptance

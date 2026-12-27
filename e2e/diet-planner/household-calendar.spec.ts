@@ -64,6 +64,7 @@ test.describe('Household calendar', () => {
     // Back on the caller's own plan (always listed first) the child's meal is gone.
     await calendar.personFilter.selectOption({ index: 0 });
     await expect(page).not.toHaveURL(/person=/);
+    await calendar.weekGrid.waitFor();
     await expect(calendar.mealChips(recipeName)).toHaveCount(0);
   });
 });
