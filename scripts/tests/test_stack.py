@@ -18,6 +18,8 @@ SCRIPT = Path(__file__).resolve().parents[1] / "stack.sh"
 
 INFRA = ["authentik-db", "authentik-redis", "authentik-server", "authentik-worker", "dietplanner-db",
          "notifications-db", "household-db", "budget-db", "investments-db"]
+PHOTOS = ["recipe-image-storage"]
+PHOTO_KEYS = ["RECIPE_IMAGE_STORAGE_ACCESS_KEY", "RECIPE_IMAGE_STORAGE_SECRET_KEY"]
 PROFILES = ["diet-planner", "notifications", "household", "budget", "investments", "observability"]
 
 ENV = {
@@ -32,6 +34,8 @@ ENV = {
     "HOUSEHOLD_DB_PASSWORD": "secret-8",
     "BUDGET_DB_PASSWORD": "secret-9",
     "INVESTMENTS_DB_PASSWORD": "secret-10",
+    "RECIPE_IMAGE_STORAGE_ACCESS_KEY": "secret-11",
+    "RECIPE_IMAGE_STORAGE_SECRET_KEY": "secret-12",
 }
 
 # One program behind the four names. Its state is a folder:
@@ -47,7 +51,7 @@ from pathlib import Path
 
 state = Path(os.environ["FAKE_STATE"])
 name, args = Path(sys.argv[0]).name, sys.argv[1:]
-keep = ("ConnectionStrings__", "OTEL_", "OTLP_", "VITE_", "Mcp__", "Assistant__", "Authentication__")
+keep = ("ConnectionStrings__", "OTEL_", "OTLP_", "VITE_", "Mcp__", "Assistant__", "Authentication__", "DietPlanner__", "AWS_")
 with open(state / "calls.log", "a") as log:
     log.write(json.dumps({"tool": name, "args": args, "cwd": os.getcwd(),
                           "env": {k: v for k, v in os.environ.items() if k.startswith(keep)}}) + "\n")
@@ -92,7 +96,7 @@ if name == "docker":
         sys.exit(0)
     rest = [a for a in args if a in ("up", "ps", "stop", "rm", "down", "logs", "config")]
     command = rest[0]
-    services = [a for a in args[args.index(command) + 1:] if a.endswith(("-db", "-redis", "-server", "-worker", "-dashboard"))]
+    services = [a for a in args[args.index(command) + 1:] if a.endswith(("-db", "-redis", "-server", "-worker", "-dashboard", "-storage"))]
     if command == "ps":
         for service in running:
             print(f"{service} running {container_id(service)} " + ("healthy" if service.endswith(("-db", "-redis")) else ""))
@@ -122,7 +126,21 @@ elif name == "curl":
     if left > 0:
         failures.write_text(str(left - 1))
         sys.exit(7)
-    if url.endswith("/health/ready"):
+    if "/home-system-recipe-images" in url:
+        # HEAD, then PUT; the keys come through stdin.
+        (state / "bucket-stdin").write_text(sys.stdin.read())
+        bucket = state / "bucket"
+        if (state / "bucket-refused").exists():
+            print("403", end="")
+        elif "PUT" in args:
+            bucket.touch()
+            print("200", end="")
+        else:
+            print("200" if bucket.exists() else "404", end="")
+        sys.exit(0)
+    if url.startswith("http://127.0.0.1:"):
+        up = "recipe-image-storage" in running
+    elif url.endswith("/health/ready"):
         up = listens("api")
     elif "openid-configuration" in url or url.endswith("/-/health/ready/"):
         up = "authentik-server" in running
@@ -158,6 +176,7 @@ class StackTests(unittest.TestCase):
         if text:
             (self.root / "scripts/stack.sh").write_text(text)
         (self.root / "infrastructure/docker-compose.yml").write_text("services: {}\n")
+        (self.root / "infrastructure/docker-compose.image-storage.yml").write_text("services: {}\n")
         (self.root / "infrastructure/.env.example").write_text("AUTHENTIK_SECRET_KEY=\n")
         (self.root / ".gitignore").write_text(".env\n.stack/\nnode_modules\n")
         self.write_env(ENV)
@@ -271,10 +290,68 @@ class StackTests(unittest.TestCase):
                 "Username=dietplanner;Password=secret 6",
                 call["env"]["ConnectionStrings__DietPlanner"])
 
-    # ── up ────────────────────────────────────────────────────────────────────
-    def test_api_brings_infra(self):
+    # ── Photos ────────────────────────────────────────────────────────────────
+    def test_missing_photo_keys_are_generated_once_and_nothing_else_changes(self):
+        self.write_env({k: v for k, v in ENV.items() if k not in PHOTO_KEYS})
+        env_file = self.root / "infrastructure/.env"
+        before = env_file.read_text() + "RECIPE_IMAGE_STORAGE_ACCESS_KEY=\n# no line end"
+        env_file.write_text(before)
+        self.stack("up", "photos")
+        after = env_file.read_text()
+        self.assertTrue(after.startswith(before + "\n"))
+        keys = re.findall(r"(?m)^(RECIPE_IMAGE_STORAGE_\w+)=([0-9a-f]{40})$", after)
+        self.assertEqual(PHOTO_KEYS, [name for name, _ in keys])
+        for _, value in keys:
+            self.assertNotIn(value, self.output)
+        self.stack("up", "photos")
+        self.assertEqual(after, env_file.read_text())
+
+    def test_existing_photo_key_is_kept(self):
+        self.write_env({k: v for k, v in ENV.items() if k != PHOTO_KEYS[1]})
+        self.stack("up", "photos")
+        self.assertIn("RECIPE_IMAGE_STORAGE_ACCESS_KEY=secret-11\n", (self.root / "infrastructure/.env").read_text())
+        self.assertIn("secret-11:", (self.state / "bucket-stdin").read_text())
+
+    def test_photo_key_that_is_empty_in_the_shell_is_refused(self):
+        self.stack("up", "photos", code=1, RECIPE_IMAGE_STORAGE_SECRET_KEY="")
+        self.assertIn("RECIPE_IMAGE_STORAGE_SECRET_KEY", self.output)
+
+    def test_bucket_is_created_once_and_the_api_gets_the_settings(self):
         self.stack("up", "api")
-        self.assertEqual(set(INFRA), set((self.state / "running").read_text().split()))
+        self.stack("up", "photos")
+        puts = [c for c in self.calls("curl") if "PUT" in c["args"]]
+        self.assertEqual(1, len(puts))
+        env = self.calls("dotnet")[-1]["env"]
+        self.assertEqual("true", env["DietPlanner__ImageStorage__Enabled"])
+        self.assertEqual(f"http://127.0.0.1:{self.ports['photos_port']}", env["DietPlanner__ImageStorage__Endpoint"])
+        self.assertEqual(puts[0]["args"][-1].rsplit("/", 1)[1], env["DietPlanner__ImageStorage__Bucket"])
+        self.assertEqual(("secret-11", "secret-12"), (env["AWS_ACCESS_KEY_ID"], env["AWS_SECRET_ACCESS_KEY"]))
+
+    def test_refused_bucket_stops_up_before_the_api(self):
+        (self.state / "bucket-refused").touch()
+        self.stack("up", "api", code=1)
+        self.assertIn("403", self.output)
+        self.assertEqual([], self.calls("dotnet"))
+
+    def test_infra_needs_no_photo_keys(self):
+        self.write_env({k: v for k, v in ENV.items() if k not in PHOTO_KEYS})
+        self.stack("up", "infra")
+        self.stack("status", code=1)
+        self.stack("down")
+        for call in self.calls("docker"):
+            self.assertNotIn("image-storage", " ".join(call["args"]))
+
+    def test_reset_keeps_the_photo_volume(self):
+        self.stack("up", "photos")
+        self.stack("reset")
+        self.assertTrue(any("recipe-image-storage" in args for args in self.docker("rm")))
+        for args in self.docker("down"):
+            self.assertNotIn("image-storage", " ".join(args))
+
+    # ── up ────────────────────────────────────────────────────────────────────
+    def test_api_brings_infra_and_photos(self):
+        self.stack("up", "api")
+        self.assertEqual(set(INFRA + PHOTOS), set((self.state / "running").read_text().split()))
         self.assertEqual([], self.calls("npm"))
 
     def test_telemetry_variables_only_with_telemetry(self):
