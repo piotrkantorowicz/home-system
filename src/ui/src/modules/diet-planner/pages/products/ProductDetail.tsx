@@ -12,13 +12,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   PageContainer,
+  PageHeader,
   StatusPill,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { cn, formatNumber } from '@shared/lib/utils';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { ChevronRight, Pencil, Trash2 } from 'lucide-react';
+import { ChevronRight, Package, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useNavigate } from 'react-router-dom';
@@ -45,7 +47,12 @@ export default function ProductDetail() {
   if (!product) {
     return (
       <PageContainer>
-        <p className="text-destructive">{t('product_detail.not_found')}</p>
+        <PageHeader title={t('products.title')} />
+        <EmptyState
+          icon={Package}
+          title={t('product_detail.not_found')}
+          action={{ label: t('product_detail.back'), href: '/diet-planner/products' }}
+        />
       </PageContainer>
     );
   }

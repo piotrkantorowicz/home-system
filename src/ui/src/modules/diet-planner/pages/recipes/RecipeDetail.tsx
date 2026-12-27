@@ -24,6 +24,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  EmptyState,
   PageContainer,
   PageHeader,
 } from '@shared/components/ui';
@@ -33,7 +34,7 @@ import { usePreferences } from '@shared/hooks/usePreferences';
 import { cn } from '@shared/lib/utils';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { endOfWeek, format, startOfWeek } from 'date-fns';
-import { Ellipsis, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, Ellipsis, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -92,7 +93,12 @@ export default function RecipeDetail() {
   if (!recipe) {
     return (
       <PageContainer>
-        <p className="text-destructive">{t('recipe_detail.not_found')}</p>
+        <PageHeader title={t('recipes.title')} />
+        <EmptyState
+          icon={BookOpen}
+          title={t('recipe_detail.not_found')}
+          action={{ label: t('recipe_detail.back'), href: '/diet-planner/recipes' }}
+        />
       </PageContainer>
     );
   }
