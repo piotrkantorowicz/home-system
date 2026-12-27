@@ -184,6 +184,7 @@ export function CommandPalette() {
                 tabIndex={-1}
                 disabled={!access.canNavigate(d.href)}
                 aria-selected={index === active}
+                data-highlighted={index === active || undefined}
                 onClick={() => {
                   go(d.href);
                 }}

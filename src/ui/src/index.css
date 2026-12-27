@@ -455,12 +455,37 @@
   [role='group'] > [aria-pressed='true'],
   [role='radio'][aria-checked='true'],
   [role='tab'][aria-selected='true'],
-  label:has(> input.sr-only:checked) {
+  label:has(> input.sr-only:checked),
+  [role='option'][data-highlighted],
+  [role='gridcell'][data-selected] > button,
+  :is(a, button)[aria-current] {
     forced-color-adjust: none;
     border-color: Highlight;
     background-color: Highlight;
     color: HighlightText;
     box-shadow: none;
+  }
+
+  /* `forced-color-adjust` is inherited, so a part with its own colours would keep them on the fill. */
+  [role='option'][data-highlighted] *,
+  :is(a, button)[aria-current] * {
+    border-color: currentColor;
+    background-color: transparent;
+    color: inherit;
+  }
+
+  /* Faded, the text and the fill would be hard to tell apart. */
+  [role='option'][data-highlighted]:disabled,
+  button[aria-current]:disabled {
+    border-color: GrayText;
+    background-color: GrayText;
+    color: Canvas;
+    opacity: 1;
+  }
+
+  /* A frame, so that today is not taken for the chosen day. */
+  [role='gridcell'][data-today]:not([data-selected]) > button {
+    border: 2px solid ButtonText;
   }
 
   /* A switch is made of fills only. */
