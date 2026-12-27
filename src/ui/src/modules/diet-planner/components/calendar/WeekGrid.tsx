@@ -158,7 +158,11 @@ export function WeekGrid({
   }
 
   return (
-    <Card ref={scrollerRef} className="overflow-x-auto p-0">
+    <Card
+      ref={scrollerRef}
+      // The padding keeps a focused meal from stopping under the slot names, which are 112 px wide.
+      className={cn('overflow-x-auto p-0', !compact && 'scroll-ps-28')}
+    >
       <div
         role="grid"
         aria-label={t('calendar.view.week')}
