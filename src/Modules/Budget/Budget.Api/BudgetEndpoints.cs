@@ -409,6 +409,10 @@ internal sealed record VoidExpenseRequest(Guid ClientRequestId, int ExpectedRevi
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record SetLimitRequest(string Amount, int? ExpectedRevision);
 
+/// <summary>Body of <c>POST /api/budget/limits/{month}/copy-previous</c>.</summary>
+/// <param name="Scope"><c>shared</c> or <c>personal</c>, as in the monthly summary.</param>
+/// <param name="OwnerPersonId">With the personal scope, a managed member; omit for the caller's own envelopes.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record CopyLimitsRequest(string Scope, Guid? OwnerPersonId);
 
 /// <summary>

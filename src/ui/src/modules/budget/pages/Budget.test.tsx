@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
-import { currentMonth, shiftMonth } from '../lib/dates';
+import { currentMonth, formatMonth, shiftMonth } from '../lib/dates';
 
 import BudgetPage from './BudgetPage';
 import EnvelopesPage from './EnvelopesPage';
@@ -378,6 +378,28 @@ describe("Copying last month's limits", () => {
     await userEvent.click(await button());
 
     expect(await screen.findByText('Could not copy the limits. Try again.')).toBeInTheDocument();
+    expect(await button()).toBeEnabled();
+  });
+
+  it('says when the month before did not load, and offers the copy after a retry', async () => {
+    let failing = true;
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (failing && params.get('month') === previous)
+          return new HttpResponse(null, { status: 500 });
+        return summaryFor(limits[params.get('month') ?? ''] ?? [], params);
+      }),
+    );
+    renderAt();
+    const retry = await screen.findByRole('button', {
+      name: `Retry: ${formatMonth(previous, 'en')}`,
+    });
+    expect(screen.queryByRole('button', { name: /last month/ })).not.toBeInTheDocument();
+
+    failing = false;
+    await userEvent.click(retry);
+
     expect(await button()).toBeEnabled();
   });
 

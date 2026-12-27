@@ -21,7 +21,7 @@ public interface IMonthlyLimitRepository
     /// <param name="ct">Cancellation token.</param>
     Task<MonthlyLimit?> GetAsync(BudgetAccountId accountId, BudgetMonth month, CancellationToken ct);
 
-    /// <summary>Loads the limits these envelopes have for one month.</summary>
+    /// <summary>Reads the limits these envelopes have for one month. They are not tracked: do not change them.</summary>
     /// <param name="accountIds">The envelopes.</param>
     /// <param name="month">The calendar month.</param>
     /// <param name="ct">Cancels the lookup.</param>

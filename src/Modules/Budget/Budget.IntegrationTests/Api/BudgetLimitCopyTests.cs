@@ -163,6 +163,21 @@ public sealed class BudgetLimitCopyTests : IClassFixture<BudgetDatabaseFixture>
         (await CopyAsync(h.Owner, month, scope)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    /// <summary>A misspelled owner must not be read as "my own": the request is refused and nothing is written.</summary>
+    [Fact]
+    public async Task Copy_RejectsAnUnknownMember()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var mine = await EnvelopeAsync(h.Owner, "Mine", "Personal");
+        await SetLimitAsync(h.Owner, mine, "2026-09", "2.00");
+
+        var response = await h.Owner.PostAsJsonAsync(
+            "/api/budget/limits/2026-10/copy-previous", new { scope = "personal", ownerPerson = Guid.NewGuid() }, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await LimitsAsync(h.Owner, "2026-10")).ShouldBeEmpty();
+    }
+
     /// <summary>
     /// Two adults pressing the button together: both succeed and each envelope is copied once. Writes to the
     /// table are held back until both requests are waiting, so they overlap on every run.

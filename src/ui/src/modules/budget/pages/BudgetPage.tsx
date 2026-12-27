@@ -256,6 +256,7 @@ export default function BudgetPage() {
                 {t('manage_envelopes')}
               </Link>
             </div>
+            <LoadError queries={[previous]} title={formatMonth(previousMonth, i18n.language)} />
             {previous.isSuccess && (
               <CopyLimitsOffer
                 key={`${month}:${scope}:${owner ?? ''}`}

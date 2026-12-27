@@ -259,6 +259,7 @@ All routes require authentication; handlers enforce access. Every endpoint uses 
 | `POST /expenses`, `PUT /expenses/{id}`, `POST /expenses/{id}/void` | Record, edit with history, or void expenses; mutation responses identify resource and applied revision. |
 | `GET /summary?month=YYYY-MM&scope=shared\|personal` | Server totals by envelope/category; personal scope means the caller, with an explicitly authorized owner filter for managed members. |
 | `GET /limits?month=YYYY-MM`, `PUT /accounts/{id}/limits/{month}`, `DELETE /accounts/{id}/limits/{month}` | Read, set, or clear monthly limits; expected revision on existing rows. |
+| `POST /limits/{month}/copy-previous` | Body `scope` (`shared`\|`personal`) and optional `ownerPersonId`; copies the previous month's limits to envelopes of that scope without one and returns only the limits added. |
 | `GET /settlement` | All-recorded balances, deterministic suggestions, and currency; no date cutoff. |
 | `GET /settlements`, `POST /settlements`, `POST /settlements/{id}/void` | Page repayment history; record or void a payment. |
 
