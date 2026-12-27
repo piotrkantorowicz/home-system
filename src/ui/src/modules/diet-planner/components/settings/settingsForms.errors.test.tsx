@@ -89,7 +89,7 @@ describe('meal schedule: a slot that is still in use', () => {
       language: 'pl',
       save: /zapisz/i,
       reason:
-        'Nie zapisano. Posiłki w kalendarzu nadal używają slotów: Lunch. Najpierw usuń lub przenieś te posiłki.',
+        'Nie zapisano. Posiłki w kalendarzu nadal używają slotu: Lunch. Najpierw usuń lub przenieś te posiłki.',
     },
   ])('gives the reason in $language and puts the slot back', async ({ language, save, reason }) => {
     await i18n.changeLanguage(language);
@@ -100,10 +100,62 @@ describe('meal schedule: a slot that is still in use', () => {
     await removeSlot('Lunch');
     await userEvent.click(screen.getByRole('button', { name: save }));
 
-    expect(await screen.findByText(reason)).toBeInTheDocument();
+    // Once, in the form and not in a toast, which would be gone after a few seconds.
+    const message = await screen.findByText(reason);
+    expect(message.closest('form')).not.toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(reason);
     expect(screen.queryByText(/logged entries/)).not.toBeInTheDocument();
     expect(slotNames()).toEqual(['Breakfast', 'Lunch', 'Dinner']);
     expect(screen.getByRole('button', { name: save })).toBeDisabled();
+  });
+
+  it.each([
+    {
+      language: 'en',
+      save: /save schedule/i,
+      reason:
+        'Not saved. Meals in the calendar still use: Lunch, Dinner. Delete or move those meals first.',
+    },
+    {
+      language: 'pl',
+      save: /zapisz/i,
+      reason:
+        'Nie zapisano. Posiłki w kalendarzu nadal używają slotów: Lunch, Dinner. Najpierw usuń lub przenieś te posiłki.',
+    },
+  ])('names two slots in $language', async ({ language, save, reason }) => {
+    await i18n.changeLanguage(language);
+    mealScheduleServer(['lunch', 'dinner']);
+    renderWithToasts(<MealScheduleForm />);
+    await screen.findByDisplayValue('Lunch');
+
+    await removeSlot('Lunch');
+    await removeSlot('Dinner');
+    await userEvent.click(screen.getByRole('button', { name: save }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+  });
+
+  it.each([
+    {
+      edit: 'a name is typed',
+      act: () => userEvent.type(screen.getByDisplayValue('Breakfast'), 'x'),
+    },
+    {
+      edit: 'a slot is added',
+      act: () => userEvent.click(screen.getByRole('button', { name: /add slot/i })),
+    },
+    { edit: 'a slot is removed', act: () => removeSlot('Breakfast') },
+  ])('takes the reason away once $edit', async ({ act }) => {
+    mealScheduleServer(['lunch']);
+    renderWithToasts(<MealScheduleForm />);
+    await screen.findByDisplayValue('Lunch');
+    await removeSlot('Lunch');
+    await userEvent.click(screen.getByRole('button', { name: /save schedule/i }));
+    await screen.findByText(/still use: Lunch/);
+
+    await act();
+
+    expect(screen.queryByText(/still use: Lunch/)).not.toBeInTheDocument();
   });
 
   it('keeps the other edits, and brings back only the slot in use', async () => {
@@ -123,6 +175,7 @@ describe('meal schedule: a slot that is still in use', () => {
 
     await screen.findByText(/meal schedule saved/i);
     expect(sent[1]?.map((slot) => slot.id)).toEqual(['breakfast', 'lunch']);
+    expect(screen.queryByText(/still use: Lunch/)).not.toBeInTheDocument();
   });
 
   it('brings the slot back before the later ones when an earlier one stays removed', async () => {

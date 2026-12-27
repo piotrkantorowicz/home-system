@@ -6,10 +6,10 @@ import {
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
-import { Card, CardContent, Button, Input, Label } from '@shared/components/ui';
+import { Banner, Card, CardContent, Button, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { Loader2, Save, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -59,6 +59,8 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
   const receivedAt = useRef(0);
   const settledAt = useRef(0);
   const updateMutation = useUpdateMealSchedule(personId);
+  // The slots the last save could not remove. It explains why they are back, until the next edit.
+  const [slotsKept, setSlotsKept] = useState<string[]>([]);
 
   const {
     register,
@@ -120,11 +122,8 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
       await updateMutation.mutateAsync({ slots: data.slots });
     } catch (error) {
       const names = restoreSlots(slotsInUse(error));
-      toast.error(
-        names.length > 0
-          ? t('meal_schedule.slots_in_use', { slots: names.join(', ') })
-          : t('meal_schedule.save_error'),
-      );
+      if (names.length > 0) setSlotsKept(names);
+      else toast.error(t('meal_schedule.save_error'));
       return;
     }
     settledAt.current = receivedAt.current;
@@ -148,12 +147,25 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
   return (
     <form
       onSubmit={(e) => {
+        setSlotsKept([]);
         void handleSubmit(onSubmit)(e);
+      }}
+      onChange={() => {
+        setSlotsKept([]);
       }}
       className="gap-18px flex flex-col"
     >
       <Card>
         <CardContent className="space-y-4 pt-6">
+          {slotsKept.length > 0 && (
+            <Banner variant="error">
+              {t('meal_schedule.slots_in_use', {
+                count: slotsKept.length,
+                slots: slotsKept.join(', '),
+              })}
+            </Banner>
+          )}
+
           <div className="grid grid-cols-[1fr_1fr_auto] gap-3 text-sm font-medium">
             <span>{t('meal_schedule.slot_name')}</span>
             <span>{t('meal_schedule.slot_time')}</span>
@@ -219,6 +231,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
                   size="icon"
                   disabled={fields.length <= MIN_SLOTS}
                   onClick={() => {
+                    setSlotsKept([]);
                     remove(index);
                   }}
                   aria-label={t('meal_schedule.remove_slot')}
@@ -241,6 +254,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
             size="sm"
             disabled={fields.length >= MAX_SLOTS}
             onClick={() => {
+              setSlotsKept([]);
               append({ id: null, name: '', defaultTime: '12:00' });
             }}
             className="mt-2"

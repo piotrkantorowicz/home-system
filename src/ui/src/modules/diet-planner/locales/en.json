@@ -877,7 +877,8 @@
     "save_btn": "Save Schedule",
     "save_success": "Meal schedule saved successfully!",
     "save_error": "Failed to save meal schedule. Please try again.",
-    "slots_in_use": "Not saved. Meals in the calendar still use: {{slots}}. Delete or move those meals first.",
+    "slots_in_use_one": "Not saved. Meals in the calendar still use: {{slots}}. Delete or move those meals first.",
+    "slots_in_use_other": "Not saved. Meals in the calendar still use: {{slots}}. Delete or move those meals first.",
     "too_many_slots": "There can be at most {{max}} meal slots. Remove one."
   },
   "recipe_form": {

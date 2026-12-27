@@ -901,7 +901,10 @@
     "save_btn": "Zapisz Harmonogram",
     "save_success": "Harmonogram posiłków zapisany pomyślnie!",
     "save_error": "Nie udało się zapisać harmonogramu posiłków. Spróbuj ponownie.",
-    "slots_in_use": "Nie zapisano. Posiłki w kalendarzu nadal używają slotów: {{slots}}. Najpierw usuń lub przenieś te posiłki.",
+    "slots_in_use_one": "Nie zapisano. Posiłki w kalendarzu nadal używają slotu: {{slots}}. Najpierw usuń lub przenieś te posiłki.",
+    "slots_in_use_few": "Nie zapisano. Posiłki w kalendarzu nadal używają slotów: {{slots}}. Najpierw usuń lub przenieś te posiłki.",
+    "slots_in_use_many": "Nie zapisano. Posiłki w kalendarzu nadal używają slotów: {{slots}}. Najpierw usuń lub przenieś te posiłki.",
+    "slots_in_use_other": "Nie zapisano. Posiłki w kalendarzu nadal używają slotów: {{slots}}. Najpierw usuń lub przenieś te posiłki.",
     "too_many_slots": "Slotów posiłków może być najwyżej {{max}}. Usuń jeden."
   },
   "recipe_form": {
