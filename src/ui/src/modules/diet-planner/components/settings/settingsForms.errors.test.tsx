@@ -337,4 +337,60 @@ describe('reminders: errors next to the field', () => {
       expect(writes).toEqual([]);
     },
   );
+
+  it.each([
+    { name: 'that ends before it starts', from: '22:00', until: '06:00' },
+    { name: 'without a start', from: '', until: '21:00' },
+    { name: 'without an end', from: '07:00', until: '' },
+  ])('keeps the saved window over one $name when water is off', async ({ from, until }) => {
+    const writes = await renderReminders();
+    type(screen.getByLabelText('Active from'), from);
+    type(screen.getByLabelText('Active until'), until);
+    await userEvent.click(screen.getByRole('checkbox', { name: /water reminders/i }));
+
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+
+    await waitFor(() => {
+      expect(writes).toEqual([{ ...REMINDERS, waterRemindersEnabled: false }]);
+    });
+    expect(await screen.findByDisplayValue('07:00')).toBe(screen.getByLabelText('Active from'));
+    expect(screen.getByLabelText('Active until')).toHaveValue('21:00');
+  });
+
+  it('saves a valid new window when water is off', async () => {
+    const writes = await renderReminders();
+    type(screen.getByLabelText('Active from'), '09:00');
+    await userEvent.click(screen.getByRole('checkbox', { name: /water reminders/i }));
+
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+
+    await waitFor(() => {
+      expect(writes).toEqual([
+        { ...REMINDERS, waterRemindersEnabled: false, waterWindowStart: '09:00:00' },
+      ]);
+    });
+  });
+
+  it('takes the window message away once water is turned off', async () => {
+    await renderReminders();
+    type(screen.getByLabelText('Active from'), '22:00');
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+    await screen.findByRole('alert');
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /water reminders/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('asks for every empty time at once', async () => {
+    await renderReminders();
+    type(screen.getByLabelText('Active from'), '');
+    type(screen.getByLabelText('Time of day'), '');
+
+    await userEvent.click(screen.getByRole('button', { name: /^save/i }));
+
+    expect(await screen.findAllByText('This field is required.')).toHaveLength(2);
+  });
 });

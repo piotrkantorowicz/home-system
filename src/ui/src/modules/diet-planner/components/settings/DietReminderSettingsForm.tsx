@@ -41,6 +41,13 @@ const TIME_HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const toHHmm = (time: string): string => time.slice(0, 5);
 const toTimeOnly = (hhmm: string): string => `${hhmm}:00`;
 
+const isTime = (value: string): boolean => TIME_HHMM.test(value);
+const isWaterWindow = (start: string, end: string): boolean =>
+  isTime(start) && isTime(end) && end > start;
+
+// Zod skips an object's own checks once a field has failed; these must report together with it.
+const always = { when: () => true };
+
 const dietReminderSettingsSchema = z
   .object({
     mealRemindersEnabled: z.boolean(),
@@ -57,8 +64,8 @@ const dietReminderSettingsSchema = z
       .number()
       .int()
       .refine((v): v is WaterInterval => (WATER_INTERVAL_OPTIONS as readonly number[]).includes(v)),
-    waterWindowStartLocal: z.string().regex(TIME_HHMM, 'form_errors.required'),
-    waterWindowEndLocal: z.string().regex(TIME_HHMM, 'form_errors.required'),
+    waterWindowStartLocal: z.string(),
+    waterWindowEndLocal: z.string(),
     weeklySummaryEnabled: z.boolean(),
     weeklySummaryDayOfWeekLocal: z.coerce
       .number()
@@ -67,10 +74,29 @@ const dietReminderSettingsSchema = z
     weeklySummaryTimeOfDayLocal: z.string().regex(TIME_HHMM, 'form_errors.required'),
     goalAlertsEnabled: z.boolean(),
   })
-  .refine((d) => d.waterWindowEndLocal > d.waterWindowStartLocal, {
+  // The window counts only while water reminders are on: its fields are disabled otherwise.
+  .refine((d) => !d.waterRemindersEnabled || isTime(d.waterWindowStartLocal), {
+    ...always,
+    path: ['waterWindowStartLocal'],
+    error: 'form_errors.required',
+  })
+  .refine((d) => !d.waterRemindersEnabled || isTime(d.waterWindowEndLocal), {
+    ...always,
     path: ['waterWindowEndLocal'],
-    error: 'dietReminderSettings.water_window_order',
-  });
+    error: 'form_errors.required',
+  })
+  .refine(
+    (d) =>
+      !d.waterRemindersEnabled ||
+      !isTime(d.waterWindowStartLocal) ||
+      !isTime(d.waterWindowEndLocal) ||
+      isWaterWindow(d.waterWindowStartLocal, d.waterWindowEndLocal),
+    {
+      ...always,
+      path: ['waterWindowEndLocal'],
+      error: 'dietReminderSettings.water_window_order',
+    },
+  );
 
 type FormInput = z.input<typeof dietReminderSettingsSchema>;
 type FormData = z.output<typeof dietReminderSettingsSchema>;
@@ -109,7 +135,7 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
     handleSubmit,
     reset,
     control,
-    formState: { errors, isDirty },
+    formState: { defaultValues, errors, isDirty },
   } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(dietReminderSettingsSchema),
     defaultValues: DEFAULT_VALUES,
@@ -154,7 +180,17 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
     }
   }, [settings, reset]);
 
-  const onSubmit = async (data: FormData) => {
+  const onSubmit = async (values: FormData) => {
+    // Only possible with water reminders off: the last saved window stays.
+    const data = isWaterWindow(values.waterWindowStartLocal, values.waterWindowEndLocal)
+      ? values
+      : {
+          ...values,
+          waterWindowStartLocal:
+            defaultValues?.waterWindowStartLocal ?? DEFAULT_VALUES.waterWindowStartLocal,
+          waterWindowEndLocal:
+            defaultValues?.waterWindowEndLocal ?? DEFAULT_VALUES.waterWindowEndLocal,
+        };
     try {
       await updateMutation.mutateAsync({
         mealRemindersEnabled: data.mealRemindersEnabled,
@@ -281,7 +317,12 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
           {/* Water reminder row */}
           <div className="flex items-center justify-between gap-4 rounded-lg px-1 py-3">
             <div className="flex items-center gap-3">
-              <Checkbox id="waterRemindersEnabled" {...register('waterRemindersEnabled')} />
+              <Checkbox
+                id="waterRemindersEnabled"
+                {...register('waterRemindersEnabled', {
+                  deps: ['waterWindowStartLocal', 'waterWindowEndLocal'],
+                })}
+              />
               <Label htmlFor="waterRemindersEnabled" className="cursor-pointer">
                 {t('dietReminderSettings.water_reminders_enabled_label')}
               </Label>
