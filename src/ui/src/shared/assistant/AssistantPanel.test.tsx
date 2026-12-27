@@ -668,7 +668,7 @@ describe('AssistantPanel', () => {
       await ask('Import them');
 
       const card = await screen.findByRole('region', { name: 'Confirm this change' });
-      expect(within(card).getByRole('columnheader', { name: 'amount' })).toBeInTheDocument();
+      expect(within(card).getByRole('columnheader', { name: 'Amount' })).toBeInTheDocument();
       expect(within(card).getByRole('cell', { name: 'Groceries' })).toBeInTheDocument();
       expect(card).not.toHaveTextContent('source-key-1');
       expect(card).not.toHaveTextContent('merchant-key-1');
@@ -713,7 +713,7 @@ describe('AssistantPanel', () => {
       expect(card).toHaveTextContent('80');
       expect(card).toHaveTextContent('none');
       expect(card.textContent).not.toMatch(/[{}[\]"]/);
-      expect(card).toHaveTextContent('fiberPer100g: not set');
+      expect(card).toHaveTextContent('Fibre per 100 g (g): not set');
     });
 
     it.each([
@@ -731,6 +731,90 @@ describe('AssistantPanel', () => {
       expect(within(card).getByText(lng === 'en' ? 'none' : 'brak')).toBeInTheDocument();
     });
 
+    it.each([
+      ['en', 'Meal plan', 'Add to slots that already have meals', 'Other value'],
+      ['pl', 'Plan posiłków', 'Dodaj do pór, które mają już posiłki', 'Inna wartość'],
+    ])('labels every value in %s, also one it does not know', async (lng, plan, append, other) => {
+      const card = await holdRows('execute_plan_import', {
+        plan: { brandNewInner: 'inner value' },
+        appendToOccupiedSlots: true,
+        brandNewList: [{ brandNewColumn: 'cell value' }],
+      });
+
+      onTestFinished(async () => {
+        await i18n.changeLanguage('en');
+      });
+      await act(() => i18n.changeLanguage(lng));
+
+      expect(within(card).getByText(plan)).toBeInTheDocument();
+      expect(within(card).getByText(append)).toBeInTheDocument();
+      expect(card).toHaveTextContent(`${other}: inner value`);
+      expect(within(card).getByRole('columnheader', { name: other })).toBeInTheDocument();
+      expect(within(card).getByRole('cell', { name: 'cell value' })).toBeInTheDocument();
+      expect(card).not.toHaveTextContent(/brandNew|appendTo/);
+    });
+
+    const week = {
+      products: [{ name: 'Oats' }, { name: 'Milk' }],
+      recipes: [{ name: 'Porridge', ingredients: [{ product: 'Oats', amount: 80 }] }],
+      schedule: Array.from({ length: 7 }, (_, i) => ({
+        date: `2026-10-${String(11 - i).padStart(2, '0')}`,
+        meals: [
+          { type: 'Breakfast', recipe: 'Porridge' },
+          { type: 'Dinner', recipe: 'Soup' },
+        ],
+      })),
+    };
+
+    it.each([
+      [
+        'en',
+        ['Dates: 2026-10-05 – 2026-10-11', 'Meals: 14', 'Recipes: 1', 'Products: 2'],
+        'Show all values',
+      ],
+      [
+        'pl',
+        ['Daty: 2026-10-05 – 2026-10-11', 'Posiłki: 14', 'Przepisy: 1', 'Produkty: 2'],
+        'Pokaż wszystkie wartości',
+      ],
+    ])('sums up a week of meals in %s and folds the rest', async (lng, lines, show) => {
+      const card = await holdRows('execute_plan_import', { plan: week });
+
+      onTestFinished(async () => {
+        await i18n.changeLanguage('en');
+      });
+      await act(() => i18n.changeLanguage(lng));
+
+      for (const line of lines) expect(within(card).getByText(line)).toBeVisible();
+      const inside = within(card).getAllByText('Soup');
+      expect(inside).toHaveLength(7);
+      expect(inside[0]).not.toBeVisible();
+
+      // Native <details>: the browser opens it with Enter and Space as well.
+      const summary = within(card).getByText(show);
+      expect(summary.tagName).toBe('SUMMARY');
+      await userEvent.click(summary);
+      expect(inside[0]).toBeVisible();
+    });
+
+    it.each([
+      [5, false],
+      [6, true],
+    ])('folds a list of %i rows: %s', async (length, folded) => {
+      const card = await holdRows('execute_expense_import', {
+        rows: Array.from({ length }, (_, i) => ({ amount: `${String(i)}.00` })),
+      });
+
+      expect(within(card).queryByText('Show all values') !== null).toBe(folded);
+      const cell = within(card).getByText('4.00');
+      if (folded) {
+        expect(cell).not.toBeVisible();
+        expect(within(card).getByText('6')).toBeVisible();
+      } else {
+        expect(cell).toBeVisible();
+      }
+    });
+
     it('names the wallet on every row of a check-in', async () => {
       const card = await holdRows(
         'record_check_in',
@@ -743,7 +827,7 @@ describe('AssistantPanel', () => {
         { w1: 'Savings', w2: 'Bonds' },
       );
 
-      expect(within(card).getByRole('columnheader', { name: 'wallet' })).toBeInTheDocument();
+      expect(within(card).getByRole('columnheader', { name: 'Wallet' })).toBeInTheDocument();
       expect(cells(card)).toEqual([
         ['Savings', '100.00'],
         ['Bonds', '250.00'],
@@ -811,7 +895,7 @@ describe('AssistantPanel', () => {
         within(card)
           .getAllByRole('columnheader')
           .map((h) => h.textContent),
-      ).toEqual(['current name', 'name']);
+      ).toEqual(['Current name', 'Name']);
       expect(cells(card)).toEqual([
         ['Breakfast', 'Brunch'],
         ['', 'Supper'],
