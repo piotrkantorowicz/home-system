@@ -427,9 +427,10 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
       </h3>
       <p className="text-muted-foreground text-xs">{actionName(t, action.name)}</p>
       {actionName(t, action.name) === t('assistant.other_action') && (
-        <details className="text-muted-foreground text-xs">
-          <summary className="focus-visible:ring-ring cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:outline-none">
+        <details className="group text-muted-foreground text-xs">
+          <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm focus-visible:ring-2 focus-visible:outline-none sm:min-h-7 [&::-webkit-details-marker]:hidden">
             {t('assistant.details')}
+            <ChevronRight aria-hidden className="size-3.5 shrink-0 group-open:rotate-90" />
           </summary>
           <TechnicalText name={action.name} />
         </details>

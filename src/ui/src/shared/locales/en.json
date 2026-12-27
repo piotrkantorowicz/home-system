@@ -165,6 +165,7 @@
     "other_action": "Other action",
     "details": "Technical details",
     "none": "none",
+    "not_set": "not set",
     "yes": "yes",
     "no": "no",
     "reason": {
@@ -178,7 +179,7 @@
       "unexpected": "Something went wrong."
     },
     "tools": {
-      "check_shopping_item": "Tick a shopping item",
+      "check_shopping_item": "Change a shopping list tick",
       "clear_shopping_checks": "Clear shopping ticks",
       "complete_day": "Mark the day as eaten",
       "complete_meal": "Mark a meal as eaten",

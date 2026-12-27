@@ -39,13 +39,13 @@ public sealed class AssistantMessagesTests(AssistantDatabaseFixture databases) :
         toolResult.ShouldNotContain($"Theirs {_tag}");
     }
 
-    /// <summary>#948 — a failed step tells the panel why as a code it can translate; the message, which may name ids or people, stays with the model.</summary>
+    /// <summary>#948 — a failed step tells the panel why as a code it can translate; the message, which may name ids or people, is not part of the event.</summary>
     /// <param name="tool">The tool the model calls.</param>
     /// <param name="argument">Its one argument, or null for none.</param>
     /// <param name="value">The argument's value.</param>
     /// <param name="reason">The code the panel receives.</param>
     [Theory]
-    [InlineData("list_wallets", "page", "0", "rejected")]
+    [InlineData("list_wallets", "page", "0", "invalid")]
     [InlineData("get_wallet", "walletId", "01999999-9999-7999-8999-999999999999", "not_found")]
     [InlineData("get_wallet", null, null, "unexpected")]
     public async Task SendMessage_FailedTool_SendsReasonCodeWithoutMessage(string tool, string? argument, string? value, string reason)

@@ -42,7 +42,11 @@ public static class McpErrors
         }
     }
 
-    private static McpException Failure(string kind, string message)
+    /// <summary>A tool error that a tool raises itself, with the kind of failure it is.</summary>
+    /// <param name="kind">One of the codes listed on <see cref="McpToolInvoker.ErrorKindKey"/>.</param>
+    /// <param name="message">What the model reads; the same over <c>/mcp</c>.</param>
+    /// <returns>The exception to throw. A plain <see cref="McpException"/> counts as <c>rejected</c>.</returns>
+    public static McpException Failure(string kind, string message)
     {
         var failure = new McpException(message);
         failure.Data[KindKey] = kind;

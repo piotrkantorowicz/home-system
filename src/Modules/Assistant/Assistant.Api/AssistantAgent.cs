@@ -458,7 +458,8 @@ internal sealed partial class AssistantAgent(
         return summary.Length <= maxLength ? summary : string.Concat(summary.AsSpan(0, maxLength - 1), "…");
     }
 
-    // The panel gets a code to translate, never the message: it is English and may carry ids or names.
+    // The panel shows a code it can translate, not the message: that is English and may carry ids or names.
+    // The message still reaches the browser inside the history event.
     private static SseItem<object> ToolResult(string name, CallToolResult result)
         => Event("tool_result", new
         {

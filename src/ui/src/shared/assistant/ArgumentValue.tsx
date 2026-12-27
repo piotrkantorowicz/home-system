@@ -13,7 +13,8 @@ interface ArgumentValueProps {
 export function ArgumentValue({ value, names }: ArgumentValueProps) {
   const { t } = useTranslation();
 
-  if (value === null || value === undefined) return t('assistant.none');
+  // Not `none`: for several writes a null keeps what is saved or takes a default.
+  if (value === null || value === undefined) return t('assistant.not_set');
   if (typeof value === 'string') return nameOf(names, value, value);
   if (typeof value === 'boolean') return t(value ? 'assistant.yes' : 'assistant.no');
   if (typeof value === 'number') return value;
@@ -39,8 +40,8 @@ export function ArgumentValue({ value, names }: ArgumentValueProps) {
   return (
     <dl>
       {Object.entries(value as Record<string, unknown>)
-        // Matching keys mean nothing to the user, and an unset field records nothing.
-        .filter(([key, field]) => !key.endsWith('Key') && field !== null)
+        // Matching keys mean nothing to the user.
+        .filter(([key]) => !key.endsWith('Key'))
         .map(([key, field]) => (
           <div key={key}>
             <dt className="text-muted-foreground inline">{key}: </dt>

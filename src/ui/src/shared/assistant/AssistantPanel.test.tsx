@@ -713,7 +713,22 @@ describe('AssistantPanel', () => {
       expect(card).toHaveTextContent('80');
       expect(card).toHaveTextContent('none');
       expect(card.textContent).not.toMatch(/[{}[\]"]/);
-      expect(card).not.toHaveTextContent('fiberPer100g');
+      expect(card).toHaveTextContent('fiberPer100g: not set');
+    });
+
+    it.each([
+      ['en', 'not set'],
+      ['pl', 'nie podano'],
+    ])('does not claim in %s that an argument sent as null is none', async (lng, notSet) => {
+      const card = await holdRows('create_product', { name: 'Oats', visibility: null, tags: [] });
+
+      onTestFinished(async () => {
+        await i18n.changeLanguage('en');
+      });
+      await act(() => i18n.changeLanguage(lng));
+
+      expect(within(card).getByText(notSet)).toBeInTheDocument();
+      expect(within(card).getByText(lng === 'en' ? 'none' : 'brak')).toBeInTheDocument();
     });
 
     it('names the wallet on every row of a check-in', async () => {
