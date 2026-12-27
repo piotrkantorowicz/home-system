@@ -186,7 +186,9 @@ describe('MealForm — private recipe for another person', () => {
 
   it.each([
     [400, { errors: { Visibility: ['private'] } }, 'recipe_form.private_product_error'],
+    [400, { errors: { Name: ['long'] } }, 'meal_form.private_recipe_limit_error'],
     [400, { errors: { Servings: ['high'] } }, 'meal_form.private_recipe_limit_error'],
+    [400, { errors: { Ingredients: ['many'] } }, 'meal_form.private_recipe_limit_error'],
     [
       400,
       { errors: { 'Ingredients[1].Amount': ['high'] } },
