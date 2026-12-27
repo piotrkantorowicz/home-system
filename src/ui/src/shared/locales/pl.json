@@ -353,6 +353,67 @@
       "weeklySummaryEnabled": "Podsumowanie tygodnia",
       "weeklySummaryTimeOfDay": "Godzina podsumowania tygodnia",
       "weightKg": "Waga (kg)"
+    },
+    "values": {
+      "activityLevel": {
+        "Sedentary": "Siedzący Tryb Życia",
+        "LightlyActive": "Lekko Aktywny",
+        "ModeratelyActive": "Umiarkowanie Aktywny",
+        "VeryActive": "Bardzo Aktywny",
+        "ExtraActive": "Ekstremalnie Aktywny"
+      },
+      "category": {
+        "Groceries": "Zakupy spożywcze",
+        "Housing": "Mieszkanie",
+        "Utilities": "Media",
+        "Transport": "Transport",
+        "Health": "Zdrowie",
+        "Leisure": "Rozrywka",
+        "Education": "Edukacja",
+        "Other": "Inne"
+      },
+      "direction": {
+        "Deposit": "Wpłata",
+        "Withdrawal": "Wypłata"
+      },
+      "fundingSource": {
+        "Individual": "Własne pieniądze osoby",
+        "HouseholdFunds": "Wspólne środki domu"
+      },
+      "gender": {
+        "Male": "Mężczyzna",
+        "Female": "Kobieta",
+        "Other": "Inna"
+      },
+      "kind": {
+        "Brokerage": "Rachunek maklerski",
+        "IKE": "IKE",
+        "IKZE": "IKZE",
+        "PPK": "PPK",
+        "TreasuryBonds": "Obligacje skarbowe",
+        "Savings": "Oszczędności",
+        "Cash": "Gotówka"
+      },
+      "scope": {
+        "shared": "Wspólne",
+        "personal": "Osobiste"
+      },
+      "visibility": {
+        "Private": "Prywatny",
+        "Household": "Gospodarstwo",
+        "Public": "Publiczny",
+        "Shared": "Wspólny dla gospodarstwa",
+        "Personal": "Osobista"
+      },
+      "weeklySummaryDayOfWeek": {
+        "Sunday": "Niedziela",
+        "Monday": "Poniedziałek",
+        "Tuesday": "Wtorek",
+        "Wednesday": "Środa",
+        "Thursday": "Czwartek",
+        "Friday": "Piątek",
+        "Saturday": "Sobota"
+      }
     }
   }
 }
