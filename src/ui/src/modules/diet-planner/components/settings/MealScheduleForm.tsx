@@ -166,7 +166,10 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
             </Banner>
           )}
 
-          <div className="grid grid-cols-[1fr_1fr_auto] gap-3 text-sm font-medium">
+          <div
+            aria-hidden="true"
+            className="hidden grid-cols-[1fr_1fr_auto] gap-3 text-sm font-medium sm:grid"
+          >
             <span>{t('meal_schedule.slot_name')}</span>
             <span>{t('meal_schedule.slot_time')}</span>
             <span />
@@ -178,9 +181,13 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
             const timeError = errors.slots?.[index]?.defaultTime;
 
             return (
-              <div key={field.id} className="grid grid-cols-[1fr_1fr_auto] items-start gap-3">
-                <div>
-                  <Label htmlFor={`slot-${idxStr}-name`} className="sr-only">
+              // On a phone the name takes a row of its own, or only its first letters would show.
+              <div
+                key={field.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 sm:grid-cols-[1fr_1fr_auto]"
+              >
+                <div className="max-sm:col-span-2">
+                  <Label htmlFor={`slot-${idxStr}-name`} className="sm:sr-only">
                     {t('meal_schedule.slot_name')}
                   </Label>
                   <Input
@@ -204,7 +211,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
                 </div>
 
                 <div>
-                  <Label htmlFor={`slot-${idxStr}-time`} className="sr-only">
+                  <Label htmlFor={`slot-${idxStr}-time`} className="sm:sr-only">
                     {t('meal_schedule.slot_time')}
                   </Label>
                   <Input
@@ -229,6 +236,8 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
                   type="button"
                   variant="ghost"
                   size="icon"
+                  // Beside the time, which has its label above it and may have an error below.
+                  className={timeError ? 'max-sm:self-center' : 'max-sm:self-end'}
                   disabled={fields.length <= MIN_SLOTS}
                   onClick={() => {
                     setSlotsKept([]);

@@ -77,7 +77,8 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
   return (
     <section
       aria-label={t('dashboard.kpi_label')}
-      className="gap-18px grid grid-cols-2 lg:grid-cols-4"
+      // One column where enlarged text leaves no room for two.
+      className="gap-18px grid min-[17rem]:grid-cols-2 lg:grid-cols-4"
     >
       <KpiTile
         hero

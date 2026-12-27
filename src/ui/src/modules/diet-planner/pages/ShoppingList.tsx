@@ -276,9 +276,10 @@ export default function ShoppingList() {
                   ))}
                 </div>
                 <div>
-                  <Label>{t('shopping_list.from')}</Label>
+                  <Label id="shopping-list-from-label">{t('shopping_list.from')}</Label>
                   <DatePicker
                     testId="shopping-list-from"
+                    labelledBy="shopping-list-from-label"
                     value={draftFrom}
                     onChange={(v) => {
                       setDraftFrom(v ?? '');
@@ -286,9 +287,10 @@ export default function ShoppingList() {
                   />
                 </div>
                 <div>
-                  <Label>{t('shopping_list.to')}</Label>
+                  <Label id="shopping-list-to-label">{t('shopping_list.to')}</Label>
                   <DatePicker
                     testId="shopping-list-to"
+                    labelledBy="shopping-list-to-label"
                     value={draftTo}
                     onChange={(v) => {
                       setDraftTo(v ?? '');

@@ -403,7 +403,11 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
             error={errors.accountId?.message}
             hint={editing ? t('envelope_move_hint') : undefined}
           >
-            <Select id="expense-envelope" {...register('accountId')}>
+            <Select
+              id="expense-envelope"
+              {...register('accountId')}
+              aria-invalid={!!errors.accountId}
+            >
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {envelopeLabel(a)}
@@ -431,7 +435,9 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
         )}
 
         {shared && (
-          <fieldset>
+          <fieldset
+            aria-describedby={errors.paidByPersonId?.message ? 'expense-payer-error' : undefined}
+          >
             <legend className="text-label text-text-2 mb-1.5 font-semibold">{t('who_paid')}</legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {people.map((p) => (
@@ -464,7 +470,9 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
               </label>
             </div>
             {errors.paidByPersonId?.message && (
-              <p className="text-destructive mt-1 text-xs">{errors.paidByPersonId.message}</p>
+              <p id="expense-payer-error" role="alert" className="text-destructive mt-1 text-xs">
+                {errors.paidByPersonId.message}
+              </p>
             )}
           </fieldset>
         )}
@@ -473,7 +481,9 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
         )}
 
         {split && (
-          <fieldset>
+          <fieldset
+            aria-describedby={errors.participantIds?.message ? 'expense-split-error' : undefined}
+          >
             <legend className="text-label text-text-2 mb-1.5 font-semibold">
               {t('split_between')}
             </legend>
@@ -502,7 +512,9 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
             </div>
             <p className="text-muted-foreground mt-1.5 text-xs">{t('split_equal_note')}</p>
             {errors.participantIds?.message && (
-              <p className="text-destructive text-xs">{errors.participantIds.message}</p>
+              <p id="expense-split-error" role="alert" className="text-destructive text-xs">
+                {errors.participantIds.message}
+              </p>
             )}
           </fieldset>
         )}

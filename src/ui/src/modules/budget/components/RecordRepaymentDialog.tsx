@@ -203,6 +203,7 @@ export function RecordRepaymentDialog({
                 <Select
                   id="repayment-to"
                   value={to}
+                  aria-invalid={touched && !!errors.to}
                   onChange={(event) => {
                     setTo(event.target.value);
                   }}

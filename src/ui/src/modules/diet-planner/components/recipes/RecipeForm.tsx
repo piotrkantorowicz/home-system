@@ -296,7 +296,7 @@ export function RecipeForm({
                 placeholder={t('recipe_form.name_placeholder')}
               />
               {errors.name && (
-                <p id="name-error" className="text-destructive mt-1.5 text-sm">
+                <p id="name-error" role="alert" className="text-destructive mt-1.5 text-sm">
                   {translateError(t, errors.name, { max: INPUT_LIMITS.nameLength })}
                 </p>
               )}
@@ -312,7 +312,7 @@ export function RecipeForm({
                 rows={3}
               />
               {errors.description && (
-                <p id="description-error" className="text-destructive mt-1.5 text-sm">
+                <p id="description-error" role="alert" className="text-destructive mt-1.5 text-sm">
                   {translateError(t, errors.description)}
                 </p>
               )}
@@ -329,7 +329,7 @@ export function RecipeForm({
                   placeholder="1"
                 />
                 {errors.servings && (
-                  <p id="servings-error" className="text-destructive mt-1.5 text-sm">
+                  <p id="servings-error" role="alert" className="text-destructive mt-1.5 text-sm">
                     {translateError(t, errors.servings, {
                       min: 1,
                       max: INPUT_LIMITS.maxRecipeServings,
@@ -350,7 +350,11 @@ export function RecipeForm({
                   placeholder="30"
                 />
                 {errors.prepTimeMinutes && (
-                  <p id="prepTimeMinutes-error" className="text-destructive mt-1.5 text-sm">
+                  <p
+                    id="prepTimeMinutes-error"
+                    role="alert"
+                    className="text-destructive mt-1.5 text-sm"
+                  >
                     {translateError(t, errors.prepTimeMinutes)}
                   </p>
                 )}
@@ -456,6 +460,7 @@ export function RecipeForm({
                       {errors.ingredients?.[index]?.amount && (
                         <p
                           id={`ingredients.${idxStr}.amount-error`}
+                          role="alert"
                           className="text-destructive mt-1.5 text-sm"
                         >
                           {translateError(t, errors.ingredients[index].amount, {
@@ -487,6 +492,7 @@ export function RecipeForm({
                       {errors.ingredients?.[index]?.unit && (
                         <p
                           id={`ingredients.${idxStr}.unit-error`}
+                          role="alert"
                           className="text-destructive mt-1.5 text-sm"
                         >
                           {translateError(t, errors.ingredients[index].unit)}
@@ -551,7 +557,7 @@ export function RecipeForm({
               rows={6}
             />
             {errors.instructions && (
-              <p id="instructions-error" className="text-destructive mt-1.5 text-sm">
+              <p id="instructions-error" role="alert" className="text-destructive mt-1.5 text-sm">
                 {translateError(t, errors.instructions)}
               </p>
             )}

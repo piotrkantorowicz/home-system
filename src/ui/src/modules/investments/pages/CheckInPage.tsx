@@ -34,12 +34,15 @@ export default function CheckInPage() {
   const mutation = useCheckInMutation();
   const today = todayInWarsaw();
   const [asOf, setAsOf] = useState(today);
+  // While a year is typed, every digit makes another date. The error waits for the end of it.
+  const [typingDate, setTypingDate] = useState(false);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   // Only notes the user touched; the others are sent as null, which keeps the saved one.
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   const active = (wallets.data ?? []).filter((w) => !w.isArchived);
   const dateInvalid = asOf < EARLIEST_AS_OF || asOf > today;
+  const showDateError = dateInvalid && !typingDate;
   // Certain only from a current wallet list.
   const nothingToReplace = (wallet: Wallet) =>
     isCurrent(wallets) && (wallet.latestAsOf === null || wallet.latestAsOf < asOf);
@@ -122,7 +125,7 @@ export default function CheckInPage() {
         <Field
           id="check-in-date"
           label={t('date')}
-          error={dateInvalid ? t('date_invalid') : undefined}
+          error={showDateError ? t('date_invalid') : undefined}
         >
           <Input
             id="check-in-date"
@@ -130,12 +133,20 @@ export default function CheckInPage() {
             min={EARLIEST_AS_OF}
             max={today}
             value={asOf}
-            aria-invalid={dateInvalid}
+            aria-invalid={showDateError}
             className="w-auto"
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
               setAsOf(e.target.value);
+              setTypingDate(true);
               // A note belongs to one date's balance.
               setNotes({});
+            }}
+            onBlur={() => {
+              setTypingDate(false);
+            }}
+            // With a wrong date Save is disabled, so Enter would do nothing and not say why.
+            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+              if (e.key === 'Enter') setTypingDate(false);
             }}
           />
         </Field>

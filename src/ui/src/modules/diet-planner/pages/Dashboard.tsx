@@ -97,7 +97,7 @@ export default function Dashboard() {
             {weekOfPlan === null ? null : ` · ${t('dashboard.plan_week', { week: weekOfPlan })}`}
           </p>
         </div>
-        <div className="flex gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
           <Button size="xl" variant="outline" asChild>
             <Link to="/diet-planner/hydration">
               <Droplet className="size-4" />

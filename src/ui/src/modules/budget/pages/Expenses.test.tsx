@@ -562,6 +562,9 @@ describe('Add expense', () => {
     await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), '12.3456');
     await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
     await within(dialog).findByText('Enter a positive amount with at most two decimals.');
+    expect(within(dialog).getByLabelText('Amount (PLN)')).toHaveAccessibleDescription(
+      'Enter a positive amount with at most two decimals.',
+    );
     expect(create).not.toHaveBeenCalled();
 
     await userEvent.clear(within(dialog).getByLabelText('Amount (PLN)'));
@@ -569,7 +572,12 @@ describe('Add expense', () => {
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Alex' }));
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Bea' }));
     await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
-    await within(dialog).findByText('Choose at least one person.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Choose at least one person.',
+    );
+    expect(
+      within(dialog).getByRole('group', { name: 'Split equally between' }),
+    ).toHaveAccessibleDescription('Choose at least one person.');
   });
 
   it('takes a pasted amount with a thousands separator and splits it', async () => {

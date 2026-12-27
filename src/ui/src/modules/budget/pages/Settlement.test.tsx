@@ -318,6 +318,7 @@ describe('Settle up', () => {
       await userEvent.type(screen.getByLabelText(/Amount/), '0');
       await userEvent.click(screen.getByRole('button', { name: 'Review' }));
       expect(screen.getByText('Choose two different people.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Paid to')).toBeInvalid();
       expect(screen.getByText(/positive amount/)).toBeInTheDocument();
       expect(posted).toHaveLength(0);
     });

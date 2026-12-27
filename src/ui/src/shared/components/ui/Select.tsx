@@ -1,10 +1,14 @@
 import { cn } from '@shared/lib/utils';
 
+import { useDescribedBy } from './fieldMessage';
+
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- REASON: Keep SelectProps as a named public component type while inheriting native select props.
 export interface SelectProps extends React.ComponentProps<'select'> {}
 
 /** Native select, full width unless `className` says otherwise. The arrow comes from `index.css`. */
 export function Select({ ref, className, children, ...props }: SelectProps) {
+  const describedBy = useDescribedBy(props.id, props['aria-describedby']);
+
   return (
     <select
       className={cn(
@@ -13,6 +17,7 @@ export function Select({ ref, className, children, ...props }: SelectProps) {
       )}
       ref={ref}
       {...props}
+      aria-describedby={describedBy}
     >
       {children}
     </select>

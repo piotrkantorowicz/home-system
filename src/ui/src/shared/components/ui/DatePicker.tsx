@@ -2,6 +2,7 @@ import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { cn } from '@shared/lib/utils';
 import { format, isValid, parseISO } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
+import { useId } from 'react';
 
 import { Calendar } from './Calendar';
 
@@ -23,6 +24,8 @@ export interface DatePickerProps {
   maxDate?: Date;
   /** Applied as data-testid on the trigger button for E2E tests. */
   testId?: string;
+  /** Id of the visible label. The date is read after it. */
+  labelledBy: string;
   /** Id of the error text. */
   describedBy?: string | undefined;
 }
@@ -42,9 +45,11 @@ export function DatePicker({
   minDate,
   maxDate,
   testId,
+  labelledBy,
   describedBy,
 }: DatePickerProps) {
   const selected = parseDate(value);
+  const valueId = useId();
 
   function handleSelect(date: Date | undefined) {
     onChange(date ? format(date, 'yyyy-MM-dd') : null);
@@ -62,6 +67,7 @@ export function DatePicker({
           type="button"
           disabled={disabled}
           data-testid={testId}
+          aria-labelledby={`${labelledBy} ${valueId}`}
           aria-describedby={describedBy}
           data-value={value ?? ''}
           className={cn(
@@ -72,7 +78,7 @@ export function DatePicker({
             className,
           )}
         >
-          <span>{selected ? format(selected, 'dd MMM yyyy') : placeholder}</span>
+          <span id={valueId}>{selected ? format(selected, 'dd MMM yyyy') : placeholder}</span>
           <CalendarIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </button>
       </PopoverPrimitive.Trigger>

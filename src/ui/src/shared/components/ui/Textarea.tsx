@@ -1,9 +1,13 @@
 import { cn } from '@shared/lib/utils';
 
+import { useDescribedBy } from './fieldMessage';
+
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- REASON: Keep TextareaProps as a named public component type while inheriting native textarea props.
 export interface TextareaProps extends React.ComponentProps<'textarea'> {}
 
 export function Textarea({ ref, className, ...props }: TextareaProps) {
+  const describedBy = useDescribedBy(props.id, props['aria-describedby']);
+
   return (
     <textarea
       className={cn(
@@ -12,6 +16,7 @@ export function Textarea({ ref, className, ...props }: TextareaProps) {
       )}
       ref={ref}
       {...props}
+      aria-describedby={describedBy}
     />
   );
 }

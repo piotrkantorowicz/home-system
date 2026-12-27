@@ -1,5 +1,5 @@
 import { __resetPreferences } from '@shared/hooks/usePreferences';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -51,6 +51,15 @@ describe('Preferences', () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /preferences\.theme_dark/i }));
     expect(setTheme).toHaveBeenCalledWith('dark');
+  });
+
+  it('says which theme is selected', () => {
+    renderPage();
+    const themes = within(screen.getByRole('group', { name: 'preferences.theme' }));
+    expect(themes.getByRole('button', { pressed: true })).toHaveTextContent(
+      'preferences.theme_system',
+    );
+    expect(themes.getAllByRole('button', { pressed: false })).toHaveLength(2);
   });
 
   it('changes the language through the segmented control', async () => {

@@ -145,6 +145,10 @@ describe('ShoppingList', () => {
       'aria-pressed',
       'true',
     );
+    expect(screen.getByTestId('shopping-list-from')).toHaveAccessibleName(
+      /^shopping_list\.from \d/,
+    );
+    expect(screen.getByTestId('shopping-list-to')).toHaveAccessibleName(/^shopping_list\.to \d/);
     await userEvent.click(screen.getByRole('button', { name: `shopping_list.range.${choice}` }));
 
     await waitFor(() => {

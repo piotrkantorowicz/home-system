@@ -71,18 +71,19 @@ export function BottomTabBar() {
     <>
       <nav
         aria-label={labels[mod.name] ?? t(mod.translationKey)}
-        className="border-border bg-card fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex items-stretch gap-1 rounded-lg border p-1.5 shadow-lg md:hidden"
+        className="border-border bg-card gap-4px fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex items-stretch rounded-lg border p-1.5 shadow-lg md:hidden"
       >
         {nav.tabs.slice(0, 2).map(tab)}
+        {/* Sizes in px, like the labels: a button that grows with the text would squeeze them. */}
         {nav.action ? (
           <GatedNavLink
             href={nav.action.href}
             end
             className={() =>
-              'bg-highlight text-highlight-ink hover:bg-highlight-strong focus-visible:ring-primary -mt-5 grid size-14 flex-none place-items-center self-start rounded-full shadow-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
+              'bg-highlight text-highlight-ink hover:bg-highlight-strong focus-visible:ring-primary size-56px -mt-5 grid flex-none place-items-center self-start rounded-full shadow-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
             }
           >
-            <nav.action.icon className="size-6" strokeWidth={2.2} />
+            <nav.action.icon className="size-24px" strokeWidth={2.2} />
             <span className="sr-only">{nav.action.label}</span>
           </GatedNavLink>
         ) : null}
