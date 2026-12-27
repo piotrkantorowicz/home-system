@@ -12,5 +12,6 @@ export { NutritionPage } from './nutrition.page';
 export { ProductsPage } from './products.page';
 export { ProfilePage } from './profile.page';
 export { RecipesPage } from './recipes.page';
+export { ShoppingListPage } from './shopping-list.page';
 export { WeightPredictionPage } from './weight-prediction.page';
 export { gotoProfileSection, type ProfileSection } from './profile-hub.helper';
