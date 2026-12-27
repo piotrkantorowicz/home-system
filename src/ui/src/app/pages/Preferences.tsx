@@ -307,7 +307,7 @@ function SelectRow({
         onChange={(e) => {
           onChange(e.target.value);
         }}
-        className="border-border bg-secondary text-foreground h-42px rounded-13px text-13px focus-visible:ring-ring mt-1 w-full border px-3 font-medium normal-case outline-none focus-visible:ring-2"
+        className="border-input bg-secondary text-foreground h-42px rounded-13px text-13px focus-visible:ring-ring mt-1 w-full border px-3 font-medium normal-case outline-none focus-visible:ring-2"
       >
         {options.map((o) => (
           <option key={o} value={o}>

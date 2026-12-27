@@ -30,6 +30,7 @@ import {
   useSummaryQuery,
 } from '../api/queries';
 import { budgetQueryKeys } from '../api/queryKeys';
+import { CopyLimitsOffer } from '../components/CopyLimitsOffer';
 import { EnvelopeSpendingChart } from '../components/EnvelopeSpendingChart';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
@@ -38,7 +39,14 @@ import { ScopeControl } from '../components/ScopeControl';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { useUrlState } from '../hooks/useUrlState';
-import { currentMonth, daysLeft, formatMonth, monthEnd, shiftMonth } from '../lib/dates';
+import {
+  currentMonth,
+  daysLeft,
+  FIRST_MONTH,
+  formatMonth,
+  monthEnd,
+  shiftMonth,
+} from '../lib/dates';
 import {
   ENVELOPE_FILTERS,
   limitStatus,
@@ -67,7 +75,8 @@ export default function BudgetPage() {
   const summary = useSummaryQuery(month, scope, scope === 'personal' ? owner : null);
   const personal = scope === 'personal';
   const previousMonth = shiftMonth(month, -1);
-  const previous = useSummaryQuery(previousMonth, scope, personal ? owner : null);
+  const hasPrevious = previousMonth >= FIRST_MONTH;
+  const previous = useSummaryQuery(previousMonth, scope, personal ? owner : null, hasPrevious);
   // Settle up is household-wide: never in "Just mine", never for children.
   const showSettle = level === 'adult' && !personal;
   const settlement = useSettlementQuery(showSettle);
@@ -255,6 +264,20 @@ export default function BudgetPage() {
                 {t('manage_envelopes')}
               </Link>
             </div>
+            {/* The spending chart shares this query key, so a disabled query can still hold an error. */}
+            {hasPrevious && (
+              <LoadError queries={[previous]} title={formatMonth(previousMonth, i18n.language)} />
+            )}
+            {previous.isSuccess && (
+              <CopyLimitsOffer
+                key={`${month}:${scope}:${owner ?? ''}`}
+                month={month}
+                scope={scope}
+                owner={personal ? owner : null}
+                envelopes={summary.data.envelopes}
+                previousEnvelopes={previous.data.envelopes}
+              />
+            )}
             {summary.data.envelopes.length > 0 && (
               <div role="group" aria-label={t('envelope_filter')} className="flex flex-wrap gap-2">
                 {ENVELOPE_FILTERS.map((f) => (

@@ -41,6 +41,9 @@ jobs:
           filters: |
             relevant:
               - 'src/ui/**'
+              # The UI names every assistant tool; its test reads the backend's tool catalogs.
+              - 'src/Modules/*/*.IntegrationTests/Mcp/tool-schemas.json'
+              - 'src/Modules/*/*.Mcp/*.csproj'
               - '.github/workflows/frontend-ci.yml'
 
       - name: Setup Node.js

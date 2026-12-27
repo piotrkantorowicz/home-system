@@ -13,6 +13,7 @@ using Household.Application.Commands.InvitePersonByEmail;
 using Household.Application.Commands.LeaveHousehold;
 using Household.Application.Commands.RemoveMember;
 using Household.Application.Commands.RenameHousehold;
+using Household.Application.Commands.RenameManagedMember;
 using Household.Application.Commands.RevokeInvitation;
 using Household.Application.Queries.GetMyHousehold;
 using Household.Application.Queries.ListHouseholdMembers;
@@ -43,6 +44,7 @@ internal static class HouseholdEndpoints
         group.MapPost("/{id:guid}/managed-members", AddManagedMember).WithName("CreateManagedMember");
         group.MapDelete("/{id:guid}/members/{personId:guid}", RemoveMember).WithName("RemoveHouseholdMember");
         group.MapPut("/{id:guid}/members/{personId:guid}/role", ChangeRole).WithName("ChangeHouseholdMemberRole");
+        group.MapPut("/{id:guid}/members/{personId:guid}/name", RenameMember).WithName("RenameManagedMember");
         group.MapPost("/{id:guid}/members/{personId:guid}/convert-to-account", ConvertToAccount)
             .WithName("ConvertManagedMemberToAccount");
         group.MapGet("/{id:guid}/invitations", ListInvitations).WithName("ListPendingInvitations");
@@ -125,6 +127,14 @@ internal static class HouseholdEndpoints
         return TypedResults.NoContent();
     }
 
+    private static async Task<NoContent> RenameMember(
+        Guid id, Guid personId, RenameManagedMemberRequest request, ClaimsPrincipal user,
+        ICommandDispatcher dispatcher, CancellationToken ct)
+    {
+        await dispatcher.SendAsync(new RenameManagedMemberCommand(Sub(user), id, personId, request.DisplayName), ct);
+        return TypedResults.NoContent();
+    }
+
     private static async Task<Ok<IReadOnlyList<InvitationDto>>> ListInvitations(
         Guid id, ClaimsPrincipal user, IQueryDispatcher dispatcher, CancellationToken ct)
         => TypedResults.Ok(await dispatcher.SendAsync<ListPendingInvitationsQuery, IReadOnlyList<InvitationDto>>(
@@ -189,5 +199,6 @@ internal sealed record CreateHouseholdRequest(string Name);
 internal sealed record RenameHouseholdRequest(string Name);
 internal sealed record CreateManagedMemberRequest(string DisplayName, string? Email, string Role, string? Nickname);
 internal sealed record ChangeRoleRequest(string Role);
+internal sealed record RenameManagedMemberRequest(string DisplayName);
 internal sealed record InviteRequest(string Email, string Role);
 internal sealed record ConvertToAccountRequest(string Email);

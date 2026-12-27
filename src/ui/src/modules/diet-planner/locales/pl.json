@@ -271,7 +271,8 @@
       "next": "Następny",
       "total_over": "{{amount}} powyżej",
       "total_onTarget": "zgodnie z celem",
-      "total_under": "{{amount}} poniżej"
+      "total_under": "{{amount}} poniżej",
+      "has_note": "Ma notatkę"
     },
     "choose_day": "Wybierz dzień",
     "day_view": "Dzień",
@@ -412,6 +413,7 @@
     "uncheck_all": "Odznacz wszystko",
     "check_failed": "Nie udało się zapisać zmiany. Nie została zapisana.",
     "saved_locally": "Zapisano na tym urządzeniu",
+    "waiting_to_sync": "Czeka na wysłanie",
     "saved_locally_toast": "Nie udało się połączyć ze wspólną listą. Zapisano tylko na tym urządzeniu."
   },
   "import_wizard": {
@@ -758,6 +760,7 @@
     "settings_save_error": "Nie udało się zapisać ustawień. Spróbuj ponownie.",
     "log_success": "Zapisano +{{amount}} ml",
     "log_error": "Nie udało się zapisać spożycia wody. Spróbuj ponownie.",
+    "offline_error": "Jesteś offline, więc zmiana nie została zapisana. Spróbuj ponownie, gdy wróci połączenie.",
     "delete_success": "Wpis usunięty",
     "delete_error": "Nie udało się usunąć wpisu. Spróbuj ponownie.",
     "to_go": "Jeszcze {{amount}} L",

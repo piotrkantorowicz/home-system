@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { Banner, Button, Card } from '@shared/components/ui';
+import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { cn } from '@shared/lib/utils';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -81,6 +82,7 @@ export function ProductForm({
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation();
+  const singleFlight = useSingleFlight();
   const {
     register,
     handleSubmit,
@@ -120,7 +122,9 @@ export function ProductForm({
   return (
     <form
       onSubmit={(e) => {
-        void handleSubmit(onSubmit)(e);
+        e.preventDefault();
+        // Covers the validation too, which runs before the save.
+        void singleFlight(() => handleSubmit(onSubmit)(e));
       }}
       className="gap-18px grid lg:grid-cols-3"
     >
@@ -330,7 +334,7 @@ export function ProductForm({
 function inputClass(invalid: boolean): string {
   return cn(
     'h-42px w-full rounded-13px border px-3 text-13px outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-    invalid ? 'border-destructive' : 'border-border bg-secondary',
+    invalid ? 'border-destructive' : 'border-input bg-secondary',
   );
 }
 

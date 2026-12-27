@@ -1,10 +1,13 @@
 import { ToastProvider } from '@shared/context/ToastContext';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router-dom';
 
 import { HouseholdWrapper } from '../../../test/utils/householdWrapper';
 import { createWrapper } from '../../../test/utils/queryWrapper';
+import { ShoppingCheckSync } from '../components/ShoppingCheckSync';
 
 import ShoppingList from './ShoppingList';
 
@@ -43,13 +46,23 @@ const seed = [
   { productId: 'p-3', productName: 'Eggs', totalAmount: 8, unit: 'piece', isChecked: true },
 ];
 
-function renderPage() {
-  const Wrapper = createWrapper();
+function setOnline(online: boolean) {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+  act(() => {
+    window.dispatchEvent(new Event(online ? 'online' : 'offline'));
+  });
+}
+
+function renderPage(page = <ShoppingList />, client?: QueryClient) {
+  const Wrapper = createWrapper(client);
   return render(
     <Wrapper>
       <HouseholdWrapper>
         <ToastProvider>
-          <ShoppingList />
+          <MemoryRouter>
+            <ShoppingCheckSync />
+            {page}
+          </MemoryRouter>
         </ToastProvider>
       </HouseholdWrapper>
     </Wrapper>,
@@ -143,6 +156,86 @@ describe('ShoppingList', () => {
     expect(items.find((i) => i.productId === 'p-1')?.isChecked).toBe(true);
     await waitFor(() => {
       expect(screen.queryByText('shopping_list.saved_locally')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('offline', () => {
+    const put = vi.fn();
+    beforeEach(() => {
+      put.mockClear();
+      server.use(
+        http.put(`${LIST}/checks`, async ({ request }) => {
+          if (!navigator.onLine) return HttpResponse.error();
+          const body = (await request.json()) as { productId: string };
+          put(body);
+          items = items.map((i) =>
+            i.productId === body.productId ? { ...i, isChecked: true } : i,
+          );
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+    });
+    afterEach(() => {
+      setOnline(true);
+      vi.restoreAllMocks();
+    });
+
+    async function tickFlourOffline() {
+      const view = renderPage();
+      const row = (await screen.findByText('Flour')).closest('label') as HTMLElement;
+      setOnline(false);
+      await userEvent.click(within(row).getByRole('checkbox'));
+      expect(await screen.findByText('shopping_list.waiting_to_sync')).toBeInTheDocument();
+      return view;
+    }
+
+    it('marks a tick as waiting, without an error for each one, and sends it on reconnect', async () => {
+      await tickFlourOffline();
+      expect(screen.queryByText('shopping_list.saved_locally_toast')).not.toBeInTheDocument();
+      expect(screen.getByTestId('shopping-list-progress')).toHaveTextContent('2/3');
+
+      setOnline(true);
+
+      await waitFor(() => {
+        expect(put).toHaveBeenCalledWith(
+          expect.objectContaining({ productId: 'p-1', amount: 1200 }),
+        );
+      });
+      await waitFor(() => {
+        expect(screen.queryByText(/waiting_to_sync|saved_locally/)).not.toBeInTheDocument();
+      });
+      expect(screen.getByTestId('shopping-list-progress')).toHaveTextContent('2/3');
+    });
+
+    it('keeps the tick at once, not after the retries of the list', async () => {
+      // As in the app: a failed query is tried again after a second, then two, then four.
+      const client = new QueryClient({
+        defaultOptions: { queries: { networkMode: 'always', retry: 3 } },
+      });
+      renderPage(<ShoppingList />, client);
+      const row = (await screen.findByText('Flour')).closest('label') as HTMLElement;
+      server.use(http.get(LIST, () => HttpResponse.error()));
+      setOnline(false);
+      await userEvent.click(within(row).getByRole('checkbox'));
+
+      expect(await screen.findByText('shopping_list.waiting_to_sync')).toBeInTheDocument();
+      expect(window.localStorage).toHaveLength(1);
+      client.clear();
+    });
+
+    it('sends it after a reload, even when another page is open', async () => {
+      const { unmount } = await tickFlourOffline();
+      unmount();
+      setOnline(true);
+
+      renderPage(<p>Another page</p>);
+
+      await waitFor(() => {
+        expect(put).toHaveBeenCalledTimes(1);
+      });
+      await waitFor(() => {
+        expect(window.localStorage).toHaveLength(0);
+      });
     });
   });
 

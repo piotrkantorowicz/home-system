@@ -73,6 +73,8 @@ export class ProductsPage extends BasePage {
   }
 
   async searchFor(query: string) {
+    // The same term again fires no request, so there would be nothing to wait for.
+    if ((await this.searchInput.inputValue()) === query) return;
     await this.waitForList(() => this.searchInput.fill(query));
   }
 
@@ -105,8 +107,11 @@ export class ProductsPage extends BasePage {
     await expect(this.rowFor(name)).toBeVisible({ timeout: 10000 });
   }
 
-  async expectProductNotVisible(name: string) {
-    await expect(this.rowFor(name)).not.toBeVisible({ timeout: 5000 });
+  /** Searches for the name and waits for the empty state: a list that still loads has no rows either. */
+  async expectProductNotFound(name: string) {
+    await this.searchFor(name);
+    await expect(this.page.getByText('No products found')).toBeVisible();
+    await expect(this.rowFor(name)).toBeHidden();
   }
 
   async viewProduct(name: string) {

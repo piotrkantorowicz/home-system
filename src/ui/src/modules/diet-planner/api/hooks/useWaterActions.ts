@@ -20,7 +20,7 @@ export function useWaterActions(date: string) {
       await action();
       return true;
     } catch {
-      toast.error(t(errorKey));
+      toast.error(t(navigator.onLine ? errorKey : 'hydration.offline_error'));
       return false;
     } finally {
       active.current.delete(key);

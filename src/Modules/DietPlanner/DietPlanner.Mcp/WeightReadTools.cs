@@ -3,9 +3,9 @@ namespace DietPlanner.Mcp;
 using System.ComponentModel;
 using DietPlanner.Application.Queries.GetWeightEntries;
 using Microsoft.AspNetCore.Authorization;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Shared.Abstractions.Cqrs;
+using Shared.Infrastructure.Web;
 
 /// <summary>
 /// Reads the caller's weight log.
@@ -24,7 +24,7 @@ internal sealed class WeightReadTools
         CancellationToken ct = default)
     {
         if (from > to)
-            throw new McpException("from must be on or before to.");
+            throw McpErrors.Failure("invalid", "from must be on or before to.");
         return await queries.SendAsync<GetWeightEntriesQuery, IReadOnlyList<WeightEntryDto>>(new GetWeightEntriesQuery(caller.PersonId(), from, to), ct);
     }
 }

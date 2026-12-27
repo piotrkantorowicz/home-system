@@ -76,14 +76,20 @@ describe('ProductDetail', () => {
     expect((await screen.findAllByText('13.5 g')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('67.7 g').length).toBeGreaterThan(0);
 
-    // formatNumber groups thousands with U+2009; RTL normalizes it to a plain space
+    // formatNumber groups thousands with U+202F; RTL normalizes it to a plain space
     expect(screen.getByText(/1\s379/)).toBeInTheDocument();
   });
 
-  it('shows a not-found message when the product is missing', async () => {
+  it('says that the product is missing and links back to the list', async () => {
     state.data = null;
     renderAt();
-    expect(await screen.findByText('product_detail.not_found')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'product_detail.not_found' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'product_detail.back' })).toHaveAttribute(
+      'href',
+      '/diet-planner/products',
+    );
     state.data = product;
   });
 

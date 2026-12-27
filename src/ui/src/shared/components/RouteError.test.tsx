@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,12 +13,19 @@ function Boom(): never {
   throw new Error('Bad API response');
 }
 
+const ADDRESS = 'http://10.0.0.1/assets/Week-abc.js';
+
+function MissingPage(): never {
+  throw new TypeError(`Failed to fetch dynamically imported module: ${ADDRESS}`);
+}
+
 function renderAt(path: string) {
   const router = createMemoryRouter(
     [
       { path: '/', element: <div>Start page</div> },
       { path: '/callback', element: <Boom />, errorElement: <RouteError /> },
       { path: '/diet-planner/week', element: <Boom />, errorElement: <RouteError /> },
+      { path: '/not-downloaded', element: <MissingPage />, errorElement: <RouteError /> },
       { path: '*', element: <RouteError /> },
     ],
     { initialEntries: [path] },
@@ -58,6 +65,29 @@ describe('RouteError', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'common.route_error.retry' }));
 
+    expect(navigate).toHaveBeenCalledWith(0);
+  });
+
+  it('names the connection, not the address, when the page was not downloaded', () => {
+    renderAt('/not-downloaded');
+
+    expect(screen.getByText('common.route_error.connection')).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(ADDRESS))).not.toBeInTheDocument();
+  });
+
+  it('does not reload while offline, and loads the page once back online', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const router = renderAt('/not-downloaded');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined);
+    expect(screen.getByText('common.offline.page')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'common.route_error.retry' }));
+    expect(navigate).not.toHaveBeenCalled();
+
+    onLine.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
     expect(navigate).toHaveBeenCalledWith(0);
   });
 

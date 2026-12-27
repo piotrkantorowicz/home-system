@@ -23,7 +23,7 @@ import {
 const en = { lang: 'en', thinSpaceThousands: true } as const;
 const enComma = { lang: 'en', thinSpaceThousands: false } as const;
 const pl = { lang: 'pl', thinSpaceThousands: false } as const;
-const N = ' ';
+const N = '\u202f'; // narrow no-break space
 
 describe('energy', () => {
   it('groups 4-digit numbers and labels the unit', () => {
