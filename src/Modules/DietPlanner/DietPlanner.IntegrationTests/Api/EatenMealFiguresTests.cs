@@ -183,6 +183,42 @@ public sealed class EatenMealFiguresTests : IClassFixture<DatabaseFixture>, IAsy
         (await ReadAsync()).Meals[id].Calories.ShouldBe(250m);
     }
 
+    /// <summary>A meal replaced by a recipe, by products or by both still says what was planned.</summary>
+    [Fact]
+    public async Task Override_KeepsPlannedCalories()
+    {
+        var other = await PostAsync("/api/v1/recipes",
+            new CreateRecipeRequest("Big bowl", null, null, 1, null, [new RecipeIngredientRequest(_productId, 500m, "g")]));
+        var recipeOnly = await PlanAsync(Day);
+        (await _client.PatchAsJsonAsync($"/api/v1/meals/{recipeOnly}/override",
+            new OverrideMealEntryRequest(other, []), Ct)).EnsureSuccessStatusCode();
+        var productsOnly = await PlanAsync(Day);
+        await OverrideAsync(productsOnly, null, 50m);
+        var both = await PlanAsync(Day);
+        await OverrideAsync(both, other, 50m);
+
+        var meals = (await ReadAsync()).Meals;
+
+        (meals[recipeOnly].Calories, meals[recipeOnly].PlannedCalories).ShouldBe((500m, 66.7m));
+        (meals[productsOnly].Calories, meals[productsOnly].PlannedCalories).ShouldBe((50m, 66.7m));
+        (meals[both].Calories, meals[both].PlannedCalories).ShouldBe((550m, 66.7m));
+    }
+
+    /// <summary>Eaten as planned: the planned figure is the kept one, whatever the product says now.</summary>
+    [Fact]
+    public async Task PlannedCalories_WhenNotModified_EqualsCalories()
+    {
+        var done = await PlanAsync(Day);
+        await CompleteAsync(done);
+        var planned = await PlanAsync(Day);
+        await EditProductAsync(calories: 300m);
+
+        var meals = (await ReadAsync()).Meals;
+
+        (meals[done].Calories, meals[done].PlannedCalories).ShouldBe((66.7m, 66.7m));
+        (meals[planned].Calories, meals[planned].PlannedCalories).ShouldBe((200m, 200m));
+    }
+
     private static (decimal, decimal, decimal, decimal, decimal) Figures(MealEntryDto m)
         => (m.Calories, m.Protein, m.Carbs, m.Fat, m.Fiber);
 

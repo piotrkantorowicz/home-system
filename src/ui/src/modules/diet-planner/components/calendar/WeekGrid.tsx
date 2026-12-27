@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { eatenName } from '../../utils/eatenMeal';
 import { MealThumbnail } from '../recipes/MealThumbnail';
 
 import type { MealEntryDto } from '@modules/diet-planner/api/hooks/useMeals';
@@ -45,7 +46,7 @@ interface WeekGridProps {
   onEditMeal: (meal: MealEntryDto) => void;
   onCompleteMeal: (meal: MealEntryDto) => void;
   onResetMeal: (meal: MealEntryDto) => void;
-  onOverrideMeal: (mealId: string) => void;
+  onOverrideMeal: (meal: MealEntryDto) => void;
   onDeleteMeal: (meal: MealEntryDto) => void;
   onBulkComplete: (date: string) => void;
   /** Add, edit, delete controls (default true). */
@@ -262,7 +263,7 @@ interface SlotRowProps {
   onEditMeal: (meal: MealEntryDto) => void;
   onCompleteMeal: (meal: MealEntryDto) => void;
   onResetMeal: (meal: MealEntryDto) => void;
-  onOverrideMeal: (mealId: string) => void;
+  onOverrideMeal: (meal: MealEntryDto) => void;
   onDeleteMeal: (meal: MealEntryDto) => void;
   access: ChipAccess;
 }
@@ -345,7 +346,7 @@ interface MealChipProps {
   onEditMeal: (meal: MealEntryDto) => void;
   onCompleteMeal: (meal: MealEntryDto) => void;
   onResetMeal: (meal: MealEntryDto) => void;
-  onOverrideMeal: (mealId: string) => void;
+  onOverrideMeal: (meal: MealEntryDto) => void;
   onDeleteMeal: (meal: MealEntryDto) => void;
   access: ChipAccess;
 }
@@ -370,8 +371,7 @@ function MealChip({
   const { t } = useTranslation();
   const fmt = useFormat();
   const done = state === 'eaten';
-  const name =
-    meal.status === 'Modified' && meal.actualRecipe ? meal.actualRecipe.name : meal.recipeName;
+  const name = eatenName(meal, fmt.exactQuantity);
   const chipClass = cn(
     'rounded-12px text-11-5px flex w-full flex-col overflow-hidden text-left leading-tight',
     chipStateClass[state],
@@ -428,7 +428,7 @@ function MealChip({
         {canLog && (
           <DropdownMenuItem
             onSelect={() => {
-              onOverrideMeal(meal.id);
+              onOverrideMeal(meal);
             }}
           >
             <Sparkles className="size-4" />

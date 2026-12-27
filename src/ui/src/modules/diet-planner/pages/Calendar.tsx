@@ -197,7 +197,7 @@ export default function Calendar() {
   const completeMeal = useCompleteMeal();
   const resetMeal = useResetMeal();
   const bulkCompleteMeals = useBulkCompleteMeals();
-  const [overrideMealId, setOverrideMealId] = useState<string | null>(null);
+  const [overridingMeal, setOverridingMeal] = useState<MealEntryDto | null>(null);
 
   const weekStartDate = new Date(weekStart);
   const weekEndDate = new Date(weekStartDate);
@@ -548,9 +548,7 @@ export default function Calendar() {
               }}
               onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
               onResetMeal={requestReset}
-              onOverrideMeal={(mealId) => {
-                setOverrideMealId(mealId);
-              }}
+              onOverrideMeal={setOverridingMeal}
               canPlan={canPlan}
               canLog={canLog}
               otherPerson={viewed !== undefined}
@@ -577,9 +575,7 @@ export default function Calendar() {
             }}
             onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
             onResetMeal={requestReset}
-            onOverrideMeal={(mealId) => {
-              setOverrideMealId(mealId);
-            }}
+            onOverrideMeal={setOverridingMeal}
             onDeleteMeal={(meal) => {
               setDeletingMeal(meal as unknown as Meal);
             }}
@@ -664,13 +660,13 @@ export default function Calendar() {
           </DialogContent>
         </Dialog>
 
-        {overrideMealId !== null && (
+        {overridingMeal !== null && (
           <MealOverrideDialog
             open
             onClose={() => {
-              setOverrideMealId(null);
+              setOverridingMeal(null);
             }}
-            mealEntryId={overrideMealId}
+            meal={overridingMeal}
           />
         )}
 
