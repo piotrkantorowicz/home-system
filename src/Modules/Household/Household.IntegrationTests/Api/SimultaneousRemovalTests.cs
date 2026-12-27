@@ -74,8 +74,7 @@ public sealed class SimultaneousRemovalTests : IClassFixture<HouseholdDatabaseFi
         var s = await SetUpAsync();
         var email = NewEmail();
         Task<HttpResponseMessage> Remove() => deleteHousehold ? DeleteAsync(s) : RemoveAsync(s, s.KidId);
-        Task<HttpResponseMessage> Prepare()
-            => s.Owner.PostAsJsonAsync($"/api/households/{s.HouseholdId}/members/{s.KidId}/convert-to-account", new { email }, Ct);
+        Task<HttpResponseMessage> Prepare() => PrepareAccountAsync(s, email);
 
         var (first, second) = await RequestRace.RunAsync(
             _connectionString, db => LockPersonAsync(db, s.KidId), removalFirst ? Remove : Prepare, removalFirst ? Prepare : Remove, Ct);
@@ -94,14 +93,50 @@ public sealed class SimultaneousRemovalTests : IClassFixture<HouseholdDatabaseFi
     public async Task FirstSignIn_IsNotMatchedToAPersonWithoutAHousehold()
     {
         var email = NewEmail();
-        var person = Person.CreateManaged(PersonId.New(), "Gone", PersonEmail.Create(email), DateTime.UtcNow);
-        await using (var db = Db())
-        {
-            db.Persons.Add(person);
-            await db.SaveChangesAsync(Ct);
-        }
+        var goneId = await AddPersonWithoutHouseholdAsync(email);
 
-        (await PersonIdAsync(Client(email))).ShouldNotBe(person.Id.Value);
+        (await PersonIdAsync(Client(email))).ShouldNotBe(goneId);
+    }
+
+    /// <summary>An invitation is for whoever signs in with the address, not for somebody without a household who still has it.</summary>
+    [Fact]
+    public async Task Invitation_ToTheAddressOfAPersonWithoutAHousehold_CanBeAccepted()
+    {
+        var s = await SetUpAsync();
+        var email = NewEmail();
+        await AddPersonWithoutHouseholdAsync(email);
+        var invite = await s.Owner.PostAsJsonAsync($"/api/households/{s.HouseholdId}/invitations", new { email, role = "Adult" }, Ct);
+        var invitationId = (await invite.Content.ReadFromJsonAsync<InvitationBody>(Ct))!.InvitationId;
+        var invitee = Client(email);
+        await PersonIdAsync(invitee);
+
+        var accept = await invitee.PostAsync($"/api/households/invitations/{invitationId}/accept", null, Ct);
+
+        accept.IsSuccessStatusCode.ShouldBeTrue();
+        (await invitee.GetFromJsonAsync<HouseholdBody>("/api/households/me", Ct))!.Id.ShouldBe(s.HouseholdId);
+    }
+
+    /// <summary>The address of somebody without a household is free for a member.</summary>
+    [Fact]
+    public async Task PrepareAccount_WithTheAddressOfAPersonWithoutAHousehold_IsAllowed()
+    {
+        var s = await SetUpAsync();
+        var email = NewEmail();
+        await AddPersonWithoutHouseholdAsync(email);
+
+        var prepare = await PrepareAccountAsync(s, email);
+
+        prepare.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await PersonIdAsync(Client(email))).ShouldBe(s.KidId);
+    }
+
+    private async Task<Guid> AddPersonWithoutHouseholdAsync(string email)
+    {
+        var person = Person.CreateManaged(PersonId.New(), "Gone", PersonEmail.Create(email), DateTime.UtcNow);
+        await using var db = Db();
+        db.Persons.Add(person);
+        await db.SaveChangesAsync(Ct);
+        return person.Id.Value;
     }
 
     private HouseholdDbContext Db()
@@ -141,6 +176,9 @@ public sealed class SimultaneousRemovalTests : IClassFixture<HouseholdDatabaseFi
 
     private static Task<HttpResponseMessage> DeleteAsync(Scenario s) => s.Owner.DeleteAsync($"/api/households/{s.HouseholdId}", Ct);
 
+    private static Task<HttpResponseMessage> PrepareAccountAsync(Scenario s, string email)
+        => s.Owner.PostAsJsonAsync($"/api/households/{s.HouseholdId}/members/{s.KidId}/convert-to-account", new { email }, Ct);
+
     private static async Task<Guid> PersonIdAsync(HttpClient client)
     {
         var sync = await client.PostAsync("/api/persons/me/sync", null, Ct);
@@ -148,10 +186,13 @@ public sealed class SimultaneousRemovalTests : IClassFixture<HouseholdDatabaseFi
         return (await sync.Content.ReadFromJsonAsync<SyncBody>(Ct))!.PersonId;
     }
 
-    private static async Task ShouldBeChangedMeanwhileAsync(HttpResponseMessage response)
+    private static Task ShouldBeChangedMeanwhileAsync(HttpResponseMessage response)
+        => ShouldBeRefusedAsync(response, "household.changed_meanwhile");
+
+    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, string code)
     {
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("household.changed_meanwhile");
+        (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe(code);
     }
 
     private sealed record Scenario(HttpClient Owner, Guid HouseholdId, Guid KidId);

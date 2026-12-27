@@ -31,7 +31,7 @@ public interface IPersonRepository
 
     /// <summary>
     /// Finds the person recorded under an email, used to resolve invitations. An account comes before a managed person
-    /// that waits for it.
+    /// that waits for it. A managed person without a household is left out: the invitation is for whoever signs in.
     /// </summary>
     /// <param name="email">The normalised address.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
@@ -58,6 +58,7 @@ public interface IPersonRepository
     /// <summary>
     /// Finds everybody but <paramref name="personId"/> who has this email. Several people can have the same one, because a
     /// new account registers a new person, so <see cref="GetByEmailAsync"/> does not answer this.
+    /// A managed person without a household is left out: nobody signs in as them, so the address is free.
     /// </summary>
     /// <param name="email">The normalised address.</param>
     /// <param name="personId">The person who may have it.</param>

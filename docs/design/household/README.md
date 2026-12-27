@@ -212,7 +212,8 @@ unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
 - Until the first sign-in the owner can send another email, which replaces the first one.
   The member list returns it as `pendingEmail`, to owners only.
 - Removing the member or deleting the household drops the email: the profile is given up,
-  so no later sign-in may take it over.
+  so no later sign-in may take it over. A managed person without a household never counts as having an
+  address: not for a first sign-in, not for an invitation, and not when somebody else needs it.
 
 ### Host wiring
 
