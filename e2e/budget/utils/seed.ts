@@ -177,3 +177,20 @@ export async function send(
 
 /** Minor units, so spending deltas compare without floats. */
 export const minor = (amount: string) => Math.round(Number(amount) * 100);
+
+/** Removes every limit the caller can see for one month (`YYYY-MM`). */
+export async function clearLimits(page: Page, month: string): Promise<void> {
+  const api = await createApiContext(page);
+  try {
+    // Budget may not be set up yet, so there is nothing to clear.
+    const response = await api.get(`/api/budget/limits?month=${month}`);
+    if (!response.ok()) return;
+    for (const limit of (await response.json()) as { accountId: string; revision: number }[]) {
+      await api.delete(
+        `/api/budget/accounts/${limit.accountId}/limits/${month}?expectedRevision=${String(limit.revision)}`,
+      );
+    }
+  } finally {
+    await api.dispose();
+  }
+}

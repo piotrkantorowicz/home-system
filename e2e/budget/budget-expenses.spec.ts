@@ -10,10 +10,7 @@ test.describe('Budget expenses', () => {
     const amount = `${String(10 + (Date.now() % 80))}.${String(10 + (Date.now() % 89))}`;
 
     await page.goto('/budget');
-    const setup = page.getByRole('button', { name: 'Set up Budget' });
-    await expect(setup.or(page.getByRole('link', { name: 'Manage envelopes' }))).toBeVisible();
-    if (await setup.isVisible()) await setup.click();
-
+    await ensureBudget(page);
     await page.goto('/budget/expenses');
     await page.getByRole('button', { name: 'Add expense' }).click();
     const dialog = page.getByRole('dialog');

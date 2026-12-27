@@ -87,6 +87,26 @@ public sealed class HouseholdInvitationTests : IClassFixture<HouseholdDatabaseFi
         (await other.GetFromJsonAsync<Mine>("/api/households/me", cancellationToken: TestContext.Current.CancellationToken))!.Id.ShouldBe(householdId);
     }
 
+    /// <summary>Several accepts of one invitation at the same time: one joins, the others are refused as already resolved or already a member.</summary>
+    [Fact]
+    public async Task Accept_SeveralAtTheSameTime_JoinsOnce_AndRefusesTheOthers()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (owner, householdId) = await OwnerWithHouseholdAsync();
+        var inviteeEmail = $"twice-{Guid.NewGuid():N}@example.com";
+        var invite = await owner.PostAsJsonAsync($"/api/households/{householdId}/invitations", new { email = inviteeEmail, role = "Adult" }, ct);
+        var invitationId = (await invite.Content.ReadFromJsonAsync<InviteResult>(ct))!.InvitationId;
+        var invitee = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: inviteeEmail, name: "Twice");
+        (await invitee.PostAsync("/api/persons/me/sync", null, ct)).EnsureSuccessStatusCode();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8)
+            .Select(_ => invitee.PostAsync($"/api/households/invitations/{invitationId}/accept", null, ct)));
+
+        responses.Count(r => r.StatusCode == HttpStatusCode.NoContent).ShouldBe(1);
+        responses.Count(r => r.StatusCode == HttpStatusCode.UnprocessableEntity).ShouldBe(7);
+        (await invitee.GetFromJsonAsync<Mine>("/api/households/me", ct))!.Id.ShouldBe(householdId);
+    }
+
     /// <summary>Declining an invitation resolves it without granting membership.</summary>
     [Fact]
     public async Task Decline_MarksItResolved_WithoutJoining()

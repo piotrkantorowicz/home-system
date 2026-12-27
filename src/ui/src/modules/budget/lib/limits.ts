@@ -51,3 +51,14 @@ export function matchesLimitFilter(
   if (filter === 'over') return status.isOver;
   return !status.isOver && status.percent >= NEAR_LIMIT_PERCENT;
 }
+
+export interface LimitedEnvelope {
+  isArchived: boolean;
+  limit: string | null;
+}
+
+/** A month with no limit on any active envelope, after one that had some. `"0.00"` is a limit. */
+export function canCopyLimits(envelopes: LimitedEnvelope[], previous: LimitedEnvelope[]) {
+  const hasLimit = (e: LimitedEnvelope) => !e.isArchived && e.limit !== null;
+  return !envelopes.some(hasLimit) && previous.some(hasLimit);
+}

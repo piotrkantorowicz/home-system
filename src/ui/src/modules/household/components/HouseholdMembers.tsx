@@ -21,6 +21,7 @@ import { roleChangeKey, roleChangeQuestion } from '../utils/roleChange';
 
 import { ConfirmHouseholdAction } from './ConfirmHouseholdAction';
 import { DepartureNotices } from './DepartureNotices';
+import { RenameMemberDialog } from './RenameMemberDialog';
 
 import type { Household, HouseholdMember, HouseholdRole } from '../types';
 import type { RoleChangeQuestion } from '../utils/roleChange';
@@ -34,17 +35,20 @@ interface PendingRole {
 
 interface HouseholdMembersProps {
   household: Household;
+  /** Whoever may add a managed member may also rename one. */
+  canAdd: boolean;
   /** Own row: leaving has its own dialog and wording. */
   onLeave: () => void;
 }
 
-export function HouseholdMembers({ household, onLeave }: HouseholdMembersProps) {
+export function HouseholdMembers({ household, canAdd, onLeave }: HouseholdMembersProps) {
   const { t } = useTranslation('household');
   const { myPersonId } = useHousehold();
   const mutation = useHouseholdMutation();
   const toast = useToast();
   const [pending, setPending] = useState<PendingRole | null>(null);
   const [removing, setRemoving] = useState<HouseholdMember | null>(null);
+  const [renaming, setRenaming] = useState<HouseholdMember | null>(null);
   const owner = household.myRole === 'Owner';
   const ownerCount = household.members.filter((member) => member.role === 'Owner').length;
 
@@ -76,6 +80,7 @@ export function HouseholdMembers({ household, onLeave }: HouseholdMembersProps) 
           // The last owner cannot be demoted or removed; the reason is stated once, beside Leave.
           const lastOwner = member.role === 'Owner' && ownerCount === 1;
           const you = member.personId === myPersonId;
+          const canRename = canAdd && member.isManaged;
           return (
             <li
               key={member.personId}
@@ -123,7 +128,7 @@ export function HouseholdMembers({ household, onLeave }: HouseholdMembersProps) 
                 ) : (
                   <span className="text-text-2 px-3 py-1 text-sm">{t(`roles.${member.role}`)}</span>
                 )}
-                {owner && (
+                {(owner || canRename) && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -136,19 +141,32 @@ export function HouseholdMembers({ household, onLeave }: HouseholdMembersProps) 
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        aria-label={
-                          you ? t('leave') : t('remove_person', { name: member.displayName })
-                        }
-                        onSelect={() => {
-                          mutation.reset();
-                          if (you) onLeave();
-                          else setRemoving(member);
-                        }}
-                      >
-                        {t(you ? 'leave' : 'remove')}
-                      </DropdownMenuItem>
+                      {canRename && (
+                        <DropdownMenuItem
+                          aria-label={t('rename_person', { name: member.displayName })}
+                          onSelect={() => {
+                            mutation.reset();
+                            setRenaming(member);
+                          }}
+                        >
+                          {t('rename')}
+                        </DropdownMenuItem>
+                      )}
+                      {owner && (
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          aria-label={
+                            you ? t('leave') : t('remove_person', { name: member.displayName })
+                          }
+                          onSelect={() => {
+                            mutation.reset();
+                            if (you) onLeave();
+                            else setRemoving(member);
+                          }}
+                        >
+                          {t(you ? 'leave' : 'remove')}
+                        </DropdownMenuItem>
+                      )}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
@@ -158,6 +176,15 @@ export function HouseholdMembers({ household, onLeave }: HouseholdMembersProps) 
         })}
       </ul>
       <p className="text-muted-foreground border-border border-t pt-3 text-sm">{t('role_hint')}</p>
+      {renaming && (
+        <RenameMemberDialog
+          householdId={household.id}
+          member={renaming}
+          onClose={() => {
+            setRenaming(null);
+          }}
+        />
+      )}
       {removing && (
         <ConfirmHouseholdAction
           title={t('remove_person', { name: removing.displayName })}

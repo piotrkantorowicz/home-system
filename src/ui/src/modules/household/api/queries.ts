@@ -88,6 +88,7 @@ type HouseholdAction =
   | { kind: 'remove'; id: string; personId: string }
   | { kind: 'role'; id: string; personId: string; role: HouseholdRole }
   | { kind: 'managed'; id: string; displayName: string; role: HouseholdRole }
+  | { kind: 'rename-member'; id: string; personId: string; displayName: string }
   | { kind: 'invite'; id: string; email: string; role: HouseholdRole }
   | { kind: 'revoke'; id: string; invitationId: string }
   | { kind: 'accept-invitation'; invitationId: string }
@@ -122,6 +123,11 @@ async function mutateHousehold(action: HouseholdAction) {
         return api.POST('/api/households/{id}/managed-members', {
           params,
           body: { displayName: action.displayName, role: action.role, email: null, nickname: null },
+        });
+      case 'rename-member':
+        return api.PUT('/api/households/{id}/members/{personId}/name', {
+          params: { path: action },
+          body: { displayName: action.displayName },
         });
       case 'invite':
         return api.POST('/api/households/{id}/invitations', {

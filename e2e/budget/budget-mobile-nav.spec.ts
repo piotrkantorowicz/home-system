@@ -8,13 +8,10 @@ test.describe('Budget phone navigation', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/budget');
     const setup = page.getByRole('button', { name: 'Set up Budget' });
-    await expect(setup.or(page.getByRole('link', { name: 'Manage envelopes' }))).toBeVisible();
+    const manageEnvelopes = page.getByRole('link', { name: 'Manage envelopes' });
+    await expect(setup.or(manageEnvelopes)).toBeVisible();
     if (await setup.isVisible()) await setup.click();
-    await expect(
-      page
-        .getByRole('heading', { name: 'Budget', level: 2 })
-        .or(page.getByRole('heading', { name: 'Budget', level: 1 })),
-    ).toBeVisible();
+    await expect(manageEnvelopes).toBeVisible();
 
     const bar = page.getByRole('navigation', { name: 'Budget' });
     for (const name of ['Overview', 'Expenses', 'Add expense', 'Settle up'])

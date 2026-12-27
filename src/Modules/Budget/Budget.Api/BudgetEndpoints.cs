@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Budget.Application.Commands.ArchiveAccount;
 using Budget.Application.Commands.ClearMonthlyLimit;
+using Budget.Application.Commands.CopyPreviousMonthLimits;
 using Budget.Application.Commands.CreateAccount;
 using Budget.Application.Commands.CreateExpense;
 using Budget.Application.Commands.ImportExpenses;
@@ -107,6 +108,9 @@ internal static class BudgetEndpoints
         group.MapDelete("/accounts/{id:guid}/limits/{month}", ClearLimit)
             .WithName("ClearBudgetLimit")
             .WithSummary("Remove an envelope's limit for a month");
+        group.MapPost("/limits/{month}/copy-previous", CopyPreviousLimits)
+            .WithName("CopyPreviousBudgetLimits")
+            .WithSummary("Copy the previous month's limits to envelopes of one scope that have none; returns the limits added");
         group.MapGet("/settlement", GetSettlement)
             .WithName("GetBudgetSettlement")
             .WithSummary("Outstanding balances and suggested payments across all recorded entries (Owner/Adult only)");
@@ -188,6 +192,11 @@ internal static class BudgetEndpoints
         Guid id, string month, SetLimitRequest request, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
         => TypedResults.Ok(await dispatcher.SendAsync<SetMonthlyLimitCommand, MonthlyLimitDto>(
             new SetMonthlyLimitCommand(Sub(user), id, month, request.Amount, request.ExpectedRevision), ct));
+
+    private static async Task<Ok<IReadOnlyList<MonthlyLimitDto>>> CopyPreviousLimits(
+        string month, CopyLimitsRequest request, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
+        => TypedResults.Ok(await dispatcher.SendAsync<CopyPreviousMonthLimitsCommand, IReadOnlyList<MonthlyLimitDto>>(
+            new CopyPreviousMonthLimitsCommand(Sub(user), month, request.Scope, request.OwnerPersonId), ct));
 
     private static async Task<NoContent> ClearLimit(
         Guid id, string month, [FromQuery] int expectedRevision, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
@@ -399,6 +408,12 @@ internal sealed record VoidExpenseRequest(Guid ClientRequestId, int ExpectedRevi
 /// <param name="ExpectedRevision">Revision of the existing limit when changing it; omit when setting for the first time.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record SetLimitRequest(string Amount, int? ExpectedRevision);
+
+/// <summary>Body of <c>POST /api/budget/limits/{month}/copy-previous</c>.</summary>
+/// <param name="Scope"><c>shared</c> or <c>personal</c>, as in the monthly summary.</param>
+/// <param name="OwnerPersonId">With the personal scope, a managed member; omit for the caller's own envelopes.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed record CopyLimitsRequest(string Scope, Guid? OwnerPersonId);
 
 /// <summary>
 /// Body of <c>POST /api/budget/settlements</c>. Unknown members are rejected with 400: the server

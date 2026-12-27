@@ -26,7 +26,7 @@ export function Calendar({
           'inline-flex h-7 w-7 items-center justify-center rounded-md border p-0 opacity-50 shadow-sm transition-colors hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         dropdowns: 'flex flex-1 items-center justify-center gap-1',
         dropdown:
-          'relative inline-flex items-center rounded-md border px-2 py-1 text-sm font-medium focus-within:ring-2 focus-within:ring-ring',
+          'relative inline-flex items-center rounded-md border border-input px-2 py-1 text-sm font-medium focus-within:ring-2 focus-within:ring-ring',
         months_dropdown: 'h-7 appearance-none bg-transparent pr-4 focus:outline-none',
         years_dropdown: 'h-7 appearance-none bg-transparent pr-4 focus:outline-none',
         month_grid: 'w-full border-collapse',

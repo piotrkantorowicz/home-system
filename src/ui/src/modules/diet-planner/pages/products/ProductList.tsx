@@ -34,6 +34,7 @@ import {
 import { Select } from '@shared/components/ui/Select';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
+import { usePageInRange } from '@shared/hooks/usePageInRange';
 import { cn } from '@shared/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -104,6 +105,7 @@ export default function ProductList() {
     page,
     pageSize,
     setPage,
+    replacePage,
     setPageSize,
     setSearch,
     update,
@@ -144,6 +146,14 @@ export default function ProductList() {
   });
   // Undefined in every error, so that no count, row or page number stays beside it.
   const data = loadFailed(listQuery) ? undefined : listQuery.data;
+  const pastEnd = usePageInRange({
+    page,
+    pageSize,
+    data,
+    isFetching: listQuery.isFetching,
+    isPlaceholderData: listQuery.isPlaceholderData,
+    goToPage: replacePage,
+  });
   const deleteMutation = useDeleteProduct();
 
   const rows = (data?.items ?? []) as Row[];
@@ -180,7 +190,7 @@ export default function ProductList() {
 
       {/* Filter strip */}
       <div className="border-border bg-card rounded-18px flex flex-wrap items-center gap-2.5 border p-3.5">
-        <div className="bg-secondary border-border focus-within:ring-primary h-38px min-w-180px rounded-12px flex flex-1 items-center gap-2 border px-3 focus-within:ring-2">
+        <div className="bg-secondary border-input focus-within:ring-primary h-38px min-w-180px rounded-12px flex flex-1 items-center gap-2 border px-3 focus-within:ring-2">
           <Search className="text-muted-foreground size-15px shrink-0" strokeWidth={2} />
           <input
             value={search}
@@ -210,7 +220,7 @@ export default function ProductList() {
 
       {loadFailed(listQuery) ? (
         <LoadError queries={[listQuery]} />
-      ) : listQuery.isPending ? (
+      ) : listQuery.isPending || pastEnd ? (
         <Skeleton className="h-420px rounded-22px w-full" />
       ) : rows.length === 0 ? (
         <EmptyState
@@ -404,7 +414,7 @@ export default function ProductList() {
         </div>
       )}
 
-      {data ? (
+      {data && !pastEnd ? (
         <Pagination
           page={page}
           pageSize={pageSize}

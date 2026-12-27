@@ -1,6 +1,6 @@
 namespace Budget.Mcp;
 
-using ModelContextProtocol;
+using Shared.Infrastructure.Web;
 
 /// <summary>
 /// The tools call a command's <c>ClientRequestId</c> <c>operationKey</c>. An all-zero key is rejected here so
@@ -12,5 +12,5 @@ internal static class OperationKey
     /// <param name="key">The operation key the agent passed.</param>
     /// <returns>The same key.</returns>
     public static Guid Require(Guid key)
-        => key == Guid.Empty ? throw new McpException("operationKey is required: use a fresh GUID, not all zeros.") : key;
+        => key == Guid.Empty ? throw McpErrors.Failure("invalid", "operationKey is required: use a fresh GUID, not all zeros.") : key;
 }

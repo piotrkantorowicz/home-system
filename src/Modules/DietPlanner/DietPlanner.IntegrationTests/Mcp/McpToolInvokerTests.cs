@@ -87,6 +87,29 @@ public sealed class McpToolInvokerTests(DatabaseFixture db) : IClassFixture<Data
         McpTestHost.Text(inProcess).ShouldBe(overMcp);
     }
 
+    /// <summary>#948 — an error the tool raises itself before writing anything keeps its own kind, not the one that sends the user to check their data.</summary>
+    /// <param name="tool">The tool to call.</param>
+    /// <param name="arguments">Its arguments as JSON.</param>
+    /// <param name="kind">The kind the panel translates.</param>
+    [Theory]
+    [InlineData("get_product", """{"productId":"01999999-9999-7999-8999-999999999999"}""", "not_found")]
+    [InlineData("get_recipe", """{"recipeId":"01999999-9999-7999-8999-999999999999"}""", "not_found")]
+    [InlineData("search_products", """{"page":0}""", "invalid")]
+    [InlineData("search_recipes", """{"pageSize":0}""", "invalid")]
+    [InlineData("get_meal_entries", """{"from":"2026-10-02","to":"2026-10-01"}""", "invalid")]
+    [InlineData("get_weight_entries", """{"from":"2026-10-02","to":"2026-10-01"}""", "invalid")]
+    [InlineData("check_shopping_item", """{"from":"2026-10-01","to":"2026-10-07","productId":"01999999-9999-7999-8999-999999999999","unit":"g","isChecked":true}""", "invalid")]
+    [InlineData("execute_plan_import", """{"plan":{"products":[],"recipes":[],"schedule":[{"date":"2026-10-01","meals":[{"type":"Dinner","recipe":"Nothing","servings":1,"notes":null}]}]},"previewToken":"stale","operationKey":"01999999-9999-7999-8999-999999999999"}""", "invalid")]
+    public async Task InvokeAsync_ErrorRaisedByTheTool_HasFittingKind(string tool, string arguments, string kind)
+    {
+        var parsed = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(arguments);
+
+        var result = await Invoker.InvokeAsync(Caller($"inproc-{_tag}"), tool, parsed, TestContext.Current.CancellationToken);
+
+        result.IsError.ShouldBe(true);
+        result.Meta![McpToolInvoker.ErrorKindKey]!.GetValue<string>().ShouldBe(kind, McpTestHost.Text(result));
+    }
+
     /// <summary>An unknown tool name is an error result, not an exception.</summary>
     [Fact]
     public async Task InvokeAsync_UnknownTool_ReturnsError()

@@ -49,7 +49,7 @@ tiles are all visible.
 
 ### `BMR and TDEE are positive numeric values`
 
-Reads the tile text, strips the U+2009 thin-space thousands separator
+Reads the tile text, strips the U+202F narrow no-break thousands separator
 (`replace(/[^\d]/g, '')`), asserts `> 0`.
 
 ### `shows a weight-loss trend when the calorie goal is below TDEE`

@@ -99,6 +99,15 @@ export class HouseholdPage extends BasePage {
     await row.waitFor({ state: 'hidden' });
   }
 
+  async renameMember(name: string, newName: string) {
+    await this.page.getByRole('button', { name: `Actions for ${name}` }).click();
+    await this.page.getByRole('menuitem', { name: `Rename ${name}` }).click();
+    const dialog = this.page.getByRole('dialog');
+    await dialog.getByLabel(/display name/i).fill(newName);
+    await dialog.getByRole('button', { name: /^save$/i }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+
   async leaveHousehold() {
     await this.leaveButton.click();
     await this.confirmButton.click();

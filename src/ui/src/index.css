@@ -15,7 +15,9 @@
  *   --surface-2     → secondary
  *   --text          → foreground / *-foreground
  *   --muted         → muted-foreground (darkened to meet AA)
- *   --border        → border, --border-strong → border-strong / input
+ *   --border        → border, --border-strong → border-strong
+ *   (none)          → input: frame of a field and track of a switch that is off, 3:1 on card,
+ *                     popover, background, secondary and muted; not on the soft fills
  *   --hl / --hl2    → highlight / highlight-strong (actionable fills only)
  *   --ink           → highlight-ink (text on highlight)
  *   --c1..--c4      → series-1..4 (chart data series)
@@ -50,7 +52,7 @@
   --color-destructive: #b83a3a;
   --color-destructive-foreground: #ffffff;
   --color-border: #eef1ef;
-  --color-input: #dde3e0;
+  --color-input: #7f8783;
   --color-ring: #4a6b1a;
   --color-success: #44701a;
   --color-warning: #8a5800;
@@ -192,7 +194,7 @@
   --color-destructive: #b83a3a;
   --color-destructive-foreground: #ffffff;
   --color-border: #eef1ef;
-  --color-input: var(--color-border-strong);
+  --color-input: #7f8783;
   --color-ring: var(--color-primary);
   --color-success: #44701a;
   --color-warning: #8a5800;
@@ -253,6 +255,7 @@
   --color-destructive: #ff8a8a;
   --color-destructive-foreground: #1e0d0d;
   --color-border: #232927;
+  --color-input: #69736f;
   --color-success: #9bdb6a;
   --color-warning: #f2c14e;
 
