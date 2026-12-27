@@ -271,7 +271,8 @@
       "next": "Następny",
       "total_over": "{{amount}} powyżej",
       "total_onTarget": "zgodnie z celem",
-      "total_under": "{{amount}} poniżej"
+      "total_under": "{{amount}} poniżej",
+      "has_note": "Ma notatkę"
     },
     "choose_day": "Wybierz dzień",
     "day_view": "Dzień",
