@@ -91,7 +91,7 @@ Response: `text/event-stream`, one JSON event per line:
 | `text` | Model text delta |
 | `tool_call` | Tool name + short argument summary (shown as a line in the panel) |
 | `tool_result` | Tool name + ok / error, and for an error a `reason` code the panel translates (`invalid`, `not_found`, `forbidden`, `conflict`, `rule`, `rejected`, `not_available`, `unexpected`). The panel shows neither results nor error messages; both reach the browser only inside `history` |
-| `pending_action` | Signed action token, tool name, arguments, names behind their ids, `destructive` flag (§6) |
+| `pending_action` | Signed action token, tool name, arguments, names behind their ids, `loss` (saved values the write removes, or null), `destructive` flag (§6) |
 | `history` | The messages to append to browser storage for this turn (model text, tool calls and results), so the next request carries them |
 | `usage` | Tokens used by this request and today's total vs budget |
 | `error` | Readable message (limit hit, provider down, bad request) |
@@ -201,6 +201,12 @@ sequenceDiagram
 - **Names, not ids.** The server looks up the ids in the arguments in the tool results of the
   conversation, where the model got them, and sends the names along. A row whose id has no name
   there says so. Names are for display only; confirm runs the arguments in the token.
+- **What is lost is shown too.** When a write is held, the server reads the saved values it would
+  remove: fields that a replacing tool clears because they were left out, or the record a delete
+  removes. `loss` carries them as `cleared` or `deleted`, or `unreadable` when the read failed, and
+  the card says each. They are read as the signed-in user and go to the card only, never to the
+  model. A module tells it through an `IToolLossReader` in its `.Mcp` project. The values are from
+  when the write was proposed; confirm does not compare them again.
 - **Cancel** returns a tool result telling the model the user declined; nothing runs.
 - Editing a pending action in the card is out of scope; the user corrects through chat.
 

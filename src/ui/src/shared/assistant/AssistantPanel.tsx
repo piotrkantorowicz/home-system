@@ -36,7 +36,7 @@ import { nameOf } from './nameOf';
 import { ACCEPTED_DOCUMENT_TYPES, readDocument } from './readDocument';
 import { useAssistantChat } from './useAssistantChat';
 
-import type { AssistantEntry, PendingAction, ToolActivity } from './conversation';
+import type { AssistantEntry, PendingAction, PendingLoss, ToolActivity } from './conversation';
 import type { AttachedImage } from './downscaleImage';
 import type { Names } from './nameOf';
 import type { AttachedDocument } from './readDocument';
@@ -458,6 +458,7 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
             </div>
           ))}
       </dl>
+      {action.loss && <LossBlock loss={action.loss} />}
       {action.status === 'waiting' ? (
         <div className="flex justify-end gap-2">
           <Button
@@ -497,6 +498,27 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
         </p>
       )}
     </section>
+  );
+}
+
+/** What the write removes, apart from the arguments, so a forgotten field is not lost unseen. */
+function LossBlock({ loss }: { loss: PendingLoss }) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="border-destructive flex flex-col gap-1 border-s-2 ps-2 text-xs">
+      <p className="font-medium">{t(`assistant.loss.${loss.kind}`)}</p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {Object.entries(loss.values).map(([key, value]) => (
+          <div key={key} className="contents">
+            <dt className="text-muted-foreground">{key}</dt>
+            <dd className="wrap-anywhere">
+              <ArgumentValue value={value} names={{}} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

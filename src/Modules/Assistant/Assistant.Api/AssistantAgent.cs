@@ -290,6 +290,8 @@ internal sealed partial class AssistantAgent(
                         arguments = heldArguments,
                         // The whole history: Recent may have cut the result that named something.
                         names = HeldNames.For(heldArguments, history.Concat(messages)),
+                        // Saved values this write removes; for the card only, the model is not told.
+                        loss = await LossAsync(user, call.Name, Arguments(heldArguments), ct),
                         destructive = _gate[call.Name].Tool.ProtocolTool.Annotations?.DestructiveHint == true,
                     });
                     continue;
@@ -410,6 +412,23 @@ internal sealed partial class AssistantAgent(
         return result;
     }
 
+    // Read when the write is proposed. A failed read must not look like "nothing is lost", so the card is told.
+    private async Task<object?> LossAsync(ClaimsPrincipal user, string name, Dictionary<string, JsonElement> arguments, CancellationToken ct)
+    {
+        try
+        {
+            ToolLoss? loss = await invoker.ReadLossAsync(user, name, arguments, ct);
+            return loss is { Values.Count: > 0 } ? new { kind = loss.Kind, values = loss.Values } : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // The type only: the message can hold ids or arguments.
+            string errorType = ex.GetType().Name;
+            LogLossUnreadable(logger, name, errorType);
+            return new { kind = "unreadable", values = new Dictionary<string, object>() };
+        }
+    }
+
     private CallToolResult Refused(string name)
     {
         LogToolRefused(logger, name);
@@ -478,6 +497,9 @@ internal sealed partial class AssistantAgent(
 
     [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Assistant turn used {InputTokens} input and {OutputTokens} output tokens")]
     private static partial void LogTurn(ILogger logger, long inputTokens, long outputTokens);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Could not read what assistant tool {Tool} would remove: {ErrorType}")]
+    private static partial void LogLossUnreadable(ILogger logger, string tool, string errorType);
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "Assistant turn failed")]
     private static partial void LogTurnFailed(ILogger logger, Exception exception);

@@ -1,6 +1,7 @@
 namespace Investments.Mcp;
 
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Infrastructure.Web;
 
 /// <summary>
 /// Investments' MCP surface: the OAuth scopes its tools require and the tool registration the host
@@ -24,6 +25,8 @@ public static class InvestmentsMcp
     public static IMcpServerBuilder AddInvestmentsMcpTools(this IMcpServerBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+
+        builder.Services.AddScoped<IToolLossReader, InvestmentsLossReader>();
 
         return builder
             .WithTools<WalletTools>()

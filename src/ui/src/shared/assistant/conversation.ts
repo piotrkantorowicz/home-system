@@ -20,6 +20,15 @@ export interface ToolActivity {
 export type PendingStatus =
   'waiting' | 'running' | 'confirmed' | 'failed' | 'not_run' | 'unknown' | 'cancelled';
 
+/**
+ * Saved values a held write removes, read by the server when it was proposed: fields it clears, or the
+ * record it deletes. `unreadable` when the server could not tell.
+ */
+export interface PendingLoss {
+  kind: 'cleared' | 'deleted' | 'unreadable';
+  values: Record<string, unknown>;
+}
+
 /** A write the server holds until the user confirms or cancels it on its card (design §6). */
 export interface PendingAction {
   /** Signed by the server; Confirm and Cancel send it back unchanged. */
@@ -28,6 +37,8 @@ export interface PendingAction {
   arguments: Record<string, unknown>;
   /** Names behind the ids in `arguments`; missing on a card stored before names were sent. */
   names?: Record<string, unknown>;
+  /** Missing when nothing is removed, and on a card stored before it was sent. */
+  loss?: PendingLoss;
   destructive: boolean;
   status: PendingStatus;
   /** Code for why the confirmed write failed. */

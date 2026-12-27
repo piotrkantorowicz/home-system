@@ -731,6 +731,72 @@ describe('AssistantPanel', () => {
       expect(within(card).getByText(lng === 'en' ? 'none' : 'brak')).toBeInTheDocument();
     });
 
+    describe('what the write removes', () => {
+      async function holdLoss(loss: unknown) {
+        server.use(
+          http.post(`${BASE}/messages`, () =>
+            eventStream(
+              sse('pending_action', {
+                ...held,
+                name: 'set_goals',
+                arguments: { dailyCalorieTarget: 2000 },
+                loss,
+              }),
+              sse('done', {}),
+            ),
+          ),
+        );
+        renderPanel();
+        await openPanel();
+        await ask('Set 2000 kcal');
+        return screen.findByRole('region', { name: 'Confirm this change' });
+      }
+
+      it.each([
+        ['cleared', 'en', 'These saved values will be cleared:'],
+        ['cleared', 'pl', 'Te zapisane wartości zostaną usunięte:'],
+        ['deleted', 'en', 'This will be deleted and cannot be restored:'],
+        ['deleted', 'pl', 'To zostanie usunięte i nie da się tego przywrócić:'],
+      ])('lists %s values in %s', async (kind, lng, heading) => {
+        const card = await holdLoss({
+          kind,
+          values: { proteinGrams: 120, ingredients: ['Milk 300 ml', 'Oats 80 g'] },
+        });
+        onTestFinished(async () => {
+          await i18n.changeLanguage('en');
+        });
+        await act(() => i18n.changeLanguage(lng));
+
+        expect(within(card).getByText(heading)).toBeVisible();
+        expect(within(card).getByText('proteinGrams')).toBeVisible();
+        expect(within(card).getByText('120')).toBeVisible();
+        expect(within(card).getByText('Milk 300 ml, Oats 80 g')).toBeVisible();
+      });
+
+      it.each([
+        ['en', /could not be read/],
+        ['pl', /Nie udało się odczytać/],
+      ])('says in %s when the saved values could not be read', async (lng, message) => {
+        const card = await holdLoss({ kind: 'unreadable', values: {} });
+        onTestFinished(async () => {
+          await i18n.changeLanguage('en');
+        });
+        await act(() => i18n.changeLanguage(lng));
+
+        expect(within(card).getByText(message)).toBeVisible();
+      });
+
+      it.each([[null], [undefined], [{ kind: 'something_new', values: { a: 1 } }]])(
+        'adds nothing to the card for %j',
+        async (loss) => {
+          const card = await holdLoss(loss);
+
+          expect(within(card).getAllByRole('term')).toHaveLength(1);
+          expect(card).not.toHaveTextContent(/cleared|deleted|could not be read/);
+        },
+      );
+    });
+
     it('names the wallet on every row of a check-in', async () => {
       const card = await holdRows(
         'record_check_in',
