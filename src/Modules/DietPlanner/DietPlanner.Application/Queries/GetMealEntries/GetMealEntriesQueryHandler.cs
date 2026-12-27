@@ -15,6 +15,7 @@ internal sealed class GetMealEntriesQueryHandler(
     IMealNutritionService nutrition) : IQueryHandler<GetMealEntriesQuery, IReadOnlyList<MealEntryDto>>
 {
     private const string HiddenRecipeName = "Private recipe";
+    private const string HiddenProductName = "Private product";
 
     public async Task<IReadOnlyList<MealEntryDto>> HandleAsync(
         GetMealEntriesQuery query, CancellationToken ct = default)
@@ -25,7 +26,7 @@ internal sealed class GetMealEntriesQueryHandler(
             throw new ForbiddenException("You can only view the meal plan of your own household members.");
         var personName = roster.NameOf(personId);
 
-        // Another person's private recipe stays in the plan, but without its name.
+        // Another person's private recipe or product stays in the plan, but without its name.
         var caller = query.AuthSubject;
 
         // Phase 1 — pull entries + denormalised slot/recipe/actual-recipe/actual-product data.
@@ -74,6 +75,7 @@ internal sealed class GetMealEntriesQueryHandler(
                                 Id = ap.Id,
                                 ProductId = ap.ProductId,
                                 ProductName = p.Name,
+                                Hidden = p.Visibility == Visibility.Private && p.CreatedByUserId != caller,
                                 Amount = ap.Amount,
                                 Unit = ap.Unit,
                             })
@@ -190,7 +192,12 @@ internal sealed class GetMealEntriesQueryHandler(
             actualRecipe,
             row.ActualProducts
                 .Select(ap => new ActualProductDto(
-                    ap.Id.Value, ap.ProductId.Value, ap.ProductName, ap.Amount, ap.Unit))
+                    ap.Id.Value,
+                    ap.ProductId.Value,
+                    ap.Hidden ? HiddenProductName : ap.ProductName,
+                    ap.Amount,
+                    ap.Unit,
+                    ap.Hidden))
                 .ToList(),
             Math.Round(total.Calories, 1),
             Math.Round(total.Protein, 1),
@@ -236,6 +243,7 @@ internal sealed class GetMealEntriesQueryHandler(
         public MealEntryActualProductId Id { get; init; } = default!;
         public ProductId ProductId { get; init; } = default!;
         public string ProductName { get; init; } = default!;
+        public bool Hidden { get; init; }
         public decimal Amount { get; init; }
         public string Unit { get; init; } = default!;
     }

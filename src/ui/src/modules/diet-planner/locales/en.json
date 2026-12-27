@@ -220,6 +220,7 @@
   },
   "calendar": {
     "private_recipe": "Private recipe",
+    "private_product": "Private product",
     "title": "Meal plan",
     "today": "Today",
     "no_schedule": "Configure your meal schedule in Profile to see meal slots here.",

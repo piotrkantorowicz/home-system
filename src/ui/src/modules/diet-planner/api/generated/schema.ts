@@ -1463,6 +1463,7 @@ export interface components {
             /** Format: double */
             amount: number | string;
             unit: string;
+            hidden: boolean;
         };
         ActualProductRequest: {
             /** Format: uuid */
