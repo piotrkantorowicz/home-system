@@ -1,6 +1,7 @@
 import * as RovingFocus from '@radix-ui/react-roving-focus';
+import { centerInScroller } from '@shared/lib/centerInScroller';
 import { cn } from '@shared/lib/utils';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { tabId, tabPanelId } from './tabIds';
 
@@ -34,11 +35,22 @@ export function SegmentedControl<T extends string>({
   // Focus selects only after a key moved it. A press focuses too, and its click selects already: with
   // both, a value that renders late (one kept in the URL) would be set twice.
   const movedByKey = useRef(false);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+
+  // Options that do not fit scroll sideways; the selected one must not start off-screen.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const selected = scroller?.querySelector<HTMLElement>(
+      '[aria-checked="true"], [aria-selected="true"]',
+    );
+    if (scroller && selected) centerInScroller(scroller, selected);
+  }, [value]);
 
   // Roving focus itself, not Radix's RadioGroup: that one selects only while the arrow key is
   // still down when focus arrives, so a quick tap would move focus and leave the selection behind.
   return (
     <RovingFocus.Root
+      ref={scrollerRef}
       role={tabs ? 'tablist' : 'radiogroup'}
       aria-label={label}
       loop
@@ -55,7 +67,10 @@ export function SegmentedControl<T extends string>({
       onPointerDown={() => {
         movedByKey.current = false;
       }}
-      className={cn('border-border bg-card flex gap-0.5 rounded-md border p-1', className)}
+      className={cn(
+        'border-border bg-card flex max-w-full gap-0.5 overflow-x-auto rounded-md border p-1',
+        className,
+      )}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -80,8 +95,7 @@ export function SegmentedControl<T extends string>({
               }}
               onClick={select}
               className={cn(
-                'text-meta focus-visible:ring-ring rounded-9px px-3.5 py-[7px] transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none',
-                tabs && 'whitespace-nowrap',
+                'text-meta focus-visible:ring-ring rounded-9px shrink-0 px-3.5 py-[7px] whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none',
                 active
                   ? 'bg-highlight text-highlight-ink font-semibold'
                   : 'text-muted-foreground hover:text-foreground font-medium',
