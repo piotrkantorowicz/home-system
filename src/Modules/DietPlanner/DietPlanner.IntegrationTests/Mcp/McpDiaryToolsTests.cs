@@ -38,7 +38,7 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<Datab
         meals[0].Status.ShouldBe("Done");
         meals[1].ShouldSatisfyAllConditions(
             m => m.Status.ShouldBe("Modified"),
-            m => m.ActualProducts.ShouldBe([$"Porridge {_tag} base 50 g"]));
+            m => m.ActualProducts.Select(p => (p.ProductName, p.Amount, p.Unit)).ShouldBe([($"Porridge {_tag} base", 50m, "g")]));
         meals.Skip(2).ShouldAllBe(m => m.Status == "Planned" && m.ActualProducts.Count == 0);
     }
 
@@ -71,6 +71,7 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<Datab
 
         var meal = meals.ShouldHaveSingleItem();
         meal.RecipeName.ShouldBe("Private recipe");
+        meal.ActualRecipeId.ShouldBe(recipeId);
         meal.ActualRecipeName.ShouldBe("Private recipe");
         meal.Calories.ShouldBeGreaterThan(0);
     }
@@ -98,7 +99,7 @@ public sealed class McpDiaryToolsTests(DatabaseFixture db) : IClassFixture<Datab
         var meals = await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", Range("2026-10-01", "2026-10-01"));
 
         var eaten = meals.ShouldHaveSingleItem();
-        eaten.ActualProducts.ShouldBe(["Private product 50 g"]);
+        eaten.ActualProducts.ShouldBe([new EatenProductDto(productId, "Private product", 50m, "g")]);
         eaten.Calories.ShouldBe(50m);
     }
 

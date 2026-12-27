@@ -3,6 +3,7 @@ namespace Budget.Mcp;
 using System.ComponentModel;
 using Budget.Application.Commands.ArchiveAccount;
 using Budget.Application.Commands.ClearMonthlyLimit;
+using Budget.Application.Commands.CopyPreviousMonthLimits;
 using Budget.Application.Commands.CreateAccount;
 using Budget.Application.Commands.RenameAccount;
 using Budget.Application.Commands.RestoreAccount;
@@ -96,5 +97,21 @@ internal sealed class AccountWriteTools
         {
             await commands.SendAsync(new ClearMonthlyLimitCommand(user.AuthSubject(), accountId, month, expectedRevision), ct);
             return $"Cleared the {month} limit.";
+        });
+
+    [McpServerTool(Name = "copy_previous_limits", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Copies the previous month's limits into a month, for the active envelopes of one scope that have no limit there yet. Never changes an existing limit and does not add unspent money. Returns how many were copied and only those limits; repeating the call copies nothing more. The shared scope is for owners and adults.")]
+    public static Task<CopiedLimitsResult> CopyPreviousLimits(
+        McpToolUser user,
+        ICommandDispatcher commands,
+        [Description("The month to fill, YYYY-MM; limits come from the month before it.")] string month,
+        [Description("shared (household envelopes) or personal.")] string scope,
+        [Description("Personal only: owner person id, for a member the caller manages; the caller when omitted. Omit for shared.")] Guid? ownerPersonId = null,
+        CancellationToken ct = default)
+        => McpErrors.AsToolErrorsAsync(async () =>
+        {
+            var added = await commands.SendAsync<CopyPreviousMonthLimitsCommand, IReadOnlyList<MonthlyLimitDto>>(
+                new CopyPreviousMonthLimitsCommand(user.AuthSubject(), month, scope, ownerPersonId), ct);
+            return new CopiedLimitsResult(added.Count, added);
         });
 }
