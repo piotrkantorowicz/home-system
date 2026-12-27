@@ -223,7 +223,7 @@
     "private_product": "Private product",
     "title": "Meal plan",
     "today": "Today",
-    "no_schedule": "Configure your meal schedule in Profile to see meal slots here.",
+    "no_schedule": "Set your meal times in Diet settings to see meal slots here.",
     "view_label": "View",
     "view": {
       "week": "Week"
@@ -325,7 +325,7 @@
     "fiber": "Fiber"
   },
   "nutrition_page": {
-    "title": "Nutrition Summary",
+    "title": "Nutrition",
     "subtitle": "Track your nutritional intake over any date range",
     "from": "From",
     "to": "To",
@@ -381,7 +381,7 @@
   },
   "shopping_list": {
     "more_needed": "{{more}} more to buy, {{bought}} already bought",
-    "title": "Shopping List",
+    "title": "Shopping list",
     "subtitle": "From meals planned {{range}}",
     "shared_with": "Shared with {{household}}",
     "from": "From",
@@ -410,7 +410,7 @@
     "saved_locally_toast": "Could not reach the shared list. Saved on this device only."
   },
   "import_wizard": {
-    "title": "Import a plan",
+    "title": "Import plan",
     "subtitle": "Bring in products, recipes and a week of meals from one file.",
     "import_error": "Import failed. Please try again.",
     "stepbar": {
@@ -638,7 +638,6 @@
     "save_btn": "Save Profile",
     "save_success": "Profile saved successfully!",
     "save_error": "Failed to save profile. Please try again.",
-    "settings_title": "Settings",
     "settings_subtitle": "Your profile, goals, meal times, water and reminders",
     "tabs": "Settings sections",
     "tab_profile": "Profile",
@@ -712,11 +711,8 @@
     "suggested": "No water settings are saved yet. These are suggested values: save them to use them.",
     "title": "Water",
     "subtitle": "Track your daily water intake and manage hydration settings",
-    "today_section": "Today's Water Intake",
-    "progress_label": "Today's progress",
     "progress_aria": "Today's water progress",
     "goal_reached": "✓ Goal reached",
-    "remaining": "{{amount}} ml remaining",
     "quick_add_header": "Quick Add",
     "quick_add_desc": "Quickly log your water intake",
     "add_glass": "+1 glass ({{amount}} ml)",
@@ -731,7 +727,6 @@
     "entries_header": "Entries",
     "no_entries": "No entries logged yet today",
     "delete_entry_aria": "Delete entry",
-    "settings_section": "Hydration Settings",
     "settings_header": "Configuration",
     "settings_desc": "Adjust your daily water target and glass size",
     "daily_target_label": "Daily Water Target (ml)",
@@ -792,17 +787,9 @@
     "saving": "Saving...",
     "loading": "Loading...",
     "diet_planner": "Diet Planner",
-    "dashboard": "Dashboard",
     "products": "Products",
     "recipes": "Recipes",
-    "calendar": "Calendar",
-    "goals": "Goals",
-    "nutrition": "Nutrition Summary",
-    "hydration": "Hydration",
-    "import_plan": "Import Plan",
-    "profile": "Profile",
-    "profile_settings": "Profile & Settings",
-    "settings": "Settings"
+    "calendar": "Calendar"
   },
   "mobile_tabs": {
     "dashboard": "Today",

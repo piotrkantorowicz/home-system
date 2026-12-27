@@ -199,7 +199,7 @@ describe('Inbox', () => {
     expect(await screen.findByText('Notification 2')).toBeInTheDocument();
   });
 
-  it('links to App & account settings', async () => {
+  it('links to Settings', async () => {
     serve([]);
     renderInbox();
     expect(await screen.findByRole('link', { name: 'inbox.settings_aria' })).toHaveAttribute(

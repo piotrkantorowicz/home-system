@@ -20,7 +20,7 @@ opens Diet Planner and waits for the Today heading.
 - **Polish language switches labels and stays usable after reload:** toggle
   the language switcher in the user menu, verify a section link's label
   switches to Polish, reload to check it persists, then follow the
-  Preferences settings link while Polish is active.
+  Settings link while Polish is active.
 
 ## Gaps
 

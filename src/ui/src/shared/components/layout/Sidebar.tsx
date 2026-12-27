@@ -20,6 +20,7 @@ import {
   SETTINGS_HREF,
 } from './navModel';
 
+import type { NavTarget } from './navModel';
 import type { ReactNode } from 'react';
 
 const itemClass = (isActive: boolean) =>
@@ -52,13 +53,8 @@ export function Sidebar() {
   const moduleLabel = mod ? (labels[mod.name] ?? t(mod.translationKey)) : t('common.modules');
   const ModuleIcon = mod?.icon;
 
-  const link = (
-    href: string,
-    className: (active: boolean) => string,
-    end: boolean,
-    content: ReactNode,
-  ) => (
-    <GatedNavLink key={href} href={href} end={end} className={className}>
+  const link = ({ href, end, activePaths }: NavTarget, content: ReactNode) => (
+    <GatedNavLink key={href} href={href} end={end} activePaths={activePaths} className={itemClass}>
       {content}
     </GatedNavLink>
   );
@@ -110,9 +106,7 @@ export function Sidebar() {
             ) : null}
             {group.items.map((item) =>
               link(
-                item.href,
-                itemClass,
-                item.end,
+                item,
                 <>
                   <item.icon className="size-4 shrink-0" strokeWidth={1.9} />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
@@ -130,9 +124,7 @@ export function Sidebar() {
       >
         {footer.map((item) =>
           link(
-            item.href,
-            itemClass,
-            item.end,
+            item,
             <>
               <item.icon className="size-4 shrink-0" strokeWidth={1.9} />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
@@ -142,9 +134,7 @@ export function Sidebar() {
         )}
         <AssistantButton withLabel className={itemClass(false)} />
         {link(
-          SETTINGS_HREF,
-          itemClass,
-          false,
+          { href: SETTINGS_HREF, end: false },
           <>
             <SlidersHorizontal className="size-4 shrink-0" strokeWidth={1.9} />
             <span className="min-w-0 flex-1 truncate">{t('common.shell.settings')}</span>
