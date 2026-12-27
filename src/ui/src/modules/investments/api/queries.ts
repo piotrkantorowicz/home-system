@@ -1,5 +1,6 @@
 import { useHousehold } from '@modules/household';
 import {
+  onlineManager,
   queryOptions,
   useMutation,
   useQueries,
@@ -182,13 +183,14 @@ export function useCheckInHistoryQueries(
 }
 
 /**
- * Refreshes everything after a save. A save that got no answer does not wait for it: offline those
- * requests fail or hang too, and the form would stay on "Saving…". It goes with
- * `networkMode: 'always'`: paused, the save would be sent later without the person asking.
+ * Refreshes everything after a save, which stays pending until then: when only the answer got lost,
+ * the lists show what was saved before the form can send it again. Offline there is nothing to wait
+ * for, and the queries refetch by themselves on reconnect. It goes with `networkMode: 'always'`:
+ * paused, a save would be sent later without the person asking.
  */
-function refreshAfterSave(client: QueryClient, error: Error | null) {
-  const refreshed = client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
-  return error && errorStatus(error) === undefined ? undefined : refreshed;
+function refreshAfterSave(client: QueryClient) {
+  if (!onlineManager.isOnline()) return undefined;
+  return client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
 }
 
 export type SnapshotAction =
@@ -213,7 +215,7 @@ export function useSnapshotMutation() {
     mutationFn: mutateSnapshot,
     // The wallet's latest balance and the history both change.
     networkMode: 'always',
-    onSettled: (_data, error) => refreshAfterSave(client, error),
+    onSettled: () => refreshAfterSave(client),
   });
 }
 
@@ -282,7 +284,7 @@ export function useContributionMutation() {
     mutationFn: mutateContribution,
     // Invested and gain change in the net worth and its history too.
     networkMode: 'always',
-    onSettled: (_data, error) => refreshAfterSave(client, error),
+    onSettled: () => refreshAfterSave(client),
   });
 }
 
@@ -424,6 +426,6 @@ export function useCheckInMutation() {
       return result.data;
     },
     networkMode: 'always',
-    onSettled: (_data, error) => refreshAfterSave(client, error),
+    onSettled: () => refreshAfterSave(client),
   });
 }

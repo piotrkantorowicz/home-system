@@ -202,6 +202,7 @@ it.each(forms)(
     expect(await screen.findByText(error)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Saving…' })).not.toBeInTheDocument();
     expect(screen.getByLabelText(field)).toHaveValue('850');
+    expect(screen.getByRole('button', { name: save })).toBeEnabled();
 
     goOnline(true);
     await act(() => queryClient.resumePausedMutations());
@@ -243,5 +244,36 @@ it.each([
     goOnline(true);
     await act(() => queryClient.resumePausedMutations());
     expect(writes).toEqual(['DELETE offline']);
+  },
+);
+
+it.each([
+  { answer: 'success', reply: () => new HttpResponse(null, { status: 204 }) },
+  { answer: 'a refusal', reply: () => new HttpResponse(null, { status: 422 }) },
+  { answer: 'no answer', reply: () => HttpResponse.error() },
+])(
+  'online, keeps the deposit form locked after $answer until the list is loaded again',
+  async ({ reply }) => {
+    renderAt('/investments/wallets/w1');
+    await userEvent.type(await screen.findByLabelText('Amount (PLN)'), '850');
+    await screen.findByRole('button', { name: /Delete Deposit of/ });
+    let load: (() => void) | undefined;
+    server.use(
+      http.post(`${API}/wallets/w1/contributions`, reply),
+      http.get(`${API}/wallets/w1/contributions`, async () => {
+        await new Promise<void>((resolve) => {
+          load = resolve;
+        });
+        return page([]);
+      }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(load).toBeDefined();
+    });
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    load?.();
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeEnabled();
   },
 );
