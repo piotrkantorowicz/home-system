@@ -134,6 +134,7 @@ function useTodayMeal() {
             mealSlotSortOrder: 0,
             recipeId: '44444444-4444-4444-4444-444444444444',
             recipeName: 'Oatmeal',
+            actualProducts: [],
             servings: 1,
             notes: null,
             mealTime: null,

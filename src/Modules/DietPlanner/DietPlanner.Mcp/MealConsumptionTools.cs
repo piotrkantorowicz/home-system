@@ -36,7 +36,7 @@ internal sealed class MealConsumptionTools
     }
 
     [McpServerTool(Name = "override_meal", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal. The day's nutrition then counts what was actually eaten. Recipes and products must be ones the caller can see.")]
+    [Description("Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again unless it was deleted.")]
     public static async Task<MealStatusDto> OverrideMeal(
         McpCaller caller,
         ICommandDispatcher commands,

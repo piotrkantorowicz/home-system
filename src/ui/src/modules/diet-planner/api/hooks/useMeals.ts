@@ -56,12 +56,18 @@ export function mealsOptions(params: MealsQueryParams = {}) {
   });
 }
 
-/** The server names another person's private recipe in English only; show it in the app's language. */
-function nameHiddenRecipes(meals: MealEntry[], name: string): MealEntry[] {
+/**
+ * The server names another person's private recipes and products in English only; show them in the
+ * app's language.
+ */
+function nameHidden(meals: MealEntry[], recipeName: string, productName: string): MealEntry[] {
   return meals.map((meal) => ({
     ...meal,
-    recipeName: meal.recipeHidden ? name : meal.recipeName,
-    actualRecipe: meal.actualRecipe?.hidden ? { ...meal.actualRecipe, name } : meal.actualRecipe,
+    recipeName: meal.recipeHidden ? recipeName : meal.recipeName,
+    actualRecipe: meal.actualRecipe?.hidden
+      ? { ...meal.actualRecipe, name: recipeName }
+      : meal.actualRecipe,
+    actualProducts: meal.actualProducts.map((p) => (p.hidden ? { ...p, productName } : p)),
   }));
 }
 
@@ -69,7 +75,8 @@ export function useMeals(params: MealsQueryParams = {}) {
   const { t } = useTranslation();
   return useQuery({
     ...mealsOptions(params),
-    select: (meals) => nameHiddenRecipes(meals, t('calendar.private_recipe')),
+    select: (meals) =>
+      nameHidden(meals, t('calendar.private_recipe'), t('calendar.private_product')),
     // Keep the previous range on screen while paging, but never another person's meals:
     // the page's action controls already follow the newly selected person.
     placeholderData: (previous, previousQuery) =>
