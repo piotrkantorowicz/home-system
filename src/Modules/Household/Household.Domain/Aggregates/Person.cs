@@ -116,6 +116,26 @@ public sealed class Person : AggregateRoot<PersonId>
     }
 
     /// <summary>
+    /// Changes the name of a managed person; a no-op when the normalised name is unchanged. A linked person's name
+    /// comes from their account and would be overwritten at their next sign-in, so it cannot be changed here.
+    /// </summary>
+    /// <param name="displayName">New name; trimmed and capped at 200 characters.</param>
+    /// <param name="now">Current time, UTC; supplied by the caller.</param>
+    /// <exception cref="HouseholdDomainException">The person is not managed, or <paramref name="displayName"/> is blank.</exception>
+    public void Rename(string displayName, DateTime now)
+    {
+        if (!IsManaged)
+            throw new HouseholdDomainException("Only a managed person can be renamed.");
+
+        var newName = NormaliseDisplayName(displayName, fallback: null);
+        if (newName == DisplayName)
+            return;
+
+        DisplayName = newName;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
     /// Records the email a managed person's future login will be matched against, so an
     /// adult can hand a child (or anyone) a real account without losing history. The link
     /// completes on that person's first sign-in — see <see cref="LinkAuthSubject"/>.

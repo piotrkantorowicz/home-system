@@ -40,6 +40,21 @@ public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>
         page.Items.ShouldHaveSingleItem().Id.ShouldBe(created.Id);
     }
 
+    /// <summary>A wallet stored under a managed member's old name is listed with the new one.</summary>
+    [Fact]
+    public async Task ManagedMemberRenamed_WalletShowsTheNewOwnerName()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var kid = await InvestmentsScenario.ManagedChildAsync(h);
+        await InvestmentsScenario.CreateWalletAsync(h.Owner, "Kid savings", ownerPersonId: kid);
+
+        (await h.Owner.PutAsJsonAsync($"/api/households/{h.Id}/members/{kid}/name", new { displayName = "Adam" }, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var page = await InvestmentsScenario.ListAsync(h.Owner);
+
+        page.Items.ShouldHaveSingleItem().OwnerName.ShouldBe("Adam");
+    }
+
     /// <summary>An adult may create a wallet for a current managed member.</summary>
     [Fact]
     public async Task Create_AdultForManagedMember_Succeeds()

@@ -1,5 +1,5 @@
 import { ToastProvider } from '@shared/context/ToastContext';
-import { initI18n } from '@shared/lib/i18n';
+import i18n, { initI18n } from '@shared/lib/i18n';
 import { registerModule } from '@shared/lib/module-registry';
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -284,6 +284,94 @@ describe('Household UI', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove Sam' }));
     expect(await screen.findByText(warning)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', 'Actions for Sam', 'Rename Sam', 'Display name', 'Save', 'Name saved.'],
+    ['pl', 'Działania dla Sam', 'Zmień imię: Sam', 'Imię lub nazwa', 'Zapisz', 'Zapisano imię.'],
+  ])(
+    'lets an owner rename a managed member in %s',
+    async (language, actions, rename, label, saveName, saved) => {
+      initI18n([householdModule]);
+      await i18n.changeLanguage(language);
+      const put = vi.fn();
+      server.use(
+        http.put(`${BASE}/api/households/home-1/members/child/name`, async ({ request }) => {
+          put(await request.json());
+          household = {
+            ...fixture,
+            members: fixture.members.map((m) =>
+              m.personId === 'child' ? { ...m, displayName: 'Samuel' } : m,
+            ),
+          };
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: actions }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: rename }));
+      const dialog = within(screen.getByRole('dialog', { name: rename }));
+      const name = dialog.getByLabelText(label);
+      const save = dialog.getByRole('button', { name: saveName });
+      expect(name).toHaveValue('Sam');
+      expect(save).toBeDisabled();
+      await userEvent.type(name, 'uel ');
+      await userEvent.click(save);
+      expect(await screen.findByText(saved)).toBeInTheDocument();
+      expect(put).toHaveBeenCalledExactlyOnceWith({ displayName: 'Samuel' });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(await screen.findByText('Samuel')).toBeInTheDocument();
+      await i18n.changeLanguage('en');
+    },
+  );
+
+  it('keeps the rename dialog open with the reason when saving fails', async () => {
+    server.use(
+      http.put(`${BASE}/api/households/home-1/members/child/name`, () =>
+        HttpResponse.json({ code: 'household.member_not_found' }, { status: 422 }),
+      ),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename Sam' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Rename Sam' }));
+    await userEvent.type(dialog.getByLabelText('Display name'), 'uel');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('does not offer to rename a member who has a login', async () => {
+    household = {
+      ...fixture,
+      members: [
+        fixture.members[0],
+        { ...fixture.members[1], isManaged: false },
+      ] as Household['members'],
+    };
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
+    expect(await screen.findByRole('menuitem', { name: 'Remove Sam' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Rename Sam' })).not.toBeInTheDocument();
+  });
+
+  it('offers an adult only Rename for a managed member, and no menu for an account', async () => {
+    household = { ...fixture, myRole: 'Adult' };
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Sam' }));
+    expect(await screen.findByRole('menuitem', { name: 'Rename Sam' })).toBeInTheDocument();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Actions for Alex' })).not.toBeInTheDocument();
+  });
+
+  it.each(['Child', 'Guest'])('offers no member menu to %s members', async (role) => {
+    household = { ...fixture, myRole: role };
+    renderPage();
+    await screen.findByRole('button', { name: 'Leave household' });
+    expect(screen.queryByRole('button', { name: /^Actions for / })).not.toBeInTheDocument();
   });
 
   it.each(['Adult', 'Child', 'Guest'])('hides owner controls from %s members', async (role) => {
