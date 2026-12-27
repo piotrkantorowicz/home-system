@@ -16,7 +16,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
-import { errorStatus } from '../api/client';
+import { errorProblem, errorStatus } from '../api/client';
 import { useBudgetMutation } from '../api/queries';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
 
@@ -26,6 +26,16 @@ interface EnvelopeFormDialogProps {
   /** Present when renaming; absent when creating. */
   account?: Account;
   onClose: () => void;
+}
+
+function isNameTaken(error: unknown) {
+  const problem = errorProblem(error);
+  return (
+    typeof problem === 'object' &&
+    problem !== null &&
+    'code' in problem &&
+    problem.code === 'budget.duplicate_envelope_name'
+  );
 }
 
 export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps) {
@@ -58,6 +68,8 @@ export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps
     },
   });
   const visibility = useWatch({ control, name: 'visibility' });
+  const nameTaken = isNameTaken(mutation.error);
+  const nameError = errors.name?.message ?? (nameTaken ? t('name_taken') : undefined);
   const renaming = account !== undefined;
   return (
     <Dialog
@@ -100,12 +112,12 @@ export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps
             })(event);
           }}
         >
-          <Field id="envelope-name" label={t('name')} error={errors.name?.message}>
+          <Field id="envelope-name" label={t('name')} error={nameError}>
             <Input
               id="envelope-name"
               {...register('name')}
               maxLength={80}
-              aria-invalid={!!errors.name}
+              aria-invalid={!!nameError}
             />
           </Field>
           {!renaming && adult && (
@@ -132,7 +144,7 @@ export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps
               {visibility === 'Personal' ? t('privacy_personal') : t('privacy_shared')}
             </p>
           )}
-          {mutation.isError && (
+          {mutation.isError && !nameTaken && (
             <Banner variant="error">
               {errorStatus(mutation.error) === 409 ? t('conflict_error') : t('save_error')}
             </Banner>

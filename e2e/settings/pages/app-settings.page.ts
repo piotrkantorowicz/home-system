@@ -2,7 +2,7 @@ import { expect } from '../fixtures';
 
 import type { Page } from '@playwright/test';
 
-/** App & account (`/settings/app`): theme, palette, language, units, account. */
+/** Settings (`/settings/app`): theme, palette, language, units, account. */
 export class AppSettingsPage {
   private readonly page: Page;
 
@@ -13,7 +13,7 @@ export class AppSettingsPage {
   async goto() {
     await this.page.goto('/settings/app');
     await expect(
-      this.page.getByRole('heading', { name: /app & account/i, level: 1 }),
+      this.page.getByRole('heading', { name: 'Settings', exact: true, level: 1 }),
     ).toBeVisible();
   }
 

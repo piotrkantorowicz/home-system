@@ -1,6 +1,6 @@
 import { useNavigationAccess } from '@shared/context/NavigationAccessContext';
 import { cn, getInitials } from '@shared/lib/utils';
-import { User, Bell, LogOut, SlidersHorizontal } from 'lucide-react';
+import { Target, User, Bell, LogOut, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -25,14 +25,14 @@ export interface UserProfileDropdownProps {
 }
 
 const dietPlannerLinks = [
-  { to: '/diet-planner/profile', icon: User, translationKey: 'common.profile' },
+  { to: '/diet-planner/profile', icon: Target, translationKey: 'common.diet_settings' },
 ] as const;
 
 const settingsLinks = [
   {
     to: '/settings/app',
     icon: SlidersHorizontal,
-    translationKey: 'common.preferences',
+    translationKey: 'common.shell.settings',
   },
   {
     to: '/notifications',
@@ -121,9 +121,6 @@ export function UserProfileDropdown({
 
         {/* Settings group */}
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-muted-foreground px-2 py-1 text-xs font-semibold">
-            {t('common.settings')}
-          </DropdownMenuLabel>
           {settingsLinks.map((link) => {
             const Icon = link.icon;
             return (

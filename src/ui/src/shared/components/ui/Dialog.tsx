@@ -31,6 +31,11 @@ function DialogOverlay({
   );
 }
 
+interface DialogContentProps extends React.ComponentProps<typeof DialogPrimitive.Content> {
+  /** Gets the focus on close when the element that opened the dialog is no longer in the page. */
+  fallbackFocus?: React.RefObject<HTMLElement | null>;
+}
+
 function DialogContent({
   ref,
   className,
@@ -39,10 +44,11 @@ function DialogContent({
   'aria-describedby': ariaDescribedBy,
   onEscapeKeyDown,
   onCloseAutoFocus,
+  fallbackFocus,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+}: DialogContentProps) {
   const { t } = useTranslation();
-  const { remember, returnFocus } = useReturnFocus(onCloseAutoFocus);
+  const { remember, returnFocus } = useReturnFocus(onCloseAutoFocus, fallbackFocus);
   return (
     <DialogPortal>
       <DialogOverlay />

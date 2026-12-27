@@ -8,7 +8,11 @@ import { NotificationsPanel } from './NotificationsPanel';
 import type { NotificationDto } from '../api/hooks/useNotifications';
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
+  // `common.*` lives in the default namespace only.
+  useTranslation: (ns?: string) => ({
+    t: (key: string) => (ns && key.startsWith('common.') ? `missing in ${ns}` : key),
+    i18n: { language: 'en' },
+  }),
 }));
 
 interface NotificationsResult {
@@ -101,7 +105,7 @@ describe('NotificationsPanel', () => {
       'href',
       '/notifications',
     );
-    expect(screen.getByRole('link', { name: /panel.preferences_link/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /common\.shell\.settings/ })).toHaveAttribute(
       'href',
       '/settings/app',
     );

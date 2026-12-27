@@ -60,7 +60,7 @@ export function WaterCustomAmountPopover({
           <div className="text-12-5px font-bold">{t('hydration.custom_popover_title')}</div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="border-border bg-card h-42px rounded-13px flex items-center overflow-hidden border">
+            <div className="border-input bg-card h-42px rounded-13px flex items-center overflow-hidden border">
               <button
                 type="button"
                 onClick={() => {

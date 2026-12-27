@@ -4,6 +4,7 @@ import {
   type MealEntryDto,
 } from '@modules/diet-planner/api/hooks/useMeals';
 import { isConsumed } from '@modules/diet-planner/utils/consumedNutrition';
+import { eatenName, isReplaced } from '@modules/diet-planner/utils/eatenMeal';
 import { Button, Card, Skeleton } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
@@ -51,7 +52,7 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
   );
   const next = ordered.find((meal) => !isConsumed(meal));
   const eatenCount = ordered.filter(isConsumed).length;
-  const planned = ordered.reduce((sum, meal) => sum + Number(meal.calories), 0);
+  const planned = ordered.reduce((sum, meal) => sum + Number(meal.plannedCalories), 0);
   const plannedStatus = goalStatus(planned, target, 'limit');
 
   const markEaten = async (meal: MealEntryDto, refocus: boolean) => {
@@ -183,7 +184,14 @@ export function TodayMeals({ meals, target, loading, onAddMeal }: TodayMealsProp
                           ? t('dashboard.meal_slot_next', { slot: meal.mealSlotName })
                           : meal.mealSlotName}
                       </p>
-                      <h3 className="text-sm font-semibold break-words">{name}</h3>
+                      <h3 className="text-sm font-semibold break-words">
+                        {eatenName(meal, fmt.exactQuantity)}
+                      </h3>
+                      {isReplaced(meal) && (
+                        <p className="text-text-2 text-xs break-words">
+                          {t('calendar.planned_meal', { name: meal.recipeName })}
+                        </p>
+                      )}
                       {isNext && (
                         <p className="text-text-2 mt-0.5 text-xs">
                           {t('dashboard.meal_macros', {

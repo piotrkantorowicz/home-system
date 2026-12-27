@@ -12,7 +12,7 @@ using Shared.Abstractions.Cqrs;
 /// <param name="WaterRemindersEnabled">Whether water reminders fire.</param>
 /// <param name="WaterReminderIntervalMinutes">Minimum minutes between water reminders; positive.</param>
 /// <param name="WaterWindowStart">Earliest local time of day a water reminder may fire.</param>
-/// <param name="WaterWindowEnd">Latest local time of day a water reminder may fire; after the start.</param>
+/// <param name="WaterWindowEnd">Latest local time of day a water reminder may fire; earlier than the start means the next day.</param>
 /// <param name="WeeklySummaryEnabled">Whether the weekly summary is sent.</param>
 /// <param name="WeeklySummaryDayOfWeek">Local weekday the summary is sent on.</param>
 /// <param name="WeeklySummaryTimeOfDay">Local time of day the summary is sent at.</param>

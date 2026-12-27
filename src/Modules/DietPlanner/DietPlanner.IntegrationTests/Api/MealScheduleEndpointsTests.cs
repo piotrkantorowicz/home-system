@@ -52,7 +52,7 @@ public sealed class MealScheduleEndpointsTests : IClassFixture<DatabaseFixture>
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
-    /// <summary><c>GET</c> after put returns stored schedule.</summary>
+    /// <summary><c>GET</c> after put returns the stored schedule, ordered by time.</summary>
     [Fact]
     public async Task GET_AfterPut_ReturnsStoredSchedule()
     {
@@ -61,8 +61,8 @@ public sealed class MealScheduleEndpointsTests : IClassFixture<DatabaseFixture>
 
         var request = new UpdateMealScheduleRequest(
         [
-            new MealSlotRequest(null, "Morning", "06:30"),
-            new MealSlotRequest(null, "Noon", "13:00")
+            new MealSlotRequest(null, "Noon", "13:00"),
+            new MealSlotRequest(null, "Morning", "06:30")
         ]);
 
         await freshClient.PutAsJsonAsync("/api/v1/meal-schedule", request, cancellationToken: TestContext.Current.CancellationToken);

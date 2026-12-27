@@ -47,6 +47,19 @@ export function recipeImageOptions(
   });
 }
 
+/** Whether this installation stores photos. The answer changes only with a restart of the API. */
+export function recipeImageSettingsOptions() {
+  return queryOptions({
+    queryKey: queryKeys.recipeImageSettings(),
+    queryFn: async () => {
+      const { data, response } = await api.GET('/api/v1/recipes/image-settings');
+      if (!data) throw new RecipeImageError(response.status);
+      return data;
+    },
+    staleTime: Infinity,
+  });
+}
+
 interface RecipeImageChange {
   id: string;
   /** `null` removes the photo. */

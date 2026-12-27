@@ -2,17 +2,17 @@ import { describe, it, expect } from 'vitest';
 
 import { cn, formatNumber, formatSigned, getInitials } from './utils';
 
-const THIN = String.fromCharCode(0x2009);
+const NNBSP = '\u202f';
 
 describe('formatNumber', () => {
-  it('inserts thin-space thousands separators', () => {
-    expect(formatNumber(2150)).toBe(`2${THIN}150`);
-    expect(formatNumber(1240000)).toBe(`1${THIN}240${THIN}000`);
+  it('separates thousands with a space that never wraps', () => {
+    expect(formatNumber(2150)).toBe(`2${NNBSP}150`);
+    expect(formatNumber(1240000)).toBe(`1${NNBSP}240${NNBSP}000`);
     expect(formatNumber(42)).toBe('42');
   });
 
   it('rounds and uses a real minus sign', () => {
-    expect(formatNumber(-1234.6)).toBe(`−1${THIN}235`);
+    expect(formatNumber(-1234.6)).toBe(`−1${NNBSP}235`);
   });
 });
 

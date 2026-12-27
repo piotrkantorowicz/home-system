@@ -78,7 +78,7 @@ test.describe('Products', () => {
     await productsPage.deleteProduct(productName);
 
     await productsPage.goto();
-    await productsPage.expectProductNotVisible(productName);
+    await productsPage.expectProductNotFound(productName);
   });
 
   test('the list shows rows on narrow screens and a table that fits on wider ones', async ({

@@ -282,6 +282,52 @@ public sealed class BudgetEnvelopeTests : IClassFixture<BudgetDatabaseFixture>
         huge.PageSize.ShouldBe(100);
     }
 
+    /// <summary>#980 — a name the caller already sees is refused, ignoring case and outer spaces, archived or not.</summary>
+    [Theory]
+    [InlineData("Święta", false)]
+    [InlineData(" święta ", false)]
+    [InlineData("ŚWIĘTA", true)]
+    public async Task Create_NameInUse_Returns422WithCode(string name, bool archived)
+    {
+        var h = await NewHouseholdAsync();
+        var first = await CreateAsync(h.Owner, "Święta", "Household");
+        if (archived)
+            (await h.Owner.PostAsJsonAsync($"/api/budget/accounts/{first.Id}/archive", new { expectedRevision = 1 }, Ct)).EnsureSuccessStatusCode();
+
+        var response = await h.Owner.PostAsJsonAsync("/api/budget/accounts", new { name, visibility = "Personal" }, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("budget.duplicate_envelope_name");
+    }
+
+    /// <summary>#980 — renaming onto another envelope is refused; changing the case of its own name is not.</summary>
+    [Fact]
+    public async Task Rename_NameInUse_Returns422ButOwnNameIsFine()
+    {
+        var h = await NewHouseholdAsync();
+        var account = await CreateAsync(h.Owner, "Trip", "Household");
+
+        var taken = await h.Owner.PutAsJsonAsync($"/api/budget/accounts/{account.Id}", new { name = "everyday", expectedRevision = 1 }, Ct);
+        var own = await h.Owner.PutAsJsonAsync($"/api/budget/accounts/{account.Id}", new { name = "TRIP", expectedRevision = 1 }, Ct);
+
+        taken.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        own.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>#980 — another adult's private name can be reused, so the answer does not reveal that it exists.</summary>
+    [Fact]
+    public async Task Create_NameOfAnotherAdultsPrivateEnvelope_Succeeds()
+    {
+        var h = await NewHouseholdAsync();
+        var (adult, _) = await MemberAsync(h, "Adult");
+        await CreateAsync(adult, "Surprise", "Personal");
+
+        var created = await CreateAsync(h.Owner, "Surprise", "Household");
+
+        created.Name.ShouldBe("Surprise");
+    }
+
+    private sealed record ProblemBody(string? Code);
     private sealed record IdBody(Guid Id, string? Email = null);
     private sealed record InvitationBody(Guid InvitationId);
     private sealed record AccountBody(Guid Id, string Name, string Visibility, Guid? OwnerPersonId, bool IsArchived, int Revision);

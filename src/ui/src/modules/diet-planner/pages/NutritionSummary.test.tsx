@@ -141,7 +141,7 @@ describe('NutritionSummary', () => {
 
     const hint = screen.getByText(/nutrition_page.intake_over/).textContent;
     expect(hint).toContain('400\u00a0kcal');
-    expect(hint).toContain('2\u00a0000\u00a0kcal');
+    expect(hint).toContain('2\u202f000\u00a0kcal');
   });
 
   it('lists each logged day with its totals for narrow screens, newest first', () => {

@@ -1,3 +1,4 @@
+import { recipeImageSettingsOptions } from '@modules/diet-planner/api/hooks/useRecipeImage';
 import { useObjectUrl } from '@modules/diet-planner/hooks/useObjectUrl';
 import {
   Button,
@@ -8,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@shared/components/ui';
+import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -45,6 +47,8 @@ export function RecipePhotoField({
   const { t } = useTranslation('diet-planner');
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  // Only a clear "off" takes the controls away; while the answer is unknown they stay.
+  const storageOff = useQuery(recipeImageSettingsOptions()).data?.enabled === false;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const previewUrl = useObjectUrl(value);
   const saved = recipe?.image ? recipe : undefined;
@@ -72,6 +76,15 @@ export function RecipePhotoField({
     // The button that was clicked may be gone now.
     input.current?.focus();
   };
+
+  if (storageOff) {
+    return (
+      <div role="group" aria-label={t('recipe_photo.title')} className="flex flex-col gap-3">
+        <RecipeImage className={PHOTO_BOX} />
+        <p className="text-muted-foreground text-sm">{t('recipe_photo.storage_off')}</p>
+      </div>
+    );
+  }
 
   return (
     <div role="group" aria-label={t('recipe_photo.title')} className="flex flex-col gap-3">

@@ -105,6 +105,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/image-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether recipe photos can be uploaded: photo storage is optional */
+        get: operations["GetRecipeImageSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recipes": {
         parameters: {
             query?: never;
@@ -431,7 +448,7 @@ export interface paths {
         get: operations["GetMealSchedule"];
         /**
          * Create or update meal schedule configuration
-         * @description Sets the meal slots for the current user, or for the managed member given by `personId` (Owner/Adult only). Replaces all existing slots.
+         * @description Sets the meal slots for the current user, or for the managed member given by `personId` (Owner/Adult only). Replaces all existing slots. Slots are ordered by their default time, not by their place in the list.
          */
         put: operations["UpdateMealSchedule"];
         post?: never;
@@ -1446,6 +1463,7 @@ export interface components {
             /** Format: double */
             amount: number | string;
             unit: string;
+            hidden: boolean;
         };
         ActualProductRequest: {
             /** Format: uuid */
@@ -1997,6 +2015,8 @@ export interface components {
             fiber: number | string;
             recipeImage: null | components["schemas"]["RecipeImageDto"];
             recipeHidden: boolean;
+            /** Format: double */
+            plannedCalories: number | string;
         };
         MealScheduleConfigDto: {
             /** Format: uuid */
@@ -2288,6 +2308,9 @@ export interface components {
             thumbnailSize: number | string;
             /** @default image/jpeg */
             contentType: string;
+        };
+        RecipeImageSettingsDto: {
+            enabled: boolean;
         };
         RecipeIngredientDto: {
             /** Format: uuid */
@@ -3476,6 +3499,89 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRecipeImageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeImageSettingsDto"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Conflict */
             409: {

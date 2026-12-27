@@ -262,6 +262,19 @@ async function fillNewRecipe() {
 const saveNew = () => userEvent.click(screen.getByRole('button', { name: 'Create Recipe' }));
 const saveEdit = () => userEvent.click(screen.getByRole('button', { name: 'Update Recipe' }));
 
+describe('with photo storage switched off', () => {
+  it.each(['new', 'r1/edit'])('offers no upload on recipes/%s and says why', async (path) => {
+    server.use(
+      http.get(`${API}/recipes/image-settings`, () => HttpResponse.json({ enabled: false })),
+    );
+    renderAt(`/diet-planner/recipes/${path}`);
+
+    expect(await screen.findByText(/photo storage is switched off/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^(Add|Replace) photo$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+});
+
 describe('creating a recipe', () => {
   it('uploads the chosen photo to the new recipe after saving it', async () => {
     renderAt('/diet-planner/recipes/new');

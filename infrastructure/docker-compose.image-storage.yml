@@ -3,7 +3,7 @@ services:
     image: rustfs/rustfs:1.0.1
     restart: unless-stopped
     ports:
-      - "127.0.0.1:9100:9000"
+      - "127.0.0.1:9110:9000"
     environment:
       RUSTFS_ACCESS_KEY: ${RECIPE_IMAGE_STORAGE_ACCESS_KEY:?Set local image-storage access key}
       RUSTFS_SECRET_KEY: ${RECIPE_IMAGE_STORAGE_SECRET_KEY:?Set local image-storage secret key}

@@ -134,6 +134,7 @@ beforeEach(() => {
   initI18n([budgetModule]);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   household.myRole = 'Owner';
+  window.localStorage.clear();
   previewForms = [];
   importBodies = [];
   importResponse = () =>
@@ -186,6 +187,26 @@ async function previewStatement(envelope = 'Everyday') {
 }
 
 describe('Import statement', () => {
+  it('starts with the envelope used last', async () => {
+    window.localStorage.setItem('home-system-budget-envelope:me', 'a2');
+    renderAt('/budget/import');
+    await screen.findByRole('option', { name: 'Mine' });
+
+    expect(screen.getByLabelText('Envelope')).toHaveValue('a2');
+  });
+
+  it('explains that an envelope is needed when there is none', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, () =>
+        HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 100 }),
+      ),
+    );
+    renderAt('/budget/import');
+
+    expect(await screen.findByRole('link', { name: 'Go to envelopes' })).toBeVisible();
+    expect(screen.queryByLabelText('Statement file')).not.toBeInTheDocument();
+  });
+
   it('is reachable from the expense list for adults', async () => {
     renderAt('/budget/expenses');
 

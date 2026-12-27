@@ -141,6 +141,23 @@ class VerifyTests(unittest.TestCase):
                 for name in checks:
                     self.assertRegex(summary, rf"{name} +{'❌ FAIL' if name == failing else '✅ pass'}")
 
+    def test_the_tool_catalog_and_tool_projects_run_the_ui_checks(self):
+        # The UI names every assistant tool, and its test reads these backend files.
+        for path in (
+            "src/Modules/Demo/Demo.IntegrationTests/Mcp/tool-schemas.json",
+            "src/Modules/Demo/Demo.Mcp/Demo.Mcp.csproj",
+        ):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as temp:
+                root, env = self.ui_repo(temp, "exit 0\n")
+                subprocess.run(["git", "rm", "-q", "--cached", "src/ui/changed.ts"], cwd=root, check=True)
+                target = root / path
+                target.parent.mkdir(parents=True)
+                target.write_text("[]\n")
+                subprocess.run(["git", "add", path], cwd=root, check=True)
+                result = subprocess.run(["bash", "scripts/verify.sh", "--staged"], cwd=root, env=env,
+                                        capture_output=True, text=True)
+                self.assertIn("ui vitest", result.stdout, result.stdout + result.stderr)
+
     def test_output_of_parallel_checks_is_not_mixed(self):
         result, calls = self.run_ui_checks("--staged")
         lines = result.stdout.splitlines()

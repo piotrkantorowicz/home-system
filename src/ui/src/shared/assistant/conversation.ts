@@ -8,6 +8,8 @@ export interface ToolActivity {
   summary: string;
   /** `null` while the tool runs. */
   ok: boolean | null;
+  /** Code for why it failed; missing on success and on a conversation stored before codes were sent. */
+  reason?: string;
 }
 
 /**
@@ -28,6 +30,8 @@ export interface PendingAction {
   names?: Record<string, unknown>;
   destructive: boolean;
   status: PendingStatus;
+  /** Code for why the confirmed write failed. */
+  reason?: string;
 }
 
 export type AssistantEntry =

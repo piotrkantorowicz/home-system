@@ -20,12 +20,12 @@ using Shared.Infrastructure.Web;
 internal sealed class ScheduleTools
 {
     [McpServerTool(Name = "update_meal_schedule", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Replaces the caller's meal slots (1-8, in display order), creating the schedule on first use. Send every slot that should stay with its id from get_diet_context; a slot without an id is new, and a slot left out is removed. Removing a slot that still has meals in the diary is refused; delete or move those meals first.")]
+    [Description("Replaces the caller's meal slots (1-8, shown in order of their time), creating the schedule on first use. Send every slot that should stay with its id from get_diet_context; a slot without an id is new, and a slot left out is removed. Removing a slot that still has meals in the diary is refused; delete or move those meals first.")]
     public static async Task<MealScheduleConfigDto> UpdateMealSchedule(
         McpCaller caller,
         ICommandDispatcher commands,
         IQueryDispatcher queries,
-        [Description("The complete list of slots, in display order.")] IReadOnlyList<MealSlotEdit> slots,
+        [Description("The complete list of slots, in any order.")] IReadOnlyList<MealSlotEdit> slots,
         CancellationToken ct = default)
     {
         var (personId, subject) = (caller.PersonId(), caller.AuthSubject());
@@ -51,7 +51,7 @@ internal sealed class ScheduleTools
         [Description("Remind to drink water.")] bool waterRemindersEnabled,
         [Description("Minutes between water reminders, 15-480.")] int waterReminderIntervalMinutes,
         [Description("Start of the water reminder window, HH:mm.")] TimeOnly waterWindowStart,
-        [Description("End of the water reminder window, HH:mm, after the start.")] TimeOnly waterWindowEnd,
+        [Description("End of the water reminder window, HH:mm; earlier than the start means the next day.")] TimeOnly waterWindowEnd,
         [Description("Send a weekly summary.")] bool weeklySummaryEnabled,
         [Description("Day of the weekly summary, e.g. Sunday.")] DayOfWeek weeklySummaryDayOfWeek,
         [Description("Time of the weekly summary, HH:mm.")] TimeOnly weeklySummaryTimeOfDay,

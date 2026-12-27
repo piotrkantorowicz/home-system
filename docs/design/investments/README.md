@@ -156,7 +156,7 @@ All routes require authentication; handlers enforce access. Typed results, opera
 |---|---|
 | `GET /wallets?includeArchived=` | Visible wallets with latest snapshot, its PLN value, staleness, permitted actions. |
 | `POST /wallets` | Create. Body: name, institution, kind, currency, ownerPersonId (self or managed member), visibility. |
-| `PUT /wallets/{id}` | Rename and/or change visibility; expected concurrency token. |
+| `PUT /wallets/{id}` | Rename and/or change visibility; expected concurrency token. A name that the caller already sees on another one, archived included, is a 422 (`investments.duplicate_wallet_name`); case and outer spaces do not count. A clash with a hidden one is allowed, so it does not leak. |
 | `POST /wallets/{id}/archive`, `POST /wallets/{id}/restore` | Archive/restore. |
 | `GET /wallets/{id}` | Detail incl. latest balance and conversion. |
 | `GET /wallets/{id}/snapshots` | Paged history, newest first, each with PLN value and rate used. |

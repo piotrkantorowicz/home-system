@@ -100,17 +100,17 @@ test.describe('Diet Reminder Settings', () => {
     await prefsPage.expectWaterIntervalDisabled();
   });
 
-  test('a water window that ends before it starts says why it is not saved', async ({ page }) => {
+  test('a water window that starts when it ends says why it is not saved', async ({ page }) => {
     const prefsPage = new DietReminderSettingsPage(page);
     await prefsPage.goto();
     await prefsPage.toggleWaterReminders(true);
 
-    await prefsPage.setWaterWindow('22:00', '06:00');
+    await prefsPage.setWaterWindow('22:00', '22:00');
     // Not save(): nothing is sent.
     await prefsPage.saveButton.click();
 
     await expect(prefsPage.waterWindowEndInput).toHaveAccessibleDescription(
-      /later than the start on the same day/i,
+      /must be different times/i,
     );
   });
 

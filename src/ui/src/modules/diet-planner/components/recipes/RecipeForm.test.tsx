@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 
@@ -89,5 +89,33 @@ describe('RecipeForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'save' }));
 
     expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ ingredients: [{ unit: 'tbsp' }] });
+  });
+
+  it('submits once for two clicks before the button is disabled', async () => {
+    const saved = Promise.withResolvers<undefined>();
+    const onSubmit = vi.fn(() => saved.promise);
+    render(
+      <RecipeForm
+        onSubmit={onSubmit}
+        submitLabel="save"
+        defaultValues={{
+          name: 'Dressing',
+          servings: 1,
+          ingredients: [{ productId: 'p2', productName: 'Oil', amount: 2, unit: 'tbsp' }],
+        }}
+      />,
+    );
+    const save = screen.getByRole('button', { name: 'save' });
+
+    await act(async () => {
+      save.click();
+      save.click();
+      await Promise.resolve();
+    });
+    // By now the validation of both clicks would be over.
+    await userEvent.click(save);
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    saved.resolve(undefined);
   });
 });

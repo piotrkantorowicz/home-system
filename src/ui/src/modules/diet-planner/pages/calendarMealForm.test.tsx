@@ -2,7 +2,7 @@
  * What the Calendar page sends when a meal is added or edited, through the real MealForm.
  */
 import { ToastProvider } from '@shared/context/ToastContext';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -125,6 +125,7 @@ async function editedMeal(change: () => Promise<void> = () => Promise.resolve())
           mealSlotSortOrder: 0,
           recipeId: 'recipe-1',
           recipeName: 'Oatmeal',
+          actualProducts: [],
           servings: 1,
           notes: null,
           mealTime: '08:15:00',
@@ -214,5 +215,53 @@ describe('Calendar — date of a meal added from the header', () => {
   it('uses the first shown day in week view of another week', async () => {
     // Wednesday; weeks start on Monday by default.
     expect(await addedMealDate('/calendar?view=week&date=2020-01-15')).toBe('2020-01-13');
+  });
+});
+
+describe('Calendar — saving a meal once', () => {
+  /** Adds a meal while the server is slow; returns the number of requests and the way to answer. */
+  async function slowAdd() {
+    const answer = Promise.withResolvers<undefined>();
+    const received = vi.fn();
+    server.use(
+      http.post(`${BASE}/api/v1/meals`, async () => {
+        received();
+        await answer.promise;
+        return HttpResponse.json('meal-1', { status: 201 });
+      }),
+    );
+    renderCalendar('/calendar?view=day&date=2020-01-15');
+    await userEvent.click(await screen.findByRole('button', { name: 'calendar.add_meal' }));
+    await userEvent.type(screen.getByLabelText('meal_form.recipe_label'), 'Oat');
+    await userEvent.click(await screen.findByRole('option', { name: 'Oatmeal' }));
+    return { received, answer };
+  }
+
+  it('sends one request for two clicks before the button is disabled', async () => {
+    const { received, answer } = await slowAdd();
+    const add = screen.getByRole('button', { name: 'meal_form.add_btn' });
+
+    act(() => {
+      add.click();
+      add.click();
+    });
+    answer.resolve(undefined);
+
+    expect(await screen.findByText('meal_form.add_success')).toBeInTheDocument();
+    expect(received).toHaveBeenCalledOnce();
+  });
+
+  it('opens a usable form while an older save is still going, and leaves it open', async () => {
+    const { answer } = await slowAdd();
+    await userEvent.click(screen.getByRole('button', { name: 'meal_form.add_btn' }));
+    expect(await screen.findByRole('button', { name: 'common.saving' })).toBeDisabled();
+
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await screen.findByRole('button', { name: 'calendar.add_meal' }));
+    expect(screen.getByRole('button', { name: 'meal_form.add_btn' })).toBeInTheDocument();
+
+    answer.resolve(undefined);
+    expect(await screen.findByText('meal_form.add_success')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'meal_form.add_btn' })).toBeInTheDocument();
   });
 });
