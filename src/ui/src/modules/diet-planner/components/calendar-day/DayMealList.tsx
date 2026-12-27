@@ -291,7 +291,7 @@ function RecipeName({ id, name, hidden }: RecipeNameProps) {
     <Link
       to={`/diet-planner/recipes/${id}`}
       title={name}
-      className="block font-medium hover:underline"
+      className="touch-target relative block font-medium hover:underline"
     >
       {name}
     </Link>

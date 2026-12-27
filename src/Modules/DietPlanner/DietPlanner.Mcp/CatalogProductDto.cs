@@ -16,7 +16,7 @@ using DietPlanner.Application.Queries.SearchProducts;
 /// <param name="DensityGramsPerMl">Grams per millilitre, used for volume units, if known.</param>
 /// <param name="GramPerPiece">Grams per piece, used for the <c>piece</c> unit, if known.</param>
 /// <param name="IsOwner">True when the caller created it.</param>
-/// <param name="Visibility"><c>Private</c> or <c>Household</c>.</param>
+/// <param name="Visibility">Who besides the creator can see it: <c>Private</c>, <c>Household</c> or <c>Public</c>.</param>
 public sealed record CatalogProductDto(
     Guid Id,
     string Name,

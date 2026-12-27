@@ -39,14 +39,14 @@ internal sealed class ProductEditTools
         [Description("Fibre in grams per 100 g, if known.")] decimal? fiberPer100g = null,
         [Description("Grams per millilitre, needed to measure it in volume units, if known.")] decimal? densityGramsPerMl = null,
         [Description("Grams per piece; required when the unit is piece.")] decimal? gramPerPiece = null,
-        [Description("Private or Household; omit to keep the current one. Only the creator may change it.")] string? visibility = null,
+        [Description(McpVisibility.UpdateDescription)] string? visibility = null,
         CancellationToken ct = default)
     {
         var subject = caller.AuthSubject();
         await McpErrors.AsToolErrorsAsync(async () =>
         {
             await commands.SendAsync(new UpdateProductCommand(productId, name, caloriesPer100g, proteinPer100g, carbsPer100g,
-                fatPer100g, fiberPer100g, unit, densityGramsPerMl, gramPerPiece, visibility, subject), ct);
+                fatPer100g, fiberPer100g, unit, densityGramsPerMl, gramPerPiece, McpVisibility.Checked(visibility), subject), ct);
             return true;
         });
 

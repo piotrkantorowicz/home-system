@@ -51,7 +51,7 @@ export function Header() {
       </ModuleSwitcher>
 
       <div className="ml-auto flex flex-none items-center gap-2.5">
-        <AssistantButton className="text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:ring-primary inline-flex size-10 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none [&>svg]:size-5" />
+        <AssistantButton className="text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:ring-primary inline-flex size-11 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none [&>svg]:size-5" />
         <NotificationsPanel />
       </div>
     </header>

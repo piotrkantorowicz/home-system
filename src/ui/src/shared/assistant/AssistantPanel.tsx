@@ -28,7 +28,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ArgumentValue } from './ArgumentValue';
-import { actionName, failureReason } from './actionText';
+import { actionName, argumentLabel, failureReason } from './actionText';
 import { useAssistantStatus } from './assistantStatus';
 import { clearAllConversations } from './conversation';
 import { ACCEPTED_IMAGE_TYPES, downscaleImage } from './downscaleImage';
@@ -445,7 +445,7 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
           .filter(([key]) => key !== 'operationKey' && key !== 'previewToken')
           .map(([key, value]) => (
             <div key={key} className="contents">
-              <dt className="text-muted-foreground">{key}</dt>
+              <dt className="text-muted-foreground">{argumentLabel(t, key)}</dt>
               {isRows(value) ? (
                 <dd className="col-span-2 overflow-x-auto">
                   <RowsTable rows={value} names={action.names ?? {}} />
@@ -514,7 +514,7 @@ function LossBlock({ loss }: { loss: PendingLoss }) {
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
         {Object.entries(loss.values).map(([key, value]) => (
           <div key={key} className="contents">
-            <dt className="text-muted-foreground">{key}</dt>
+            <dt className="text-muted-foreground">{argumentLabel(t, key)}</dt>
             <dd className="wrap-anywhere">
               <ArgumentValue value={value} names={{}} />
             </dd>
@@ -552,7 +552,7 @@ function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
         <tr>
           {columns.map((column) => (
             <th key={column} scope="col" className="text-muted-foreground pe-2 font-normal">
-              {column === 'id' ? t('assistant.current_name') : column.replace(/Ids?$/, '')}
+              {argumentLabel(t, column)}
             </th>
           ))}
         </tr>

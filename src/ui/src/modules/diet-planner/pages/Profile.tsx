@@ -94,7 +94,7 @@ export default function Profile() {
             key={s.id}
             href={`#${s.id}`}
             aria-current={s === active ? 'page' : undefined}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground shrink-0 rounded-t-md border-b-2 border-transparent px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground shrink-0 rounded-t-md border-b-2 border-transparent px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11"
           >
             {s.label}
           </a>

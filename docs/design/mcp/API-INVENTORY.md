@@ -74,7 +74,7 @@ existing admin policy, never the everyday write grant).
 | GET | `/api/budget/limits` | ListBudgetLimits | read | `list_limits` | Budget epic (#662) |
 | PUT | `/api/budget/accounts/{id:guid}/limits/{month}` | SetBudgetLimit | write | `set_limit` | Budget epic (#662) |
 | DELETE | `/api/budget/accounts/{id:guid}/limits/{month}` | ClearBudgetLimit | destructive | `clear_limit` | Budget epic (#662) |
-| POST | `/api/budget/limits/{month}/copy-previous` | CopyPreviousBudgetLimits | write | Tbd | Later (#982 adds REST only) |
+| POST | `/api/budget/limits/{month}/copy-previous` | CopyPreviousBudgetLimits | write | `copy_previous_limits` | #1168 |
 | GET | `/api/budget/settlement` | GetBudgetSettlement | read | `get_settlement` | Budget epic (#663) |
 | GET | `/api/budget/settlements` | ListBudgetRepayments | read | `list_repayments` | Budget epic (#663) |
 | POST | `/api/budget/settlements` | RecordBudgetRepayment | write | `record_repayment` (`operationKey` = ClientRequestId) | Budget epic (#663) |

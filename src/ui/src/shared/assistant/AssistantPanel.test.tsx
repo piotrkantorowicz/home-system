@@ -668,7 +668,7 @@ describe('AssistantPanel', () => {
       await ask('Import them');
 
       const card = await screen.findByRole('region', { name: 'Confirm this change' });
-      expect(within(card).getByRole('columnheader', { name: 'amount' })).toBeInTheDocument();
+      expect(within(card).getByRole('columnheader', { name: 'Amount' })).toBeInTheDocument();
       expect(within(card).getByRole('cell', { name: 'Groceries' })).toBeInTheDocument();
       expect(card).not.toHaveTextContent('source-key-1');
       expect(card).not.toHaveTextContent('merchant-key-1');
@@ -713,7 +713,7 @@ describe('AssistantPanel', () => {
       expect(card).toHaveTextContent('80');
       expect(card).toHaveTextContent('none');
       expect(card.textContent).not.toMatch(/[{}[\]"]/);
-      expect(card).toHaveTextContent('fiberPer100g: not set');
+      expect(card).toHaveTextContent('Fibre per 100 g (g): not set');
     });
 
     it.each([
@@ -753,11 +753,11 @@ describe('AssistantPanel', () => {
       }
 
       it.each([
-        ['cleared', 'en', 'These saved values will be cleared:'],
-        ['cleared', 'pl', 'Te zapisane wartości zostaną usunięte:'],
-        ['deleted', 'en', 'This will be deleted and cannot be restored:'],
-        ['deleted', 'pl', 'To zostanie usunięte i nie da się tego przywrócić:'],
-      ])('lists %s values in %s', async (kind, lng, heading) => {
+        ['cleared', 'en', 'These saved values will be cleared:', 'Protein (g)'],
+        ['cleared', 'pl', 'Te zapisane wartości zostaną usunięte:', 'Białko (g)'],
+        ['deleted', 'en', 'This will be deleted and cannot be restored:', 'Protein (g)'],
+        ['deleted', 'pl', 'To zostanie usunięte i nie da się tego przywrócić:', 'Białko (g)'],
+      ])('lists %s values in %s', async (kind, lng, heading, label) => {
         const card = await holdLoss({
           kind,
           values: { proteinGrams: 120, ingredients: ['Milk 300 ml', 'Oats 80 g'] },
@@ -768,7 +768,7 @@ describe('AssistantPanel', () => {
         await act(() => i18n.changeLanguage(lng));
 
         expect(within(card).getByText(heading)).toBeVisible();
-        expect(within(card).getByText('proteinGrams')).toBeVisible();
+        expect(within(card).getByText(label)).toBeVisible();
         expect(within(card).getByText('120')).toBeVisible();
         expect(within(card).getByText('Milk 300 ml, Oats 80 g')).toBeVisible();
       });
@@ -808,6 +808,29 @@ describe('AssistantPanel', () => {
       );
     });
 
+    it.each([
+      ['en', 'Meal plan', 'Add to slots that already have meals', 'Other value'],
+      ['pl', 'Plan posiłków', 'Dodaj do pór, które mają już posiłki', 'Inna wartość'],
+    ])('labels every value in %s, also one it does not know', async (lng, plan, append, other) => {
+      const card = await holdRows('execute_plan_import', {
+        plan: { brandNewInner: 'inner value' },
+        appendToOccupiedSlots: true,
+        brandNewList: [{ brandNewColumn: 'cell value' }],
+      });
+
+      onTestFinished(async () => {
+        await i18n.changeLanguage('en');
+      });
+      await act(() => i18n.changeLanguage(lng));
+
+      expect(within(card).getByText(plan)).toBeInTheDocument();
+      expect(within(card).getByText(append)).toBeInTheDocument();
+      expect(card).toHaveTextContent(`${other}: inner value`);
+      expect(within(card).getByRole('columnheader', { name: other })).toBeInTheDocument();
+      expect(within(card).getByRole('cell', { name: 'cell value' })).toBeInTheDocument();
+      expect(card).not.toHaveTextContent(/brandNew|appendTo/);
+    });
+
     it('names the wallet on every row of a check-in', async () => {
       const card = await holdRows(
         'record_check_in',
@@ -820,7 +843,7 @@ describe('AssistantPanel', () => {
         { w1: 'Savings', w2: 'Bonds' },
       );
 
-      expect(within(card).getByRole('columnheader', { name: 'wallet' })).toBeInTheDocument();
+      expect(within(card).getByRole('columnheader', { name: 'Wallet' })).toBeInTheDocument();
       expect(cells(card)).toEqual([
         ['Savings', '100.00'],
         ['Bonds', '250.00'],
@@ -888,7 +911,7 @@ describe('AssistantPanel', () => {
         within(card)
           .getAllByRole('columnheader')
           .map((h) => h.textContent),
-      ).toEqual(['current name', 'name']);
+      ).toEqual(['Current name', 'Name']);
       expect(cells(card)).toEqual([
         ['Breakfast', 'Brunch'],
         ['', 'Supper'],

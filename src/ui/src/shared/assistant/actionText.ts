@@ -22,6 +22,16 @@ export function actionName(t: TFunction, tool: string): string {
     : t('assistant.other_action');
 }
 
+/** An argument name is a plain camelCase word, for the same reason. */
+const ARGUMENT_NAME = /^[a-z][A-Za-z0-9]*$/;
+
+/** What a value on the confirm card is, in the user's language. */
+export function argumentLabel(t: TFunction, argument: string): string {
+  return ARGUMENT_NAME.test(argument)
+    ? t([`assistant.arguments.${argument}`, 'assistant.other_value'])
+    : t('assistant.other_value');
+}
+
 /** Why a step failed; the general text when there is no code, or one this build does not know. */
 export function failureReason(t: TFunction, reason: string | undefined): string {
   const code = reason !== undefined && REASONS.includes(reason) ? reason : 'unexpected';

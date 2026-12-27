@@ -123,7 +123,7 @@ export default function RecipeList() {
       </div>
 
       <div className="border-border bg-card rounded-18px @container flex flex-wrap items-center gap-2.5 border p-3.5">
-        <div className="bg-secondary border-input focus-within:ring-primary h-38px min-w-180px rounded-12px flex flex-1 items-center gap-2 border px-3 focus-within:ring-2">
+        <div className="bg-secondary border-input focus-within:ring-primary h-38px min-w-180px rounded-12px flex flex-1 items-center gap-2 border px-3 focus-within:ring-2 max-md:h-11">
           <Search className="text-muted-foreground size-15px shrink-0" strokeWidth={2} />
           <input
             value={search}
@@ -132,7 +132,7 @@ export default function RecipeList() {
             }}
             placeholder={t('recipes.search_placeholder')}
             aria-label={t('recipes.search_placeholder')}
-            className="text-foreground placeholder:text-muted-foreground text-13px w-full bg-transparent outline-none"
+            className="text-foreground placeholder:text-muted-foreground text-13px h-full w-full bg-transparent outline-none"
           />
         </div>
 
