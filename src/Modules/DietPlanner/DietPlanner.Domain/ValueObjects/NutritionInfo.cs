@@ -34,6 +34,20 @@ public sealed record NutritionInfo(
             Fiber + other.Fiber);
     }
 
+    /// <summary>Takes the other totals away component by component.</summary>
+    /// <param name="other">The totals to take away.</param>
+    /// <returns>A new instance; neither operand changes.</returns>
+    public NutritionInfo Subtract(NutritionInfo other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return new(
+            Calories - other.Calories,
+            Protein - other.Protein,
+            Carbs - other.Carbs,
+            Fat - other.Fat,
+            Fiber - other.Fiber);
+    }
+
     /// <summary>Multiplies every component, e.g. when the number of servings changes.</summary>
     /// <param name="factor">What to multiply by.</param>
     /// <returns>A new instance.</returns>

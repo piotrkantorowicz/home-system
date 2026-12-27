@@ -63,6 +63,14 @@ internal sealed class MealEntryConfiguration : IEntityTypeConfiguration<MealEntr
             n.Property(x => x.Fat).HasColumnName("eaten_fat");
             n.Property(x => x.Fiber).HasColumnName("eaten_fiber");
         });
+        builder.OwnsOne(x => x.EatenProductsNutrition, n =>
+        {
+            n.Property(x => x.Calories).HasColumnName("eaten_products_calories");
+            n.Property(x => x.Protein).HasColumnName("eaten_products_protein");
+            n.Property(x => x.Carbs).HasColumnName("eaten_products_carbs");
+            n.Property(x => x.Fat).HasColumnName("eaten_products_fat");
+            n.Property(x => x.Fiber).HasColumnName("eaten_products_fiber");
+        });
 
         // FK relationship to Recipe — MealEntry has no navigation, Recipe has no back-collection
         builder.HasOne<Recipe>()
