@@ -65,7 +65,7 @@ export function DatePicker({
           aria-describedby={describedBy}
           data-value={value ?? ''}
           className={cn(
-            'bg-background border-input outline-ring flex h-10 w-full items-center justify-between rounded-md border px-3 py-2 text-sm',
+            'bg-background border-input outline-ring flex h-10 w-full items-center justify-between rounded-md border px-3 py-2 text-sm max-md:min-h-11',
             'focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
             'disabled:cursor-not-allowed disabled:opacity-50',
             selected ? 'text-foreground' : 'text-muted-foreground',

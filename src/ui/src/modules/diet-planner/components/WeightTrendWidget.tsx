@@ -119,7 +119,7 @@ export function WeightTrendWidget() {
             </Button>
             <Link
               to="/diet-planner/profile?section=weight-history"
-              className="text-primary text-sm hover:underline"
+              className="text-primary touch-target relative text-sm hover:underline"
             >
               {t('weightHistory.widget.view_history', 'View history')}
             </Link>

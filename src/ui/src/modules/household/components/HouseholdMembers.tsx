@@ -134,6 +134,7 @@ export function HouseholdMembers({ household, canAdd, onLeave }: HouseholdMember
                       <Button
                         variant="ghost"
                         size="icon"
+                        className="shrink-0"
                         disabled={lastOwner || mutation.isPending}
                         aria-label={t('person_actions', { name: member.displayName })}
                       >

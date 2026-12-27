@@ -1,8 +1,13 @@
-import { render, screen, act } from '@testing-library/react';
+import { initI18n } from '@shared/lib/i18n';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider, useToast } from './ToastContext';
+
+beforeAll(() => {
+  initI18n([]);
+});
 
 function TestConsumer({ action }: { action: (ctx: ReturnType<typeof useToast>) => void }) {
   const toast = useToast();
@@ -89,6 +94,57 @@ describe('ToastProvider', () => {
 
     expect(screen.getByText('First')).toBeInTheDocument();
     expect(screen.getByText('Second')).toBeInTheDocument();
+  });
+
+  it('shows a repeated message once', async () => {
+    renderWithProvider((t) => {
+      t.error('Something went wrong');
+    });
+    const trigger = screen.getByRole('button', { name: 'trigger' });
+
+    await userEvent.click(trigger);
+    await userEvent.click(trigger);
+    await userEvent.click(trigger);
+
+    expect(screen.getAllByText('Something went wrong')).toHaveLength(1);
+  });
+
+  it('gives a repeated message its full time again', () => {
+    vi.useFakeTimers();
+    try {
+      renderWithProvider((t) => {
+        t.error('Something went wrong', { duration: 1000 });
+      });
+      const trigger = screen.getByRole('button', { name: 'trigger' });
+      fireEvent.click(trigger);
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+      fireEvent.click(trigger);
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps every message that can be undone, because each undoes its own change', async () => {
+    renderWithProvider((t) => {
+      t.success('Removed', { action: { label: 'Undo', onClick: () => undefined } });
+    });
+    const trigger = screen.getByRole('button', { name: 'trigger' });
+
+    await userEvent.click(trigger);
+    await userEvent.click(trigger);
+
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(2);
   });
 
   it('removes a toast via dismiss()', async () => {

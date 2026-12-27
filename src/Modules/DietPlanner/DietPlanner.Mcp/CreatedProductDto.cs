@@ -5,5 +5,5 @@ namespace DietPlanner.Mcp;
 /// </summary>
 /// <param name="ProductId">Id of the product, for recipe ingredients.</param>
 /// <param name="Name">Its name.</param>
-/// <param name="Visibility"><c>Private</c> or <c>Household</c>.</param>
+/// <param name="Visibility">Who besides the caller can see it: <c>Private</c>, <c>Household</c> or <c>Public</c>.</param>
 public sealed record CreatedProductDto(Guid ProductId, string Name, string Visibility);

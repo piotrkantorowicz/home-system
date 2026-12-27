@@ -83,7 +83,7 @@ export function WeightHistorySection() {
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="text-muted-foreground flex items-center gap-2 text-sm">
+            <label className="text-muted-foreground flex items-center gap-2 text-sm max-md:min-h-11">
               <input
                 type="checkbox"
                 checked={showTrend}
@@ -109,7 +109,7 @@ export function WeightHistorySection() {
                     setRange(r.id);
                   }}
                   className={cn(
-                    'rounded-md px-3 py-1 text-sm transition-colors',
+                    'touch-target relative rounded-md px-3 py-1 text-sm transition-colors',
                     range === r.id
                       ? 'bg-highlight text-highlight-ink font-semibold'
                       : 'text-muted-foreground hover:bg-accent hover:text-foreground',
