@@ -12,7 +12,7 @@ public sealed class HydrationConfig : AggregateRoot<HydrationConfigId>
 {
     private HydrationConfig() { }
 
-    /// <summary>Creates the config, defaulting to 2500 ml a day in 250 ml glasses with tracking on.</summary>
+    /// <summary>Creates the config.</summary>
     /// <param name="id">Identifier for the new config.</param>
     /// <param name="personId">Person identifier of the owner; required.</param>
     /// <param name="dailyWaterTargetMl">Daily target in millilitres.</param>
@@ -24,9 +24,9 @@ public sealed class HydrationConfig : AggregateRoot<HydrationConfigId>
         HydrationConfigId id,
         Guid personId,
         DateTime now,
-        int dailyWaterTargetMl = 2500,
-        int glassSizeMl = 250,
-        bool trackWaterIntake = true)
+        int dailyWaterTargetMl,
+        int glassSizeMl,
+        bool trackWaterIntake)
     {
         if (personId == Guid.Empty)
             throw new ArgumentException("PersonId is required.", nameof(personId));
