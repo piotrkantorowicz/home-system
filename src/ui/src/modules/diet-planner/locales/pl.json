@@ -724,6 +724,7 @@
     "water_window_start_label": "Aktywne od",
     "water_window_end_label": "Aktywne do",
     "water_window_empty": "Początek i koniec muszą być o różnych godzinach.",
+    "water_window_next_day": "Kończy się następnego dnia, więc przypomnienia przychodzą też w nocy.",
     "weekly_summary_label": "Wysyłaj cotygodniowe podsumowanie",
     "weekly_summary_day_label": "Dzień tygodnia",
     "weekly_summary_time_label": "Godzina",
