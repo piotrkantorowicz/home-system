@@ -466,7 +466,7 @@
   }
 
   @container (width >= 56rem) {
-    grid-template-columns: 6rem minmax(0, 1fr) 9rem 12rem 14rem;
+    grid-template-columns: 6rem minmax(0, 1fr) 8.5rem 11rem 17rem;
     grid-template-areas: 'date note category envelope money';
   }
 }

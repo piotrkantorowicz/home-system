@@ -74,9 +74,9 @@ function Row({ row, amount, errors, envelopes, defaultId, onChange }: ImportRevi
             <span className="text-text-2 text-meta whitespace-nowrap @4xl:[grid-area:date]">
               {day(candidate.occurredOn)}
             </span>
-            <div className="ms-auto flex flex-wrap items-center justify-end gap-x-2 @4xl:ms-0 @4xl:[grid-area:money]">
+            <div className="ms-auto flex flex-wrap items-center justify-end gap-x-2 @4xl:ms-0 @4xl:flex-nowrap @4xl:[grid-area:money]">
               <Num className="font-semibold whitespace-nowrap @4xl:ms-auto">{amount}</Num>
-              <span className="@4xl:w-36">
+              <span className="@4xl:w-40 @4xl:shrink-0">
                 <StatusPill variant={statusVariant[status]}>
                   {t(`import_status.${status}`)}
                 </StatusPill>

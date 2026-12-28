@@ -752,6 +752,28 @@ describe('Import statement', () => {
     expect(box('Bakery')).not.toBeChecked();
   });
 
+  it('selects only new rows under "Rejected", a refused duplicate left as it was', async () => {
+    importResponse = () =>
+      HttpResponse.json(
+        {
+          status: 400,
+          errors: { 'Rows[0].Amount': ['Refused.'], 'Rows[1].Amount': ['Refused.'] },
+        },
+        { status: 400 },
+      );
+    const review = await previewStatement();
+    const box = (name: string) => within(review).getByRole('checkbox', { name: `Import ${name}` });
+    await userEvent.click(box('Bakery'));
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+    expect(await within(review).findByRole('radio', { name: 'Rejected (2)' })).toBeChecked();
+    await userEvent.click(within(review).getByRole('button', { name: 'Unselect all shown' }));
+
+    await userEvent.click(within(review).getByRole('button', { name: 'Select all shown' }));
+
+    expect(box('Pharmacy')).toBeChecked();
+    expect(box('Bakery')).not.toBeChecked();
+  });
+
   it('lets the keyboard jump from the top of the rows to the bar', async () => {
     const review = await previewStatement();
 
