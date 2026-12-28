@@ -4,7 +4,7 @@ import { cn } from '@shared/lib/utils';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { envelopeRowId, limitStatus } from '../lib/limits';
+import { limitStatus } from '../lib/limits';
 import { minorToDecimal } from '../lib/money';
 
 export interface OverviewEnvelope {
@@ -86,10 +86,7 @@ function EnvelopeCard({
   const minor = (n: bigint) => money(minorToDecimal(Number(n)));
 
   return (
-    <li
-      id={envelopeRowId(e.accountId)}
-      className="bg-card min-w-0 space-y-1.5 rounded-lg border p-3"
-    >
+    <li className="bg-card min-w-0 space-y-1.5 rounded-lg border p-3">
       <div className="flex items-center justify-between gap-3">
         <p className="min-w-0 font-semibold break-words">
           {e.name}
@@ -107,7 +104,9 @@ function EnvelopeCard({
             aria-label={t(e.limit === null ? 'set_limit_named' : 'change_limit_named', {
               name: e.name,
             })}
-            onClick={() => {
+            onClick={(event) => {
+              // Safari does not focus a clicked button, and the dialog returns focus to what had it.
+              event.currentTarget.focus();
               onLimit(e.accountId);
             }}
           >
