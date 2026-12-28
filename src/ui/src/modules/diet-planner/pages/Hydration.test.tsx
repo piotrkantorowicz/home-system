@@ -69,6 +69,32 @@ describe('Hydration page', () => {
     expect(screen.queryByText('0.8')).not.toBeInTheDocument();
   });
 
+  it('names litres on the goal line, as the days are in litres', async () => {
+    server.use(
+      config(),
+      http.get(`${BASE}/api/v1/hydration/intake`, () =>
+        HttpResponse.json({ date: 'x', totalMl: 750, entries: [] }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/hydration.goal_line/)).toHaveTextContent('"amount":"2.5 L"');
+    expect((await screen.findAllByText('0.8')).length).toBeGreaterThan(0);
+  });
+
+  it('gives the days their unit when there is no goal line', async () => {
+    server.use(
+      config({ dailyWaterTargetMl: 0 }),
+      http.get(`${BASE}/api/v1/hydration/intake`, () =>
+        HttpResponse.json({ date: 'x', totalMl: 750, entries: [] }),
+      ),
+    );
+    renderPage();
+
+    expect((await screen.findAllByText('0.8 L')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('0.8')).not.toBeInTheDocument();
+  });
+
   it('offers 250/330/500 ml quick adds and lists entries newest first', async () => {
     server.use(
       config(),

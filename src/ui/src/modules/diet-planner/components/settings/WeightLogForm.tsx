@@ -4,6 +4,7 @@ import { iso } from '@modules/diet-planner/utils/weekHistory';
 import { weightField } from '@modules/diet-planner/utils/weightField';
 import { Button, DatePicker, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences, type Preferences } from '@shared/hooks/usePreferences';
 import { Loader2, Plus } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
@@ -54,7 +55,9 @@ function WeightLogFields({
   const { t } = useTranslation();
   const toast = useToast();
   const mutation = useLogWeightEntry();
+  const fmt = useFormat();
   const field = weightField(unit);
+  const oneDecimal = (value: number) => fmt.number(value, { max: 1 });
 
   const {
     register,
@@ -119,14 +122,18 @@ function WeightLogFields({
             id="weight-value"
             type="number"
             step="0.1"
-            placeholder={String(field.toField(75.5))}
+            placeholder={oneDecimal(field.toField(75.5))}
             {...errorProps('weight-value', errors.weight)}
             className="mt-1"
             {...register('weight')}
           />
           {errors.weight && (
             <p id="weight-value-error" role="alert" className="text-destructive text-11-5px mt-1">
-              {translateError(t, errors.weight, { ...field.range, unit })}
+              {translateError(t, errors.weight, {
+                min: oneDecimal(field.range.min),
+                max: oneDecimal(field.range.max),
+                unit,
+              })}
             </p>
           )}
         </div>

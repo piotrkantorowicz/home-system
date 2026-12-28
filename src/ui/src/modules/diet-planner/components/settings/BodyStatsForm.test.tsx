@@ -1,6 +1,6 @@
 import { ToastProvider } from '@shared/context/ToastContext';
 import { __resetPreferences, usePreferences } from '@shared/hooks/usePreferences';
-import { initI18n } from '@shared/lib/i18n';
+import i18n, { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import {
   act,
@@ -198,8 +198,33 @@ describe('BodyStatsForm', () => {
     await userEvent.click(log.getByRole('button', { name: /log weight/i }));
 
     expect(await log.findByRole('alert')).toHaveTextContent(
-      'Weight must be between 2.3 and 1322.7 lb.',
+      /^Weight must be between 2\.3 and 1\s322\.7 lb\.$/,
     );
+  });
+
+  it('writes the lb limits and examples with a decimal comma in Polish', async () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => {
+      result.current.set('weightUnit', 'lb');
+    });
+    await renderProfile();
+    await act(() => i18n.changeLanguage('pl'));
+    try {
+      const log = within(screen.getByRole('region', { name: 'log' }));
+      expect(log.getByLabelText('Waga (lb)')).toHaveAttribute('placeholder', '166,4');
+      expect(screen.getByLabelText('Aktualna Waga (lb)')).toHaveAttribute('placeholder', '165,3');
+      await userEvent.type(log.getByLabelText('Waga (lb)'), '1323');
+      fireEvent.submit(log.getByLabelText('Waga (lb)'));
+      expect(await log.findByRole('alert')).toHaveTextContent(/2,3–1\s322,7 lb/);
+
+      fireEvent.change(screen.getByLabelText('Aktualna Waga (lb)'), { target: { value: '1' } });
+      fireEvent.submit(screen.getByLabelText('Aktualna Waga (lb)'));
+      await waitFor(() => {
+        expect(document.getElementById('currentWeight-error')).toHaveTextContent('2,3');
+      });
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
   });
 
   it('saves gender and activity level set back to "—" as null', async () => {

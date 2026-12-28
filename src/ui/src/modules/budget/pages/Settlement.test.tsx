@@ -426,6 +426,19 @@ describe('Settle up', () => {
       }
     });
 
+    it('fills in and reviews an amount with a decimal comma in Polish', async () => {
+      await i18n.changeLanguage('pl');
+      try {
+        renderPage();
+        await userEvent.click(await screen.findByRole('button', { name: 'Zapisz inną kwotę' }));
+        expect(screen.getByRole('textbox', { name: /PLN/ })).toHaveValue('40,00');
+        await userEvent.click(screen.getByRole('button', { name: 'Sprawdź' }));
+        expect(await screen.findByText(/Bea zapłacił\(a\) Alex 40,00 PLN/)).toBeInTheDocument();
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
+
     it('shows the latest three payments and expands to the rest', async () => {
       repayments = [1, 2, 3, 4].map((n) =>
         repayment({ id: `r${String(n)}`, amount: `${String(n)}.00` }),

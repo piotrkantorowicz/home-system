@@ -110,7 +110,7 @@
     "week_sunday": "Sunday",
     "thin_space": "Thin-space thousands",
     "thin_space_hint": "Show 2 150 instead of 2,150.",
-    "units_note": "Units and number format apply across the app. You still enter energy in kcal, and the water goal and glass size in ml.",
+    "units_note": "Units and number format apply across the app. You still enter energy in kcal, and the water goal, glass size and custom drinks in ml.",
     "account": "Account",
     "sign_out": "Sign out",
     "notifications": "Where notifications go",

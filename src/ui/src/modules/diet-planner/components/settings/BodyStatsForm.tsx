@@ -21,6 +21,7 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences, type Preferences } from '@shared/hooks/usePreferences';
 import { Loader2, Save } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
@@ -87,7 +88,13 @@ function BodyStatsFields({
   const profile = profileQuery.data;
   const createMutation = useCreateProfile();
   const updateMutation = useUpdateProfile();
+  const fmt = useFormat();
   const weight = weightField(unit);
+  const oneDecimal = (value: number) => fmt.number(value, { max: 1 });
+  const weightRange = {
+    min: oneDecimal(weight.range.min),
+    max: oneDecimal(weight.range.max),
+  };
   const inField = (kg: number | string | null | undefined) =>
     kg === null || kg === undefined ? null : weight.toField(normalizeWeight(kg));
   const inKg = (value: number | null | undefined, saved: number | string | null | undefined) =>
@@ -290,7 +297,7 @@ function BodyStatsFields({
                 id="currentWeight"
                 type="number"
                 step="0.1"
-                placeholder={String(weight.toField(75))}
+                placeholder={oneDecimal(weight.toField(75))}
                 className="tnum"
                 {...errorProps('currentWeight', errors.currentWeight)}
                 {...register('currentWeight')}
@@ -301,7 +308,7 @@ function BodyStatsFields({
                   role="alert"
                   className="text-destructive text-11-5px mt-1"
                 >
-                  {translateError(t, errors.currentWeight, weight.range)}
+                  {translateError(t, errors.currentWeight, weightRange)}
                 </p>
               )}
             </div>
@@ -311,7 +318,7 @@ function BodyStatsFields({
                 id="targetWeight"
                 type="number"
                 step="0.1"
-                placeholder={String(weight.toField(70))}
+                placeholder={oneDecimal(weight.toField(70))}
                 className="tnum"
                 {...errorProps('targetWeight', errors.targetWeight)}
                 {...register('targetWeight')}
@@ -322,7 +329,7 @@ function BodyStatsFields({
                   role="alert"
                   className="text-destructive text-11-5px mt-1"
                 >
-                  {translateError(t, errors.targetWeight, weight.range)}
+                  {translateError(t, errors.targetWeight, weightRange)}
                 </p>
               )}
             </div>
