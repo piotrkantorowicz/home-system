@@ -42,7 +42,7 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
 
   const meals = previous.data.filter(canCopy);
   const hidden = previous.data.filter((meal) => meal.recipeHidden).length;
-  const deleted = previous.data.length - meals.length - hidden;
+  const deleted = previous.data.filter((meal) => meal.recipeDeleted && !meal.recipeHidden).length;
   if (meals.length === 0) return null;
 
   const copy = async () => {

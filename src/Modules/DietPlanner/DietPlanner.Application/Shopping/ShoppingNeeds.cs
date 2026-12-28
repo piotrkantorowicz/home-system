@@ -25,12 +25,14 @@ internal sealed class ShoppingNeeds(IDietPlannerReadDbContext dbContext)
 
         var entries = await dbContext.MealEntries
             .AsNoTracking()
-            .Where(me => personIds.Contains(me.PersonId)
+            // A snack has no recipe and is already eaten, so nothing is bought for it.
+            .Where(me => me.RecipeId != null
+                && personIds.Contains(me.PersonId)
                 && (from == null || me.Date >= from)
                 && (to == null || me.Date <= to))
             .Select(me => new EntryProjection
             {
-                RecipeId = me.RecipeId,
+                RecipeId = me.RecipeId!,
                 Servings = me.Servings,
                 IsEaten = me.Status != MealEntryStatus.Planned
             })

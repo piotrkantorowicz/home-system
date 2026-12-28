@@ -10,9 +10,16 @@ export function shiftDay(date: string, days: number): string {
   return format(addDays(parseISO(date.slice(0, 10)), days), 'yyyy-MM-dd');
 }
 
+/** A meal with a recipe, so not a snack. Only these can be moved or copied. */
+export type PlannedMeal = MealEntryDto & { recipeId: string };
+
+export function isPlanned(meal: MealEntryDto): meal is PlannedMeal {
+  return meal.recipeId !== null;
+}
+
 /** Nobody can plan another person's private recipe, or one that was deleted since. */
-export function canCopy(meal: MealEntryDto): boolean {
-  return !meal.recipeHidden && !meal.recipeDeleted;
+export function canCopy(meal: MealEntryDto): meal is PlannedMeal {
+  return isPlanned(meal) && !meal.recipeHidden && !meal.recipeDeleted;
 }
 
 /**
@@ -20,7 +27,7 @@ export function canCopy(meal: MealEntryDto): boolean {
  * original. `personId` is whose plan it goes to; `undefined` = the caller.
  */
 export function mealCopy(
-  meal: MealEntryDto,
+  meal: PlannedMeal,
   date: string,
   personId: string | undefined,
 ): CreateMealEntryRequest {

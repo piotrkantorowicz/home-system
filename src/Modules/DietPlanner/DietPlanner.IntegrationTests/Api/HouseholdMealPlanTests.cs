@@ -311,6 +311,40 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
         afterRemoval.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
+    /// <summary>A snack is personal data: an adult records, edits and deletes one for a managed child, but not for another adult.</summary>
+    [Fact]
+    public async Task Snack_ForManagedChildOnly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var (adultSlot, kidSlot) = (await PutScheduleAsync(hh.Adult, null), await PutScheduleAsync(hh.Owner, hh.KidId));
+        var created = await hh.Owner.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest($"mp-snack-{Guid.NewGuid():N}", 100m, 5m, 10m, 2m, 1m, "g", null, null), ct);
+        ActualProductRequest[] products = [new(await created.Content.ReadFromJsonAsync<Guid>(ct), 50m, "g")];
+
+        var forKid = await hh.Owner.PostAsJsonAsync("/api/v1/meals/snacks", new RecordSnackRequest(Today, kidSlot, products, PersonId: hh.KidId), ct);
+        var forAdult = await hh.Owner.PostAsJsonAsync("/api/v1/meals/snacks", new RecordSnackRequest(Today, adultSlot, products, PersonId: hh.AdultId), ct);
+        var snackId = await forKid.Content.ReadFromJsonAsync<Guid>(ct);
+        var edit = await hh.Owner.PutAsJsonAsync($"/api/v1/meals/snacks/{snackId}", new UpdateSnackRequest(Today, kidSlot, products), ct);
+        var editByChild = await hh.Child.PutAsJsonAsync($"/api/v1/meals/snacks/{snackId}", new UpdateSnackRequest(Today, kidSlot, products), ct);
+
+        var own = await hh.Adult.PostAsJsonAsync("/api/v1/meals/snacks", new RecordSnackRequest(Today, adultSlot,
+            [new ActualProductRequest(await (await hh.Adult.PostAsJsonAsync("/api/v1/products",
+                new CreateProductRequest($"mp-own-{Guid.NewGuid():N}", 100m, 5m, 10m, 2m, 1m, "g", null, null), ct)).Content.ReadFromJsonAsync<Guid>(ct), 50m, "g")]), ct);
+        var ownId = await own.Content.ReadFromJsonAsync<Guid>(ct);
+        var deleteOfAdult = await hh.Owner.DeleteAsync($"/api/v1/meals/{ownId}", ct);
+        var deleteOwn = await hh.Adult.DeleteAsync($"/api/v1/meals/{ownId}", ct);
+        var deleteOfKid = await hh.Owner.DeleteAsync($"/api/v1/meals/{snackId}", ct);
+
+        deleteOfAdult.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        deleteOwn.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        deleteOfKid.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        forKid.StatusCode.ShouldBe(HttpStatusCode.Created);
+        forAdult.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        edit.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        editByChild.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
     private async Task<Home> SetUpHouseholdAsync()
     {
         var ct = TestContext.Current.CancellationToken;

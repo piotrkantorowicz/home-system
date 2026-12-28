@@ -167,7 +167,7 @@ namespace DietPlanner.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("person_id");
 
-                    b.Property<Guid>("RecipeId")
+                    b.Property<Guid?>("RecipeId")
                         .HasColumnType("uuid")
                         .HasColumnName("recipe_id");
 
@@ -919,8 +919,7 @@ namespace DietPlanner.Infrastructure.Migrations
                     b.HasOne("DietPlanner.Domain.Aggregates.Recipe", null)
                         .WithMany()
                         .HasForeignKey("RecipeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.OwnsOne("DietPlanner.Domain.ValueObjects.NutritionInfo", "EatenNutrition", b1 =>
                         {

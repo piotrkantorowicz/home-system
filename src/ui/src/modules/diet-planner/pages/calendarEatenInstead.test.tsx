@@ -99,6 +99,13 @@ const productsOnly: MealEntryDto = {
   calories: 180,
 };
 
+const snack: MealEntryDto = {
+  ...productsOnly,
+  recipeId: null,
+  recipeName: null,
+  plannedCalories: 0,
+};
+
 const recipeAndProducts: MealEntryDto = {
   ...productsOnly,
   actualRecipe: { id: 'recipe-2', name: 'Soup', image: null, hidden: false },
@@ -111,6 +118,10 @@ const texts = {
     footer: 'Planned for today: 300 kcal',
     override: 'Record what was actually eaten',
     menu: 'Actions for Oatmeal',
+    snackMenu: 'Actions for Banana (2 pcs)',
+    snackMark: 'Mark Banana (2 pcs) not eaten',
+    servings: '1 serving',
+    remove: 'Delete',
     hidden: 'Private product (2 pcs), Private product (100 g)',
     hiddenName: 'Private product',
     product: 'Product',
@@ -123,6 +134,10 @@ const texts = {
     footer: 'Zaplanowano na dziś: 300 kcal',
     override: 'Zapisz co naprawdę zjadłeś',
     menu: 'Akcje dla: Oatmeal',
+    snackMenu: 'Akcje dla: Banana (2 szt.)',
+    snackMark: 'Oznacz „Banana (2 szt.)” jako niezjedzony',
+    servings: '1 porcja',
+    remove: 'Usuń',
     hidden: 'Prywatny produkt (2 szt.), Prywatny produkt (100 g)',
     hiddenName: 'Prywatny produkt',
     product: 'Produkt',
@@ -234,6 +249,25 @@ describe.each(['en', 'pl'] as const)('what was eaten instead (%s)', (language) =
     const chip = await screen.findByRole('button', { name: /Banana/ });
     expect(chip).toHaveTextContent(text.banana);
     expect(chip).not.toHaveTextContent('Oatmeal');
+  });
+
+  it('names a snack by its products on Today, without a planned meal', () => {
+    renderToday([snack]);
+
+    expect(screen.getByRole('heading', { name: text.banana })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.snackMark })).toBeInTheDocument();
+    expect(screen.queryByText(/^(Planned|Zaplanowano): /)).not.toBeInTheDocument();
+  });
+
+  it('names a snack by its products in the day view and in its delete dialog', async () => {
+    const user = userEvent.setup();
+    renderCalendar('day', [snack]);
+
+    await user.click(await screen.findByRole('button', { name: text.snackMenu }));
+    expect(screen.queryByText(new RegExp(text.servings))).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('menuitem', { name: text.remove }));
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent(`"${text.banana}"`);
   });
 
   // What the server sends for another person's private products.

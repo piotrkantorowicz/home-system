@@ -15,8 +15,8 @@ export function MealThumbnail({ meal, className }: MealThumbnailProps) {
   const recipe =
     meal.actualRecipe ??
     (isReplaced(meal)
-      ? { id: meal.recipeId, image: null }
-      : { id: meal.recipeId, image: meal.recipeImage });
+      ? { id: meal.recipeId ?? meal.id, image: null }
+      : { id: meal.recipeId ?? meal.id, image: meal.recipeImage });
   // A replacement mounts anew, so it never shows the other recipe's picture meanwhile.
   return (
     <RecipeThumbnail

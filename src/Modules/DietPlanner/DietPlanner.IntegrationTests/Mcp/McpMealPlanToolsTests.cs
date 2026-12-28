@@ -229,7 +229,7 @@ public sealed class McpMealPlanToolsTests(DatabaseFixture db) : IClassFixture<Da
         (await rest.PostAsJsonAsync("/api/v1/meals/import", import, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
         var schedule = await rest.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", TestContext.Current.CancellationToken);
         var meal = (await RestDayAsync(subject, "2026-11-05")).Single();
-        return (schedule!.Slots.Single(s => s.Name == "Lunch").Id, meal.RecipeId);
+        return (schedule!.Slots.Single(s => s.Name == "Lunch").Id, meal.RecipeId.ShouldNotBeNull());
     }
 
     private async Task<IReadOnlyList<MealEntryDto>> RestDayAsync(string subject, string date)

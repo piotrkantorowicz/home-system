@@ -19,7 +19,7 @@ public interface IMealEntryRepository
     /// <param name="toDate">Last day to include, or <see langword="null"/> for no upper bound.</param>
     /// <param name="ct">Propagates cancellation to the storage call.</param>
     Task<List<MealEntry>> GetByPersonAndDateRangeAsync(Guid personId, DateOnly? fromDate, DateOnly? toDate, CancellationToken ct = default);
-    /// <summary>Lists the distinct (date, slot) pairs that hold an entry within an inclusive range, without loading the entries.</summary>
+    /// <summary>Lists the distinct (date, slot) pairs that hold a planned meal within an inclusive range, without loading the entries. A snack does not occupy its slot.</summary>
     /// <param name="personId">Person identifier of the owner.</param>
     /// <param name="fromDate">First day to include.</param>
     /// <param name="toDate">Last day to include.</param>

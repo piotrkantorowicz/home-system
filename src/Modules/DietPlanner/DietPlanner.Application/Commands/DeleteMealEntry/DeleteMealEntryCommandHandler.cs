@@ -17,7 +17,9 @@ internal sealed class DeleteMealEntryCommandHandler(
             ?? throw new NotFoundException("MealEntry", command.Id);
 
         HouseholdRoster roster = await households.GetAsync(command.PersonId, command.AuthSubject, ct);
-        roster.Demand(entry.PersonId, roster.CanPlanFor(entry.PersonId), "MealEntry", command.Id);
+        // The plan is shared; a snack is personal data, like recording or editing one.
+        var allowed = entry.IsSnack ? roster.CanLogFor(entry.PersonId) : roster.CanPlanFor(entry.PersonId);
+        roster.Demand(entry.PersonId, allowed, "MealEntry", command.Id);
 
         repository.Delete(entry);
         await unitOfWork.CommitAsync(ct);

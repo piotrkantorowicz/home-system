@@ -1,4 +1,4 @@
-import { canCopy } from '@modules/diet-planner/utils/copyMeals';
+import { canCopy, isPlanned } from '@modules/diet-planner/utils/copyMeals';
 import {
   Badge,
   Card,
@@ -190,7 +190,7 @@ function MealRow({
   const energy = fmt.energyParts(num(meal.calories));
   const products = eatenProductsText(meal, fmt.exactQuantity);
   const consumed = status === 'Done' || status === 'Modified';
-  const name = meal.actualRecipe?.name ?? meal.recipeName;
+  const name = meal.actualRecipe?.name ?? meal.recipeName ?? products;
   // The slot heading already shows the slot's time; only a different one is worth repeating.
   const ownTime = meal.mealTime?.slice(0, 5);
 
@@ -205,12 +205,17 @@ function MealRow({
             <>
               {meal.actualRecipe && <RecipeName {...meal.actualRecipe} />}
               {products && <span className="block font-medium break-words">{products}</span>}
-              <span className="text-text-2 block text-xs break-words">
-                {t('calendar.planned_meal', { name: meal.recipeName })}
-              </span>
+              {meal.recipeName !== null && (
+                <span className="text-text-2 block text-xs break-words">
+                  {t('calendar.planned_meal', { name: meal.recipeName })}
+                </span>
+              )}
             </>
           ) : (
-            <RecipeName id={meal.recipeId} name={meal.recipeName} hidden={meal.recipeHidden} />
+            meal.recipeId !== null &&
+            meal.recipeName !== null && (
+              <RecipeName id={meal.recipeId} name={meal.recipeName} hidden={meal.recipeHidden} />
+            )
           )}
           {showPerson && meal.personName !== null && (
             <Badge variant="secondary" className="mt-1">
@@ -219,8 +224,13 @@ function MealRow({
           )}
           <p className="text-muted-foreground mt-0.5 text-xs">
             {ownTime && ownTime !== slotTime.slice(0, 5) && `${ownTime} · `}
-            {t('recipes.servings', { count: num(meal.servings) || 1 })}
-            {meal.notes && ` · ${meal.notes}`}
+            {[
+              // A snack has no recipe to count servings of.
+              meal.recipeId !== null && t('recipes.servings', { count: num(meal.servings) || 1 }),
+              meal.notes,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
             <Macro label={t('day_view.macro.protein')} value={num(meal.protein)} />
@@ -292,10 +302,12 @@ function MealRow({
                         {t('calendar.meal_actions.copy')}
                       </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem onSelect={onMove}>
-                      <MoveRight />
-                      {t('calendar.meal_actions.move')}
-                    </DropdownMenuItem>
+                    {isPlanned(meal) && (
+                      <DropdownMenuItem onSelect={onMove}>
+                        <MoveRight />
+                        {t('calendar.meal_actions.move')}
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem
                       onSelect={onDelete}
                       className="text-destructive focus:text-destructive"

@@ -1,5 +1,5 @@
-import { useCopyMeals, type MealEntryDto } from '@modules/diet-planner/api/hooks/useMeals';
-import { mealCopy, shiftDay } from '@modules/diet-planner/utils/copyMeals';
+import { useCopyMeals } from '@modules/diet-planner/api/hooks/useMeals';
+import { mealCopy, shiftDay, type PlannedMeal } from '@modules/diet-planner/utils/copyMeals';
 import { saveErrorKey } from '@shared/api/httpError';
 import { Button } from '@shared/components/ui/Button';
 import { Calendar } from '@shared/components/ui/Calendar';
@@ -18,7 +18,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface CopyMealDialogProps {
-  meal: MealEntryDto;
+  meal: PlannedMeal;
   /** Whose plan is shown; `undefined` = the caller's. */
   personId: string | undefined;
   onClose: () => void;
