@@ -363,6 +363,14 @@ describe("Copying last month's limits", () => {
     expect(screen.getByText(/limits already set stay as they are/)).toBeInTheDocument();
   });
 
+  it('is offered for an envelope that the filter hides', async () => {
+    limits[month] = [envelopeSummary(shared, 0, '0.00'), envelopeSummary(holidays, 0, null)];
+    limits[previous] = [envelopeSummary(shared, 0, '0.00'), envelopeSummary(holidays, 0, '7.00')];
+    renderAt('/budget?show=over');
+
+    expect(await button()).toBeEnabled();
+  });
+
   it('is not offered when every envelope that had a limit has one, even behind a filter', async () => {
     limits[month] = [envelopeSummary(shared, 0, '0.00'), envelopeSummary(holidays, 0, null)];
     renderAt('/budget?show=over');

@@ -8,7 +8,7 @@ const PREVIOUS = '2031-03';
 const MONTH = '2031-04';
 
 test.describe('Budget limit copy', () => {
-  // Also before the test: a limit left in either month would hide the offer.
+  // Also before the test: a limit left in either month would change what is offered and copied.
   test.beforeEach(async ({ page }) => {
     await page.goto('/budget');
     await clearLimits(page, PREVIOUS);
