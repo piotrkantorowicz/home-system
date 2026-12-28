@@ -114,4 +114,28 @@ test.describe('Hydration', () => {
       String(Math.min(baseline.totalMl + 250, 2500)),
     );
   });
+
+  test('a typed amount can be added to yesterday and removed again', async ({ page }) => {
+    await ensureDailyGoal(page);
+    const hydration = new HydrationPage(page);
+    await hydration.goto();
+    const note = `E2E yesterday ${Date.now()}`;
+
+    await hydration.daySelect.selectOption('Yesterday');
+    await hydration.customButton.click();
+    await hydration.customAmountInput.fill('750');
+    await hydration.customNoteInput.fill(note);
+    await hydration.customAddButton.click();
+
+    const entry = page.getByRole('listitem').filter({ has: hydration.entryNote(note) });
+    await expect(entry).toContainText('750 ml');
+    await hydration.daySelect.selectOption('Today');
+    await expect(hydration.entryNote(note)).toBeHidden();
+
+    await hydration.daySelect.selectOption('Yesterday');
+    await page.reload();
+    await entry.getByRole('button', { name: 'Delete entry' }).click();
+    await hydration.confirmRemoveButton.click();
+    await expect(hydration.entryNote(note)).toBeHidden();
+  });
 });

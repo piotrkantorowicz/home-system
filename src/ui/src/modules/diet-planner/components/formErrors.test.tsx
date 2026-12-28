@@ -66,7 +66,7 @@ describe('form errors', () => {
     for (const field of [/Kalorie/, /Białko/, /Węglowodany/, /Tłuszcz/]) {
       await userEvent.type(screen.getByLabelText(field), '1');
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Utwórz Produkt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Utwórz produkt' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Ta nazwa jest już zajęta.');
 

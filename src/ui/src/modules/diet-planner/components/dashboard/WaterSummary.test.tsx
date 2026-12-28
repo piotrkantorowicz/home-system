@@ -59,6 +59,20 @@ describe('WaterSummary', () => {
     expect(mocks.add).toHaveBeenNthCalledWith(2, 500);
   });
 
+  it.each([
+    [400, ['+400 ml', '+500 ml']],
+    [500, ['+500 ml', '+250 ml']],
+  ])('adds a glass of the configured %i ml in one tap', async (glassSizeMl, names) => {
+    mocks.add.mockClear();
+    mocks.config.data = { dailyWaterTargetMl: 2500, glassSizeMl, trackWaterIntake: true };
+    renderWater();
+
+    expect(screen.getAllByRole('button', { name: /^\+/ }).map((b) => b.textContent)).toEqual(names);
+    await userEvent.click(screen.getByRole('button', { name: `+${String(glassSizeMl)} ml` }));
+
+    expect(mocks.add).toHaveBeenCalledExactlyOnceWith(glassSizeMl);
+  });
+
   it('shows no progress and links to the settings when no goal is saved', () => {
     mocks.config.data = null;
     renderWater();

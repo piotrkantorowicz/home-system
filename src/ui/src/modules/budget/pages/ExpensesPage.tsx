@@ -139,7 +139,7 @@ export default function ExpensesPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             {level === 'adult' && (
-              <Button variant="outline" className="gap-2" asChild>
+              <Button variant="outline" size="xl" asChild>
                 <Link to="/budget/import">
                   <FileUp className="size-4" />
                   {t('import_statement')}
@@ -147,7 +147,7 @@ export default function ExpensesPage() {
               </Button>
             )}
             <Button
-              className="gap-2"
+              size="xl"
               onClick={() => {
                 setAdding(true);
               }}

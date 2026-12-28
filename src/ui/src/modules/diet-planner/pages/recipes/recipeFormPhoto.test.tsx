@@ -726,7 +726,11 @@ describe('editing a recipe', () => {
   it('reaches the file input with the keyboard', async () => {
     renderEdit();
     const input = await screen.findByLabelText('Replace photo');
-    screen.getByRole('link', { name: 'Slow page link' }).focus();
+    // The last link before the form.
+    within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+      .getAllByRole('link')
+      .at(-1)
+      ?.focus();
     await userEvent.tab();
     expect(input).toHaveFocus();
   });

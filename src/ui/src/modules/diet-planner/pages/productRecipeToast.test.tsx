@@ -36,6 +36,7 @@ vi.mock('react-i18next', () => ({
 
 // ── Routing stub ───────────────────────────────────────────────────────────────
 vi.mock('react-router-dom', () => ({
+  Link: ({ children }: { children: ReactNode }) => <a href="#stub">{children}</a>,
   useNavigate: () => vi.fn(),
   useLocation: () => ({ state: null }),
   useParams: () => ({ id: '11111111-1111-1111-1111-111111111111' }),

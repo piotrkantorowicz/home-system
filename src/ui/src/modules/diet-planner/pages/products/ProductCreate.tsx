@@ -1,7 +1,7 @@
 import { useCreateProduct } from '@modules/diet-planner/api/hooks/useProducts';
 import { isNameTaken } from '@modules/diet-planner/utils/isNameTaken';
 import { saveErrorKey } from '@shared/api/httpError';
-import { PageContainer } from '@shared/components/ui';
+import { PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -44,10 +44,14 @@ export default function ProductCreate() {
 
   return (
     <PageContainer className="animate-fade-in-up">
-      <div className="mb-8">
-        <h1 className="text-26px font-bold">{t('product_form.create_title')}</h1>
-        <p className="text-muted-foreground mt-1 text-sm">{t('product_form.create_subtitle')}</p>
-      </div>
+      <PageHeader
+        title={t('product_form.create_title')}
+        subtitle={t('product_form.create_subtitle')}
+        breadcrumb={[
+          { label: t('products.title'), href: '/diet-planner/products' },
+          { label: t('product_form.create_title') },
+        ]}
+      />
 
       <ProductForm
         nameError={nameError && t(nameError)}
