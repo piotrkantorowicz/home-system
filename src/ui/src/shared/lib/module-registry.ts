@@ -18,6 +18,8 @@ export interface NavItem {
   translationKey: string;
   /** i18n key of a shorter label for the phone tab, where the full one does not fit. */
   tabTranslationKey?: string;
+  /** i18n keys of further words that find the item in the command palette, e.g. the names of its tabs. */
+  searchKeys?: readonly string[];
   Badge?: ComponentType;
   /** Paths of sub-pages that lie outside `href` and still belong to this item, e.g. `/budget/import`. */
   activePaths?: readonly string[];

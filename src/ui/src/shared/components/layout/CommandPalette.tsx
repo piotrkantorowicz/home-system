@@ -28,6 +28,8 @@ interface Destination {
   moduleLabel: string;
   href: string;
   label: string;
+  /** Further words that find it. They are not shown. */
+  searchWords: readonly string[];
   Icon: LucideIcon;
 }
 
@@ -41,7 +43,13 @@ function collectDestinations(
   for (const mod of getModules().filter((m) => isModuleVisible(m, roles, householdRole))) {
     const moduleLabel = labels[mod.name] ?? t(mod.translationKey);
     for (const nav of mod.navItems.filter((n) => isNavItemVisible(n, householdRole))) {
-      out.push({ moduleLabel, href: nav.href, label: t(nav.translationKey), Icon: nav.icon });
+      out.push({
+        moduleLabel,
+        href: nav.href,
+        label: t(nav.translationKey),
+        searchWords: (nav.searchKeys ?? []).map((key) => t(key)),
+        Icon: nav.icon,
+      });
     }
   }
   return out;
@@ -50,8 +58,8 @@ function collectDestinations(
 function filterDestinations(destinations: Destination[], query: string): Destination[] {
   const q = query.trim().toLowerCase();
   if (!q) return destinations;
-  return destinations.filter(
-    (d) => d.label.toLowerCase().includes(q) || d.moduleLabel.toLowerCase().includes(q),
+  return destinations.filter((d) =>
+    [d.label, d.moduleLabel, ...d.searchWords].some((text) => text.toLowerCase().includes(q)),
   );
 }
 
