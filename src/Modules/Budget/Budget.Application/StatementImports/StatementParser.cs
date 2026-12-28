@@ -41,12 +41,13 @@ internal static class StatementParser
         List<StatementTransaction> transactions = [];
         List<StatementIssue> issues = [];
 
-        var dataRows = DataRows(lines, headerLine, profile.Delimiter).ToList();
-        if (dataRows.Count > MaxDataRows)
-            throw TooManyRows(dataRows.Count);
+        var (dataRows, rowCount) = DataRows(lines, headerLine, profile.Delimiter);
+        if (rowCount > MaxDataRows)
+            throw TooManyRows(rowCount);
 
-        foreach (var (line, fields) in dataRows)
+        foreach (var (line, raw) in dataRows)
         {
+            var fields = CsvLine.Split(raw, profile.Delimiter);
             var row = new StatementRow(line, fields, columns, preamble);
             try
             {
@@ -63,21 +64,26 @@ internal static class StatementParser
     }
 
     /// <summary>
-    /// The lines under the header that are data rows, with their line numbers. Data ends at the first blank or
-    /// <c>#</c> line (mBank's closing balance and legal note).
+    /// The first <see cref="MaxDataRows"/> lines under the header that are data rows, with their line numbers, and
+    /// how many data rows there are in all. Data ends at the first blank or <c>#</c> line (mBank's closing balance
+    /// and legal note).
     /// </summary>
-    private static IEnumerable<(int LineNumber, string[] Fields)> DataRows(string[] lines, int headerLine, char delimiter)
+    private static (List<(int LineNumber, string Line)> Rows, int Count) DataRows(string[] lines, int headerLine, char delimiter)
     {
+        List<(int, string)> rows = [];
+        var count = 0;
         for (var i = headerLine + 1; i < lines.Length; i++)
         {
-            string[] fields = CsvLine.Split(lines[i].TrimEnd('\r'), delimiter);
-            var first = fields.FirstOrDefault(f => !string.IsNullOrWhiteSpace(f))?.Trim();
+            var line = lines[i].TrimEnd('\r');
             // ponytail: a stray blank line mid-file would end the data early, which no supported bank exports.
-            if (first is null || first.StartsWith('#'))
-                yield break;
+            if (CsvLine.FirstContent(line, delimiter) is null or '#')
+                break;
 
-            yield return (i + 1, fields);
+            if (++count <= MaxDataRows)
+                rows.Add((i + 1, line));
         }
+
+        return (rows, count);
     }
 
     private static BudgetDomainException TooManyRows(int count)

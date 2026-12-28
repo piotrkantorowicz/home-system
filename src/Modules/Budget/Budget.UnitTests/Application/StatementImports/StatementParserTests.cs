@@ -237,6 +237,39 @@ public sealed class StatementParserTests
         exception.Extensions["rowCount"].ShouldBe(StatementParser.MaxDataRows + 1);
     }
 
+    /// <summary>Past the limit a row is counted without being split, by the same end-of-data rule.</summary>
+    [Theory]
+    [InlineData(";;;;")]
+    [InlineData("\"\";  ; #Saldo")]
+    [InlineData("\"  #Saldo\";1")]
+    public void Parse_MoreThanMaxRows_StopsCountingWhereTheDataEnds(string end)
+    {
+        var rows = Enumerable.Repeat("2026-10-19;2026-10-19;ZAKUP;A;;'';-1,00;0,00;", StatementParser.MaxDataRows + 2);
+
+        var exception = Should.Throw<BudgetDomainException>(
+            () => ParseText(MbankFile([.. rows, end, "after;the;end"])));
+
+        exception.Extensions["rowCount"].ShouldBe(StatementParser.MaxDataRows + 2);
+    }
+
+    /// <summary>The first character of content is found as <see cref="CsvLine.Split"/> would read it.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ;\t; ")]
+    [InlineData("\"\";\"\"")]
+    [InlineData("\";\";x")]
+    [InlineData("\"\"\"\";x")]
+    [InlineData(" \"a\";b")]
+    [InlineData(";;  #end")]
+    [InlineData("\" \";y")]
+    [InlineData("\"unclosed;z")]
+    public void FirstContent_AgreesWithSplit(string line)
+    {
+        var expected = CsvLine.Split(line, ';').FirstOrDefault(f => !string.IsNullOrWhiteSpace(f))?.Trim()[0];
+
+        CsvLine.FirstContent(line, ';').ShouldBe(expected);
+    }
+
     /// <summary>An oversized file is rejected before it is decoded.</summary>
     [Fact]
     public void Parse_LargerThanMaxBytes_Throws()
