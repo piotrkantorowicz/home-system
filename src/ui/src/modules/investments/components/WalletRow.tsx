@@ -100,8 +100,8 @@ export function WalletRow({
           {wallet.latestAsOf &&
           !wallet.isArchived &&
           isStale(wallet.latestAsOf, todayInWarsaw()) ? (
-            // Narrower on phones: as the widest line it would break a long word of the name.
-            <p className="text-warning text-meta ml-auto max-w-36 lg:max-w-none">
+            // Narrower on phones only: as the widest line it would break a long word of the name.
+            <p className="text-warning text-meta ml-auto max-w-36 sm:max-w-none">
               {t('updated_days_ago', { count: daysBetween(wallet.latestAsOf, todayInWarsaw()) })}
             </p>
           ) : (
@@ -125,7 +125,7 @@ export function WalletRow({
               >
                 {`${percent(change)}%`}
               </StatusPill>
-              <span className="text-muted-foreground text-label max-w-28 text-right">
+              <span className="text-muted-foreground text-label max-w-28 text-right sm:max-w-none lg:max-w-28">
                 {t('vs_previous_balance')}
               </span>
             </>
