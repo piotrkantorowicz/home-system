@@ -22,6 +22,19 @@ const LOCK_WAIT_MS = 15_000;
  * counts only if no other tab has stored a newer token.
  */
 class SharedStoreUserManager extends UserManager {
+  /** Revocation is best effort: a failed one must not keep the user signed in. */
+  override async signoutRedirect(args?: Parameters<UserManager['signoutRedirect']>[0]) {
+    // Unlike revocation, sign-out cannot go on without the metadata: fail before anything changes.
+    await this.metadataService.getMetadata();
+    try {
+      await this.revokeTokens();
+    } catch (error) {
+      // Authentik's revoke endpoint sends no CORS headers, so outside the dev proxy it fails.
+      console.warn('Token revocation failed:', (error as Error).message);
+    }
+    return super.signoutRedirect(args);
+  }
+
   override async signinSilent(args?: Parameters<UserManager['signinSilent']>[0]) {
     const spent = (await this._loadUser())?.refresh_token;
     const renew = async () => {
