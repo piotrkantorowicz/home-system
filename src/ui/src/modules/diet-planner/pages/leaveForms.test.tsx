@@ -2,7 +2,7 @@
 import { LeaveGuard } from '@shared/components/layout/LeaveGuard';
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dietPlannerModule } from '../index';
 
 import Profile from './Profile';
+import ImportWizard from './diet-plans/ImportWizard';
 import ProductCreate from './products/ProductCreate';
 import ProductEdit from './products/ProductEdit';
 import RecipeCreate from './recipes/RecipeCreate';
@@ -53,6 +54,7 @@ function renderAt(path: string) {
           { path: '/products/:id/edit', element: page(<ProductEdit />) },
           { path: '/recipes/new', element: page(<RecipeCreate />) },
           { path: '/recipes/:id/edit', element: page(<RecipeEdit />) },
+          { path: '/import', element: page(<ImportWizard />) },
           { path: '/diet-planner/products', element: <h1>Product list</h1> },
         ],
       },
@@ -139,5 +141,19 @@ describe('Leaving a form', () => {
     await leave();
     await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
     expect(screen.getByDisplayValue('Oats')).toBeInTheDocument();
+  });
+
+  it('asks about a pasted plan, and not after it was imported', async () => {
+    renderAt('/import');
+    fireEvent.change(await screen.findByLabelText('Diet plan JSON'), {
+      target: { value: '{"products":[],"recipes":[],"schedule":[]}' },
+    });
+    await leave();
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Import 2 meals' }));
+    await screen.findByText('Import complete');
+    await leave();
+    expect(await screen.findByRole('heading', { name: 'Elsewhere page' })).toBeInTheDocument();
   });
 });

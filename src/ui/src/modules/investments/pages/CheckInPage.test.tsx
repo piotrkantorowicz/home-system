@@ -1,3 +1,4 @@
+import { LeaveGuard } from '@shared/components/layout/LeaveGuard';
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { onlineManager, QueryCache, QueryClient } from '@tanstack/react-query';
@@ -5,7 +6,15 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { delay, http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  createMemoryRouter,
+  Link,
+  MemoryRouter,
+  Outlet,
+  Route,
+  RouterProvider,
+  Routes,
+} from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { investmentsQueryKeys } from '../api/queryKeys';
@@ -181,6 +190,54 @@ describe('CheckInPage', () => {
       asOf: todayInWarsaw(),
       entries: [{ walletId: 'w2', amount: '99.9', note: null }],
     });
+  });
+
+  it('asks before leaving with a typed balance, and not after it was saved', async () => {
+    server.use(
+      http.put(`${BASE}/api/investments/snapshots`, () =>
+        HttpResponse.json({ asOf: todayInWarsaw(), saved: 1, created: 1 }),
+      ),
+    );
+    // Only a data router can hold back a navigation.
+    const router = createMemoryRouter(
+      [
+        {
+          element: (
+            <>
+              <LeaveGuard />
+              <Link to="/elsewhere">Elsewhere</Link>
+              <Outlet />
+            </>
+          ),
+          children: [
+            { path: '/investments/check-in', element: <CheckInPage /> },
+            { path: '/investments', element: <p>Dashboard</p> },
+            { path: '/elsewhere', element: <p>Elsewhere page</p> },
+          ],
+        },
+      ],
+      { initialEntries: ['/investments/check-in'] },
+    );
+    const Wrapper = createWrapper(client);
+    render(
+      <Wrapper>
+        <HouseholdStateContext value={{ ...household }}>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </HouseholdStateContext>
+      </Wrapper>,
+    );
+
+    const saxoInput = await screen.findByLabelText('Saxo');
+    await userEvent.type(saxoInput, '99.9');
+    await userEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(saxoInput).toHaveValue('99.9');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save 1 balance' }));
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('takes the last balance pasted back with its currency', async () => {
