@@ -1,3 +1,4 @@
+import { LeaveGuard } from '@shared/components/layout/LeaveGuard';
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
@@ -8,6 +9,7 @@ import { delay, http, HttpResponse } from 'msw';
 import {
   createMemoryRouter,
   MemoryRouter,
+  Outlet,
   parsePath,
   Route,
   RouterProvider,
@@ -1581,5 +1583,121 @@ describe('Expense detail', () => {
     await screen.findByRole('heading', { name: /Groceries/ });
     expect(screen.queryByRole('button', { name: 'Correct' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Void' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Closing the form that ?add=1 opened', () => {
+  async function openFromAddress() {
+    const router = createMemoryRouter(
+      [
+        {
+          element: (
+            <>
+              <LeaveGuard />
+              <Outlet />
+            </>
+          ),
+          children: [
+            {
+              path: '/budget',
+              Component: BudgetLayout,
+              children: [{ path: 'expenses', Component: ExpensesPage }],
+            },
+            { path: '/other', element: <h1>Other page</h1> },
+          ],
+        },
+      ],
+      { initialEntries: ['/budget/expenses', '/budget/expenses?add=1'], initialIndex: 1 },
+    );
+    const Wrapper = createWrapper(client);
+    render(
+      <Wrapper>
+        <HouseholdStateContext value={{ ...household }}>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </HouseholdStateContext>
+      </Wrapper>,
+    );
+    const dialog = await screen.findByRole('dialog');
+    const amount = await within(dialog).findByLabelText('Amount (PLN)');
+    return { router, dialog, amount };
+  }
+
+  function expectClosed(router: ReturnType<typeof createMemoryRouter>) {
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+  }
+
+  it.each([
+    ['Cancel', () => userEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+    ['the X', () => userEvent.click(screen.getByRole('button', { name: 'Close' }))],
+  ])('asks only once after %s', async (_, close) => {
+    const { router, amount } = await openFromAddress();
+    await userEvent.type(amount, '5');
+    await close();
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expectClosed(router);
+  });
+
+  it('asks only once after Back', async () => {
+    const { router, amount } = await openFromAddress();
+    await userEvent.type(amount, '5');
+    await act(() => router.navigate(-1));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expectClosed(router);
+    expect(router.state.location.pathname).toBe('/budget/expenses');
+  });
+
+  it('keeps the input on Keep editing', async () => {
+    const { router, amount } = await openFromAddress();
+    await userEvent.type(amount, '5');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(amount).toHaveValue('5');
+    expect(router.state.location.search).toBe('?add=1');
+  });
+
+  it.each(['/other', '/budget/expenses'])(
+    'still asks before going to %s with input in the form',
+    async (to) => {
+      const { router, amount } = await openFromAddress();
+      await userEvent.type(amount, '5');
+      await act(() => router.navigate(to));
+      await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+      expect(amount).toHaveValue('5');
+      expect(router.state.location.search).toBe('?add=1');
+    },
+  );
+
+  it('closes without a question from Cancel in the hint about a similar expense', async () => {
+    listItems = [expense];
+    const { router, dialog, amount } = await openFromAddress();
+    await userEvent.type(amount, '100');
+    const found = await within(dialog).findByText('1 similar expense already exists');
+    const hint = found.parentElement;
+    if (!hint) throw new Error('the hint has no container');
+    await userEvent.click(within(hint).getByRole('button', { name: 'Cancel' }));
+    expectClosed(router);
+  });
+
+  it('closes without a question after a save', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/expenses`, () =>
+        HttpResponse.json({ expenseId: 'new', revision: 1, created: true }, { status: 201 }),
+      ),
+    );
+    const { router, dialog, amount } = await openFromAddress();
+    await userEvent.type(amount, '5');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: SAVE })).toBeEnabled();
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+    expectClosed(router);
   });
 });
