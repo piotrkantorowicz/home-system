@@ -1,3 +1,4 @@
+import { canCopy } from '@modules/diet-planner/utils/copyMeals';
 import {
   Card,
   DropdownMenu,
@@ -15,6 +16,8 @@ import {
   ArrowUp,
   Check,
   CheckCheck,
+  Copy,
+  MoveRight,
   Pencil,
   Plus,
   RotateCcw,
@@ -53,6 +56,8 @@ interface WeekGridProps {
   onResetMeal: (meal: MealEntryDto) => void;
   onOverrideMeal: (meal: MealEntryDto) => void;
   onDeleteMeal: (meal: MealEntryDto) => void;
+  onCopyMeal: (meal: MealEntryDto) => void;
+  onMoveMeal: (meal: MealEntryDto) => void;
   onBulkComplete: (date: string) => void;
   /** Add, edit, delete controls (default true). */
   canPlan?: boolean;
@@ -117,6 +122,8 @@ export function WeekGrid({
   onResetMeal,
   onOverrideMeal,
   onDeleteMeal,
+  onCopyMeal,
+  onMoveMeal,
   onBulkComplete,
   canPlan = true,
   canLog = true,
@@ -209,6 +216,8 @@ export function WeekGrid({
             onResetMeal={onResetMeal}
             onOverrideMeal={onOverrideMeal}
             onDeleteMeal={onDeleteMeal}
+            onCopyMeal={onCopyMeal}
+            onMoveMeal={onMoveMeal}
             access={{ canPlan, canLog, showPerson }}
           />
         ))}
@@ -299,6 +308,8 @@ interface SlotRowProps {
   onResetMeal: (meal: MealEntryDto) => void;
   onOverrideMeal: (meal: MealEntryDto) => void;
   onDeleteMeal: (meal: MealEntryDto) => void;
+  onCopyMeal: (meal: MealEntryDto) => void;
+  onMoveMeal: (meal: MealEntryDto) => void;
   access: ChipAccess;
 }
 
@@ -315,6 +326,8 @@ function SlotRow({
   onResetMeal,
   onOverrideMeal,
   onDeleteMeal,
+  onCopyMeal,
+  onMoveMeal,
   access,
 }: SlotRowProps) {
   const { t } = useTranslation();
@@ -370,6 +383,8 @@ function SlotRow({
                     onResetMeal={onResetMeal}
                     onOverrideMeal={onOverrideMeal}
                     onDeleteMeal={onDeleteMeal}
+                    onCopyMeal={onCopyMeal}
+                    onMoveMeal={onMoveMeal}
                     compact={compact}
                     access={access}
                   />
@@ -392,6 +407,8 @@ interface MealChipProps {
   onResetMeal: (meal: MealEntryDto) => void;
   onOverrideMeal: (meal: MealEntryDto) => void;
   onDeleteMeal: (meal: MealEntryDto) => void;
+  onCopyMeal: (meal: MealEntryDto) => void;
+  onMoveMeal: (meal: MealEntryDto) => void;
   access: ChipAccess;
 }
 
@@ -411,6 +428,8 @@ function MealChip({
   onResetMeal,
   onOverrideMeal,
   onDeleteMeal,
+  onCopyMeal,
+  onMoveMeal,
   access: { canPlan, canLog, showPerson },
 }: MealChipProps) {
   const { t } = useTranslation();
@@ -506,6 +525,24 @@ function MealChip({
             >
               <Pencil className="size-4" />
               {t('common.edit')}
+            </DropdownMenuItem>
+            {canCopy(meal) && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  onCopyMeal(meal);
+                }}
+              >
+                <Copy className="size-4" />
+                {t('calendar.meal_actions.copy')}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              onSelect={() => {
+                onMoveMeal(meal);
+              }}
+            >
+              <MoveRight className="size-4" />
+              {t('calendar.meal_actions.move')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {

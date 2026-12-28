@@ -9,7 +9,7 @@ interface AlignedRoute {
   ready?: string | RegExp;
 }
 
-// Every page body sits in the shared PageContainer: one title origin, no page-level overflow (#554).
+// Every page body sits in the shared PageContainer: one title origin per width, no page-level overflow (#554).
 const STATIC_ROUTES: AlignedRoute[] = [
   '/diet-planner',
   '/diet-planner/profile',
@@ -20,10 +20,16 @@ const STATIC_ROUTES: AlignedRoute[] = [
   '/diet-planner/hydration',
   '/diet-planner/nutrition',
   '/budget',
-  '/household',
-  '/notifications',
+  '/budget/expenses',
+  '/budget/envelopes',
+  '/budget/settlement',
   '/settings/app',
 ].map((path) => ({ path }));
+
+// These modules are narrow and centred, so their titles start further to the right on a wide screen (#929).
+const NARROW_ROUTES: AlignedRoute[] = ['/household', '/notifications', '/investments'].map(
+  (path) => ({ path }),
+);
 
 /** Seeds a product and a recipe, then returns the populated list, detail and edit routes for both. */
 async function seedLibraryRoutes(page: Page, created: string[]): Promise<AlignedRoute[]> {
@@ -81,7 +87,6 @@ async function titleOrigin(page: Page, { path, ready }: AlignedRoute): Promise<s
       timeout: 15_000,
     });
   }
-  // A fresh worker may still see Budget's setup gate (h2); it renders inside the same container.
   const heading = main.getByRole('heading').first();
   await expect(heading).toBeVisible();
   const geometry = await heading.evaluate((el) => {
@@ -103,19 +108,21 @@ async function titleOrigin(page: Page, { path, ready }: AlignedRoute): Promise<s
 }
 
 for (const width of [390, 768, 1440, 1920, 2560]) {
-  test(`page titles share one origin at ${String(width)}px`, async ({ page }) => {
+  test(`page titles of one width share one origin at ${String(width)}px`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('/diet-planner');
     const created: string[] = [];
     try {
-      const routes = [...STATIC_ROUTES, ...(await seedLibraryRoutes(page, created))];
+      const fullRoutes = [...STATIC_ROUTES, ...(await seedLibraryRoutes(page, created))];
       await page.setViewportSize({ width, height: 900 });
-      const origins: string[] = [];
-      for (const route of routes) {
-        origins.push(`${route.path} @ ${await titleOrigin(page, route)}`);
+      for (const routes of [fullRoutes, NARROW_ROUTES]) {
+        const origins: string[] = [];
+        for (const route of routes) {
+          origins.push(`${route.path} @ ${await titleOrigin(page, route)}`);
+        }
+        const origin = origins[0]?.split(' @ ')[1] ?? '';
+        expect(origins).toEqual(routes.map((route) => `${route.path} @ ${origin}`));
       }
-      const origin = origins[0]?.split(' @ ')[1] ?? '';
-      expect(origins).toEqual(routes.map((route) => `${route.path} @ ${origin}`));
     } finally {
       await deleteSeeded(page, created);
     }

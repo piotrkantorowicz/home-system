@@ -70,13 +70,18 @@ The settings POM uses the shared `gotoProfileSection(page, 'hydration')` helper 
 - **Then** the note disappears, history count drops by one, and the total is baseline + 250 ml
 - **And** the dashboard Water card shows that persisted total and matching progress value
 
+### `a typed amount can be added to yesterday and removed again`
+
+- **Given** the hydration page
+- **When** the user chooses *Yesterday* and adds a typed 750 ml with a note
+- **Then** the entry shows on yesterday, not on today, and survives a reload until it is removed
+
 ## Acceptance
 
 The hydration page renders progress, logs and removes entries through the real API, and the dashboard reflects persisted intake. The settings form saves daily target and glass size.
 
 ## Gaps
 
-- Intake history across multiple days / day grouping
 - Mobile layout (narrow viewport)
 - Validation errors on settings form (out-of-range daily target / glass size)
 - Goal-met visual state when current ≥ target

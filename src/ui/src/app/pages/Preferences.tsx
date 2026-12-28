@@ -1,5 +1,12 @@
 import { ChannelPreferencesSection } from '@modules/notifications';
-import { Banner, Card, PageContainer, SegmentedControl, Switch } from '@shared/components/ui';
+import {
+  Banner,
+  Card,
+  PageContainer,
+  PageHeader,
+  SegmentedControl,
+  Switch,
+} from '@shared/components/ui';
 import { useTheme } from '@shared/context/ThemeContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import {
@@ -48,16 +55,19 @@ export default function Preferences() {
 
   return (
     <PageContainer className="animate-fade-in flex flex-col gap-6">
-      <div>
-        <h1 className="text-26px font-bold">{t('common.shell.settings')}</h1>
-        <p className="text-muted-foreground mt-1 text-sm">{t('preferences.subtitle')}</p>
-        <Link
-          to="/diet-planner/profile"
-          className="text-primary focus-visible:ring-ring touch-target relative mt-2 inline-block rounded text-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
-        >
-          {t('common.diet_settings')} →
-        </Link>
-      </div>
+      <PageHeader
+        className="mb-0"
+        title={t('common.shell.settings')}
+        subtitle={t('preferences.subtitle')}
+        details={
+          <Link
+            to="/diet-planner/profile"
+            className="text-primary focus-visible:ring-ring touch-target relative inline-block rounded text-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          >
+            {t('common.diet_settings')} →
+          </Link>
+        }
+      />
 
       <div className="gap-18px grid [grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))]">
         {/* Notification channels */}

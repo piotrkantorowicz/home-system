@@ -142,6 +142,29 @@ export class CalendarPage extends BasePage {
     await expect(this.mealFormDialog).not.toBeVisible({ timeout: 10000 });
   }
 
+  // ── Copy / Move meal ────────────────────────────────────────────────────────
+
+  async copyToNext7Days(weekday: string, slot: string, recipeName: string) {
+    await this.openMealAction(weekday, slot, recipeName, 'Copy to days…');
+    const dialog = this.page.getByRole('dialog', { name: 'Copy to days' });
+    await dialog.getByRole('button', { name: 'Next 7 days' }).click();
+    await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  async moveToSlot(weekday: string, slot: string, recipeName: string, newSlot: string) {
+    await this.openMealAction(weekday, slot, recipeName, 'Move to…');
+    const dialog = this.page.getByRole('dialog', { name: 'Move meal' });
+    await dialog.getByLabel('Meal Type').selectOption(newSlot);
+    await dialog.getByRole('button', { name: 'Move', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  /** Offered in an empty week only. */
+  copyWeekBefore(): Locator {
+    return this.page.getByRole('button', { name: /^copy the week before/i });
+  }
+
   // ── Edit / Delete meal ──────────────────────────────────────────────────────
   // The chip's dropdown menu is portaled to document.body — its items are
   // queried at the page level once open.

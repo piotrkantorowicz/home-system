@@ -43,7 +43,7 @@ export function SettlementAnswerCard({
       : t('owes_other', { from: s.fromDisplayName, to: s.toDisplayName });
 
   return (
-    <li className="border-border space-y-3 rounded-xl border p-4">
+    <li className="bg-card space-y-3 rounded-lg border p-4">
       <div className="flex items-center gap-3">
         <Initial name={s.fromDisplayName} />
         <ArrowRight aria-hidden="true" className="text-text-2 size-4" />

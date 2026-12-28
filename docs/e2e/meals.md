@@ -29,6 +29,7 @@ tests use `planData.recipeNames[1]` (Chicken Rice).
 - `deleteMeal(name)` — clicks the chip, then the `Delete` menuitem, then confirms
   in the `Delete Meal` dialog
 - `expectMealInDay(weekday, name)` — a `<weekday> …` gridcell contains the chip
+- `copyToNext7Days` / `moveToSlot` / `copyWeekBefore` — the copy and move dialogs, and the offer in an empty week
 - `dayViewRadio` / `weekViewRadio` — switch the calendar while retaining its date
 - `openMealAction(weekday, slot, recipe, action)` — open a week chip's status menu
 - `dayAction(name)` / `dayEaten` — day-view action and consumed calorie value (`data-testid="day-summary-calories"`)
@@ -55,6 +56,9 @@ tests use `planData.recipeNames[1]` (Chicken Rice).
   to planned, reload, and confirm zero eaten calories. Bulk-complete Monday,
   reload, and confirm both meals Done and the day card equals their sum.
   Reads the real meals API to verify persisted status after each stage.
+- **`a meal can be repeated for 7 days, moved, and its week copied to the next`** —
+  weeks far ahead: copy an eaten breakfast to the next 7 days and confirm the copies are
+  planned, move one to Dinner, then fill the empty week after it with *Copy the week before*.
 
 ## Acceptance
 

@@ -56,7 +56,7 @@ export function ExpenseRow({ expense: e, envelopeName, myPersonId }: ExpenseRowP
     <Link
       to={`/budget/expenses/${e.id}`}
       state={{ from: search }}
-      className="hover:bg-accent focus-visible:ring-ring flex min-h-16 items-center gap-3 rounded-lg px-2 py-2 focus-visible:ring-2 focus-visible:outline-none"
+      className="hover:bg-accent focus-visible:ring-ring flex min-h-16 items-center gap-3 rounded-[inherit] px-4 py-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
     >
       <span
         aria-hidden="true"

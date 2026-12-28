@@ -144,7 +144,7 @@ export default function BudgetPage() {
         }
         actions={
           <Button
-            className="gap-2"
+            size="xl"
             onClick={() => {
               setAdding(true);
             }}
@@ -367,17 +367,19 @@ export default function BudgetPage() {
             {!latest.isPending && !latest.isError && latestRows.length === 0 && (
               <p className="text-text-2 text-sm">{t('no_expenses_body')}</p>
             )}
-            <ul>
-              {latestRows.map((x) => (
-                <li key={x.id}>
-                  <ExpenseRow
-                    expense={x}
-                    envelopeName={envelopeName(x.accountId)}
-                    myPersonId={myPersonId}
-                  />
-                </li>
-              ))}
-            </ul>
+            {latestRows.length > 0 && (
+              <ul className="bg-card divide-border divide-y rounded-lg border">
+                {latestRows.map((x) => (
+                  <li key={x.id} className="first:rounded-t-lg last:rounded-b-lg">
+                    <ExpenseRow
+                      expense={x}
+                      envelopeName={envelopeName(x.accountId)}
+                      myPersonId={myPersonId}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <EnvelopeSpendingChart month={month} scope={scope} owner={personal ? owner : null} />

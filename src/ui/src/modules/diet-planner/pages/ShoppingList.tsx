@@ -192,7 +192,7 @@ export default function ShoppingList() {
     <li key={`${item.productId}-${item.unit}`}>
       <Row
         className={cn(
-          'flex min-h-[52px] items-center gap-3 rounded-lg px-3',
+          'flex min-h-[52px] items-center gap-3 px-4',
           canTick && 'hover:bg-accent/40 cursor-pointer',
         )}
         data-testid="shopping-list-row"
@@ -233,7 +233,7 @@ export default function ShoppingList() {
   );
 
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       <PageHeader
         title={t('shopping_list.title')}
         subtitle={
@@ -248,8 +248,8 @@ export default function ShoppingList() {
           <>
             <Popover open={rangeOpen} onOpenChange={setRangeOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" data-testid="shopping-list-range">
-                  <CalendarDays className="mr-2 size-4" />
+                <Button variant="outline" size="xl" data-testid="shopping-list-range">
+                  <CalendarDays className="size-4" />
                   {dayRange(appliedRange.from, appliedRange.to)}
                 </Button>
               </PopoverTrigger>
@@ -309,20 +309,21 @@ export default function ShoppingList() {
             </Popover>
             <Button
               variant="outline"
+              size="xl"
               disabled={todo.length === 0}
               onClick={() => {
                 void handleCopy();
               }}
               data-testid="shopping-list-copy"
             >
-              <Clipboard className="mr-2 size-4" />
+              <Clipboard className="size-4" />
               {t('shopping_list.copy')}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
-                  size="icon"
+                  size="xl"
                   aria-label={t('shopping_list.more')}
                   data-testid="shopping-list-more"
                 >
@@ -386,13 +387,17 @@ export default function ShoppingList() {
               />
             </div>
           </div>
-          <ul>{todo.map(renderRow)}</ul>
+          {todo.length > 0 ? (
+            <ul className="bg-card divide-border divide-y overflow-hidden rounded-lg border">
+              {todo.map(renderRow)}
+            </ul>
+          ) : null}
           {bought.length > 0 ? (
             <section
               className="mt-6"
               aria-label={t('shopping_list.bought', { count: bought.length })}
             >
-              <div className="mb-1 flex items-center justify-between px-3">
+              <div className="mb-1 flex items-center justify-between px-4">
                 <h2 className="text-muted-foreground text-sm font-semibold">
                   {t('shopping_list.bought', { count: bought.length })}
                 </h2>
@@ -407,7 +412,9 @@ export default function ShoppingList() {
                   </Button>
                 )}
               </div>
-              <ul>{bought.map(renderRow)}</ul>
+              <ul className="bg-card divide-border divide-y overflow-hidden rounded-lg border">
+                {bought.map(renderRow)}
+              </ul>
             </section>
           ) : null}
         </>

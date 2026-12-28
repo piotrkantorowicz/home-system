@@ -2015,6 +2015,7 @@ export interface components {
             fiber: number | string;
             recipeImage: null | components["schemas"]["RecipeImageDto"];
             recipeHidden: boolean;
+            recipeDeleted: boolean;
             /** Format: double */
             plannedCalories: number | string;
         };

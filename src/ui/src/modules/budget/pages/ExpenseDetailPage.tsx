@@ -50,7 +50,7 @@ export default function ExpenseDetailPage() {
 
   if (loadFailed(query))
     return (
-      <PageContainer width="narrow">
+      <PageContainer>
         <PageHeader title={t('expenses')} />
         {errorStatus(query.error) === 404 ? (
           <EmptyState
@@ -65,7 +65,13 @@ export default function ExpenseDetailPage() {
       </PageContainer>
     );
 
-  if (query.isPending || query.isError) return <p role="status">{t('loading')}</p>;
+  if (query.isPending || query.isError)
+    return (
+      <PageContainer>
+        <PageHeader title={t('expenses')} />
+        <p role="status">{t('loading')}</p>
+      </PageContainer>
+    );
 
   const expense = query.data;
   const account = accounts.data?.find((a) => a.id === expense.accountId);
@@ -86,7 +92,7 @@ export default function ExpenseDetailPage() {
         : t('paid_sentence', { name: payer });
 
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       <PageHeader
         title={title}
         breadcrumb={[{ label: t('expenses'), href: `/budget/expenses${from}` }, { label: title }]}
@@ -97,6 +103,7 @@ export default function ExpenseDetailPage() {
           canChange ? (
             <Button
               variant="outline"
+              size="xl"
               onClick={() => {
                 setDialog('correct');
               }}
@@ -182,7 +189,7 @@ export default function ExpenseDetailPage() {
         {canChange && (
           <section
             aria-labelledby="void-title"
-            className="border-destructive/50 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+            className="border-destructive/50 bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
           >
             <div className="min-w-0">
               <h2 id="void-title" className="font-semibold">

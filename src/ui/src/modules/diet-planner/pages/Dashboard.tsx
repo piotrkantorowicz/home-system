@@ -13,6 +13,7 @@ import { LoadError } from '@shared/components/LoadError';
 import {
   Button,
   PageContainer,
+  PageHeader,
   Sheet,
   SheetContent,
   SheetDescription,
@@ -92,29 +93,31 @@ export default function Dashboard() {
 
   return (
     <PageContainer className="animate-fade-in flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[30px] font-bold">{t('dashboard.today_title')}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {dateLabel}
-            {weekOfPlan === null ? null : ` · ${t('dashboard.plan_week', { week: weekOfPlan })}`}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <LogWaterButton date={today} />
-          {canPlan && (
-            <Button
-              size="xl"
-              onClick={() => {
-                setMealFormOpen(true);
-              }}
-            >
-              <Plus className="size-4" />
-              {t('dashboard.plan_meal')}
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        className="mb-0"
+        title={t('dashboard.today_title')}
+        subtitle={
+          weekOfPlan === null
+            ? dateLabel
+            : `${dateLabel} · ${t('dashboard.plan_week', { week: weekOfPlan })}`
+        }
+        actions={
+          <>
+            <LogWaterButton date={today} />
+            {canPlan && (
+              <Button
+                size="xl"
+                onClick={() => {
+                  setMealFormOpen(true);
+                }}
+              >
+                <Plus className="size-4" />
+                {t('dashboard.plan_meal')}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {loadFailed(goalsQuery) || mealsFailed ? (
         <LoadError queries={[goalsQuery, mealsQuery]} />

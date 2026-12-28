@@ -139,7 +139,7 @@ export default function ExpensesPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             {level === 'adult' && (
-              <Button variant="outline" className="gap-2" asChild>
+              <Button variant="outline" size="xl" asChild>
                 <Link to="/budget/import">
                   <FileUp className="size-4" />
                   {t('import_statement')}
@@ -147,7 +147,7 @@ export default function ExpensesPage() {
               </Button>
             )}
             <Button
-              className="gap-2"
+              size="xl"
               onClick={() => {
                 setAdding(true);
               }}
@@ -316,13 +316,13 @@ export default function ExpensesPage() {
           <div className="space-y-4">
             {groups.map((g) => (
               <section key={g.date} aria-label={dayLabel(g.date)}>
-                <div className="text-text-2 text-meta flex items-center justify-between gap-3 px-2 font-semibold">
+                <div className="text-text-2 text-meta mb-1 flex items-center justify-between gap-3 px-4 font-semibold">
                   <h2 className="text-meta font-semibold">{dayLabel(g.date)}</h2>
                   {dayTotals.has(g.date) && <MoneyText amount={dayTotals.get(g.date)} />}
                 </div>
-                <ul>
+                <ul className="bg-card divide-border divide-y rounded-lg border">
                   {g.items.map((e) => (
-                    <li key={e.id}>
+                    <li key={e.id} className="first:rounded-t-lg last:rounded-b-lg">
                       <ExpenseRow
                         expense={e}
                         envelopeName={accountName(e.accountId)}

@@ -23,6 +23,7 @@ import {
   DialogTitle,
   EmptyState,
   PageContainer,
+  PageHeader,
   Pagination,
   SegmentedControl,
   Skeleton,
@@ -107,20 +108,21 @@ export default function RecipeList() {
 
   return (
     <PageContainer className="animate-fade-in flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-26px font-bold">{t('recipes.title')}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">{t('recipes.subtitle')}</p>
-        </div>
-        {canCreate ? (
-          <Button size="xl" asChild>
-            <Link to="/diet-planner/recipes/new">
-              <Plus className="size-4" />
-              {t('recipes.create_recipe')}
-            </Link>
-          </Button>
-        ) : null}
-      </div>
+      <PageHeader
+        className="mb-0"
+        title={t('recipes.title')}
+        subtitle={t('recipes.subtitle')}
+        actions={
+          canCreate ? (
+            <Button size="xl" asChild>
+              <Link to="/diet-planner/recipes/new">
+                <Plus className="size-4" />
+                {t('recipes.create_recipe')}
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
       <div className="border-border bg-card rounded-18px @container flex flex-wrap items-center gap-2.5 border p-3.5">
         <div className="bg-secondary border-input focus-within:ring-primary h-38px min-w-180px rounded-12px flex flex-1 items-center gap-2 border px-3 focus-within:ring-2 max-md:h-11">

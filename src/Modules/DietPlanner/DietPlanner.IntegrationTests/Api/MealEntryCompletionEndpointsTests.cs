@@ -303,6 +303,26 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         }
     }
 
+    /// <summary>A meal of a deleted recipe stays in the plan and says so, because the recipe cannot be planned again.</summary>
+    [Fact]
+    public async Task GET_Meals_WithDeletedRecipe_MarksTheMeal()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = FreshClient($"deleted-{Guid.NewGuid():N}");
+        var slotId = await EnsureBreakfastSlotAsync(client);
+        // In the past: a recipe in use today or later cannot be deleted.
+        var recipeId = await CreateRecipeAsync(client, $"Gone {Guid.NewGuid():N}");
+        await CreateMealAsync(client, slotId, recipeId, daysFromToday: -2);
+
+        var before = (await client.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct))!.Single();
+        (await client.DeleteAsync($"/api/v1/recipes/{recipeId}", ct)).EnsureSuccessStatusCode();
+        var after = (await client.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct))!.Single();
+
+        before.RecipeDeleted.ShouldBeFalse();
+        after.RecipeDeleted.ShouldBeTrue();
+        after.RecipeName.ShouldBe(before.RecipeName);
+    }
+
     /// <summary><c>PATCH</c> reset clears override and status.</summary>
     [Fact]
     public async Task PATCH_Reset_ClearsOverrideAndStatus()
