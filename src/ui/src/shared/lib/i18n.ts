@@ -4,6 +4,8 @@ import { initReactI18next } from 'react-i18next';
 import sharedEn from '../locales/en.json';
 import sharedPl from '../locales/pl.json';
 
+import { markPreferenceChanged } from './preferenceSync';
+
 import type { AppModule } from './module-registry';
 
 const STORAGE_KEY = 'home-system-lang';
@@ -48,15 +50,46 @@ function browserLanguage(): 'en' | 'pl' {
   return 'en';
 }
 
+// The language that is being applied rather than picked, while it is applied.
+let applying: string | null = null;
+
 // Only a change is stored, so a language taken from the browser stays unchosen.
 function rememberLanguage(lng: string) {
   localStorage.setItem(STORAGE_KEY, lng);
   document.documentElement.lang = lng;
+  if (lng !== applying) markPreferenceChanged('language');
+}
+
+/** The language kept on this device, or `null` when nobody has chosen one. */
+export function storedLanguage(): 'en' | 'pl' | null {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  return stored === 'en' || stored === 'pl' ? stored : null;
+}
+
+/** Switches to a language that was saved elsewhere. */
+export function applyLanguage(lng: 'en' | 'pl') {
+  applying = lng;
+  // The resources are bundled, so the listener above runs before this returns.
+  void i18n.changeLanguage(lng);
+  applying = null;
+}
+
+/** Goes back to the browser's language, as on a device where nobody has chosen. */
+export function forgetLanguage() {
+  applyLanguage(browserLanguage());
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY) return;
+    const stored = storedLanguage();
+    if (stored && stored !== i18n.language) applyLanguage(stored);
+  });
 }
 
 export function initI18n(modules: readonly AppModule[]) {
-  const storedLang = localStorage.getItem(STORAGE_KEY);
-  const defaultLang = storedLang === 'en' || storedLang === 'pl' ? storedLang : browserLanguage();
+  const defaultLang = storedLanguage() ?? browserLanguage();
 
   // Build fresh translation objects (spread to avoid mutating imported modules)
   const enTranslation: Record<string, unknown> = { ...sharedEn };

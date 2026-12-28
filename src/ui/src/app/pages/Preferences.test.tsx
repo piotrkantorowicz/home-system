@@ -1,4 +1,5 @@
 import { __resetPreferences } from '@shared/hooks/usePreferences';
+import { writeSyncState } from '@shared/lib/preferenceSync';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -147,5 +148,19 @@ describe('Preferences', () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /preferences\.sign_out/ }));
     expect(signoutRedirect).toHaveBeenCalled();
+  });
+
+  it('says so when a change could not be saved with the account', () => {
+    writeSyncState({
+      owner: 'alice',
+      adopted: true,
+      unsaved: ['theme'],
+      differences: [],
+      failed: true,
+    });
+
+    renderPage();
+
+    expect(screen.getByText('preferences.unsaved')).toBeInTheDocument();
   });
 });

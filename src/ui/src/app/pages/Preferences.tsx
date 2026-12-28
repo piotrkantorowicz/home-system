@@ -16,8 +16,10 @@ import {
   type Palette,
   type Preferences as Prefs,
 } from '@shared/hooks/usePreferences';
+import { readSyncState, subscribeSyncState } from '@shared/lib/preferenceSync';
 import { cn, getInitials } from '@shared/lib/utils';
 import { LogOut } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from 'react-oidc-context';
 import { Link } from 'react-router-dom';
@@ -50,6 +52,7 @@ export default function Preferences() {
   const { prefs, set } = usePreferences();
   const fmt = useFormat();
   const auth = useAuth();
+  const unsaved = useSyncExternalStore(subscribeSyncState, () => readSyncState()?.failed);
   // Diet settings need a home: without one the link would lead back to setup.
   const { household } = useHousehold();
 
@@ -75,6 +78,8 @@ export default function Preferences() {
             }
           : {})}
       />
+
+      {unsaved ? <Banner variant="warning">{t('preferences.unsaved')}</Banner> : null}
 
       <div className="gap-18px grid [grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))]">
         {/* Notification channels */}

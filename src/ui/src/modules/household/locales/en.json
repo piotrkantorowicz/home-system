@@ -138,5 +138,14 @@
     "invitation_expired": "This invitation has expired.",
     "invitation_resolved": "This invitation has already been answered or revoked.",
     "invitation_not_found": "This invitation is no longer available."
+  },
+  "preferences_notice": {
+    "title": "Your settings now follow your account",
+    "body": "This device had different ones. Your account's settings are in use now.",
+    "difference": "{{setting}}: {{device}} on this device, {{account}} in your account",
+    "use_device": "Use this device's settings",
+    "keep": "Keep the account's settings",
+    "on": "on",
+    "off": "off"
   }
 }

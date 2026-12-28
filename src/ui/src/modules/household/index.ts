@@ -9,6 +9,7 @@ import type { AppModule } from '@shared/lib/module-registry';
 
 export { HouseholdProvider } from './components/HouseholdProvider';
 export { HouseholdRequired } from './components/HouseholdRequired';
+export { PreferencesSync } from './components/PreferencesSync';
 export { useHousehold } from './hooks/useHousehold';
 export type { Household, HouseholdMember, HouseholdRole } from './types';
 

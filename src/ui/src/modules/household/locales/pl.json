@@ -142,5 +142,14 @@
     "invitation_expired": "To zaproszenie wygasło.",
     "invitation_resolved": "Na to zaproszenie już odpowiedziano albo zostało cofnięte.",
     "invitation_not_found": "To zaproszenie nie jest już dostępne."
+  },
+  "preferences_notice": {
+    "title": "Ustawienia są teraz zapisane na koncie",
+    "body": "To urządzenie miało inne. Teraz obowiązują ustawienia z konta.",
+    "difference": "{{setting}}: na tym urządzeniu {{device}}, na koncie {{account}}",
+    "use_device": "Użyj ustawień z tego urządzenia",
+    "keep": "Zostaw ustawienia z konta",
+    "on": "włączone",
+    "off": "wyłączone"
   }
 }

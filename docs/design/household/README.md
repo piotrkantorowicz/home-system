@@ -105,10 +105,11 @@ Household.Domain/
     Household.cs                 # root; owns _members
     Person.cs                    # root
     HouseholdInvitation.cs       # root
+    UserPreferences.cs           # root, one per account (Preferences below)
   Entities/
     HouseholdMember.cs           # internal, child of Household
   ValueObjects/
-    HouseholdId, PersonId, HouseholdMemberId, HouseholdInvitationId
+    HouseholdId, PersonId, HouseholdMemberId, HouseholdInvitationId, UserPreferencesId
     HouseholdRole (enum-like), InvitationStatus, PersonEmail
   Events/
     HouseholdCreatedDomainEvent

@@ -93,6 +93,7 @@
     "diet_settings": "Ustawienia diety"
   },
   "preferences": {
+    "unsaved": "Część zmian jest zapisana tylko na tym urządzeniu. Spróbujemy ponownie zapisać je na koncie.",
     "subtitle": "Powiadomienia, wygląd, jednostki i Twoje konto.",
     "appearance": "Wygląd",
     "theme": "Motyw",

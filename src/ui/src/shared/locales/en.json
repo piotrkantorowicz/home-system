@@ -93,6 +93,7 @@
     "diet_settings": "Diet settings"
   },
   "preferences": {
+    "unsaved": "Some changes are saved on this device only. We will try to save them to your account again.",
     "subtitle": "Notifications, appearance, units and your account.",
     "appearance": "Appearance",
     "theme": "Theme",

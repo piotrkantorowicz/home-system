@@ -1,3 +1,4 @@
+import { markPreferenceChanged } from '@shared/lib/preferenceSync';
 import { useEffect, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'home-system-prefs';
@@ -24,13 +25,33 @@ const DEFAULTS: Preferences = {
   palette: 'lime',
 };
 
+const ALLOWED: { [K in keyof Preferences]: readonly Preferences[K][] } = {
+  energyUnit: ['kcal', 'kJ'],
+  weightUnit: ['kg', 'lb'],
+  volumeUnit: ['ml', 'L', 'oz'],
+  weekStart: ['monday', 'sunday'],
+  thinSpaceThousands: [true, false],
+  palette: PALETTES,
+};
+
+/** The fields of a stored or received object that hold a value the app offers; the rest is left out. */
+export function validPreferences(value: unknown): Partial<Preferences> {
+  if (typeof value !== 'object' || value === null) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      ([key, v]) =>
+        Object.hasOwn(ALLOWED, key) &&
+        (ALLOWED[key as keyof Preferences] as readonly unknown[]).includes(v),
+    ),
+  );
+}
+
 function read(): Preferences {
   if (typeof window === 'undefined') return DEFAULTS;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
-    const prefs = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Preferences>) };
-    return PALETTES.includes(prefs.palette) ? prefs : { ...prefs, palette: DEFAULTS.palette };
+    return { ...DEFAULTS, ...validPreferences(JSON.parse(raw)) };
   } catch {
     return DEFAULTS;
   }
@@ -56,12 +77,39 @@ function getSnapshot(): Preferences {
   return snapshot;
 }
 
-function setPreference<K extends keyof Preferences>(key: K, value: Preferences[K]): void {
-  snapshot = { ...snapshot, [key]: value };
+/** Keeps values that were saved elsewhere. */
+export function applyPreferences(values: Partial<Preferences>): void {
+  snapshot = { ...snapshot, ...values };
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   } catch {
     // storage unavailable — keep the value in memory only
+  }
+  emit();
+}
+
+function setPreference<K extends keyof Preferences>(key: K, value: Preferences[K]): void {
+  applyPreferences({ [key]: value });
+  markPreferenceChanged(key);
+}
+
+export function currentPreferences(): Preferences {
+  return snapshot;
+}
+
+/** The values on this device that somebody chose: an untouched default is stored too, and does not count. */
+export function chosenPreferences(): Partial<Preferences> {
+  return Object.fromEntries(
+    Object.entries(read()).filter(([key, v]) => v !== DEFAULTS[key as keyof Preferences]),
+  );
+}
+
+export function forgetPreferences(): void {
+  snapshot = { ...DEFAULTS };
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // storage unavailable — nothing was saved
   }
   emit();
 }
@@ -76,8 +124,8 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Client-only user preferences (units, formats, palette) persisted to
- * localStorage. Theme and language stay in their existing stores.
+ * User preferences (units, formats, palette), kept in localStorage and saved with the account.
+ * Theme and language have their own stores.
  */
 export function usePreferences() {
   const prefs = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
