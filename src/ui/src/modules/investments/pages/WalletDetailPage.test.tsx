@@ -85,7 +85,7 @@ interface Contribution {
 let contributions: Contribution[];
 
 function contribution(c: Contribution) {
-  return { ...c, recordedByName: 'Alex', recordedAt: '2026-09-01T10:00:00Z' };
+  return { ...c, recordedByName: 'Alex', recordedAt: '2026-09-01T10:00:00Z', version: 7 };
 }
 
 /** Net deposits as the server sums them: `null` when none. */
@@ -1019,5 +1019,172 @@ describe('WalletDetailPage archived', () => {
     } finally {
       await act(() => i18next.changeLanguage('en'));
     }
+  });
+});
+
+describe('WalletDetailPage correcting entries', () => {
+  const entry: Contribution = {
+    id: 'c1',
+    date: '2026-08-20',
+    direction: 'Deposit',
+    amount: '500.00',
+    note: 'top-up',
+  };
+  let balancePuts: { asOf: string; body: unknown }[];
+  let contributionPuts: unknown[];
+  let contributionAnswer: number;
+
+  beforeEach(() => {
+    contributions = [entry];
+    balancePuts = [];
+    contributionPuts = [];
+    contributionAnswer = 200;
+    server.use(
+      http.put(
+        `${BASE}/api/investments/wallets/w1/snapshots/:asOf`,
+        async ({ params, request }) => {
+          balancePuts.push({ asOf: String(params.asOf), body: await request.json() });
+          return HttpResponse.json({
+            asOf: params.asOf,
+            amount: '1.00',
+            note: null,
+            created: false,
+          });
+        },
+      ),
+      http.put(`${BASE}/api/investments/wallets/w1/contributions/c1`, async ({ request }) => {
+        contributionPuts.push(await request.json());
+        return contributionAnswer === 200
+          ? HttpResponse.json(contribution(entry))
+          : new HttpResponse(null, { status: contributionAnswer });
+      }),
+    );
+  });
+
+  async function open(name: RegExp) {
+    await userEvent.click(await screen.findByRole('button', { name }));
+    return within(await screen.findByRole('dialog'));
+  }
+
+  /** The edit button of the newest balance. */
+  async function newestBalance() {
+    const [first] = await screen.findAllByRole('button', { name: /Edit balance for/ });
+    if (!first) throw new Error('no balance to edit');
+    return first;
+  }
+
+  async function openNewestBalance() {
+    await userEvent.click(await newestBalance());
+    return within(await screen.findByRole('dialog'));
+  }
+
+  async function closed() {
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  }
+
+  it('edits a balance from the history with its amount and note filled in', async () => {
+    renderPage();
+    const trigger = await newestBalance();
+    await userEvent.click(trigger);
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByLabelText('Balance (PLN)')).toHaveValue('300.00');
+    expect(dialog.getByLabelText('Note (optional)')).toHaveValue('dip');
+
+    await userEvent.clear(dialog.getByLabelText('Balance (PLN)'));
+    await userEvent.type(dialog.getByLabelText('Balance (PLN)'), '320,5');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await closed();
+    // An untouched note is not sent, so the saved one is kept.
+    expect(balancePuts).toEqual([{ asOf: '2026-09-01', body: { amount: '320.5', note: null } }]);
+    expect(await screen.findByText('Balance saved.')).toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('clears an emptied note of a balance', async () => {
+    renderPage();
+    const dialog = await openNewestBalance();
+
+    await userEvent.clear(dialog.getByLabelText('Note (optional)'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await closed();
+    expect(balancePuts).toEqual([{ asOf: '2026-09-01', body: { amount: '300.00', note: '' } }]);
+  });
+
+  it('keeps the balance form open with its error when the save fails', async () => {
+    server.use(
+      http.put(
+        `${BASE}/api/investments/wallets/w1/snapshots/:asOf`,
+        () => new HttpResponse(null, { status: 422 }),
+      ),
+    );
+    renderPage();
+    const dialog = await openNewestBalance();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(await dialog.findByText(/The server refused this balance/)).toBeInTheDocument();
+    expect(dialog.getByLabelText('Balance (PLN)')).toHaveValue('300.00');
+  });
+
+  it('edits date, direction, amount and note of a deposit, also in an archived wallet', async () => {
+    wallet = { ...xtb, isArchived: true };
+    renderPage();
+    const dialog = await open(/Edit Deposit of/);
+    expect(dialog.getByLabelText('Date')).toHaveValue('2026-08-20');
+    expect(dialog.getByLabelText('Type')).toHaveValue('Deposit');
+    expect(dialog.getByLabelText('Amount (PLN)')).toHaveValue('500.00');
+    expect(dialog.getByLabelText('Note (optional)')).toHaveValue('top-up');
+
+    fireEvent.change(dialog.getByLabelText('Date'), { target: { value: '2026-08-10' } });
+    await userEvent.selectOptions(dialog.getByLabelText('Type'), 'Withdrawal');
+    await userEvent.clear(dialog.getByLabelText('Amount (PLN)'));
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '75');
+    await userEvent.clear(dialog.getByLabelText('Note (optional)'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await closed();
+    expect(contributionPuts).toEqual([
+      { date: '2026-08-10', direction: 'Withdrawal', amount: '75', note: '', version: 7 },
+    ]);
+  });
+
+  it('refuses a zero deposit before sending it', async () => {
+    renderPage();
+    const dialog = await open(/Edit Deposit of/);
+
+    await userEvent.clear(dialog.getByLabelText('Amount (PLN)'));
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '0');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(await dialog.findByText(/greater than zero/)).toBeInTheDocument();
+    expect(contributionPuts).toEqual([]);
+  });
+
+  it('keeps what was typed, and does not save again, after a deposit changed elsewhere', async () => {
+    contributionAnswer = 409;
+    renderPage();
+    const dialog = await open(/Edit Deposit of/);
+    await userEvent.clear(dialog.getByLabelText('Amount (PLN)'));
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '75');
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(await dialog.findByText(/This entry changed after you opened it/)).toBeInTheDocument();
+    expect(dialog.getByLabelText('Amount (PLN)')).toHaveValue('75');
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('says that nothing was saved when the deposit is gone', async () => {
+    contributionAnswer = 404;
+    renderPage();
+    const dialog = await open(/Edit Deposit of/);
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(await dialog.findByText(/This entry is no longer there/)).toBeInTheDocument();
   });
 });

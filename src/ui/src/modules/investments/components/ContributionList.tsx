@@ -13,16 +13,17 @@ import {
 import { useFormat } from '@shared/hooks/useFormat';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { cn } from '@shared/lib/utils';
-import { Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useContributionMutation, useContributionsQuery, useNetWorthQuery } from '../api/queries';
 import { change } from '../lib/money';
 
+import { EditContributionDialog } from './EditContributionDialog';
 import { Gain } from './Gain';
 
-import type { Wallet } from '../types';
+import type { Contribution, Wallet } from '../types';
 
 export interface ContributionListProps {
   wallet: Wallet;
@@ -40,6 +41,8 @@ export function ContributionList({ wallet }: ContributionListProps) {
   const netWorth = useNetWorthQuery('household');
   const mutation = useContributionMutation();
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | null>(null);
+  const [editing, setEditing] = useState<Contribution | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const currency = { currency: wallet.currency };
   const items = query.data?.items ?? [];
   const entry = netWorth.data?.wallets.find((w) => w.id === wallet.id);
@@ -51,7 +54,12 @@ export function ContributionList({ wallet }: ContributionListProps) {
 
   return (
     <section aria-labelledby="contributions-title" className="space-y-3">
-      <h2 id="contributions-title" className="text-section font-semibold">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        id="contributions-title"
+        className="text-section font-semibold"
+      >
         {t('contributions')}
       </h2>
       {invested !== null && (
@@ -130,18 +138,33 @@ export function ContributionList({ wallet }: ContributionListProps) {
                 <span className="text-text-2 col-span-3 row-start-3 min-w-0 wrap-anywhere sm:flex-1 sm:truncate">
                   {c.note}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="col-start-3 row-span-2 row-start-1"
-                  disabled={mutation.isPending}
-                  aria-label={label}
-                  onClick={() => {
-                    setPendingDelete({ id: c.id, label });
-                  }}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+                <div className="col-start-3 row-span-2 row-start-1 flex">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    disabled={mutation.isPending}
+                    aria-label={t('edit_contribution', {
+                      direction: t(`direction_${c.direction}`),
+                      date,
+                    })}
+                    onClick={() => {
+                      setEditing(c);
+                    }}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    disabled={mutation.isPending}
+                    aria-label={label}
+                    onClick={() => {
+                      setPendingDelete({ id: c.id, label });
+                    }}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
               </li>
             );
           })}
@@ -156,6 +179,17 @@ export function ContributionList({ wallet }: ContributionListProps) {
           onPageSizeChange={(size) => {
             setPageSize(size);
             setPage(1);
+          }}
+        />
+      )}
+      {editing && (
+        <EditContributionDialog
+          key={editing.id}
+          wallet={wallet}
+          entry={editing}
+          fallbackFocus={heading}
+          onClose={() => {
+            setEditing(null);
           }}
         />
       )}

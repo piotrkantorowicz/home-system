@@ -254,25 +254,52 @@ export type ContributionAction =
       amount: string;
       note: string | null;
     }
+  | {
+      kind: 'update';
+      walletId: string;
+      contributionId: string;
+      date: string;
+      direction: ContributionDirection;
+      amount: string;
+      /** An empty string clears the saved note. */
+      note: string;
+      version: number;
+    }
   | { kind: 'delete'; walletId: string; contributionId: string };
 
+function sendContribution(action: ContributionAction) {
+  switch (action.kind) {
+    case 'record':
+      return api.POST('/api/investments/wallets/{id}/contributions', {
+        params: { path: { id: action.walletId } },
+        body: {
+          clientRequestId: action.requestId,
+          date: action.date,
+          direction: action.direction,
+          amount: action.amount,
+          note: action.note,
+        },
+      });
+    case 'update':
+      return api.PUT('/api/investments/wallets/{id}/contributions/{contributionId}', {
+        params: { path: { id: action.walletId, contributionId: action.contributionId } },
+        body: {
+          date: action.date,
+          direction: action.direction,
+          amount: action.amount,
+          note: action.note,
+          version: action.version,
+        },
+      });
+    case 'delete':
+      return api.DELETE('/api/investments/wallets/{id}/contributions/{contributionId}', {
+        params: { path: { id: action.walletId, contributionId: action.contributionId } },
+      });
+  }
+}
+
 async function mutateContribution(action: ContributionAction) {
-  const result =
-    action.kind === 'record'
-      ? await api.POST('/api/investments/wallets/{id}/contributions', {
-          params: { path: { id: action.walletId } },
-          body: {
-            clientRequestId: action.requestId,
-            date: action.date,
-            direction: action.direction,
-            amount: action.amount,
-            note: action.note,
-          },
-        })
-      : await api.DELETE('/api/investments/wallets/{id}/contributions/{contributionId}', {
-          params: { path: { id: action.walletId, contributionId: action.contributionId } },
-        });
-  checkResponse(result);
+  checkResponse(await sendContribution(action));
 }
 
 export function useContributionMutation() {
