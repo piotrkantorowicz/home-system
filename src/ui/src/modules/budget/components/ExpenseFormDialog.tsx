@@ -33,6 +33,7 @@ import {
   useExpenseMutation,
   useExpensesQuery,
 } from '../api/queries';
+import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { isIsoDate, shiftDays, todayLocal } from '../lib/dates';
 import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
@@ -72,6 +73,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   const mutation = useExpenseMutation();
   const requestId = useRequestId();
   const { members, myPersonId } = useHousehold();
+  const envelopeLabel = useEnvelopeLabel();
   const budget = useBudgetQuery();
   const accountsQuery = useAccountsQuery();
   const editing = expense !== undefined;
@@ -191,12 +193,6 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
       ? t('you')
       : memberName(account.ownerPersonId)
     : '';
-  // Somebody else's personal envelope is listed only for a managed member, and every adult sees it.
-  const envelopeLabel = ({ name, visibility, ownerPersonId }: (typeof accounts)[number]) => {
-    if (visibility !== 'Personal') return t('envelope_shared', { name });
-    if (ownerPersonId === myPersonId) return t('envelope_personal', { name });
-    return t('envelope_managed', { name, owner: memberName(ownerPersonId) });
-  };
 
   // Possible duplicates come only from the authorised list, never from a separate check.
   const amount = normalizeAmount(values.amount ?? '', currency);

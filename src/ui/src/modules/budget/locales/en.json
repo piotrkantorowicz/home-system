@@ -157,6 +157,7 @@
   "scope": "Spending scope",
   "scope_shared": "Shared",
   "scope_mine": "Just mine",
+  "scope_of": "Just {{name}}'s",
   "whose_spending": "Whose spending",
   "total_shared": "Shared spending · {{month}}",
   "total_mine": "My spending · {{month}}",

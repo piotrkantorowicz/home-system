@@ -1097,6 +1097,29 @@ describe('Expense list state in the address', () => {
     expect(screen.queryByRole('option', { name: shared.name })).not.toBeInTheDocument();
   });
 
+  it.each([
+    { language: 'en', own: 'Just mine', theirs: "Just Sam's", whose: 'Whose spending' },
+    { language: 'pl', own: 'Tylko moje', theirs: 'Tylko: Sam', whose: 'Czyje wydatki' },
+  ])(
+    'names the managed member on the switch while their spending is shown ($language)',
+    async ({ language, own, theirs, whose }) => {
+      await i18n.changeLanguage(language);
+      try {
+        renderAt('/budget/expenses?scope=personal&owner=kid');
+
+        expect(await screen.findByRole('radio', { name: theirs })).toBeChecked();
+        expect(screen.queryByRole('radio', { name: own })).not.toBeInTheDocument();
+
+        await userEvent.selectOptions(screen.getByLabelText(whose), '');
+
+        expect(await screen.findByRole('radio', { name: own })).toBeChecked();
+        expect(screen.queryByRole('radio', { name: theirs })).not.toBeInTheDocument();
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    },
+  );
+
   it('shows a child their own expenses, whatever the address says', async () => {
     household.myRole = 'Child';
     renderAt('/budget/expenses?scope=shared&owner=kid');
