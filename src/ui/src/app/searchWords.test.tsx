@@ -114,6 +114,17 @@ describe('searching for a tab of Diet settings', () => {
     },
   );
 
+  it.each([
+    ['the name of the page before a tab', 'e', 'goals'],
+    ['the first of two tabs, before the name of the module', 'er', 'water'],
+  ])('goes by %s', async (_, words, tab) => {
+    const user = await search(words);
+
+    await user.click(screen.getByRole('option', { name: /^Diet settings/ }));
+
+    expect(screen.getByTestId('where')).toHaveTextContent(`/diet-planner/profile#${tab}`);
+  });
+
   it('finds the other tabs for a guest', async () => {
     await search('Reminders', 'Guest');
 
