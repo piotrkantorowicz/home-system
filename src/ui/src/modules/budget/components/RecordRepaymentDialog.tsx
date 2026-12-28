@@ -3,6 +3,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -75,6 +76,8 @@ export function RecordRepaymentDialog({
   const [amount, setAmount] = useState(fmt.amountInput(prefill?.amount ?? ''));
   const [paidOn, setPaidOn] = useState(todayLocal());
   const [note, setNote] = useState('');
+  const entered = JSON.stringify([from, to, amount, paidOn, note]);
+  const [initial] = useState(entered);
   const [reviewing, setReviewing] = useState(startAtReview && !!prefill);
   const [touched, setTouched] = useState(false);
 
@@ -136,6 +139,7 @@ export function RecordRepaymentDialog({
   return (
     <Dialog
       open
+      unsaved={entered !== initial && !mutation.isPending}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -263,9 +267,11 @@ export function RecordRepaymentDialog({
               />
             </Field>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={onClose}>
-                {t('cancel')}
-              </Button>
+              <DialogClose asChild>
+                <Button type="button" variant="ghost">
+                  {t('cancel')}
+                </Button>
+              </DialogClose>
               <Button type="submit">{t('review')}</Button>
             </div>
           </form>

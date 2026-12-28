@@ -102,7 +102,16 @@ export function EnergyModel() {
         <div className="flex flex-col items-start gap-3">
           <p className="text-muted-foreground text-12-5px">{t('profile.energy_empty')}</p>
           <Button asChild variant="outline">
-            <a href="#profile-details">{t('profile.add_details')}</a>
+            <a
+              href="#profile-details"
+              onClick={(event) => {
+                // Stays on this tab, so it must not become a navigation that asks about unsaved input.
+                event.preventDefault();
+                document.getElementById('profile-details')?.scrollIntoView();
+              }}
+            >
+              {t('profile.add_details')}
+            </a>
           </Button>
         </div>
       )}

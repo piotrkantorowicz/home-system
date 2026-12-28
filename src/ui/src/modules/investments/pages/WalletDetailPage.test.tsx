@@ -1103,6 +1103,31 @@ describe('WalletDetailPage correcting entries', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it.each([
+    ['balance', /Edit balance for/],
+    ['deposit', /Edit Deposit of/],
+  ])('asks before Cancel discards a changed %s, and not an untouched one', async (_, name) => {
+    renderPage();
+    const trigger = async () => {
+      const [first] = await screen.findAllByRole('button', { name });
+      if (!first) throw new Error('nothing to edit');
+      return first;
+    };
+    await userEvent.click(await trigger());
+    const untouched = within(await screen.findByRole('dialog'));
+    await userEvent.click(untouched.getByRole('button', { name: 'Cancel' }));
+    await closed();
+
+    await userEvent.click(await trigger());
+    const dialog = within(await screen.findByRole('dialog'));
+    const note = dialog.getByLabelText('Note (optional)');
+    await userEvent.clear(note);
+    await userEvent.type(note, 'mine');
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(note).toHaveValue('mine');
+  });
+
   it('clears an emptied note of a balance', async () => {
     renderPage();
     const dialog = await openNewestBalance();

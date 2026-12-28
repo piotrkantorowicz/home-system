@@ -173,6 +173,8 @@ test.describe('Budget with two adults', () => {
       await dialog.getByLabel(/^Amount/).fill(inviteePrivate);
       await expect(dialog.getByText(/similar expense.* already exist/)).toBeHidden();
       await dialog.getByRole('button', { name: 'Cancel' }).first().click();
+      await page.getByRole('button', { name: 'Discard' }).click();
+      await expect(dialog).toBeHidden();
 
       // The invitee owes half of the shared expense. A partial repayment is recorded in the UI…
       const half = (minor(shared) / 2 / 100).toFixed(2);

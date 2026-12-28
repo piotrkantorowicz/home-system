@@ -17,6 +17,7 @@ import HouseholdPage from './HouseholdPage';
 import type { Household } from '../types';
 
 import { server } from '@/test/mocks/server';
+import { clickAsSafari } from '@/test/utils/clickAsSafari';
 import { createWrapper } from '@/test/utils/queryWrapper';
 
 vi.mock('react-oidc-context', () => ({
@@ -188,6 +189,20 @@ describe('Household UI', () => {
     it('goes to "Add person" when the first person takes the card away', async () => {
       renderPage();
       await userEvent.click(await screen.findByRole('button', { name: 'Add someone' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Managed member' }));
+      await userEvent.type(screen.getByLabelText('Display name'), 'Sam');
+      await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.queryByRole('button', { name: 'Add someone' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add person' })).toHaveFocus();
+    });
+
+    it('goes to "Add person" also when the click did not focus the card\'s button', async () => {
+      renderPage();
+      clickAsSafari(await screen.findByRole('button', { name: 'Add someone' }));
       await userEvent.click(screen.getByRole('tab', { name: 'Managed member' }));
       await userEvent.type(screen.getByLabelText('Display name'), 'Sam');
       await userEvent.click(screen.getByRole('button', { name: 'Add member' }));

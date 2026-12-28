@@ -2,7 +2,7 @@ import { ToastProvider } from '@shared/context/ToastContext';
 import { formatMonth } from '@shared/lib/format';
 import i18n, { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -17,6 +17,7 @@ import BudgetPage from './BudgetPage';
 import type { FakeHouseholdState } from '@/test/utils/householdState';
 
 import { server } from '@/test/mocks/server';
+import { clickAsSafari } from '@/test/utils/clickAsSafari';
 import { HouseholdStateContext } from '@/test/utils/householdState';
 import { createWrapper } from '@/test/utils/queryWrapper';
 
@@ -481,23 +482,32 @@ describe('Limit dialog', () => {
     });
   });
 
-  it('offers reload on a revision conflict', async () => {
+  it('keeps the typed limit on a conflict and saves it over the latest version', async () => {
     envelopes = [envelope({ limit: '10.00', limitRevision: 4, remaining: '10.00' })];
+    const put = vi.fn();
     server.use(
-      http.put(
-        `${BASE}/api/budget/accounts/a1/limits/${currentMonth()}`,
-        () => new HttpResponse(null, { status: 409 }),
-      ),
+      http.put(`${BASE}/api/budget/accounts/a1/limits/${currentMonth()}`, async ({ request }) => {
+        const body = (await request.json()) as { expectedRevision: number };
+        put(body);
+        return new HttpResponse(null, { status: body.expectedRevision === 5 ? 204 : 409 });
+      }),
     );
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Change limit for Everyday' }));
     const dialog = await screen.findByRole('dialog');
+    const amount = within(dialog).getByLabelText('Limit (PLN)');
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '20');
+    envelopes = [envelope({ limit: '15.00', limitRevision: 5, remaining: '15.00' })];
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await within(dialog).findByText(/Someone else changed this limit/);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Reload' }));
+    await within(dialog).findByText(/It is .*15\.00.* now/);
+    expect(amount).toHaveValue('20');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+    expect(put).toHaveBeenLastCalledWith({ amount: '20', expectedRevision: 5 });
   });
 });
 
@@ -774,15 +784,6 @@ describe('Envelope order and empty envelopes', () => {
       expect(screen.getByRole('button', { name: 'Show 1 empty' })).toHaveFocus();
     });
   });
-
-  // Safari does not focus a clicked button: the focus goes to the nearest focusable ancestor.
-  const clickAsSafari = (button: HTMLElement) => {
-    const ancestor = document.body.firstElementChild;
-    if (!(ancestor instanceof HTMLElement)) throw new Error('The page is not rendered');
-    ancestor.tabIndex = -1;
-    ancestor.focus();
-    fireEvent.click(button);
-  };
 
   it('moves focus to the button for a hidden envelope also when the click did not focus its row', async () => {
     envelopes = [named('Books', '0.00', '10.00'), named('Car', '3.00', null)];

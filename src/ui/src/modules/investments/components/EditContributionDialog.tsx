@@ -2,6 +2,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -53,6 +54,8 @@ export function EditContributionDialog({
   const [direction, setDirection] = useState(shown.direction as ContributionDirection);
   const [amount, setAmount] = useState(() => amountInput(shown.amount));
   const [note, setNote] = useState(shown.note ?? '');
+  const entered = JSON.stringify([date, direction, amount, note]);
+  const [initial] = useState(entered);
   const [amountError, setAmountError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
   const today = todayInWarsaw();
@@ -96,6 +99,7 @@ export function EditContributionDialog({
   return (
     <Dialog
       open
+      unsaved={entered !== initial && !mutation.isPending}
       onOpenChange={(open) => {
         // A save that is on its way closes the dialog itself.
         if (!open && !mutation.isPending) onClose();
@@ -176,9 +180,11 @@ export function EditContributionDialog({
             </Banner>
           )}
           <DialogFooter>
-            <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onClose}>
-              {t('cancel')}
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost" disabled={mutation.isPending}>
+                {t('cancel')}
+              </Button>
+            </DialogClose>
             <Button type="submit" disabled={mutation.isPending || overtaken}>
               {mutation.isPending ? t('saving') : t('save')}
             </Button>

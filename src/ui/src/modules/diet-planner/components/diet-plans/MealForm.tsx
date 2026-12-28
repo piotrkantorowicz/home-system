@@ -6,6 +6,7 @@ import { Button } from '@shared/components/ui/Button';
 import { DatePicker } from '@shared/components/ui/DatePicker';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -97,7 +98,7 @@ export function MealForm({
   // Belongs to this opening of the form: a form that is opened again must not wait for an older save.
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [servingsInvalid, setServingsInvalid] = useState(false);
-  const [form, setForm] = useState<MealFormData>({
+  const [initialForm] = useState<MealFormData>({
     personId: initialPersonId,
     date: initialValues?.date ?? initialDate ?? '',
     mealSlotId: initialValues?.mealSlotId ?? initialMealSlotId ?? '',
@@ -107,6 +108,7 @@ export function MealForm({
     notes: initialValues?.notes ?? '',
     mealTime: initialValues?.mealTime ?? '',
   });
+  const [form, setForm] = useState(initialForm);
   // The slot belongs to the target person's schedule, not the caller's.
   const scheduleQuery = useMealSchedule(form.personId || undefined);
   const schedule = scheduleQuery.data;
@@ -141,6 +143,7 @@ export function MealForm({
   return (
     <Dialog
       open={open}
+      unsaved={JSON.stringify(form) !== JSON.stringify(initialForm) && !isSubmitting}
       onOpenChange={(v) => {
         if (!v) onClose();
       }}
@@ -327,9 +330,11 @@ export function MealForm({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              {t('common.cancel')}
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" disabled={isSubmitting}>
+                {t('common.cancel')}
+              </Button>
+            </DialogClose>
             <Button type="submit" disabled={!isValid || isSubmitting}>
               {isSubmitting
                 ? t('common.saving')

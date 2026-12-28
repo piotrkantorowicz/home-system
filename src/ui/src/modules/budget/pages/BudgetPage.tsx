@@ -15,7 +15,6 @@ import {
   StatusPill,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
-import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Scale } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +27,6 @@ import {
   useSettlementQuery,
   useSummaryQuery,
 } from '../api/queries';
-import { budgetQueryKeys } from '../api/queryKeys';
 import { CopyLimitsOffer } from '../components/CopyLimitsOffer';
 import { EnvelopeSpendingChart } from '../components/EnvelopeSpendingChart';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
@@ -54,7 +52,6 @@ import type { EnvelopeFilter } from '../lib/limits';
 
 export default function BudgetPage() {
   const { t, i18n } = useTranslation('budget');
-  const client = useQueryClient();
   const fmt = useFormat();
   const { money } = fmt;
   const { level } = useBudgetAccess();
@@ -92,10 +89,6 @@ export default function BudgetPage() {
   // A child has no scope choice, so it stays out of the address.
   if (spending.adult && personal) listParams.set('scope', scope);
   if (owner) listParams.set('owner', owner);
-  const reload = () => {
-    setLimitFor(null);
-    void client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
-  };
   const limitEnvelope = summary.data?.envelopes.find((e) => e.accountId === limitFor);
   const envelopeName = (id: string) =>
     summary.data?.envelopes.find((e) => e.accountId === id)?.name ?? '';
@@ -406,7 +399,6 @@ export default function BudgetPage() {
           onClose={() => {
             setLimitFor(null);
           }}
-          onReload={reload}
           fallbackFocus={emptyToggle}
         />
       )}

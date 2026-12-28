@@ -156,6 +156,15 @@ export function expenseOptions(
   });
 }
 
+/** Reads an expense from the cache as it is now. For an event handler, whose props are from the last render. */
+export function useCachedExpense() {
+  const client = useQueryClient();
+  const auth = useAuth();
+  const { household } = useHousehold();
+  return (id: string) =>
+    client.getQueryData(expenseOptions(auth.user?.profile.sub, household?.id, id).queryKey);
+}
+
 export function useExpenseQuery(id: string) {
   const auth = useAuth();
   const { household } = useHousehold();

@@ -11,7 +11,6 @@ import {
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
-import { useQueryClient } from '@tanstack/react-query';
 import { Receipt } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +18,6 @@ import { useParams, useLocation } from 'react-router-dom';
 
 import { errorStatus } from '../api/client';
 import { useAccountsQuery, useBudgetQuery, useExpenseQuery } from '../api/queries';
-import { budgetQueryKeys } from '../api/queryKeys';
 import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseHistory } from '../components/ExpenseHistory';
 import { VoidExpenseDialog } from '../components/VoidExpenseDialog';
@@ -34,7 +32,6 @@ export default function ExpenseDetailPage() {
   const from = typeof state?.from === 'string' && state.from.startsWith('?') ? state.from : '';
   const { t } = useTranslation('budget');
   const { id = '' } = useParams();
-  const client = useQueryClient();
   const { level } = useBudgetAccess();
   const { myPersonId } = useHousehold();
   const { money: formatMoney, date: formatDate } = useFormat();
@@ -43,10 +40,6 @@ export default function ExpenseDetailPage() {
   const query = useExpenseQuery(id);
   const [dialog, setDialog] = useState<'correct' | 'void' | null>(null);
   const currency = budget.data?.currency ?? '';
-  const reload = () => {
-    setDialog(null);
-    void client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
-  };
 
   if (loadFailed(query))
     return (
@@ -215,7 +208,6 @@ export default function ExpenseDetailPage() {
           onClose={() => {
             setDialog(null);
           }}
-          onReload={reload}
         />
       )}
       {dialog === 'void' && (
@@ -224,7 +216,6 @@ export default function ExpenseDetailPage() {
           onClose={() => {
             setDialog(null);
           }}
-          onReload={reload}
         />
       )}
     </PageContainer>

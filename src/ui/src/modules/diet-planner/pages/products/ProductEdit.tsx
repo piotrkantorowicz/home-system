@@ -3,6 +3,7 @@ import { isNameTaken } from '@modules/diet-planner/utils/isNameTaken';
 import { saveErrorKey } from '@shared/api/httpError';
 import { EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { forgetUnsavedInput } from '@shared/lib/leaveGuard';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Package } from 'lucide-react';
 import { useState } from 'react';
@@ -45,6 +46,7 @@ export default function ProductEdit() {
     }
     toast.success(t('product_form.update_success'));
     // As in ProductCreate: the form must not stay open for a second save while the product page loads.
+    forgetUnsavedInput();
     void navigate(`/diet-planner/products/${id ?? ''}`, { flushSync: true });
   };
 

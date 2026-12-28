@@ -774,6 +774,33 @@ describe('Import statement', () => {
     expect(box('Bakery')).not.toBeChecked();
   });
 
+  const warnsOnLeave = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('warns before the page is left once rows were changed together, until they are imported', async () => {
+    const review = await previewStatement();
+    expect(warnsOnLeave()).toBe(false);
+
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Category for the selected rows' }),
+      'Leisure',
+    );
+    await userEvent.click(within(review).getByRole('button', { name: 'Apply to 1 row' }));
+    expect(warnsOnLeave()).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Preview again' }));
+    await waitFor(() => {
+      expect(previewForms).toHaveLength(2);
+    });
+    expect(warnsOnLeave()).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import 1 expense' }));
+    await screen.findByText('2 expenses imported');
+    expect(warnsOnLeave()).toBe(false);
+  });
+
   it('lets the keyboard jump from the top of the rows to the bar', async () => {
     const review = await previewStatement();
 
