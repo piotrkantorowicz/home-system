@@ -9,8 +9,10 @@ export class HydrationPage extends BasePage {
   readonly levelMeter: Locator;
   readonly addGlassButton: Locator;
   readonly customButton: Locator;
+  readonly customAmountInput: Locator;
   readonly customNoteInput: Locator;
   readonly customAddButton: Locator;
+  readonly daySelect: Locator;
   readonly deleteEntryButtons: Locator;
   readonly confirmRemoveButton: Locator;
 
@@ -19,8 +21,10 @@ export class HydrationPage extends BasePage {
     this.levelMeter = page.getByRole('progressbar', { name: "Today's water progress" });
     this.addGlassButton = page.getByRole('button', { name: /^\+250 ml/ });
     this.customButton = page.getByRole('button', { name: 'Other…' });
-    this.customNoteInput = page.getByPlaceholder('e.g. morning glass');
+    this.customAmountInput = page.getByRole('spinbutton', { name: 'Custom amount' });
+    this.customNoteInput = page.getByLabel('Note (optional)');
     this.customAddButton = page.getByRole('button', { name: 'Add', exact: true });
+    this.daySelect = page.getByRole('combobox', { name: 'Choose a day' });
     this.deleteEntryButtons = page.getByRole('button', { name: 'Delete entry' });
     this.confirmRemoveButton = page.getByRole('button', { name: 'Remove', exact: true });
   }

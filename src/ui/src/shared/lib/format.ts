@@ -28,7 +28,7 @@ const NNBSP = '\u202f';
 const MINUS = '−';
 const KJ_PER_KCAL = 4.184;
 const LB_PER_KG = 2.2046226218;
-const ML_PER_FL_OZ = 29.5735;
+export const ML_PER_FL_OZ = 29.5735;
 
 // Newer ICU writes en-GB September as "Sept"; the spec (and older engines) use "Sep".
 const sep3 = (text: string) => text.replace(/\bSept\b/, 'Sep');

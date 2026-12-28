@@ -9,8 +9,6 @@ import { useFormat } from '@shared/hooks/useFormat';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-const QUICK_ADD_ML = [250, 500];
-
 /** The Water column of the Today summary: progress toward the target and one-tap logging. */
 export function WaterSummary({ date }: { date: string }) {
   const { t } = useTranslation();
@@ -22,6 +20,8 @@ export function WaterSummary({ date }: { date: string }) {
   const total = intakeQuery.data?.totalMl ?? 0;
   const target = config?.dailyWaterTargetMl ?? null;
   const glass = config?.glassSizeMl ?? DEFAULT_GLASS_ML;
+  // A glass and a bottle; when the glass is as large as the bottle, the usual glass instead.
+  const quickAmounts = [...new Set([glass, 500, DEFAULT_GLASS_ML])].slice(0, 2);
 
   if (loadFailed(configQuery) || loadFailed(intakeQuery))
     return <LoadError queries={[configQuery, intakeQuery]} title={t('dashboard.water_title')} />;
@@ -76,7 +76,7 @@ export function WaterSummary({ date }: { date: string }) {
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {QUICK_ADD_ML.map((ml) => (
+        {quickAmounts.map((ml) => (
           <Button
             key={ml}
             variant="outline"
@@ -90,7 +90,7 @@ export function WaterSummary({ date }: { date: string }) {
             +{fmt.volume(ml)}
           </Button>
         ))}
-        <WaterCustomAmountPopover presets={[glass, 500, 750]} onAdd={add} />
+        <WaterCustomAmountPopover presets={[...new Set([glass, 500, 750])]} onAdd={add} />
       </div>
     </div>
   );
