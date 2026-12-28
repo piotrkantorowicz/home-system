@@ -1,4 +1,5 @@
 import { ToastProvider } from '@shared/context/ToastContext';
+import { formatMonth } from '@shared/lib/format';
 import i18n, { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -9,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
-import { currentMonth, formatMonth, shiftMonth } from '../lib/dates';
+import { currentMonth, shiftMonth } from '../lib/dates';
 
 import BudgetPage from './BudgetPage';
 
@@ -397,6 +398,8 @@ describe('Limit dialog', () => {
   it.each([
     ['en', '1,234', 'Limit (PLN)', 'Save', /Not clear which amount this is/],
     ['en', '10000000000', 'Limit (PLN)', 'Save', /The amount is too large/],
+    ['en', '100 EUR', 'Limit (PLN)', 'Save', /This amount is in another currency. Enter it in PLN/],
+    ['pl', '100 EUR', /PLN/, 'Zapisz', /Ta kwota jest w innej walucie. Podaj ją w PLN/],
     ['pl', '1,234', /PLN/, 'Zapisz', /Nie wiadomo, o jaką kwotę chodzi/],
     ['pl', '10000000000', /PLN/, 'Zapisz', /Kwota jest za duża/],
   ])('says in %s what is wrong with %s', async (lang, text, label, save, message) => {
@@ -523,6 +526,18 @@ describe('Envelope order and empty envelopes', () => {
       const button = await toggle(show);
       await userEvent.click(button);
       expect(button).toHaveAccessibleName(hide);
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  it('fills in a saved limit with a decimal comma in Polish', async () => {
+    await i18n.changeLanguage('pl');
+    try {
+      envelopes = [envelope({ limit: '1234.50', limitRevision: 1, spent: '1.00' })];
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Zmień limit: Everyday' }));
+      expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('1234,50');
     } finally {
       await i18n.changeLanguage('en');
     }

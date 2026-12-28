@@ -90,8 +90,8 @@ describe('Recipe detail', () => {
     expect(screen.getByText('150 g')).toBeInTheDocument();
     expect(screen.getByText('All 3: 600 kcal')).toBeInTheDocument();
     expect(screen.getByText('200 kcal')).toBeInTheDocument();
-    expect(screen.getByText('10')).toBeInTheDocument();
-    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.getByText('10 g')).toBeInTheDocument();
+    expect(screen.getByText('0 g')).toBeInTheDocument();
   });
 
   it('prefills a shared recipe and keeps the form on failure, then navigates after retry', async () => {

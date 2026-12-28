@@ -6,7 +6,6 @@ import {
   Button,
   EmptyState,
   Field,
-  Input,
   PageContainer,
   PageHeader,
   Select,
@@ -22,6 +21,7 @@ import { errorProblem, errorStatus } from '../api/client';
 import { useAccountsQuery, useImportMutation, useStatementPreviewMutation } from '../api/queries';
 import { ImportReviewList } from '../components/ImportReviewList';
 import { NoEnvelopes } from '../components/NoEnvelopes';
+import { StatementFileInput } from '../components/StatementFileInput';
 import { importRows, isSelectable, reviewRows, rowErrors } from '../lib/imports';
 import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
 
@@ -46,7 +46,7 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export default function ImportPage() {
   const { t } = useTranslation('budget');
   const { t: tCommon } = useTranslation();
-  const { dayShort } = useFormat();
+  const { dayShort, money } = useFormat();
   const { members, myPersonId } = useHousehold();
   const accounts = useAccountsQuery();
   const preview = useStatementPreviewMutation();
@@ -245,14 +245,15 @@ export default function ImportPage() {
               label={t('import_file')}
               hint={t('import_file_hint')}
               error={tooLarge ? t('import_file_too_large') : undefined}
+              // A long file name is cut off instead of widening the form.
+              className="min-w-0"
             >
-              <Input
+              <StatementFileInput
                 id="import-file"
-                type="file"
-                accept=".csv,text/csv"
-                aria-invalid={tooLarge}
-                onChange={(event) => {
-                  setFile(event.target.files?.[0] ?? null);
+                file={file}
+                invalid={tooLarge}
+                onSelect={(chosen) => {
+                  setFile(chosen);
                   setStep({ kind: 'upload' });
                 }}
               />
@@ -317,6 +318,7 @@ export default function ImportPage() {
               defaultId={chosenAccount?.id ?? ''}
               pending={importMutation.isPending || preview.isPending}
               dayShort={dayShort}
+              money={money}
               onChange={updateRow}
               onImport={handleImport}
               onPreviewAgain={() => {
@@ -339,6 +341,7 @@ interface ReviewProps {
   defaultId: string;
   pending: boolean;
   dayShort: (day: string) => string;
+  money: (amount: string) => string;
   onChange: (sourceKey: string, change: Partial<ReviewRow>) => void;
   onImport: (payload: ImportRowInput[]) => void;
   onPreviewAgain: () => void;
@@ -353,6 +356,7 @@ function Review({
   defaultId,
   pending,
   dayShort,
+  money,
   onChange,
   onImport,
   onPreviewAgain,
@@ -410,7 +414,7 @@ function Review({
           <ul className="text-text-2 text-meta mt-2 space-y-1">
             {preview.skipped.map((s) => (
               <li key={String(s.lineNumber)}>
-                {dayShort(s.occurredOn)} · {s.description} · {s.amount} {s.currency} —{' '}
+                {dayShort(s.occurredOn)} · {s.description} · {money(s.amount)} {s.currency} —{' '}
                 {t(`import_skip_reason.${s.reason}`)}
               </li>
             ))}

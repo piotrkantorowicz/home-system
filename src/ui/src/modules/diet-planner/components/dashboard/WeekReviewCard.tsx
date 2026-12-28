@@ -32,7 +32,7 @@ const MONTH_DAYS = 30;
 
 /** Calories of the last 7 or 30 days against the daily target, with full-day averages. */
 export function WeekReviewCard({ week, target, today }: WeekReviewCardProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const fmt = useFormat();
   const { prefs } = usePreferences();
   const unit = prefs.energyUnit;
@@ -51,20 +51,16 @@ export function WeekReviewCard({ week, target, today }: WeekReviewCardProps) {
   const nothingLogged = history.days.every((day) => day.calories === null);
 
   const bars: DailyBar[] = history.days.map((day, index) => {
-    const date = new Date(`${day.date}T00:00:00`);
     return {
       key: day.date,
       // 30 columns leave no room for weekdays: date only, every 7th counting back from today.
-      label: month ? '' : date.toLocaleDateString(i18n.language, { weekday: 'short' }),
-      sublabel:
-        month && (count - 1 - index) % 7 !== 0
-          ? ''
-          : date.toLocaleDateString(i18n.language, { day: 'numeric', month: 'numeric' }),
+      label: month ? '' : fmt.weekday(day.date),
+      sublabel: month && (count - 1 - index) % 7 !== 0 ? '' : fmt.dayMonth(day.date),
       value: day.calories,
       text: day.calories === null ? '' : figure(day.calories),
       over: day.over,
       isToday: day.isToday,
-      srText: `${date.toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })}: ${
+      srText: `${fmt.dayLong(day.date)}: ${
         day.calories === null ? t('dashboard.nothing_logged') : fmt.energy(day.calories)
       }`,
     };

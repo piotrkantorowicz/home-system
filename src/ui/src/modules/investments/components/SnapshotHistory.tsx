@@ -17,7 +17,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSnapshotMutation, useSnapshotsQuery } from '../api/queries';
-import { formatDate } from '../lib/dates';
 
 import type { Wallet } from '../types';
 
@@ -27,9 +26,9 @@ export interface SnapshotHistoryProps {
 
 /** The wallet's balances, newest first, with the change from the previous one, deposits taken out. */
 export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
-  const { t, i18n } = useTranslation('investments');
+  const { t } = useTranslation('investments');
   const saveErrorText = useSaveErrorText();
-  const { money } = useFormat();
+  const { money, date: formatDate } = useFormat();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const query = useSnapshotsQuery(wallet.id, page, pageSize);
@@ -108,7 +107,7 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
             <tbody>
               {items.map((s) => {
                 const delta = s.change;
-                const date = formatDate(s.asOf, i18n.language);
+                const date = formatDate(s.asOf);
                 const signed =
                   delta === null
                     ? null

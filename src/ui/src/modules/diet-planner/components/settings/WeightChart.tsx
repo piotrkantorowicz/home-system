@@ -1,5 +1,8 @@
 import { linearRegression } from '@modules/diet-planner/utils/linearRegression';
 import { normalizeWeight } from '@modules/diet-planner/utils/normalizeWeight';
+import { useFormat } from '@shared/hooks/useFormat';
+import { usePreferences, type Preferences } from '@shared/hooks/usePreferences';
+import { formatDayMonth, weightInUnit, type Lang } from '@shared/lib/format';
 import { useTranslation } from 'react-i18next';
 import {
   CartesianGrid,
@@ -26,7 +29,12 @@ interface ChartPoint {
   trend?: number;
 }
 
-function buildChartPoints(entries: WeightEntryDto[], locale: string): ChartPoint[] {
+/** The weights are in the unit of the axis, so that its ticks fall on round values there. */
+function buildChartPoints(
+  entries: WeightEntryDto[],
+  lang: Lang,
+  unit: Preferences['weightUnit'],
+): ChartPoint[] {
   if (entries.length === 0) return [];
 
   const sorted = entries.toSorted((a, b) => a.date.localeCompare(b.date));
@@ -35,22 +43,21 @@ function buildChartPoints(entries: WeightEntryDto[], locale: string): ChartPoint
   const baseTime = new Date(first.date).getTime();
   const dayMs = 1000 * 60 * 60 * 24;
 
+  const weightOf = (e: WeightEntryDto) => weightInUnit(normalizeWeight(e.weightKg), unit);
+
   const regression = linearRegression(
     sorted.map((e) => ({
       x: (new Date(e.date).getTime() - baseTime) / dayMs,
-      y: normalizeWeight(e.weightKg),
+      y: weightOf(e),
     })),
   );
-
-  // A date without a time is read as UTC midnight, so it is formatted in UTC too.
-  const fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
   return sorted.map((e): ChartPoint => {
     const dayIndex = (new Date(e.date).getTime() - baseTime) / dayMs;
     const point: ChartPoint = {
-      dateLabel: fmt.format(new Date(e.date)),
+      dateLabel: formatDayMonth(e.date, lang),
       dayIndex,
-      actual: normalizeWeight(e.weightKg),
+      actual: weightOf(e),
     };
     if (regression) {
       point.trend = Math.round((regression.slope * dayIndex + regression.intercept) * 100) / 100;
@@ -61,8 +68,10 @@ function buildChartPoints(entries: WeightEntryDto[], locale: string): ChartPoint
 
 export function WeightChart({ entries, height = 280, showTrend = false }: WeightChartProps) {
   const { t, i18n } = useTranslation();
+  const fmt = useFormat();
+  const { prefs } = usePreferences();
 
-  const data = buildChartPoints(entries, i18n.language);
+  const data = buildChartPoints(entries, i18n.language, prefs.weightUnit);
 
   if (data.length === 0) {
     return (
@@ -89,7 +98,7 @@ export function WeightChart({ entries, height = 280, showTrend = false }: Weight
             domain={['dataMin - 2', 'dataMax + 2']}
             tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
             stroke="var(--color-border)"
-            tickFormatter={(v: number) => v.toFixed(1)}
+            tickFormatter={(v: number) => fmt.number(v, { max: 1 })}
           />
           <Tooltip
             contentStyle={{
@@ -99,7 +108,7 @@ export function WeightChart({ entries, height = 280, showTrend = false }: Weight
               color: 'var(--color-foreground)',
             }}
             formatter={(value, name) => [
-              `${typeof value === 'number' ? value.toFixed(1) : String(value)} kg`,
+              `${typeof value === 'number' ? fmt.number(value, { max: 1 }) : String(value)} ${prefs.weightUnit}`,
               name === 'actual'
                 ? t('weightHistory.chart.actual', 'Weight')
                 : t('weightHistory.chart.trend', 'Trend'),

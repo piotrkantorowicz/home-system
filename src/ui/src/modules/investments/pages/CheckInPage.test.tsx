@@ -144,6 +144,7 @@ describe('CheckInPage', () => {
   it.each([
     ['1.234', /Not clear which amount this is/],
     ['10000000000', /The amount is too large/],
+    ['100 EUR', /This amount is in another currency. Enter it in PLN/],
   ])('says in the row what is wrong with %s', async (text, message) => {
     renderPage();
 
@@ -179,6 +180,29 @@ describe('CheckInPage', () => {
     expect(put).toHaveBeenCalledWith({
       asOf: todayInWarsaw(),
       entries: [{ walletId: 'w2', amount: '99.9', note: null }],
+    });
+  });
+
+  it('takes the last balance pasted back with its currency', async () => {
+    const put = vi.fn();
+    server.use(
+      http.put(`${BASE}/api/investments/snapshots`, async ({ request }) => {
+        put(await request.json());
+        return HttpResponse.json({ asOf: todayInWarsaw(), saved: 1, created: 1 });
+      }),
+    );
+    renderPage();
+    const input = await screen.findByLabelText('XTB IKE');
+    const shown = /1.000\.00 PLN/.exec(screen.getByText(/Last:/).textContent)?.[0] ?? '';
+
+    await userEvent.click(input);
+    await userEvent.paste(shown);
+    await userEvent.click(screen.getByRole('button', { name: 'Save 1 balance' }));
+
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument();
+    expect(put).toHaveBeenCalledWith({
+      asOf: todayInWarsaw(),
+      entries: [{ walletId: 'w1', amount: '1000.00', note: null }],
     });
   });
 

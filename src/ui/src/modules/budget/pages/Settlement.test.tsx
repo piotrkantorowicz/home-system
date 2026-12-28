@@ -3,6 +3,7 @@ import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18n from 'i18next';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -326,6 +327,7 @@ describe('Settle up', () => {
     it.each([
       ['1.234', /Not clear which amount this is/],
       ['10000000000', /The amount is too large/],
+      ['100 EUR', /This amount is in another currency. Enter it in PLN/],
     ])('says what is wrong with %s', async (text, message) => {
       renderPage();
       await screen.findByText('Bea owes you');
@@ -409,7 +411,33 @@ describe('Settle up', () => {
       renderPage();
       await screen.findByText("You're all settled up");
       expect(screen.getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
-      expect(await screen.findByText('Bea paid Alex 15.00 PLN on 2026-05-01')).toBeInTheDocument();
+      expect(await screen.findByText('Bea paid Alex 15.00 PLN on 1 May 2026')).toBeInTheDocument();
+    });
+
+    it('writes the date and the amount of a payment in Polish', async () => {
+      repayments = [repayment({ amount: '1500.00' })];
+      await i18n.changeLanguage('pl');
+      try {
+        renderPage();
+        expect(
+          await screen.findByText(/^Bea zapłacił\(a\) Alex 1\s500,00 PLN dnia 1 maj 2026$/),
+        ).toBeInTheDocument();
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
+
+    it('fills in and reviews an amount with a decimal comma in Polish', async () => {
+      await i18n.changeLanguage('pl');
+      try {
+        renderPage();
+        await userEvent.click(await screen.findByRole('button', { name: 'Zapisz inną kwotę' }));
+        expect(screen.getByRole('textbox', { name: /PLN/ })).toHaveValue('40,00');
+        await userEvent.click(screen.getByRole('button', { name: 'Sprawdź' }));
+        expect(await screen.findByText(/Bea zapłacił\(a\) Alex 40,00 PLN/)).toBeInTheDocument();
+      } finally {
+        await i18n.changeLanguage('en');
+      }
     });
 
     it('shows the latest three payments and expands to the rest', async () => {
@@ -417,10 +445,10 @@ describe('Settle up', () => {
         repayment({ id: `r${String(n)}`, amount: `${String(n)}.00` }),
       );
       renderPage();
-      await screen.findByText('Bea paid Alex 1.00 PLN on 2026-05-01');
-      expect(screen.queryByText('Bea paid Alex 4.00 PLN on 2026-05-01')).not.toBeInTheDocument();
+      await screen.findByText('Bea paid Alex 1.00 PLN on 1 May 2026');
+      expect(screen.queryByText('Bea paid Alex 4.00 PLN on 1 May 2026')).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Show all (4)' }));
-      await screen.findByText('Bea paid Alex 4.00 PLN on 2026-05-01');
+      await screen.findByText('Bea paid Alex 4.00 PLN on 1 May 2026');
     });
 
     it('marks voided payments with their reason and offers no second void', async () => {
@@ -429,7 +457,7 @@ describe('Settle up', () => {
         repayment({ id: 'r2', isVoided: true, voidReason: 'Wrong person', amount: '5.00' }),
       ];
       renderPage();
-      await screen.findByText('Bea paid Alex 5.00 PLN on 2026-05-01');
+      await screen.findByText('Bea paid Alex 5.00 PLN on 1 May 2026');
       expect(screen.getByText('Voided')).toBeInTheDocument();
       expect(screen.getByText(/Reason: Wrong person/)).toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: 'Payment actions' })).toHaveLength(1);

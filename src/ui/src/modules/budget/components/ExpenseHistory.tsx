@@ -1,4 +1,5 @@
 import { MoneyText } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useTranslation } from 'react-i18next';
 
 import { useAccountsQuery } from '../api/queries';
@@ -18,6 +19,7 @@ function Money({ amount, currency }: { amount: string; currency: string }) {
 
 function ChangeLine({ change, currency }: { change: FieldChange; currency: string }) {
   const { t } = useTranslation('budget');
+  const { date: formatDate } = useFormat();
   const accounts = useAccountsQuery();
   if (change.field === 'voided') return <>{t('field_voided')}</>;
   const label =
@@ -28,6 +30,7 @@ function ChangeLine({ change, currency }: { change: FieldChange; currency: strin
     if (money) return <Money amount={value} currency={currency} />;
     if (change.field === 'envelope') return accounts.data?.find((a) => a.id === value)?.name ?? '—';
     if (!value) return t('history_empty_value');
+    if (change.field === 'occurredOn') return formatDate(value);
     return change.field === 'category' ? t(`categories.${value}`) : value;
   };
   return (
@@ -40,17 +43,11 @@ function ChangeLine({ change, currency }: { change: FieldChange; currency: strin
 
 /** The revision timeline: newest first, with only the fields each revision changed. */
 export function ExpenseHistory({ history, currency, myPersonId }: ExpenseHistoryProps) {
-  const { t, i18n } = useTranslation('budget');
-  const when = (iso: string) =>
-    new Intl.DateTimeFormat(i18n.language, {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(iso));
+  const { t } = useTranslation('budget');
+  const { dateTime } = useFormat();
 
   return (
-    <ol className="space-y-3">
+    <ol className="bg-card divide-border divide-y overflow-hidden rounded-lg border">
       {buildTimeline(history).map(({ revision: r, changes }) => {
         const name = r.actorPersonId === myPersonId ? t('you').toLowerCase() : r.actorDisplayName;
         const title =
@@ -62,11 +59,8 @@ export function ExpenseHistory({ history, currency, myPersonId }: ExpenseHistory
               ? 'history_voided'
               : 'history_corrected';
         return (
-          <li
-            key={String(r.revisionNumber)}
-            className="border-border rounded-xl border p-3 text-sm"
-          >
-            <p className="font-semibold">{t(title, { name, when: when(r.createdAt) })}</p>
+          <li key={String(r.revisionNumber)} className="p-4 text-sm">
+            <p className="font-semibold">{t(title, { name, when: dateTime(r.createdAt) })}</p>
             {r.reason && <p className="text-text-2">“{r.reason}”</p>}
             {changes === null ? (
               <p>

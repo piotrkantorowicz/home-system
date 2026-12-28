@@ -1,3 +1,5 @@
+import { amountInput, formatDate, formatMoney, formatMonth, toDate } from '@shared/lib/format';
+
 import type { TFunction } from 'i18next';
 
 /** A tool name is `verb_object`; anything else is not looked up, as `.` and `:` mean something to i18next. */
@@ -69,6 +71,38 @@ export function argumentValue(t: TFunction, argument: string, value: string): st
   const sent = value.trim().toLowerCase();
   const code = codes?.find((known) => known.toLowerCase() === sent);
   return code === undefined ? value : t(`assistant.values.${argument}.${code}`);
+}
+
+/** The arguments that hold a day, so that a name or a note that looks like one stays as it is. */
+const DAYS = ['asOf', 'date', 'dateOfBirth', 'from', 'occurredOn', 'paidOn', 'to'];
+
+/** Money as the server takes it. Anything else, such as a third decimal, is shown as it was sent. */
+const MONEY = /^-?\d{1,10}(\.\d{1,2})?$/;
+
+/**
+ * `argumentValue`, with days, months and amounts of money written out. One that does not exist, or
+ * that would read differently from what Confirm sends, stays as it was sent.
+ */
+export function argumentText(
+  t: TFunction,
+  lang: string,
+  argument: string,
+  value: string,
+  thinSpaceThousands = true,
+): string {
+  if (argument === 'amount' && MONEY.test(value))
+    return formatMoney(value, { lang, thinSpaceThousands });
+  if (toDate(value)) {
+    if (DAYS.includes(argument) && /^\d{4}-\d{2}-\d{2}$/.test(value))
+      return formatDate(value, lang);
+    if (argument === 'month' && /^\d{4}-\d{2}$/.test(value)) return formatMonth(value, lang);
+  }
+  return argumentValue(t, argument, value);
+}
+
+/** A number exactly as sent, never rounded: only its decimal mark follows the language. */
+export function argumentNumber(lang: string, value: number): string {
+  return amountInput(String(value), lang);
 }
 
 /** Why a step failed; the general text when there is no code, or one this build does not know. */

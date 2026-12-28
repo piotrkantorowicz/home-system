@@ -1,17 +1,27 @@
+import { usePreferences } from '@shared/hooks/usePreferences';
 import { cn } from '@shared/lib/utils';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DayPicker, type DayPickerProps } from 'react-day-picker';
+import { enGB } from 'react-day-picker/locale/en-GB';
+import { pl } from 'react-day-picker/locale/pl';
+import { useTranslation } from 'react-i18next';
 
 export type CalendarProps = DayPickerProps;
 
+/** Month and day names in the app language; the week starts on the day set in Preferences. */
 export function Calendar({
   className,
   classNames,
   showOutsideDays = true,
   ...props
 }: CalendarProps) {
+  const { i18n } = useTranslation();
+  const { prefs } = usePreferences();
+
   return (
     <DayPicker
+      locale={i18n.language.startsWith('pl') ? pl : enGB}
+      weekStartsOn={prefs.weekStart === 'sunday' ? 0 : 1}
       showOutsideDays={showOutsideDays}
       className={cn('p-3', className)}
       classNames={{

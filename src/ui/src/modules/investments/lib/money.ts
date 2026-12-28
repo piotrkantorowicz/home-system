@@ -3,8 +3,8 @@ import { parseAmount } from '@shared/lib/amount';
 export { amountErrorKey } from '@shared/lib/amount';
 
 /** The API string (`"12450.1"`) for a balance typed as `12 450,1` or `12,450.1`; `null` when not a valid balance. Zero is valid. */
-export function normalizeAmount(text: string): string | null {
-  return parseAmount(text).amount ?? null;
+export function normalizeAmount(text: string, currency: string): string | null {
+  return parseAmount(text, currency).amount ?? null;
 }
 
 /** An API amount (`"12.5"`, `"-40.00"`) in minor units, so amounts compare without floats. */

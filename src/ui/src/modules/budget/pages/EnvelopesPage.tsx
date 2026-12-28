@@ -3,6 +3,7 @@ import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Banner, Button, EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Wallet } from 'lucide-react';
@@ -28,7 +29,8 @@ import type { Account } from '../types';
 import type { ReactNode } from 'react';
 
 export default function EnvelopesPage() {
-  const { t, i18n } = useTranslation('budget');
+  const { t } = useTranslation('budget');
+  const fmt = useFormat();
   const saveErrorText = useSaveErrorText();
   const client = useQueryClient();
   const budget = useBudgetQuery();
@@ -63,10 +65,7 @@ export default function EnvelopesPage() {
   const limitEnvelope = summaryById.get(limitFor ?? '');
   const currency =
     sharedSummary.data?.currency ?? personalSummary.data?.currency ?? budget.data?.currency ?? '';
-  const monthName = new Intl.DateTimeFormat(i18n.language, {
-    month: 'long',
-    timeZone: 'UTC',
-  }).format(new Date(`${month}-01T00:00:00Z`));
+  const monthName = fmt.monthName(month);
 
   const memberName = (personId: string | null) =>
     members.find((m) => m.personId === personId)?.displayName ?? '';
@@ -134,7 +133,9 @@ export default function EnvelopesPage() {
         </h2>
         <p className="text-muted-foreground text-meta">{note}</p>
       </div>
-      <ul className="space-y-2">{rows.map(renderRow)}</ul>
+      <ul className="bg-card divide-border divide-y overflow-hidden rounded-lg border">
+        {rows.map(renderRow)}
+      </ul>
     </section>
   );
 
@@ -189,11 +190,11 @@ export default function EnvelopesPage() {
             allMine ? t('personal_note') : t('personal_note_mixed'),
           )}
         {archived.length > 0 && (
-          <details className="border-border rounded-xl border p-4">
-            <summary className="cursor-pointer font-semibold">
+          <details className="bg-card rounded-lg border">
+            <summary className="cursor-pointer rounded-lg p-4 font-semibold">
               {t('archived')} · {archived.length}
             </summary>
-            <ul className="mt-3 space-y-2">{archived.map(renderRow)}</ul>
+            <ul className="divide-border divide-y border-t">{archived.map(renderRow)}</ul>
           </details>
         )}
       </div>

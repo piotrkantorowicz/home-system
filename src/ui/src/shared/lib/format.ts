@@ -24,7 +24,7 @@ export const NO_VALUE = '–';
  * The space between thousands: a narrow no-break space, so a number never wraps. Written as an
  * escape, because it looks like an ordinary space and an editor could swap the two unseen.
  */
-export const NNBSP = '\u202f';
+const NNBSP = '\u202f';
 const MINUS = '−';
 const KJ_PER_KCAL = 4.184;
 const LB_PER_KG = 2.2046226218;
@@ -71,12 +71,45 @@ function grouped(value: number, prefs: FormatPrefs, min: number, max: number): s
   return (value < 0 && nonZero ? MINUS : '') + group(int, prefs) + (frac ? decimal + frac : '');
 }
 
+/** A figure without a unit of its own, such as a BMI or a percentage: 26.14 → "26.1" (pl: "26,1"). */
+export function formatNumber(
+  value: number | null | undefined,
+  prefs: FormatPrefs,
+  { min = 0, max = 0 }: { min?: number; max?: number } = {},
+): string {
+  return finite(value) ? grouped(value, prefs, min, max) : NO_VALUE;
+}
+
+/**
+ * A change with its sign: `text` writes the amount without one. An amount that reads as zero gets no
+ * sign, so a small change never shows as "−0".
+ */
+export function formatSigned(
+  value: number | null | undefined,
+  text: (amount: number) => string,
+): string {
+  if (!finite(value)) return NO_VALUE;
+  const amount = text(Math.abs(value));
+  if (!/[1-9]/.test(amount)) return amount;
+  return `${value > 0 ? '+' : MINUS}${amount}`;
+}
+
+/** The two halves of `formatEnergy`, for a figure with its unit in smaller type. */
+export function energyParts(
+  kcal: number | null | undefined,
+  prefs: FormatPrefs,
+): { amount: string; unit: string } {
+  const unit = prefs.energyUnit ?? 'kcal';
+  if (!finite(kcal)) return { amount: NO_VALUE, unit };
+  const value = Math.round(unit === 'kJ' ? kcal * KJ_PER_KCAL : kcal);
+  return { amount: grouped(value, prefs, 0, 0), unit };
+}
+
 /** Energy in the preferred unit with its label: 2100 → "2 100 kcal" / "8 786 kJ". */
 export function formatEnergy(kcal: number | null | undefined, prefs: FormatPrefs): string {
   if (!finite(kcal)) return NO_VALUE;
-  if (prefs.energyUnit === 'kJ')
-    return `${grouped(Math.round(kcal * KJ_PER_KCAL), prefs, 0, 0)} kJ`;
-  return `${grouped(Math.round(kcal), prefs, 0, 0)} kcal`;
+  const { amount, unit } = energyParts(kcal, prefs);
+  return `${amount} ${unit}`;
 }
 
 /** Grams of a macro: one decimal only under 10. 46.0 → "46", 4.54 → "4.5", 0 → "0". */
@@ -90,12 +123,21 @@ export function formatGrams(g: number | null | undefined, prefs: FormatPrefs): s
   return grouped(Math.round(g), prefs, 0, 0);
 }
 
+/** Kilograms as a number in the preferred unit, for a chart axis or a form field. */
+export function weightInUnit(kg: number, unit: FormatPrefs['weightUnit']): number {
+  return unit === 'lb' ? kg * LB_PER_KG : kg;
+}
+
+/** The other way round. */
+export function weightInKg(value: number, unit: FormatPrefs['weightUnit']): number {
+  return unit === 'lb' ? value / LB_PER_KG : value;
+}
+
 /** Body weight in the preferred unit: 72.46 kg → "72.5 kg" / "159.7 lb". */
 export function formatWeight(kg: number | null | undefined, prefs: FormatPrefs): string {
   if (!finite(kg)) return NO_VALUE;
-  if (prefs.weightUnit === 'lb')
-    return `${grouped(Math.round(kg * LB_PER_KG * 10) / 10, prefs, 0, 1)} lb`;
-  return `${grouped(Math.round(kg * 10) / 10, prefs, 0, 1)} kg`;
+  const unit = prefs.weightUnit ?? 'kg';
+  return `${grouped(Math.round(weightInUnit(kg, unit) * 10) / 10, prefs, 0, 1)} ${unit}`;
 }
 
 /** A single drink amount in the preferred volume unit: 250 → "250 ml" / "0.25 L" / "8 oz". */
@@ -116,15 +158,23 @@ export function formatVolume(ml: number | null | undefined, prefs: FormatPrefs):
   return asMl;
 }
 
-/** A bare number, for a figure whose unit stands beside it: 0.33 → "0.33" / "0,33". */
-export function formatNumber(value: number | null | undefined, prefs: FormatPrefs): string {
-  return finite(value) ? grouped(value, prefs, 0, 3) : NO_VALUE;
-}
-
 /** Litres with one decimal: 1330 → "1.3". */
 export function formatLitres(ml: number | null | undefined, prefs: FormatPrefs): string {
   if (!finite(ml)) return NO_VALUE;
   return grouped(Math.round(ml / 100) / 10, prefs, 1, 1);
+}
+
+/**
+ * A daily water total in the unit `formatWaterProgress` uses: litres, or fluid ounces when those are
+ * preferred. An amount that would round to zero stays in ml.
+ */
+export function waterParts(ml: number, prefs: FormatPrefs): { amount: string; unit: string } {
+  const oz = prefs.volumeUnit === 'oz';
+  const rounded = Math.round(ml / (oz ? ML_PER_FL_OZ : 100));
+  if (ml > 0 && rounded === 0) return { amount: grouped(Math.round(ml), prefs, 0, 0), unit: 'ml' };
+  return oz
+    ? { amount: grouped(rounded, prefs, 0, 0), unit: 'oz' }
+    : { amount: formatLitres(ml, prefs), unit: 'L' };
 }
 
 /** "1.3 of 2.5 L" — the one way water progress is written (fluid ounces when that is preferred). */
@@ -204,6 +254,11 @@ export function formatMoney(
 ): string {
   const cents = toMinorUnits(amount);
   return cents === null ? NO_VALUE : formatMinor(cents, prefs, opts);
+}
+
+/** An API decimal as a person types it: "1234.50" → "1234,50" in Polish. For the text of an input. */
+export function amountInput(amount: string, lang: Lang): string {
+  return isPl(lang) ? amount.replace('.', ',') : amount;
 }
 
 // ---- Product units ----
@@ -289,11 +344,12 @@ export function formatExactQuantity(
 
 // ---- Dates ----
 
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_ONLY = /^\d{4}-\d{2}(-\d{2})?$/;
 
 /**
- * A date-only string is a local calendar day (no UTC shift); anything else is an instant and
- * is shown in the viewer's local time. Returns null when it does not parse.
+ * A date-only string (`YYYY-MM-DD`, or `YYYY-MM` for a month) is a local calendar day (no UTC
+ * shift); anything else is an instant and is shown in the viewer's local time. Returns null when
+ * it does not parse, or names a day that does not exist.
  */
 export function toDate(value: Date | string | null | undefined): Date | null {
   if (value === null || value === undefined) return null;
@@ -302,41 +358,85 @@ export function toDate(value: Date | string | null | undefined): Date | null {
   else if (DATE_ONLY.test(value)) {
     const [y = 0, m = 1, day = 1] = value.split('-').map(Number);
     d = new Date(y, m - 1, day);
+    if (d.getFullYear() !== y || d.getMonth() !== m - 1 || d.getDate() !== day) return null;
   } else d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+export type DateInput = Date | string | null | undefined;
+
+function writeDate(value: DateInput, lang: Lang, options: Intl.DateTimeFormatOptions): string {
+  const d = toDate(value);
+  return d ? sep3(new Intl.DateTimeFormat(localeFor(lang), options).format(d)) : NO_VALUE;
+}
+
+/** "3 Oct 2026" (en) / "3 paź 2026" (pl). */
+export function formatDate(day: DateInput, lang: Lang): string {
+  return writeDate(day, lang, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** "3 Oct" / "3 paź": where the year is clear. */
+export function formatDayMonth(day: DateInput, lang: Lang): string {
+  return writeDate(day, lang, { day: 'numeric', month: 'short' });
+}
+
 /** "Sat 3 Oct" (en) / "sob., 3 paź" (pl). */
-export function formatDayShort(day: Date | string | null | undefined, lang: Lang): string {
-  const d = toDate(day);
-  if (!d) return NO_VALUE;
-  return sep3(
-    new Intl.DateTimeFormat(localeFor(lang), {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    }).format(d),
-  );
+export function formatDayShort(day: DateInput, lang: Lang): string {
+  return writeDate(day, lang, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** "Saturday 3 October" / "sobota, 3 października", for headings and screen readers. */
+export function formatDayLong(
+  day: DateInput,
+  lang: Lang,
+  opts: { weekday?: boolean; year?: boolean } = {},
+): string {
+  return writeDate(day, lang, {
+    ...(opts.weekday === false ? {} : { weekday: 'long' }),
+    day: 'numeric',
+    month: 'long',
+    ...(opts.year ? { year: 'numeric' } : {}),
+  });
+}
+
+/** "Sat" / "sob.". */
+export function formatWeekday(day: DateInput, lang: Lang): string {
+  return writeDate(day, lang, { weekday: 'short' });
+}
+
+/** "October 2026" / "październik 2026", from a day or a `YYYY-MM` month. */
+export function formatMonth(month: DateInput, lang: Lang): string {
+  return writeDate(month, lang, { month: 'long', year: 'numeric' });
+}
+
+/** The name alone: "October" / "październik", or short: "Oct" / "paź". */
+export function formatMonthName(
+  month: DateInput,
+  lang: Lang,
+  style: 'long' | 'short' = 'long',
+): string {
+  return writeDate(month, lang, { month: style });
+}
+
+/** "Oct 26" / "paź 26", for an axis over more than a year. */
+export function formatMonthYearShort(month: DateInput, lang: Lang): string {
+  return writeDate(month, lang, { month: 'short', year: '2-digit' });
 }
 
 /** "28 Sep – 4 Oct". */
-export function formatDayRange(
-  from: Date | string | null | undefined,
-  to: Date | string | null | undefined,
-  lang: Lang,
-): string {
-  const f = toDate(from);
-  const t = toDate(to);
-  if (!f || !t) return NO_VALUE;
-  const fmt = new Intl.DateTimeFormat(localeFor(lang), { day: 'numeric', month: 'short' });
-  return sep3(`${fmt.format(f)} – ${fmt.format(t)}`);
+export function formatDayRange(from: DateInput, to: DateInput, lang: Lang): string {
+  if (!toDate(from) || !toDate(to)) return NO_VALUE;
+  return `${formatDayMonth(from, lang)} – ${formatDayMonth(to, lang)}`;
 }
 
 /** Local time from an ISO instant: "21:12". Never shows "UTC". */
-export function formatTime(iso: Date | string | null | undefined, lang: Lang): string {
-  const d = toDate(iso);
-  if (!d) return NO_VALUE;
-  return new Intl.DateTimeFormat(localeFor(lang), { hour: '2-digit', minute: '2-digit' }).format(d);
+export function formatTime(iso: DateInput, lang: Lang): string {
+  return writeDate(iso, lang, { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Local day and time of an instant: "3 Oct, 21:12". */
+export function formatDateTime(iso: DateInput, lang: Lang): string {
+  return toDate(iso) ? `${formatDayMonth(iso, lang)}, ${formatTime(iso, lang)}` : NO_VALUE;
 }
 
 // ---- Goals ----

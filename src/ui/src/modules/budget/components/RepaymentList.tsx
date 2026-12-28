@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
   Pagination,
 } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +28,7 @@ export interface RepaymentListProps {
 /** The latest few payments with a ⋯ menu; "Show all" switches to the paged history. */
 export function RepaymentList({ currency, onVoid }: RepaymentListProps) {
   const { t } = useTranslation('budget');
+  const fmt = useFormat();
   const [all, setAll] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -42,20 +44,16 @@ export function RepaymentList({ currency, onVoid }: RepaymentListProps) {
 
   return (
     <>
-      <ul className="space-y-2">
+      <ul className="bg-card divide-border divide-y overflow-hidden rounded-lg border">
         {shown.map((r) => (
-          <li
-            key={r.id}
-            className="border-border flex items-start justify-between gap-3 rounded-xl border p-4 text-sm"
-          >
+          <li key={r.id} className="flex items-start justify-between gap-3 p-4 text-sm">
             <div className="min-w-0 space-y-1">
               <p className={r.isVoided ? 'line-through' : undefined}>
                 {t('repayment_line', {
                   from: r.fromDisplayName,
                   to: r.toDisplayName,
-                  amount: r.amount,
-                  currency,
-                  date: r.paidOn,
+                  amount: fmt.money(r.amount, { currency }),
+                  date: fmt.date(r.paidOn),
                 })}
               </p>
               {r.isVoided && (

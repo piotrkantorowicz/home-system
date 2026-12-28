@@ -1,10 +1,11 @@
 import { Banner, Button } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useTranslation } from 'react-i18next';
 
 import { useCopyLimitsMutation } from '../api/queries';
-import { formatMonth, shiftMonth } from '../lib/dates';
+import { shiftMonth } from '../lib/dates';
 import { canCopyLimits } from '../lib/limits';
 
 import type { SummaryScope } from '../api/queries';
@@ -27,7 +28,8 @@ export function CopyLimitsOffer({
   envelopes,
   previousEnvelopes,
 }: CopyLimitsOfferProps) {
-  const { t, i18n } = useTranslation('budget');
+  const { t } = useTranslation('budget');
+  const fmt = useFormat();
   const saveErrorText = useSaveErrorText();
   const toast = useToast();
   // The toast is the hook's: the refetch removes this offer before a per-call callback would run.
@@ -38,11 +40,11 @@ export function CopyLimitsOffer({
   if (!canCopyLimits(envelopes, previousEnvelopes)) return null;
 
   return (
-    <div className="border-border space-y-2 rounded-xl border p-4">
+    <div className="bg-card space-y-2 rounded-lg border p-4">
       <p className="text-text-2 text-sm">
         {t('copy_limits_hint', {
-          month: formatMonth(month, i18n.language),
-          previous: formatMonth(shiftMonth(month, -1), i18n.language),
+          month: fmt.month(month),
+          previous: fmt.month(shiftMonth(month, -1)),
         })}
       </p>
       {mutation.isError && (

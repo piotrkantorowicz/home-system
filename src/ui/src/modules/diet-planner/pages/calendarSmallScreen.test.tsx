@@ -92,19 +92,19 @@ describe('Calendar on a small screen', () => {
     expect(days()).toEqual(['24', '25', '26']);
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByText('Dec 27');
+    await screen.findByText('27 Dec');
     expect(days()).toEqual(['25', '26', '27']);
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByText('Dec 28');
+    await screen.findByText('28 Dec');
     expect(days()).toEqual(['28', '29', '30']);
 
     await user.click(screen.getByRole('button', { name: 'Previous' }));
-    await screen.findByText('Dec 27');
+    await screen.findByText('27 Dec');
     expect(days()).toEqual(['25', '26', '27']);
 
     await user.click(screen.getByRole('button', { name: 'Today' }));
-    await screen.findByText('Dec 24 · today');
+    await screen.findByText('24 Dec · today');
     expect(days()).toEqual(['24', '25', '26']);
   });
 
@@ -118,7 +118,7 @@ describe('Calendar on a small screen', () => {
     const user = userEvent.setup();
     await openWeek(24);
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByText('Dec 27');
+    await screen.findByText('27 Dec');
 
     const [headerButton] = screen.getAllByRole('button', { name: 'Add meal' });
     if (!headerButton) throw new Error('No button to add a meal');

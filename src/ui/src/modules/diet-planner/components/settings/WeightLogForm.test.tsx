@@ -11,6 +11,7 @@ import { createWrapper } from '@/test/utils/queryWrapper';
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, fallback: unknown) => (typeof fallback === 'string' ? fallback : key),
+    i18n: { language: 'en' },
   }),
 }));
 
@@ -30,7 +31,7 @@ function capturePosts(): unknown[] {
 }
 
 async function submitWeight() {
-  await userEvent.type(screen.getByLabelText('Weight (kg)'), '80');
+  await userEvent.type(screen.getByLabelText('weightHistory.form.weight'), '80');
   await userEvent.click(screen.getByRole('button', { name: 'Log weight' }));
 }
 
@@ -53,7 +54,7 @@ describe('WeightLogForm dates', () => {
     await submitWeight();
 
     await vi.waitFor(() => {
-      expect(screen.getByLabelText('Weight (kg)')).toHaveValue(null);
+      expect(screen.getByLabelText('weightHistory.form.weight')).toHaveValue(null);
     });
     expect(posts).toEqual([{ date: '2026-07-15', weightKg: 80 }]);
     expect(picker).toHaveAttribute('data-value', '2026-07-15');
@@ -76,7 +77,7 @@ describe('WeightLogForm dates', () => {
     render(<WeightLogForm />, { wrapper: createWrapper() });
 
     await userEvent.click(screen.getByTestId('weight-date-picker'));
-    await userEvent.click(await screen.findByRole('button', { name: /July 15/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /15 July/ }));
     await submitWeight();
 
     expect(await screen.findByText('form_errors.required')).toBeInTheDocument();

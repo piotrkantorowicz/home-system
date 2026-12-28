@@ -15,7 +15,6 @@ import { RecordBalanceForm } from '../components/RecordBalanceForm';
 import { RecordContributionForm } from '../components/RecordContributionForm';
 import { SnapshotHistory } from '../components/SnapshotHistory';
 import { WalletFormDialog } from '../components/WalletFormDialog';
-import { formatDate } from '../lib/dates';
 
 import type { Wallet } from '../types';
 
@@ -48,8 +47,8 @@ interface WalletDetailProps {
 }
 
 function WalletDetail({ id, onEdit }: WalletDetailProps) {
-  const { t, i18n } = useTranslation('investments');
-  const { money } = useFormat();
+  const { t } = useTranslation('investments');
+  const { money, date: formatDate } = useFormat();
   const toast = useToast();
   const { members, myPersonId } = useHousehold();
   const query = useWalletQuery(id);
@@ -165,7 +164,7 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
           </p>
           <p className="text-text-2 text-meta">
             {wallet.latestAsOf
-              ? t('as_of', { date: formatDate(wallet.latestAsOf, i18n.language) })
+              ? t('as_of', { date: formatDate(wallet.latestAsOf) })
               : t('no_balance_yet')}
           </p>
           {wallet.currency !== 'PLN' && wallet.latestBalancePln !== null && (
@@ -179,7 +178,7 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
                 currency: wallet.currency,
                 mid: wallet.rate.mid,
                 table: wallet.rate.tableNo,
-                date: formatDate(wallet.rate.effectiveDate, i18n.language),
+                date: formatDate(wallet.rate.effectiveDate),
               })}
             </p>
           )}

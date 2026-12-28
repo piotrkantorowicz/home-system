@@ -521,8 +521,8 @@
     "density": "Gęstość",
     "weight_per_piece": "Waga Sztuki",
     "no_conversion": "Brak dostępnych danych przeliczeniowych",
-    "density_info": "1 ml = {{value}}g",
-    "piece_info": "1 sztuka = {{value}}g"
+    "density_info": "1 ml = {{value}} g",
+    "piece_info": "1 sztuka = {{value}}"
   },
   "recipe_photo": {
     "title": "Zdjęcie przepisu",
@@ -583,7 +583,7 @@
   "day_view": {
     "summary": {
       "calories": "Kalorie dziś",
-      "of_target": "z {{target}} kcal celu",
+      "of_target": "z {{target}} celu",
       "macros": "Makro",
       "meals": "Postęp posiłków",
       "meals_done": "{{done}} / {{total}}",
@@ -618,6 +618,7 @@
     "private_recipe_shared": "Przepis udostępniony gospodarstwu",
     "private_recipe_share_error": "Nie udało się udostępnić przepisu. Spróbuj ponownie.",
     "private_recipe_limit_error": "Ten przepis ma wartości poza dozwolonymi limitami, więc nie można go udostępnić. Najpierw popraw je w przepisie.",
+    "private_recipe_unit_error": "Ten przepis ma składnik z nieznaną jednostką, więc nie można go udostępnić. Najpierw wybierz w przepisie jednostkę z listy.",
     "no_recipes": "Nie znaleziono przepisów",
     "servings_range": "Podaj liczbę od {{min}} do {{max}}.",
     "schedule_required": "Dodaj porę posiłku, zanim zaplanujesz posiłek.",
@@ -663,8 +664,8 @@
     "gender_female": "Kobieta",
     "gender_other": "Inna",
     "height": "Wzrost (cm)",
-    "current_weight": "Aktualna Waga (kg)",
-    "target_weight": "Docelowa Waga (kg)",
+    "current_weight": "Aktualna Waga ({{unit}})",
+    "target_weight": "Docelowa Waga ({{unit}})",
     "activity_level": "Poziom Aktywności",
     "activity_sedentary": "Siedzący Tryb Życia",
     "activity_lightly": "Lekko Aktywny",
@@ -723,6 +724,7 @@
     "water_window_start_label": "Aktywne od",
     "water_window_end_label": "Aktywne do",
     "water_window_empty": "Początek i koniec muszą być o różnych godzinach.",
+    "water_window_next_day": "Kończy się następnego dnia, więc przypomnienia przychodzą też w nocy.",
     "weekly_summary_label": "Wysyłaj cotygodniowe podsumowanie",
     "weekly_summary_day_label": "Dzień tygodnia",
     "weekly_summary_time_label": "Godzina",
@@ -771,12 +773,12 @@
     "save_settings_btn": "Zapisz Ustawienia",
     "settings_saved": "Ustawienia zapisane pomyślnie!",
     "settings_save_error": "Nie udało się zapisać ustawień. Spróbuj ponownie.",
-    "log_success": "Zapisano +{{amount}} ml",
+    "log_success": "Zapisano +{{amount}}",
     "log_error": "Nie udało się zapisać spożycia wody. Spróbuj ponownie.",
     "offline_error": "Jesteś offline, więc zmiana nie została zapisana. Spróbuj ponownie, gdy wróci połączenie.",
     "delete_success": "Wpis usunięty",
     "delete_error": "Nie udało się usunąć wpisu. Spróbuj ponownie.",
-    "to_go": "Jeszcze {{amount}} L",
+    "to_go": "Jeszcze {{amount}}",
     "entry_water": "Woda",
     "add_glass_aria": "Dodaj szklankę ({{amount}} ml)",
     "remove_glass_aria": "Usuń ostatni wpis",
@@ -786,7 +788,7 @@
     "yesterday": "Wczoraj",
     "choose_day": "Wybierz dzień",
     "progress_day_aria": "Postęp nawodnienia tego dnia",
-    "below_goal": "{{amount}} L poniżej celu",
+    "below_goal": "{{amount}} poniżej celu",
     "no_entries_day": "Brak wpisów z tego dnia",
     "no_entries_day_desc": "Dodaj to, co udało się wypić tego dnia",
     "custom_popover_title": "Własna ilość",
@@ -880,7 +882,7 @@
     "carbs_label": "Węglowodany (g) *",
     "fat_label": "Tłuszcz (g) *",
     "fiber_label": "Błonnik (g)",
-    "macro_warning": "Ostrzeżenie: Suma makro ({{total}}g) przekracza 100g. Sprawdź swoje wartości.",
+    "macro_warning": "Ostrzeżenie: Suma makro ({{total}}) przekracza 100 g. Sprawdź swoje wartości.",
     "macro_summary": "Podsumowanie Makro",
     "conversions_header": "Opcjonalne Przeliczniki",
     "density_label": "Gęstość (g/ml)",
@@ -960,7 +962,7 @@
     "private_product_error": "Ten przepis zawiera prywatny produkt, więc nie można go udostępnić. Udostępnij produkt albo ustaw przepis jako prywatny."
   },
   "weightHistory": {
-    "weight_range": "Waga musi mieścić się w zakresie {{min}}–{{max}} kg.",
+    "weight_range": "Waga musi mieścić się w zakresie {{min}}–{{max}} {{unit}}.",
     "log_header": "Zarejestruj wagę",
     "log_desc": "Zapisz swoją wagę dla dowolnej przeszłej daty. Ponowny wpis na ten sam dzień zastępuje istniejący.",
     "log_success": "Waga zapisana",
@@ -984,7 +986,7 @@
     "form": {
       "date": "Data",
       "date_placeholder": "Wybierz datę",
-      "weight_kg": "Waga (kg)",
+      "weight": "Waga ({{unit}})",
       "submit": "Zapisz wagę"
     },
     "chart": {
@@ -994,7 +996,7 @@
     },
     "progress": {
       "current": "Aktualna waga",
-      "kg_remaining": "kg do celu",
+      "remaining": "Do celu",
       "complete": "ukończono",
       "direction": {
         "losing": "Tracisz",

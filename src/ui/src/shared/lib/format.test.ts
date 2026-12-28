@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  amountInput,
+  energyParts,
+  formatDate,
+  formatDateTime,
+  formatDayLong,
+  formatDayMonth,
   formatDayRange,
   formatDayShort,
   formatEnergy,
@@ -8,16 +14,23 @@ import {
   formatLitres,
   formatMinor,
   formatMoney,
+  formatMonth,
+  formatMonthName,
+  formatMonthYearShort,
+  formatNumber,
   formatQuantity,
+  formatSigned,
   formatTime,
   formatVolume,
   formatWaterProgress,
+  formatWeekday,
   formatWeight,
   goalStatus,
   NO_VALUE,
   overspendMinor,
   toMinorUnits,
   unitLabel,
+  waterParts,
 } from './format';
 
 const en = { lang: 'en', thinSpaceThousands: true } as const;
@@ -148,6 +161,40 @@ describe('units', () => {
 });
 
 describe('dates', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['a date', formatDate, '3 Sep 2026', '3 wrz 2026'],
+    ['a day and month', formatDayMonth, '3 Sep', '3 wrz'],
+    ['a long day', formatDayLong, 'Thursday 3 September', 'czwartek, 3 września'],
+    ['a weekday', formatWeekday, 'Thu', 'czw.'],
+    ['a month', formatMonth, 'September 2026', 'wrzesień 2026'],
+    ['a month name', formatMonthName, 'September', 'wrzesień'],
+    ['a short month and year', formatMonthYearShort, 'Sep 26', 'wrz 26'],
+  ])('writes %s in both languages', (_what, format, en, pl) => {
+    expect(format('2026-09-03', 'en')).toBe(en);
+    expect(format('2026-09-03', 'pl')).toBe(pl);
+  });
+  it.each(['America/Los_Angeles', 'Pacific/Kiritimati'])(
+    'keeps a day and a month where they are in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      expect(formatDate('2027-01-01', 'en')).toBe('1 Jan 2027');
+      expect(formatMonth('2027-01', 'en')).toBe('January 2027');
+    },
+  );
+  it('writes an instant as a local day and time', () => {
+    vi.stubEnv('TZ', 'Europe/Warsaw');
+    expect(formatDateTime('2026-12-22T23:30:00Z', 'en')).toBe('23 Dec, 00:30');
+    expect(formatDateTime('2026-12-22T23:30:00Z', 'pl')).toBe('23 gru, 00:30');
+    expect(formatDateTime(null, 'en')).toBe(NO_VALUE);
+  });
+  it('does not turn a day that does not exist into another one', () => {
+    expect(formatDate('2026-02-30', 'en')).toBe(NO_VALUE);
+    expect(formatMonth('2026-13', 'en')).toBe(NO_VALUE);
+  });
   it('treats date-only strings as local calendar days', () => {
     expect(formatDayShort('2026-10-03', 'en')).toBe('Sat 3 Oct');
     expect(formatDayShort('2026-10-03', 'en')).toBe(formatDayShort(new Date(2026, 9, 3), 'en'));
@@ -190,5 +237,52 @@ describe('goalStatus', () => {
     expect(goalStatus(undefined, 2000, 'limit').state).toBe('none');
     expect(goalStatus(100, null, 'min').state).toBe('none');
     expect(goalStatus(Number.NaN, 100, 'limit').state).toBe('none');
+  });
+});
+
+describe('figures without a unit of their own', () => {
+  const en = { lang: 'en', thinSpaceThousands: true };
+  const pl = { lang: 'pl', thinSpaceThousands: true };
+
+  it('writes the decimal mark of the language and groups the thousands', () => {
+    expect(formatNumber(26.14, en, { min: 1, max: 1 })).toBe('26.1');
+    expect(formatNumber(26, pl, { min: 1, max: 1 })).toBe('26,0');
+    expect(formatNumber(2150, pl)).toBe('2\u202f150');
+    expect(formatNumber(2150, { ...en, thinSpaceThousands: false })).toBe('2,150');
+    expect(formatNumber(null, en)).toBe(NO_VALUE);
+  });
+
+  it('signs a change, and never one that reads as zero', () => {
+    const kg = (value: number) => formatWeight(value, pl);
+
+    expect(formatSigned(-0.51, kg)).toBe('−0,5 kg');
+    expect(formatSigned(0.5, kg)).toBe('+0,5 kg');
+    expect(formatSigned(-0.04, kg)).toBe('0 kg');
+    expect(formatSigned(undefined, kg)).toBe(NO_VALUE);
+  });
+
+  it('gives energy and its unit apart, in the preferred unit', () => {
+    expect(energyParts(2100, en)).toEqual({ amount: '2\u202f100', unit: 'kcal' });
+    expect(energyParts(100, { ...en, energyUnit: 'kJ' })).toEqual({ amount: '418', unit: 'kJ' });
+  });
+
+  it('writes an API amount as it is typed, without groups', () => {
+    expect(amountInput('1234.50', 'pl')).toBe('1234,50');
+    expect(amountInput('1234.50', 'en')).toBe('1234.50');
+    expect(amountInput('', 'pl')).toBe('');
+  });
+});
+
+describe('waterParts', () => {
+  const prefs = { lang: 'pl', thinSpaceThousands: true };
+
+  it('uses litres, or ounces when they are preferred', () => {
+    expect(waterParts(1330, { ...prefs, volumeUnit: 'ml' })).toEqual({ amount: '1,3', unit: 'L' });
+    expect(waterParts(1330, { ...prefs, volumeUnit: 'oz' })).toEqual({ amount: '45', unit: 'oz' });
+  });
+
+  it('keeps an amount in ml that would round to zero', () => {
+    expect(waterParts(30, { ...prefs, volumeUnit: 'L' })).toEqual({ amount: '30', unit: 'ml' });
+    expect(waterParts(0, { ...prefs, volumeUnit: 'L' })).toEqual({ amount: '0,0', unit: 'L' });
   });
 });

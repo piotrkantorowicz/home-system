@@ -8,6 +8,7 @@ import {
   SheetTitle,
   Textarea,
 } from '@shared/components/ui';
+import { usePreferences } from '@shared/hooks/usePreferences';
 import { isSubmitEnter } from '@shared/lib/keyboard';
 import { cn } from '@shared/lib/utils';
 import {
@@ -28,7 +29,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ArgumentValue } from './ArgumentValue';
-import { actionName, argumentLabel, argumentValue, failureReason } from './actionText';
+import { actionName, argumentLabel, argumentText, failureReason } from './actionText';
 import { useAssistantStatus } from './assistantStatus';
 import { clearAllConversations } from './conversation';
 import { ACCEPTED_IMAGE_TYPES, downscaleImage } from './downscaleImage';
@@ -516,7 +517,7 @@ function LossBlock({ loss }: { loss: PendingLoss }) {
 
 /** One argument: a label with its value, and a long value as a summary with the rest folded below it. */
 function Argument({ name, value, names }: { name: string; value: unknown; names: Names }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const rows = isRows(value) ? <RowsTable rows={value} names={names} /> : null;
 
   if (isLong(value)) {
@@ -526,7 +527,7 @@ function Argument({ name, value, names }: { name: string; value: unknown; names:
           {argumentLabel(t, name)}
         </dt>
         <dd className={cn('wrap-anywhere', !rows && 'col-span-2')}>
-          {summariseArgument(t, value).map((line) => (
+          {summariseArgument(t, i18n.language, value).map((line) => (
             <span key={line} className="block">
               {line}
             </span>
@@ -578,7 +579,8 @@ const ID_COLUMN = /^id$|Ids?$/;
 
 /** An argument that is a list of records (an import's rows) as a compact table. */
 function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { prefs } = usePreferences();
   // Matching keys mean nothing to the user; the card shows what gets recorded.
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter(
     (key) => !key.endsWith('Key'),
@@ -610,7 +612,7 @@ function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
                   ) : cell === null || cell === undefined ? (
                     ''
                   ) : typeof cell === 'string' ? (
-                    argumentValue(t, column, cell)
+                    argumentText(t, i18n.language, column, cell, prefs.thinSpaceThousands)
                   ) : (
                     <ArgumentValue name={column} value={cell} names={names} />
                   )}

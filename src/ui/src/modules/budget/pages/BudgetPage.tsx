@@ -39,14 +39,7 @@ import { ScopeControl } from '../components/ScopeControl';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { useUrlState } from '../hooks/useUrlState';
-import {
-  currentMonth,
-  daysLeft,
-  FIRST_MONTH,
-  formatMonth,
-  monthEnd,
-  shiftMonth,
-} from '../lib/dates';
+import { currentMonth, daysLeft, FIRST_MONTH, monthEnd, shiftMonth } from '../lib/dates';
 import {
   ENVELOPE_FILTERS,
   envelopeRowId,
@@ -63,7 +56,8 @@ import type { EnvelopeFilter } from '../lib/limits';
 export default function BudgetPage() {
   const { t, i18n } = useTranslation('budget');
   const client = useQueryClient();
-  const { money } = useFormat();
+  const fmt = useFormat();
+  const { money } = fmt;
   const { level } = useBudgetAccess();
   const { household, myPersonId } = useHousehold();
   const budget = useBudgetQuery();
@@ -92,7 +86,7 @@ export default function BudgetPage() {
   );
   const latestRows = latest.isError ? [] : latest.items;
   const currency = summary.data?.currency ?? budget.data?.currency ?? '';
-  const monthLabel = formatMonth(month, i18n.language);
+  const monthLabel = fmt.month(month);
   const listParams = new URLSearchParams();
   const linkedMonth = monthParam(month);
   if (linkedMonth) listParams.set('month', linkedMonth);
@@ -205,12 +199,9 @@ export default function BudgetPage() {
                 {delta !== null && (
                   <p className="text-text-2 text-meta flex flex-wrap items-center gap-2">
                     <StatusPill variant={delta > 0 ? 'over' : delta < 0 ? 'good' : 'neutral'}>
-                      {new Intl.NumberFormat(i18n.language, {
-                        style: 'percent',
-                        signDisplay: 'exceptZero',
-                      }).format(delta / 100)}
+                      {fmt.signed(delta, fmt.number)}%
                     </StatusPill>
-                    {t('vs_month', { month: formatMonth(previousMonth, i18n.language) })}
+                    {t('vs_month', { month: fmt.month(previousMonth) })}
                   </p>
                 )}
                 <p className="text-text-2 text-meta">
@@ -274,9 +265,7 @@ export default function BudgetPage() {
               </Link>
             </div>
             {/* The spending chart shares this query key, so a disabled query can still hold an error. */}
-            {hasPrevious && (
-              <LoadError queries={[previous]} title={formatMonth(previousMonth, i18n.language)} />
-            )}
+            {hasPrevious && <LoadError queries={[previous]} title={fmt.month(previousMonth)} />}
             {previous.isSuccess && (
               <CopyLimitsOffer
                 key={`${month}:${scope}:${owner ?? ''}`}
@@ -378,17 +367,19 @@ export default function BudgetPage() {
             {!latest.isPending && !latest.isError && latestRows.length === 0 && (
               <p className="text-text-2 text-sm">{t('no_expenses_body')}</p>
             )}
-            <ul>
-              {latestRows.map((x) => (
-                <li key={x.id}>
-                  <ExpenseRow
-                    expense={x}
-                    envelopeName={envelopeName(x.accountId)}
-                    myPersonId={myPersonId}
-                  />
-                </li>
-              ))}
-            </ul>
+            {latestRows.length > 0 && (
+              <ul className="bg-card divide-border divide-y rounded-lg border">
+                {latestRows.map((x) => (
+                  <li key={x.id} className="first:rounded-t-lg last:rounded-b-lg">
+                    <ExpenseRow
+                      expense={x}
+                      envelopeName={envelopeName(x.accountId)}
+                      myPersonId={myPersonId}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <EnvelopeSpendingChart month={month} scope={scope} owner={personal ? owner : null} />

@@ -901,12 +901,12 @@ describe('AssistantPanel', () => {
     it.each([
       [
         'en',
-        ['Dates: 2026-10-05 – 2026-10-11', 'Meals: 14', 'Recipes: 1', 'Products: 2'],
+        ['Dates: 5 Oct 2026 – 11 Oct 2026', 'Meals: 14', 'Recipes: 1', 'Products: 2'],
         'Show all values',
       ],
       [
         'pl',
-        ['Daty: 2026-10-05 – 2026-10-11', 'Posiłki: 14', 'Przepisy: 1', 'Produkty: 2'],
+        ['Daty: 5 paź 2026 – 11 paź 2026', 'Posiłki: 14', 'Przepisy: 1', 'Produkty: 2'],
         'Pokaż wszystkie wartości',
       ],
     ])('sums up a week of meals in %s and folds the rest', async (lng, lines, show) => {

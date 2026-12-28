@@ -20,7 +20,8 @@ public sealed class MealEntryActualProduct : Entity<MealEntryActualProductId>
         MealEntryActualProductId id,
         ProductId productId,
         decimal amount,
-        string unit)
+        string unit,
+        int position)
     {
         ArgumentNullException.ThrowIfNull(productId);
 
@@ -35,7 +36,8 @@ public sealed class MealEntryActualProduct : Entity<MealEntryActualProductId>
             Id = id,
             ProductId = productId,
             Amount = StoredAmount.Round(amount, AmountDecimals),
-            Unit = UnitConverter.Canonical(unit)
+            Unit = UnitConverter.Canonical(unit),
+            Position = position
         };
     }
 
@@ -45,4 +47,6 @@ public sealed class MealEntryActualProduct : Entity<MealEntryActualProductId>
     public decimal Amount { get; private set; }
     /// <summary>Unit of <see cref="Amount"/>: <c>g</c>, <c>ml</c> or <c>piece</c>.</summary>
     public string Unit { get; private set; } = default!;
+    /// <summary>Zero-based place of the line in the order it was entered.</summary>
+    public int Position { get; private set; }
 }

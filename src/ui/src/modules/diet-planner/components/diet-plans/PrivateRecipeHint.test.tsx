@@ -199,6 +199,16 @@ describe('MealForm — private recipe for another person', () => {
       { errors: { 'Ingredients[1].ProductId': ['twice'] } },
       'meal_form.private_recipe_share_error',
     ],
+    [
+      400,
+      { errors: { 'Ingredients[1].Unit': ['unknown'] } },
+      'meal_form.private_recipe_unit_error',
+    ],
+    [
+      400,
+      { errors: { 'Ingredients[0].Unit': ['unknown'], 'Ingredients[1].Amount': ['high'] } },
+      'meal_form.private_recipe_limit_error',
+    ],
     [500, { title: 'down' }, 'meal_form.private_recipe_share_error'],
   ])('says why sharing failed with %i %j', async (status, body, message) => {
     server.use(http.put(`${BASE}/api/v1/recipes/r1`, () => HttpResponse.json(body, { status })));

@@ -3,6 +3,7 @@ import { waterField } from '@modules/diet-planner/utils/waterAmount';
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences } from '@shared/hooks/usePreferences';
+import { cn } from '@shared/lib/utils';
 import { Minus, Plus, Waves } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,8 @@ export interface WaterCustomAmountPopoverProps {
   onAdd: (amountMl: number, note?: string) => void;
   pending?: boolean;
   triggerSize?: 'xl' | 'sm';
+  /** Fits the button to the ones it stands next to. */
+  triggerClassName?: string;
 }
 
 const DEFAULT_AMOUNT = 330;
@@ -27,6 +30,7 @@ export function WaterCustomAmountPopover({
   onAdd,
   pending = false,
   triggerSize = 'xl',
+  triggerClassName,
 }: WaterCustomAmountPopoverProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -68,7 +72,7 @@ export function WaterCustomAmountPopover({
           type="button"
           size={triggerSize}
           variant="outline"
-          className="border-dashed"
+          className={cn('border-dashed', triggerClassName)}
           disabled={pending}
         >
           <Plus className="size-4" />
@@ -145,7 +149,7 @@ export function WaterCustomAmountPopover({
                     }}
                     className="border-border bg-card hover:border-border-strong tnum h-30px rounded-9px text-12px border px-2.5 font-bold max-md:h-11 max-md:min-w-11"
                   >
-                    {fmt.number(field.inUnit(p))}
+                    {fmt.number(field.inUnit(p), { max: 3 })}
                   </button>
                 ))}
               </div>
@@ -155,8 +159,8 @@ export function WaterCustomAmountPopover({
           {invalid ? (
             <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
               {t('hydration.custom_amount_range', {
-                min: fmt.number(field.min),
-                max: fmt.number(field.max),
+                min: fmt.number(field.min, { max: 3 }),
+                max: fmt.number(field.max, { max: 3 }),
                 unit,
               })}
             </p>

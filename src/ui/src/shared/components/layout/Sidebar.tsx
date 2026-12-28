@@ -96,7 +96,10 @@ export function Sidebar() {
         </kbd>
       </button>
 
-      <nav aria-label={moduleLabel} className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
+      <nav
+        aria-label={moduleLabel}
+        className="scroll-shadow-y flex flex-1 flex-col gap-0.5 overflow-y-auto"
+      >
         {groups.map((group, gi) => (
           <div key={group.label ?? `g${String(gi)}`} className={gi > 0 ? 'mt-3.5' : undefined}>
             {group.label ? (

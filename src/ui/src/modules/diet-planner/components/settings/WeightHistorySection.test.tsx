@@ -203,7 +203,7 @@ describe('WeightHistorySection progress', () => {
     render(<WeightHistorySection />, { wrapper: createWrapper(client) });
 
     // The entry list shows that the weights have arrived.
-    expect(await screen.findByText('85.0 kg')).toBeInTheDocument();
+    expect(await screen.findByText('85 kg')).toBeInTheDocument();
     await vi.waitFor(() => {
       expect(client.getQueryState(queryKeys.goals.detail())?.status).toBe('error');
     });
