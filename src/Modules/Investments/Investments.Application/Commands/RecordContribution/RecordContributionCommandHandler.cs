@@ -37,7 +37,7 @@ internal sealed class RecordContributionCommandHandler(
             ContributionId.New(), wallet, command.Date, direction, amount, command.Note,
             caller.PersonId, name, command.ClientRequestId, HouseholdCalendar.Today(clock), clock.GetUtcNow());
         await contributions.AddAsync(contribution, ct);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitOrThrowConflictAsync(ct);
 
         return new RecordContributionResult(contribution.ToDto(contribution.RecordedByName), Created: true);
     }

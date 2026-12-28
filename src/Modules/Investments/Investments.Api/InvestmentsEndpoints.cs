@@ -6,6 +6,7 @@ using Investments.Application.Commands.ArchiveWallet;
 using Investments.Application.Commands.CreateWallet;
 using Investments.Application.Commands.DeleteContribution;
 using Investments.Application.Commands.DeleteSnapshot;
+using Investments.Application.Commands.DeleteWallet;
 using Investments.Application.Commands.RecordCheckIn;
 using Investments.Application.Commands.RecordContribution;
 using Investments.Application.Commands.RecordSnapshot;
@@ -46,6 +47,9 @@ internal static class InvestmentsEndpoints
         group.MapPut("/wallets/{id:guid}", UpdateWallet)
             .WithName("UpdateInvestmentWallet")
             .WithSummary("Rename, change visibility and/or correct institution and kind with the expected version; owner and currency cannot change");
+        group.MapDelete("/wallets/{id:guid}", DeleteWallet)
+            .WithName("DeleteInvestmentWallet")
+            .WithSummary("Remove a wallet that has no balances, deposits or withdrawals; its owner or an adult managing them");
         group.MapPost("/wallets/{id:guid}/archive", ArchiveWallet)
             .WithName("ArchiveInvestmentWallet")
             .WithSummary("Hide a wallet from active lists and totals; history stays");
@@ -118,6 +122,13 @@ internal static class InvestmentsEndpoints
         => TypedResults.Ok(await dispatcher.SendAsync<UpdateWalletCommand, WalletDto>(
             new UpdateWalletCommand(
                 Sub(user), id, request.Name, request.Visibility, request.Version, request.Institution, request.Kind), ct));
+
+    private static async Task<NoContent> DeleteWallet(
+        Guid id, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
+    {
+        await dispatcher.SendAsync(new DeleteWalletCommand(Sub(user), id), ct);
+        return TypedResults.NoContent();
+    }
 
     private static async Task<Ok<WalletDto>> ArchiveWallet(
         Guid id, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)

@@ -15,4 +15,6 @@ internal sealed class WalletRepository(InvestmentsDbContext dbContext) : IWallet
 
     public async Task<IReadOnlyList<Wallet>> GetManyAsync(IReadOnlyCollection<WalletId> ids, Guid householdId, CancellationToken ct)
         => await dbContext.Wallets.Where(w => ids.Contains(w.Id) && w.HouseholdId == householdId).ToListAsync(ct);
+
+    public void Remove(Wallet wallet) => dbContext.Wallets.Remove(wallet);
 }
