@@ -215,9 +215,9 @@ function WalletDetail({ id, onEdit, onDelete }: WalletDetailProps) {
           )}
         </Card>
         <RecordBalanceForm key={`balance-${wallet.id}`} wallet={wallet} />
-        <SnapshotHistory wallet={wallet} />
+        <SnapshotHistory key={`history-${wallet.id}`} wallet={wallet} />
         <RecordContributionForm key={`contribution-${wallet.id}`} wallet={wallet} />
-        <ContributionList wallet={wallet} />
+        <ContributionList key={`contributions-${wallet.id}`} wallet={wallet} />
       </div>
       {archiving?.id === wallet.id && (
         <ArchiveWalletDialog

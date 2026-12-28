@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { delay, http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { investmentsModule } from '../index';
@@ -1315,5 +1315,60 @@ describe('WalletDetailPage correcting entries', () => {
       await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
       await closed();
     });
+  });
+});
+
+describe('WalletDetailPage moving between wallets', () => {
+  const other: Wallet = { ...xtb, id: 'w2', name: 'Saxo' };
+
+  beforeEach(() => {
+    contributions = [
+      { id: 'c1', date: '2026-08-20', direction: 'Deposit', amount: '500.00', note: null },
+    ];
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w2`, () => HttpResponse.json(other)),
+      http.get(`${BASE}/api/investments/wallets/w2/snapshots`, () =>
+        HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 20 }),
+      ),
+      http.get(`${BASE}/api/investments/wallets/w2/contributions`, () =>
+        HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 20 }),
+      ),
+    );
+  });
+
+  it.each([
+    ['balance', /Edit balance for/],
+    ['deposit', /Edit Deposit of/],
+  ])('leaves an open %s edit behind with its wallet', async (_, edit) => {
+    const Wrapper = createWrapper(client);
+    render(
+      <Wrapper>
+        <HouseholdStateContext value={{ ...household }}>
+          <ToastProvider>
+            <MemoryRouter initialEntries={['/investments/wallets/w2']}>
+              <Link to="/investments/wallets/w1">First wallet</Link>
+              <Link to="/investments/wallets/w2">Other wallet</Link>
+              <Routes>
+                <Route path="/investments/wallets/:id" element={<WalletDetailPage />} />
+              </Routes>
+            </MemoryRouter>
+          </ToastProvider>
+        </HouseholdStateContext>
+      </Wrapper>,
+    );
+    // The other wallet is read first, so that going back to it replaces nothing on the page.
+    await screen.findByRole('heading', { level: 1, name: 'Saxo' });
+    await screen.findByText('No balances recorded yet.');
+    await userEvent.click(screen.getByText('First wallet'));
+    const [button] = await screen.findAllByRole('button', { name: edit });
+    if (!button) throw new Error('nothing to edit');
+    await userEvent.click(button);
+    await screen.findByRole('dialog');
+
+    // As the browser's history does: the modal dialog does not stop it.
+    fireEvent.click(screen.getByText('Other wallet'));
+
+    await screen.findByRole('heading', { level: 1, name: 'Saxo', hidden: true });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
