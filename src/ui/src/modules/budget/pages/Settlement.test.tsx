@@ -327,6 +327,7 @@ describe('Settle up', () => {
     it.each([
       ['1.234', /Not clear which amount this is/],
       ['10000000000', /The amount is too large/],
+      ['100 EUR', /This amount is in another currency. Enter it in PLN/],
     ])('says what is wrong with %s', async (text, message) => {
       renderPage();
       await screen.findByText('Bea owes you');
@@ -421,6 +422,19 @@ describe('Settle up', () => {
         expect(
           await screen.findByText(/^Bea zapłacił\(a\) Alex 1\s500,00 PLN dnia 1 maj 2026$/),
         ).toBeInTheDocument();
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
+
+    it('fills in and reviews an amount with a decimal comma in Polish', async () => {
+      await i18n.changeLanguage('pl');
+      try {
+        renderPage();
+        await userEvent.click(await screen.findByRole('button', { name: 'Zapisz inną kwotę' }));
+        expect(screen.getByRole('textbox', { name: /PLN/ })).toHaveValue('40,00');
+        await userEvent.click(screen.getByRole('button', { name: 'Sprawdź' }));
+        expect(await screen.findByText(/Bea zapłacił\(a\) Alex 40,00 PLN/)).toBeInTheDocument();
       } finally {
         await i18n.changeLanguage('en');
       }

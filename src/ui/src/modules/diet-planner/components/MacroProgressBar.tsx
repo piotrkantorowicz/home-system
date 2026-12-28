@@ -1,23 +1,18 @@
+import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
 
 interface MacroProgressBarProps {
   label: string;
   actual: number;
+  /** Both in grams. */
   goal: number | null;
-  unit?: string;
   /** Fill token class, e.g. `bg-protein`. */
   fill: string;
   className?: string;
 }
 
-export function MacroProgressBar({
-  label,
-  actual,
-  goal,
-  unit = 'g',
-  fill,
-  className,
-}: MacroProgressBarProps) {
+export function MacroProgressBar({ label, actual, goal, fill, className }: MacroProgressBarProps) {
+  const fmt = useFormat();
   const pct = goal && goal > 0 ? Math.min((actual / goal) * 100, 100) : 0;
   const exceeded = goal !== null && goal > 0 && actual > goal;
 
@@ -26,12 +21,10 @@ export function MacroProgressBar({
       <div className="mb-1.5 flex justify-between text-sm">
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground">
-          {unit === 'kcal' ? Math.round(actual) : actual.toFixed(1)}
-          {unit}
+          {fmt.grams(actual)} g
           {goal !== null && (
             <span className={cn('ml-1 text-xs', exceeded ? 'text-destructive' : '')}>
-              / {unit === 'kcal' ? Math.round(goal) : goal}
-              {unit}
+              / {fmt.grams(goal)} g
             </span>
           )}
         </span>

@@ -17,7 +17,7 @@ vi.mock('@shared/api/tokenInterceptor', () => ({
   redirectToLogin: vi.fn(),
 }));
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 
 it('shows nutrition once, visualizes complete macros, and keeps fiber separate', async () => {
@@ -48,7 +48,7 @@ it('shows nutrition once, visualizes complete macros, and keeps fiber separate',
   );
   await screen.findByRole('heading', { name: 'product_detail.nutrition_facts' });
   expect(screen.getAllByText('products.table.protein')).toHaveLength(1);
-  expect(screen.getAllByText('0.0 g')).toHaveLength(1);
+  expect(screen.getAllByText('0 g')).toHaveLength(1);
   expect(screen.getByText('—')).toBeInTheDocument();
   expect(screen.getByText('product_detail.per_100g')).toBeInTheDocument();
   expect(

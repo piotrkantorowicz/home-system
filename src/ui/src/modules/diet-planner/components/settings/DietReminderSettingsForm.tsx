@@ -43,6 +43,8 @@ const toTimeOnly = (hhmm: string): string => `${hhmm}:00`;
 
 const isTime = (value: string): boolean => TIME_HHMM.test(value);
 // An end earlier than the start is on the next day.
+const endsNextDay = (start: string, end: string): boolean =>
+  isTime(start) && isTime(end) && end < start;
 const isWaterWindow = (start: string, end: string): boolean =>
   isTime(start) && isTime(end) && end !== start;
 
@@ -149,6 +151,10 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
 
   const mealRemindersEnabled = useWatch({ control, name: 'mealRemindersEnabled' });
   const waterRemindersEnabled = useWatch({ control, name: 'waterRemindersEnabled' });
+  const [waterWindowStart, waterWindowEnd] = useWatch({
+    control,
+    name: ['waterWindowStartLocal', 'waterWindowEndLocal'],
+  });
   const weeklySummaryEnabled = useWatch({ control, name: 'weeklySummaryEnabled' });
 
   useEffect(() => {
@@ -234,6 +240,11 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
       </div>
     );
   }
+
+  const showsNextDayHint =
+    waterRemindersEnabled &&
+    !errors.waterWindowEndLocal &&
+    endsNextDay(waterWindowStart, waterWindowEnd);
 
   const dayLabel = (d: DayOfWeek): string =>
     t(`dietReminderSettings.day_of_week.${String(d)}`, {
@@ -395,11 +406,17 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
                 type="time"
                 disabled={!waterRemindersEnabled}
                 {...register('waterWindowEndLocal')}
+                {...(showsNextDayHint && { 'aria-describedby': 'waterWindowEndLocal-hint' })}
                 {...errorProps('waterWindowEndLocal', errors.waterWindowEndLocal)}
               />
               {errors.waterWindowEndLocal && (
                 <p id="waterWindowEndLocal-error" role="alert" className="text-destructive text-xs">
                   {translateError(t, errors.waterWindowEndLocal)}
+                </p>
+              )}
+              {showsNextDayHint && (
+                <p id="waterWindowEndLocal-hint" className="text-muted-foreground text-xs">
+                  {t('dietReminderSettings.water_window_next_day')}
                 </p>
               )}
             </div>

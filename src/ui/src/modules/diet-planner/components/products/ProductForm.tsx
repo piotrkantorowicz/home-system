@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { UnitOptions } from '@modules/diet-planner/components/UnitOptions';
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { Banner, Button, Card } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { cn } from '@shared/lib/utils';
 import { useForm, useWatch } from 'react-hook-form';
@@ -82,6 +83,7 @@ export function ProductForm({
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation();
+  const fmt = useFormat();
   const singleFlight = useSingleFlight();
   const {
     register,
@@ -305,7 +307,7 @@ export function ProductForm({
                   {label}
                 </span>
                 <span className="text-text-2 tnum">
-                  {grams.toFixed(1)} g · {pct(k)}%
+                  {fmt.exactQuantity(grams, 'Gram')} · {pct(k)}%
                 </span>
               </div>
             ))}
@@ -313,15 +315,17 @@ export function ProductForm({
 
           {overWeight ? (
             <Banner variant="warning">
-              {t('product_form.macro_warning', { total: (protein + carbs + fat).toFixed(1) })}
+              {t('product_form.macro_warning', {
+                total: fmt.exactQuantity(protein + carbs + fat, 'Gram'),
+              })}
             </Banner>
           ) : !comparable ? null : reconciles ? (
             <Banner variant="success">{t('product_form.macros_reconcile')}</Banner>
           ) : (
             <Banner variant="warning" title={t('product_form.macros_mismatch_title')}>
               {t('product_form.macros_mismatch', {
-                macroCal: Math.round(macroCal),
-                calories: Math.round(calories),
+                macroCal: fmt.number(macroCal),
+                calories: fmt.number(calories),
               })}
             </Banner>
           )}

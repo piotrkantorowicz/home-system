@@ -8,6 +8,7 @@ import { Button, Card, StatusPill } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences } from '@shared/hooks/usePreferences';
 import { focusHeadingWhenGone } from '@shared/lib/focusHeadingWhenGone';
+import { weightInUnit } from '@shared/lib/format';
 import { cn } from '@shared/lib/utils';
 import { ArrowDownRight, ArrowUpRight, Beef, Clock, Droplet, Flame, Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -70,8 +71,11 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
 
   // Weight
   const weight = weightSummary(weightQuery.data ?? [], today);
+  // Rounded once, in the unit that is shown.
   const weightChange =
-    weight?.deltaKg === null || !weight ? null : Math.round(weight.deltaKg * 10) / 10;
+    weight?.deltaKg === null || !weight
+      ? null
+      : Math.round(weightInUnit(weight.deltaKg, prefs.weightUnit) * 10) / 10;
   const [kg = NO_DATA, kgUnit] = weight ? fmt.weight(weight.latestKg).split(' ') : [];
 
   return (
@@ -173,7 +177,7 @@ export function TodayKpis({ goals, week, today }: TodayKpisProps) {
         ) : (
           <>
             <StatusPill variant="neutral" {...arrow(weightChange)}>
-              {signed(weightChange, (d) => fmt.weight(d))}
+              {signed(weightChange, (d) => `${fmt.number(d, { max: 1 })} ${prefs.weightUnit}`)}
             </StatusPill>
             {t('dashboard.kpi_this_week')}
           </>

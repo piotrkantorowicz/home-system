@@ -2,6 +2,7 @@ import { useHydrationConfig, useWaterIntake } from '@modules/diet-planner/api/ho
 import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Card, CardContent } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
 import { Droplets } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +29,7 @@ export interface DaySummaryCardProps {
 
 export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCardProps) {
   const { t } = useTranslation();
+  const fmt = useFormat();
   const configQuery = useHydrationConfig();
   const intakeQuery = useWaterIntake(date);
   const waterFailed = loadFailed(configQuery) || loadFailed(intakeQuery);
@@ -40,6 +42,7 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
     fiber: 0,
   };
 
+  const eaten = fmt.energyParts(totals.calories);
   const target = goals?.dailyCalorieTarget ?? null;
   const pct = target && target > 0 ? Math.min((totals.calories / target) * 100, 100) : null;
 
@@ -59,15 +62,13 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
           <p className="text-muted-foreground text-0-7rem font-semibold tracking-widest uppercase">
             {t('dashboard.hero_eaten')}
           </p>
-          <p
-            data-testid="day-summary-calories"
-            className="tnum mt-1 text-4xl font-bold tracking-tight"
-          >
-            {Math.round(totals.calories)}
+          <p className="tnum mt-1 text-4xl font-bold tracking-tight">
+            <span data-testid="day-summary-calories">{eaten.amount}</span>{' '}
+            <span className="text-muted-foreground text-sm font-normal">{eaten.unit}</span>
           </p>
           {target !== null && (
             <p className="text-muted-foreground mt-0.5 text-xs">
-              {t('day_view.summary.of_target', { target: Math.round(target) })}
+              {t('day_view.summary.of_target', { target: fmt.energy(target) })}
             </p>
           )}
           {pct !== null && (
@@ -143,10 +144,9 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
             </p>
             {waterFailed || intakeQuery.isPending ? null : (
               <span className="tnum text-sm font-semibold">
-                {Math.round(waterMl)}
-                <span className="text-muted-foreground ml-0.5 text-xs font-normal">
-                  {waterTarget === null ? '' : `/${String(Math.round(waterTarget))}`}ml
-                </span>
+                {waterTarget === null
+                  ? fmt.volume(waterMl)
+                  : fmt.waterProgress(waterMl, waterTarget, t('dashboard.water_of'))}
               </span>
             )}
           </div>

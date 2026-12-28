@@ -19,8 +19,8 @@ export interface NetWorthSummaryProps {
 
 /** The total, its change over the chosen range, and a warning naming wallets left out for lack of a rate. */
 export function NetWorthSummary({ netWorth, history, range }: NetWorthSummaryProps) {
-  const { t, i18n } = useTranslation('investments');
-  const { money } = useFormat();
+  const { t } = useTranslation('investments');
+  const { money, number, signed } = useFormat();
   const change = history ? changeOverRange(history, range, netWorth.asOf, netWorth.total) : null;
   const missing = netWorth.wallets.filter((w) => w.rateMissing).map((w) => w.name);
   const delta = change ? toMinor(change.amount) : 0;
@@ -32,10 +32,7 @@ export function NetWorthSummary({ netWorth, history, range }: NetWorthSummaryPro
   const needsBalance = netWorth.wallets
     .filter((w) => w.invested !== null && (w.balanceOutdated || w.balance === null))
     .map((w) => w.name);
-  const percent = new Intl.NumberFormat(i18n.language, {
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-  });
+  const percent = (value: number) => signed(value, (p) => number(p, { max: 1 }));
 
   return (
     <div className="space-y-2">
@@ -54,7 +51,7 @@ export function NetWorthSummary({ netWorth, history, range }: NetWorthSummaryPro
             className="tnum"
           >
             {`${delta > 0 ? '+' : ''}${money(change.amount, { currency: 'PLN' })}`}
-            {change.percent !== null && ` (${percent.format(change.percent)}%)`}
+            {change.percent !== null && ` (${percent(change.percent)}%)`}
             {` · ${t(`range_${range}`)} · ${t('includes_deposits')}`}
           </StatusPill>
         )}

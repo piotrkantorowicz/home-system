@@ -69,8 +69,13 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
 
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const normalized = normalizeAmount(amount);
-    setAmountError(normalized === null ? t(amountErrorKey(amount, 'amount_invalid')) : null);
+    const { currency } = wallet;
+    const normalized = normalizeAmount(amount, currency);
+    setAmountError(
+      normalized === null
+        ? t(amountErrorKey(amount, currency, 'amount_invalid'), { currency })
+        : null,
+    );
     setDateError(dateOk ? null : t('date_invalid'));
     if (normalized === null || !dateOk || blocked) return;
     const entry = { asOf, amount: normalized, note: note.trim() || null };

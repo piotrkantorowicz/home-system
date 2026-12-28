@@ -277,6 +277,54 @@ const type = (input: HTMLElement, value: string) => {
   fireEvent.change(input, { target: { value } });
 };
 
+describe('reminders: a water window that ends the next day', () => {
+  it.each([
+    {
+      language: 'en',
+      from: 'Active from',
+      until: 'Active until',
+      hint: 'Ends the next day, so reminders also come overnight.',
+    },
+    {
+      language: 'pl',
+      from: 'Aktywne od',
+      until: 'Aktywne do',
+      hint: 'Kończy się następnego dnia, więc przypomnienia przychodzą też w nocy.',
+    },
+  ])('says so in $language, and follows both times', async ({ language, from, until, hint }) => {
+    await i18n.changeLanguage(language);
+    await renderReminders();
+    const start = screen.getByLabelText(from);
+    const end = screen.getByLabelText(until);
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+
+    type(end, '06:00');
+    expect(await screen.findByText(hint)).toBeInTheDocument();
+    expect(end).toHaveAccessibleDescription(hint);
+    expect(end).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    type(start, '05:00');
+    await waitFor(() => {
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    });
+    expect(end).not.toHaveAccessibleDescription();
+  });
+
+  it('says nothing for equal times or while water reminders are off', async () => {
+    await renderReminders();
+    const end = screen.getByLabelText('Active until');
+
+    type(end, '07:00');
+    expect(screen.queryByText(/ends the next day/i)).not.toBeInTheDocument();
+
+    type(end, '06:00');
+    expect(await screen.findByText(/ends the next day/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Enable water reminders'));
+    expect(screen.queryByText(/ends the next day/i)).not.toBeInTheDocument();
+  });
+});
+
 describe('reminders: errors next to the field', () => {
   it.each([
     {

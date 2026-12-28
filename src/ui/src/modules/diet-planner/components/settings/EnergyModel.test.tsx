@@ -1,5 +1,6 @@
+import { __resetPreferences, usePreferences } from '@shared/hooks/usePreferences';
 import { initI18n } from '@shared/lib/i18n';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,9 +19,16 @@ interface Scenario {
   /** Positive is a deficit, as the server sends it. */
   deficit?: number;
   goalDate?: string | null;
+  weekly?: number;
 }
 
-function serve({ current = 80, target = 75, deficit = 400, goalDate = null }: Scenario = {}) {
+function serve({
+  current = 80,
+  target = 75,
+  deficit = 400,
+  goalDate = null,
+  weekly = deficit > 0 ? -1 : 1,
+}: Scenario = {}) {
   server.use(
     http.get(`${API}/profile`, () =>
       HttpResponse.json({ currentWeightKg: current, targetWeightKg: target }),
@@ -30,7 +38,7 @@ function serve({ current = 80, target = 75, deficit = 400, goalDate = null }: Sc
         bmr: 1700,
         tdee: 2400,
         dailyDeficit: deficit,
-        weeklyWeightChange: deficit > 0 ? -1 : 1,
+        weeklyWeightChange: weekly,
         estimatedGoalDate: goalDate,
         currentBmi: 26.1,
         targetBmi: null,
@@ -57,10 +65,35 @@ beforeEach(() => {
 
 afterEach(() => {
   localStorage.removeItem('home-system-lang');
+  __resetPreferences();
   vi.unstubAllEnvs();
 });
 
 describe('EnergyModel', () => {
+  it('shows the weekly change with one decimal, in the language', async () => {
+    useLanguage('pl');
+    serve({ deficit: 562, weekly: -0.511 });
+    await renderModel();
+
+    expect(value('Aktualne BMI')).toHaveTextContent('26,1');
+    expect(screen.getByText('−0,5 kg')).toBeInTheDocument();
+  });
+
+  it('follows the units for energy and weight', async () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => {
+      result.current.set('energyUnit', 'kJ');
+      result.current.set('weightUnit', 'lb');
+    });
+    serve({ deficit: 562, weekly: -0.511 });
+    await renderModel();
+
+    expect(value('BMR')).toHaveTextContent(/^7\s113$/);
+    expect(screen.getAllByText('kJ')).toHaveLength(3);
+    expect(screen.queryByText('kcal')).not.toBeInTheDocument();
+    expect(screen.getByText('−1.1 lb')).toBeInTheDocument();
+  });
+
   it('shows an empty state with an Add details link, never NaN', async () => {
     server.use(http.get(`${API}/goals`, () => HttpResponse.json(null)));
     render(<EnergyModel />, { wrapper: createWrapper() });
