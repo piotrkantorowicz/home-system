@@ -12,6 +12,8 @@ export interface MetricTileProps {
   /** Small trailing line — a unit ("kcal") or a Polish sub-label. */
   hint?: string;
   accent?: MetricTileAccent;
+  /** `card` is for a plain tile that stands on the page background, not inside a card. */
+  surface?: 'secondary' | 'card';
   loading?: boolean;
   className?: string;
 }
@@ -36,11 +38,19 @@ export function MetricTile({
   value,
   hint,
   accent = 'default',
+  surface = 'secondary',
   loading = false,
   className,
 }: MetricTileProps) {
   return (
-    <div className={cn('rounded-lg p-4', accentTileClass[accent], className)}>
+    <div
+      className={cn(
+        'rounded-lg p-4',
+        accentTileClass[accent],
+        accent === 'default' && surface === 'card' && 'bg-card',
+        className,
+      )}
+    >
       <div
         className={cn(
           'text-label tracking-0-05em font-semibold uppercase',

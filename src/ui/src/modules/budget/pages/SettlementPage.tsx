@@ -128,7 +128,7 @@ export default function SettlementPage() {
             {query.data.isSettled ? (
               <section
                 aria-labelledby="settled-title"
-                className="border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+                className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
               >
                 <div className="flex items-start gap-3">
                   <Check aria-hidden="true" className="text-text-2 mt-0.5 size-5" />
@@ -191,7 +191,7 @@ export default function SettlementPage() {
               <RepaymentList currency={query.data.currency} onVoid={setVoiding} />
             </section>
 
-            <details className="border-border rounded-xl border p-4">
+            <details className="bg-card rounded-lg border p-4">
               <summary className="cursor-pointer font-semibold">{t('how_title')}</summary>
               <ul className="text-text-2 mt-3 list-disc space-y-1 pl-5 text-sm">
                 <li>{t('how_counts')}</li>
