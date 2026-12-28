@@ -66,8 +66,9 @@ export function EditBalanceDialog({
         walletId: wallet.id,
         asOf: balance.asOf,
         amount: normalized,
-        // `null` keeps the saved note; an emptied one is sent as `""`, which clears it.
-        note: note === (balance.note ?? '') ? null : note.trim(),
+        // Always what is on screen (`""` clears it): a balance deleted meanwhile is recorded again,
+        // and leaving the note out would record it without one.
+        note: note.trim(),
       },
       {
         onSuccess: () => {

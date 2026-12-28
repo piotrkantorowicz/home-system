@@ -1097,8 +1097,8 @@ describe('WalletDetailPage correcting entries', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
 
     await closed();
-    // An untouched note is not sent, so the saved one is kept.
-    expect(balancePuts).toEqual([{ asOf: '2026-09-01', body: { amount: '320.5', note: null } }]);
+    // The note goes with every save: an upsert of a balance deleted meanwhile must not lose it.
+    expect(balancePuts).toEqual([{ asOf: '2026-09-01', body: { amount: '320.5', note: 'dip' } }]);
     expect(await screen.findByText('Balance saved.')).toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
@@ -1127,7 +1127,9 @@ describe('WalletDetailPage correcting entries', () => {
       await userEvent.click(dialog.getByRole('button', { name: 'Zapisz' }));
 
       await closed();
-      expect(balancePuts).toEqual([{ asOf: '2026-09-01', body: { amount: '300.00', note: null } }]);
+      expect(balancePuts).toEqual([
+        { asOf: '2026-09-01', body: { amount: '300.00', note: 'dip' } },
+      ]);
       expect(screen.getByRole('button', { name: /Edytuj: Wpłata z / })).toBeInTheDocument();
     } finally {
       await act(() => i18next.changeLanguage('en'));
