@@ -44,9 +44,13 @@ test.describe('Snacks', () => {
     await seedProducts(page, [product]);
     await page.reload();
 
-    await calendar.addSnack(product, 100, 'Snack');
-    await expect(calendar.snackMenu(product)).toBeVisible();
-    await calendar.deleteSnack(product);
-    await expect(calendar.snackMenu(product)).toHaveCount(0);
+    try {
+      await calendar.addSnack(product, 100, 'Snack');
+      await expect(calendar.snackMenu(product)).toBeVisible();
+      await calendar.deleteSnack(product);
+      await expect(calendar.snackMenu(product)).toHaveCount(0);
+    } finally {
+      await clearMealsInSlot(page, format(new Date(), 'yyyy-MM-dd'), 'Snack');
+    }
   });
 });

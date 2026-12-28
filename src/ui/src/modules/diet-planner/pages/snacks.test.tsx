@@ -5,9 +5,9 @@ import i18n, { initI18n } from '@shared/lib/i18n';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addDays, format } from 'date-fns';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HouseholdWrapper } from '../../../test/utils/householdWrapper';
 import { createWrapper } from '../../../test/utils/queryWrapper';
@@ -343,6 +343,15 @@ describe('what a snack offers', () => {
     expect(screen.queryByRole('button', { name: /not eaten/, hidden: true })).toBeNull();
   });
 
+  it.each(Object.entries(screens))('is shown as done to a guest in %s', async (_, url) => {
+    meals = [snack];
+    renderAt(url, 'Guest');
+
+    expect(await screen.findByText('Banana (2 pcs)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Done')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Modified')).not.toBeInTheDocument();
+  });
+
   it('is nothing to a guest', async () => {
     meals = [snack];
     renderAt(screens['the day view'], 'Guest');
@@ -379,6 +388,86 @@ describe('what a snack offers', () => {
         }),
       ]);
     });
+  });
+});
+
+describe('deleting a snack', () => {
+  it.each(Object.entries(screens))(
+    'leaves the question about another one open in %s',
+    async (_, url) => {
+      const apple = {
+        ...snack,
+        id: 'snack-2',
+        actualProducts: snack.actualProducts.map((p) => ({ ...p, productName: 'Apple' })),
+      };
+      meals = [snack, apple];
+      const answer = Promise.withResolvers<undefined>();
+      server.use(
+        http.delete(`${BASE}/api/v1/meals/:id`, async () => {
+          await answer.promise;
+          meals = [apple];
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderAt(url);
+      const ask = async (name: string) => {
+        await userEvent.click(
+          await screen.findByRole('button', { name: `Actions for ${name} (2 pcs)` }),
+        );
+        await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+        return screen.findByRole('dialog');
+      };
+
+      await userEvent.click(within(await ask('Banana')).getByRole('button', { name: 'Delete' }));
+      await userEvent.keyboard('{Escape}');
+      await ask('Apple');
+      answer.resolve(undefined);
+
+      expect(await screen.findByText('Snack removed')).toBeInTheDocument();
+      await delay(50);
+      expect(screen.getByRole('dialog')).toHaveTextContent('Apple');
+    },
+  );
+});
+
+describe('the day of a snack', () => {
+  // In the middle of a month, so that the calendar shows the days around it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 15, 12) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const openDays = async () => {
+    renderAt('/today');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a snack' }));
+    const dialog = await screen.findByRole('dialog');
+    await pickBanana(dialog, texts.en, '1');
+    await userEvent.click(within(dialog).getByRole('button', { name: /15 Dec 2026/ }));
+    return dialog;
+  };
+  const dayButton = (name: string) => screen.findByRole('button', { name: new RegExp(name) });
+  const saved = async (dialog: HTMLElement) => {
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add snack' }));
+    await screen.findByText('Snack added');
+    return sent[0]?.body;
+  };
+
+  it('is not later than today, and stays when it is pressed again', async () => {
+    const dialog = await openDays();
+
+    expect(await dayButton('16 December 2026')).toBeDisabled();
+    await userEvent.click(await dayButton('15 December 2026'));
+    expect(await saved(dialog)).toMatchObject({ date: '2026-12-15' });
+  });
+
+  it('can be an earlier one', async () => {
+    const dialog = await openDays();
+
+    await userEvent.click(await dayButton('14 December 2026'));
+    expect(await saved(dialog)).toMatchObject({ date: '2026-12-14' });
   });
 });
 

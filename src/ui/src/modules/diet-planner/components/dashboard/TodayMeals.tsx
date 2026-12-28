@@ -363,12 +363,14 @@ export function TodayMeals({
           }}
         />
       )}
+      {/* Closed meanwhile, and perhaps opened again for another snack: that one stays. */}
       {deletingSnack !== null && (
         <DeleteMealDialog
+          key={deletingSnack.id}
           meal={deletingSnack}
           fallbackFocus={heading}
           onClose={() => {
-            setDeletingSnack(null);
+            setDeletingSnack((current) => (current?.id === deletingSnack.id ? null : current));
           }}
         />
       )}
