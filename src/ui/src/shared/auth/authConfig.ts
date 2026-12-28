@@ -71,8 +71,8 @@ export const oidcConfig: UserManagerSettings = {
   // Start renewal 120s before token expires (default 60s is too tight)
   accessTokenExpiringNotificationTimeInSeconds: 120,
 
-  // Revoke refresh token on logout for security
-  revokeTokensOnSignout: true,
+  // Sign-out revokes the tokens itself, best effort (userManager.ts).
+  revokeTokensOnSignout: false,
   // Authentik's revocation endpoint does not return CORS headers. For the
   // local stack, use the existing same-origin Vite proxy for this endpoint.
   ...(import.meta.env.DEV && AUTHENTIK_DOMAIN === 'http://localhost:9000'

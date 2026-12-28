@@ -60,6 +60,8 @@ describe('session', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    // The manager caches the discovery document; each test serves its own.
+    Reflect.set(userManager.metadataService, '_metadata', null);
   });
   afterEach(async () => {
     setSessionLost(false);
@@ -105,6 +107,7 @@ describe('session', () => {
           authorization_endpoint: `${authority}authorize/`,
           token_endpoint: `${authority}token/`,
           userinfo_endpoint: `${authority}userinfo/`,
+          end_session_endpoint: `${authority}end-session/`,
         }),
       ),
       http.post(`${authority}token/`, () => {
@@ -305,6 +308,22 @@ describe('session', () => {
 
     expect(await screen.findByText(/action_failed|did not work/i)).toBeInTheDocument();
     expect(screen.getByDisplayValue('typed')).toBeInTheDocument();
+  });
+
+  it('signs out even when token revocation fails', async () => {
+    authentik(() => HttpResponse.error());
+    server.use(http.post('*/revoke/', () => HttpResponse.error()));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    renderSignedIn(3600, new QueryClient(), <SignOut />);
+    await screen.findByLabelText('note');
+
+    await userEvent.click(screen.getByRole('button', { name: 'sign out' }));
+
+    await waitFor(() => {
+      expect(localStorage.getItem(userKey)).toBeNull();
+    });
+    expect(screen.queryByText(/action_failed|did not work/i)).not.toBeInTheDocument();
+    warn.mockRestore();
   });
 
   describe('with a renewal that hangs', () => {
