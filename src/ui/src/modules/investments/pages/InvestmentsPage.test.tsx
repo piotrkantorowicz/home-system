@@ -697,6 +697,22 @@ describe('InvestmentsPage archiving', () => {
     expect(screen.getByText(/Archived wallets don't count in net worth/)).toBeInTheDocument();
   });
 
+  it('closes and focuses a first archived section while the refresh hangs', async () => {
+    wallets = [xtb, ike];
+    serveArchive(vi.fn());
+    renderPage();
+    const dialog = await chooseArchive('Retirement');
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, () => new Promise<never>(() => undefined)),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Archived · 1')).toHaveFocus();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('stays open with the error when archiving fails', async () => {
     server.use(
       http.post(
