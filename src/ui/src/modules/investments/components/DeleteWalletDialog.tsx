@@ -40,25 +40,34 @@ export function DeleteWalletDialog({ wallet, onClose }: DeleteWalletDialogProps)
   const navigate = useNavigate();
   const mutation = useWalletMutation();
   const forgetWallet = useForgetWallet();
-  const deleted = useRef<() => void>(null);
+  const deleted = useRef(false);
+  const open = useRef(true);
   const status = errorStatus(mutation.error);
+  // Once deleted, the dialog only waits for the list to take its place.
+  const busy = mutation.isPending || mutation.isSuccess;
 
-  // Only once the wallet's page is gone: a query it still reads would be asked for again.
-  useEffect(
-    () => () => {
-      const forget = deleted.current;
-      if (forget) queueMicrotask(forget);
-    },
-    [],
-  );
+  // Forgotten only once the wallet's page is gone: a query it still reads would be asked for again.
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+      if (deleted.current)
+        queueMicrotask(() => {
+          forgetWallet(wallet.id);
+        });
+    };
+  }, [forgetWallet, wallet.id]);
 
   const handleConfirm = () => {
     void mutation.mutateAsync({ kind: 'delete', id: wallet.id }).then(
       () => {
-        deleted.current = () => {
-          forgetWallet(wallet.id);
-        };
         toast.success(t('wallet_deleted'));
+        // The person has left in the meantime: they stay where they went.
+        if (!open.current) {
+          forgetWallet(wallet.id);
+          return;
+        }
+        deleted.current = true;
         // Leaving takes the dialog with it, in one step with the page whose queries go next.
         void navigate('/investments', { replace: true });
       },
@@ -71,7 +80,7 @@ export function DeleteWalletDialog({ wallet, onClose }: DeleteWalletDialogProps)
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !mutation.isPending) onClose();
+        if (!open && !busy) onClose();
       }}
     >
       <DialogContent aria-describedby="delete-wallet-description" fallbackFocus={pageContent}>
@@ -91,16 +100,16 @@ export function DeleteWalletDialog({ wallet, onClose }: DeleteWalletDialogProps)
           </Banner>
         )}
         <DialogFooter>
-          <Button variant="ghost" disabled={mutation.isPending} onClick={onClose}>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
             {t('cancel')}
           </Button>
           <Button
             variant="destructive"
             // Something is recorded now, or the right is gone: asking again cannot work.
-            disabled={mutation.isPending || status === 403 || status === 422}
+            disabled={busy || status === 403 || status === 422}
             onClick={handleConfirm}
           >
-            {t(mutation.isPending ? 'saving' : 'delete')}
+            {t(busy ? 'saving' : 'delete')}
           </Button>
         </DialogFooter>
       </DialogContent>

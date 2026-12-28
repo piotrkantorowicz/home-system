@@ -72,6 +72,8 @@ public sealed class WalletDeleteTests : IClassFixture<InvestmentsDatabaseFixture
         var response = await DeleteAsync(h.Owner, wallet.Id);
 
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var listed = (await h.Owner.GetFromJsonAsync<DeletablePage>("/api/investments/wallets", Ct))!;
+        listed.Items.ShouldHaveSingleItem().CanDelete.ShouldBeFalse();
         (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("investments.wallet_not_empty");
         (await CanDeleteAsync(h.Owner, wallet.Id)).ShouldBeFalse();
         (await h.Owner.DeleteAsync(recorded.Headers.Location, Ct)).EnsureSuccessStatusCode();

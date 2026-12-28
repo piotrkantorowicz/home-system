@@ -1,10 +1,10 @@
 import { queryClient } from '@shared/api/queryClient';
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { investmentsModule } from '../index';
@@ -134,7 +134,9 @@ function renderPage(url = '/investments/wallets/w1') {
           <MemoryRouter initialEntries={[url]}>
             {/* The app's shell keeps one `main` across its pages. */}
             <main tabIndex={-1}>
+              <Link to="/elsewhere">Elsewhere</Link>
               <Routes>
+                <Route path="/elsewhere" element={<h1>Another page</h1>} />
                 <Route path="/investments" element={<InvestmentsPage />} />
                 <Route path="/investments/wallets/:id" element={<WalletDetailPage />} />
               </Routes>
@@ -205,6 +207,34 @@ describe('deleting a wallet', () => {
         queryClient.getQueryCache().findAll({ predicate: (q) => q.queryKey.includes('w1') }),
       ).toEqual([]);
     });
+  });
+
+  it('does not pull the person back when the answer comes after they left', async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.delete(`${BASE}/api/investments/wallets/w1`, async () => {
+        deletes += 1;
+        await held;
+        stored = null;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderPage();
+    const dialog = await ask();
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(deletes).toBe(1);
+    });
+
+    // As the browser's Back button does: the modal dialog does not stop it.
+    fireEvent.click(screen.getByText('Elsewhere'));
+    answer();
+
+    expect(await screen.findByText('Wallet deleted.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Another page' })).toBeInTheDocument();
   });
 
   it('takes a wallet that is already gone as deleted', async () => {

@@ -244,6 +244,22 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
     expect(dialog.queryByText(/Your unsaved name/)).not.toBeInTheDocument();
   });
 
+  it('names an unsaved institution and kind in Polish', async () => {
+    const dialog = await openDialog();
+    changeElsewhere({ name: 'Theirs' });
+    await userEvent.selectOptions(dialog.getByLabelText('Institution'), 'MBank');
+    await userEvent.selectOptions(dialog.getByLabelText('Kind'), 'Savings');
+    await act(() => i18next.changeLanguage('pl'));
+    try {
+      await userEvent.click(dialog.getByRole('button', { name: 'Zapisz' }));
+
+      expect(await dialog.findByText('Twoja niezapisana instytucja: mBank.')).toBeInTheDocument();
+      expect(dialog.getByText(/^Twój niezapisany rodzaj: .+\.$/)).toBeInTheDocument();
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
+  });
+
   it('does not call a save already there when only its kind differs', async () => {
     const dialog = await openDialog();
     changeElsewhere({ name: 'Mine', kind: 'Cash' });

@@ -1114,6 +1114,26 @@ describe('WalletDetailPage correcting entries', () => {
     expect(balancePuts).toEqual([{ asOf: '2026-09-01', body: { amount: '300.00', note: '' } }]);
   });
 
+  it('fills in and sends amounts the Polish way', async () => {
+    await act(() => i18next.changeLanguage('pl'));
+    try {
+      renderPage();
+      const [edit] = await screen.findAllByRole('button', { name: /Edytuj saldo z / });
+      if (!edit) throw new Error('no balance to edit');
+      await userEvent.click(edit);
+      const dialog = within(await screen.findByRole('dialog'));
+      expect(dialog.getByLabelText('Saldo (PLN)')).toHaveValue('300,00');
+
+      await userEvent.click(dialog.getByRole('button', { name: 'Zapisz' }));
+
+      await closed();
+      expect(balancePuts).toEqual([{ asOf: '2026-09-01', body: { amount: '300.00', note: null } }]);
+      expect(screen.getByRole('button', { name: /Edytuj: Wpłata z / })).toBeInTheDocument();
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
+  });
+
   it('keeps the balance form open with its error when the save fails', async () => {
     server.use(
       http.put(
