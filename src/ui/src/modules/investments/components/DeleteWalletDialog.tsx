@@ -61,7 +61,8 @@ export function DeleteWalletDialog({ wallet, onClose }: DeleteWalletDialogProps)
   const handleConfirm = () => {
     void mutation.mutateAsync({ kind: 'delete', id: wallet.id }).then(
       (answer) => {
-        toast.success(t(answer === null ? 'wallet_gone' : 'wallet_deleted'));
+        if (answer === null) toast.info(t('wallet_gone'));
+        else toast.success(t('wallet_deleted'));
         // The person has left in the meantime: they stay where they went.
         if (!open.current) {
           forgetWallet(wallet.id);
