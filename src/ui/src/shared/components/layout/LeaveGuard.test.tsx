@@ -12,7 +12,13 @@ import { initI18n } from '@shared/lib/i18n';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { createBrowserRouter, Link, Outlet, RouterProvider } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  Link,
+  Outlet,
+  RouterProvider,
+  useSearchParams,
+} from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { LeaveGuard } from './LeaveGuard';
@@ -78,6 +84,36 @@ function FormPage() {
   );
 }
 
+/** A dialog that the address opens, so closing it is a navigation. With `?stuck` its page refuses to close it. */
+function AddressPage() {
+  const [params, setParams] = useSearchParams();
+  const [text, setText] = useState('');
+  useUnsavedInput(text !== '');
+  return (
+    <>
+      <input
+        aria-label="On page"
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+      />
+      <Dialog
+        open={params.has('add')}
+        onOpenChange={(next) => {
+          if (!next && !params.has('stuck')) setParams({}, { replace: true });
+        }}
+      >
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>A dialog</DialogTitle>
+          <DialogForm />
+          <DialogClose>Cancel</DialogClose>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 let router: ReturnType<typeof createBrowserRouter>;
 
 function renderApp() {
@@ -93,6 +129,7 @@ function renderApp() {
       children: [
         { path: '/start', element: <h1>Start page</h1> },
         { path: '/form', element: <FormPage /> },
+        { path: '/address', element: <AddressPage /> },
         { path: '/other', element: <h1>Other page</h1> },
       ],
     },
@@ -250,5 +287,37 @@ describe('Leaving a page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(isWarned()).toBe(true);
+  });
+});
+
+describe('Closing a dialog that the address opened', () => {
+  async function typeAndDiscard(address: string) {
+    renderApp();
+    await act(() => router.navigate(address));
+    await userEvent.type(screen.getByLabelText('In dialog'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  }
+
+  it('still asks on leaving when the page did not close it after Discard', async () => {
+    await typeAndDiscard('/address?add&stuck');
+    expect(screen.getByLabelText('In dialog')).toHaveValue('x');
+    expect(isWarned()).toBe(true);
+    await act(() => router.navigate('/other'));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/address');
+  });
+
+  it('still asks about input on the page under it', async () => {
+    renderApp();
+    await act(() => router.navigate('/address'));
+    await userEvent.type(screen.getByLabelText('On page'), 'y');
+    await act(() => router.navigate('/address?add'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    await userEvent.type(screen.getByLabelText('In dialog'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    // The dialog's input was agreed to; the page's was not, and this navigation is asked about.
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
 });

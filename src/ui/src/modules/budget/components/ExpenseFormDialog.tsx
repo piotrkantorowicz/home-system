@@ -19,7 +19,7 @@ import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
-import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
+import { useCloseWithoutAsking, useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { initials } from '@shared/lib/initials';
 import { cn } from '@shared/lib/utils';
 import { useEffect, useRef, useState } from 'react';
@@ -189,6 +189,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   // Typed during "Save and add another": the reset after that save made it the clean state.
   const [carriedOver, setCarriedOver] = useState(false);
   useUnsavedInput((isDirty || carriedOver) && !mutation.isPending);
+  const closeWithoutAsking = useCloseWithoutAsking();
   const values = useWatch({ control });
   const account = accounts.find((a) => a.id === values.accountId);
   const personal = account?.visibility === 'Personal';
@@ -609,7 +610,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
                     </DialogClose>
                   ) : (
                     // Not a DialogClose: the expense is already recorded, so there is nothing to ask about.
-                    <Button type="button" size="sm" variant="outline" onClick={onClose}>
+                    <Button type="button" size="sm" variant="outline" onClick={closeWithoutAsking}>
                       {t('cancel')}
                     </Button>
                   )}
