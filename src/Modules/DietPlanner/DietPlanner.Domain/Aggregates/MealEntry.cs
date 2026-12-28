@@ -204,7 +204,7 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
             MealEntryActualProduct.Create(MealEntryActualProductId.New(), p.ProductId, p.Amount, p.Unit, position))];
         bool sameContent = Status == MealEntryStatus.Modified && ActualRecipeId == actualRecipeId
             && Content(eaten).Order().SequenceEqual(Content(_actualProducts).Order());
-        if (sameContent && Content(eaten).SequenceEqual(Content(_actualProducts.OrderBy(p => p.Position))))
+        if (sameContent && Content(eaten).SequenceEqual(Content(_actualProducts.OrderBy(p => p.Position).ThenBy(p => p.Id.Value))))
             return;
 
         ActualRecipeId = actualRecipeId;
