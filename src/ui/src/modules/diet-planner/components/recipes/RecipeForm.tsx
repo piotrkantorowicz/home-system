@@ -449,13 +449,17 @@ export function RecipeForm({
                           // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                           setValue(`ingredients.${idx}.productName`, next.productName, {
                             shouldValidate: true,
+                            shouldDirty: true,
                           });
                           // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                           setValue(`ingredients.${idx}.productId`, next.productId, {
                             shouldValidate: true,
+                            shouldDirty: true,
                           });
                           // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
-                          setValue(`ingredients.${idx}.unit`, next.defaultUnit);
+                          setValue(`ingredients.${idx}.unit`, next.defaultUnit, {
+                            shouldDirty: true,
+                          });
                           if (errors.ingredients?.[index]?.amount)
                             // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- RHF requires number index
                             void trigger(`ingredients.${idx}.amount`);

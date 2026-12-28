@@ -4,6 +4,7 @@ import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,8 +14,10 @@ import Profile from './Profile';
 import ProductCreate from './products/ProductCreate';
 import ProductEdit from './products/ProductEdit';
 import RecipeCreate from './recipes/RecipeCreate';
+import RecipeEdit from './recipes/RecipeEdit';
 
 import { SuspenseWrapper } from '@/app/SuspenseWrapper';
+import { server } from '@/test/mocks/server';
 import { HouseholdWrapper } from '@/test/utils/householdWrapper';
 import { createWrapper } from '@/test/utils/queryWrapper';
 
@@ -29,6 +32,7 @@ vi.mock('@shared/api/tokenInterceptor', () => ({
 
 Element.prototype.scrollIntoView = vi.fn();
 const PRODUCT = '11111111-1111-1111-1111-111111111111';
+const RECIPE = '11111111-1111-1111-1111-111111111111';
 
 function renderAt(path: string) {
   const page = (element: React.ReactNode) => <SuspenseWrapper>{element}</SuspenseWrapper>;
@@ -48,6 +52,7 @@ function renderAt(path: string) {
           { path: '/products/new', element: page(<ProductCreate />) },
           { path: '/products/:id/edit', element: page(<ProductEdit />) },
           { path: '/recipes/new', element: page(<RecipeCreate />) },
+          { path: '/recipes/:id/edit', element: page(<RecipeEdit />) },
           { path: '/diet-planner/products', element: <h1>Product list</h1> },
         ],
       },
@@ -77,6 +82,7 @@ describe('Leaving a form', () => {
     ['/products/new', /^Create|^Save|^Add/],
     [`/products/${PRODUCT}/edit`, /^Update|^Save/],
     ['/recipes/new', /^Create|^Save/],
+    [`/recipes/${RECIPE}/edit`, /^Update|^Save/],
     ['/profile#profile', /^Save/],
     ['/profile#goals', /^Save/],
     ['/profile#meal-times', /^Save/],
@@ -113,5 +119,25 @@ describe('Leaving a form', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Create|^Save|^Add/ }));
     expect(await screen.findByRole('heading', { name: 'Product list' })).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('asks when only the product of an ingredient was changed', async () => {
+    server.use(
+      http.get('http://localhost:5050/api/v1/products', () =>
+        HttpResponse.json({
+          items: [{ id: '22222222-2222-2222-2222-222222222222', name: 'Oats', defaultUnit: 'g' }],
+          page: 1,
+          pageSize: 10,
+          totalCount: 1,
+          totalPages: 1,
+        }),
+      ),
+    );
+    renderAt(`/recipes/${RECIPE}/edit`);
+    await userEvent.click(await screen.findByDisplayValue('Chicken Breast'));
+    await userEvent.click(await screen.findByRole('option', { name: 'Oats' }));
+    await leave();
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByDisplayValue('Oats')).toBeInTheDocument();
   });
 });
