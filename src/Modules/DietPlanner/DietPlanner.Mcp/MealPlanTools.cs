@@ -44,7 +44,7 @@ internal sealed class MealPlanTools
     }
 
     [McpServerTool(Name = "update_planned_meal", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Replaces every field of one meal in the caller's diary: day, slot, recipe, servings, note, time and order. Fields you leave out are cleared, so read the meal first with get_meal_entries and send back what should stay. Changing the recipe needs one the caller can see. Whether the meal was eaten is kept; use the consumption tools for that.")]
+    [Description("Replaces every field of one meal in the caller's diary: day, slot, recipe, servings, note, time and order. Fields you leave out are cleared, so read the meal first with get_meal_entries and send back what should stay. Changing the recipe needs one the caller can see. Whether the meal was eaten is kept; use the consumption tools for that. A snack (no recipeId) is refused.")]
     public static async Task<DiaryMealDto> UpdatePlannedMeal(
         McpCaller caller,
         ICommandDispatcher commands,

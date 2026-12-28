@@ -8,9 +8,11 @@ using DietPlanner.Application.Commands.CreateMealEntry;
 using DietPlanner.Application.Commands.DeleteMealEntry;
 using DietPlanner.Application.Commands.ExecuteImport;
 using DietPlanner.Application.Commands.OverrideMealEntry;
+using DietPlanner.Application.Commands.RecordSnack;
 using DietPlanner.Application.Commands.ResetMealEntry;
 using DietPlanner.Application.Commands.SetShoppingCheck;
 using DietPlanner.Application.Commands.UpdateMealEntry;
+using DietPlanner.Application.Commands.UpdateSnack;
 using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetNutritionSummary;
@@ -59,7 +61,17 @@ public static class MealEndpoints
         group.MapPut("/{id:guid}", UpdateMealEntry)
             .WithName("UpdateMealEntry")
             .WithSummary("Update a meal entry")
-            .WithDescription("Updates the date, meal slot, servings, and notes of an existing meal entry. Allowed for anyone who may plan meals for the entry's person.");
+            .WithDescription("Updates the date, meal slot, servings, and notes of an existing meal entry. Allowed for anyone who may plan meals for the entry's person. 422 for a snack.");
+
+        group.MapPost("/snacks", RecordSnack)
+            .WithName("RecordSnack")
+            .WithSummary("Record a snack without a recipe")
+            .WithDescription("Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`.");
+
+        group.MapPut("/snacks/{id:guid}", UpdateSnack)
+            .WithName("UpdateSnack")
+            .WithSummary("Update a snack")
+            .WithDescription("Replaces the day, slot, products, note and time of a snack. Its nutrition figures stay while the products stay the same. 422 for a meal planned with a recipe.");
 
         group.MapPut("/shopping-list/checks", SetShoppingCheck)
             .WithName("SetShoppingCheck")
@@ -89,7 +101,7 @@ public static class MealEndpoints
         group.MapPatch("/{id:guid}/reset", ResetMealEntry)
             .WithName("ResetMealEntry")
             .WithSummary("Revert a meal entry to its planned state")
-            .WithDescription("Clears Done/Modified status and any override data. Idempotent on already-Planned entries.");
+            .WithDescription("Clears Done/Modified status and any override data. Idempotent on already-Planned entries; 422 for a snack, which was never planned — delete it instead.");
 
         group.MapPost("/bulk-complete", BulkCompleteMeals)
             .WithName("BulkCompleteMeals")
@@ -200,6 +212,33 @@ public static class MealEndpoints
         return TypedResults.NoContent();
     }
 
+    private static async Task<Created<Guid>> RecordSnack(
+        RecordSnackRequest request,
+        ClaimsPrincipal user,
+        ICommandDispatcher dispatcher,
+        CancellationToken ct)
+    {
+        Guid id = await dispatcher.SendAsync<RecordSnackCommand, Guid>(
+            new RecordSnackCommand(
+                GetPersonId(user), request.Date, request.MealSlotId, ToInputs(request.Products),
+                request.Notes, request.MealTime, PersonalDataClaims.GetAuthSubject(user), request.PersonId), ct);
+        return TypedResults.Created($"/api/v1/meals/{id}", id);
+    }
+
+    private static async Task<NoContent> UpdateSnack(
+        Guid id,
+        UpdateSnackRequest request,
+        ClaimsPrincipal user,
+        ICommandDispatcher dispatcher,
+        CancellationToken ct)
+    {
+        await dispatcher.SendAsync(
+            new UpdateSnackCommand(
+                id, GetPersonId(user), request.Date, request.MealSlotId, ToInputs(request.Products),
+                request.Notes, request.MealTime, PersonalDataClaims.GetAuthSubject(user)), ct);
+        return TypedResults.NoContent();
+    }
+
     private static async Task<NoContent> DeleteMealEntry(
         Guid id,
         ClaimsPrincipal user,
@@ -230,12 +269,8 @@ public static class MealEndpoints
         CancellationToken ct)
     {
         var personId = GetPersonId(user);
-        var products = request.ActualProducts
-            .Select(p => new ActualProductInput(p.ProductId, p.Amount, p.Unit))
-            .ToList();
-
         await dispatcher.SendAsync(
-            new OverrideMealEntryCommand(id, personId, request.ActualRecipeId, products, PersonalDataClaims.GetAuthSubject(user)), ct);
+            new OverrideMealEntryCommand(id, personId, request.ActualRecipeId, ToInputs(request.ActualProducts), PersonalDataClaims.GetAuthSubject(user)), ct);
         return TypedResults.NoContent();
     }
 
@@ -286,6 +321,9 @@ public static class MealEndpoints
         return TypedResults.Created("/api/v1/meals", result);
     }
 
+    private static List<ActualProductInput> ToInputs(IReadOnlyList<ActualProductRequest> products)
+        => [.. products.Select(p => new ActualProductInput(p.ProductId, p.Amount, p.Unit))];
+
     private static Guid GetPersonId(ClaimsPrincipal user)
         => PersonalDataClaims.GetPersonId(user);
 }
@@ -331,6 +369,38 @@ public sealed record CreateMealEntryRequest(
     TimeOnly? MealTime,
     int? SequenceOrder,
     Guid? PersonId = null);
+
+/// <summary>
+/// Body of a new snack.
+/// </summary>
+/// <param name="Date">Calendar day the products were eaten.</param>
+/// <param name="MealSlotId">Slot of the eating person's meal schedule.</param>
+/// <param name="Products">Products eaten, in the order to keep; at least one.</param>
+/// <param name="Notes">Optional free-text note.</param>
+/// <param name="MealTime">Optional time overriding the slot's default.</param>
+/// <param name="PersonId">Managed member who ate it; the caller when omitted.</param>
+public sealed record RecordSnackRequest(
+    DateOnly Date,
+    Guid MealSlotId,
+    IReadOnlyList<ActualProductRequest> Products,
+    string? Notes = null,
+    TimeOnly? MealTime = null,
+    Guid? PersonId = null);
+
+/// <summary>
+/// Body of a snack update; every field is replaced.
+/// </summary>
+/// <param name="Date">Calendar day the products were eaten.</param>
+/// <param name="MealSlotId">Slot of the snack owner's meal schedule.</param>
+/// <param name="Products">Every product eaten, in the order to keep; at least one.</param>
+/// <param name="Notes">Optional free-text note.</param>
+/// <param name="MealTime">Optional time overriding the slot's default.</param>
+public sealed record UpdateSnackRequest(
+    DateOnly Date,
+    Guid MealSlotId,
+    IReadOnlyList<ActualProductRequest> Products,
+    string? Notes = null,
+    TimeOnly? MealTime = null);
 
 /// <summary>
 /// Body of meal entry update; every field is replaced.

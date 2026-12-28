@@ -18,6 +18,6 @@ export function eatenProductsText(meal: EatenMeal, quantity: FormatQuantity): st
 
 /** What was eaten: the replacement recipe and products, or else the planned recipe. */
 export function eatenName(meal: EatenMeal, quantity: FormatQuantity): string {
-  if (!isReplaced(meal)) return meal.actualRecipe?.name ?? meal.recipeName;
+  if (!isReplaced(meal)) return meal.actualRecipe?.name ?? meal.recipeName ?? '';
   return [meal.actualRecipe?.name, eatenProductsText(meal, quantity)].filter(Boolean).join(', ');
 }

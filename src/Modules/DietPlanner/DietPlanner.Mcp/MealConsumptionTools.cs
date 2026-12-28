@@ -20,7 +20,7 @@ using Shared.Infrastructure.Web;
 internal sealed class MealConsumptionTools
 {
     [McpServerTool(Name = "complete_meal", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Marks one meal in the caller's diary as eaten exactly as planned (status Done). Already Done stays Done. A Modified meal is refused: if the user now ate it as planned, call reset_meal first.")]
+    [Description("Marks one meal in the caller's diary as eaten exactly as planned (status Done). Already Done stays Done. A Modified meal is refused: if the user now ate it as planned, call reset_meal first. A snack (no recipeId) is refused: it is already eaten.")]
     public static async Task<MealStatusDto> CompleteMeal(
         McpCaller caller,
         ICommandDispatcher commands,
@@ -36,7 +36,7 @@ internal sealed class MealConsumptionTools
     }
 
     [McpServerTool(Name = "override_meal", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal: to change part of it, read the meal with get_meal_entries and send its actualRecipeId and every actualProducts line that should stay (productId, amount, unit) with the changes. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again, also one shown as \"Private product\", unless it was deleted.")]
+    [Description("Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal: to change part of it, read the meal with get_meal_entries and send its actualRecipeId and every actualProducts line that should stay (productId, amount, unit) with the changes. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again, also one shown as \"Private product\", unless it was deleted. A snack (no recipeId) takes products only.")]
     public static async Task<MealStatusDto> OverrideMeal(
         McpCaller caller,
         ICommandDispatcher commands,
@@ -55,7 +55,7 @@ internal sealed class MealConsumptionTools
     }
 
     [McpServerTool(Name = "reset_meal", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Returns one meal in the caller's diary to Planned, discarding that it was eaten and any override. Already Planned stays Planned.")]
+    [Description("Returns one meal in the caller's diary to Planned, discarding that it was eaten and any override. Already Planned stays Planned. A snack (no recipeId) is refused, because it was never planned: delete_planned_meal removes it.")]
     public static async Task<MealStatusDto> ResetMeal(
         McpCaller caller,
         ICommandDispatcher commands,

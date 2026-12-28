@@ -41,14 +41,15 @@ internal sealed class GetMealEntriesQueryHandler(
             .Where(me => me.PersonId == personId
                 && (query.From == null || me.Date >= query.From)
                 && (query.To == null || me.Date <= query.To))
-            .Join(dbContext.Recipes.AsNoTracking().IgnoreQueryFilters(),
+            // Left join: a snack has no recipe.
+            .LeftJoin(dbContext.Recipes.AsNoTracking().IgnoreQueryFilters(),
                 me => me.RecipeId,
                 r => r.Id,
                 (me, r) => new
                 {
                     me,
-                    RecipeName = r.Name,
-                    RecipeHidden = r.Visibility == Visibility.Private && r.CreatedByUserId != caller,
+                    RecipeName = r == null ? null : r.Name,
+                    RecipeHidden = r != null && r.Visibility == Visibility.Private && r.CreatedByUserId != caller,
                 })
             .Join(dbContext.MealSlots.AsNoTracking(),
                 x => x.me.MealSlotId,
@@ -120,7 +121,7 @@ internal sealed class GetMealEntriesQueryHandler(
 
         // Same rule as the image endpoint: a photo only for a recipe the caller can open now.
         LibraryAccess library = roster.LibraryAccessFor(query.AuthSubject);
-        var shownRecipeIds = rows.Select(r => r.RecipeId).Concat(actualRecipeIds).Distinct().ToList();
+        var shownRecipeIds = rows.Select(r => r.RecipeId).OfType<RecipeId>().Concat(actualRecipeIds).Distinct().ToList();
         var images = await library.Visible(dbContext.Recipes.AsNoTracking())
             .Where(r => shownRecipeIds.Contains(r.Id) && r.Image != null)
             .Select(r => new { r.Id, r.Image })
@@ -190,7 +191,7 @@ internal sealed class GetMealEntriesQueryHandler(
             row.SlotName,
             row.SlotDefaultTime,
             row.SlotSortOrder,
-            row.RecipeId.Value,
+            row.RecipeId?.Value,
             row.RecipeHidden ? HiddenRecipeName : row.RecipeName,
             row.Servings,
             row.Notes,
@@ -213,7 +214,7 @@ internal sealed class GetMealEntriesQueryHandler(
             Math.Round(total.Carbs, 1),
             Math.Round(total.Fat, 1),
             Math.Round(total.Fiber, 1),
-            images.GetValueOrDefault(row.RecipeId),
+            row.RecipeId is null ? null : images.GetValueOrDefault(row.RecipeId),
             row.RecipeHidden,
             Math.Round(plannedCalories, 1));
     }
@@ -226,8 +227,8 @@ internal sealed class GetMealEntriesQueryHandler(
         public string SlotName { get; init; } = default!;
         public TimeOnly SlotDefaultTime { get; init; }
         public int SlotSortOrder { get; init; }
-        public RecipeId RecipeId { get; init; } = default!;
-        public string RecipeName { get; init; } = default!;
+        public RecipeId? RecipeId { get; init; }
+        public string? RecipeName { get; init; }
         public bool RecipeHidden { get; init; }
         public decimal Servings { get; init; }
         public string? Notes { get; init; }

@@ -11,6 +11,7 @@ using Shared.Abstractions.Core.Domain;
 /// it belongs to. Completing it records what was actually eaten — either as planned
 /// (<see cref="MarkDone"/>) or with substitutions (<see cref="ApplyOverride"/>), which drive the
 /// day's real macro totals and the reminder / missed-meal notifications.
+/// A snack (<see cref="RecordSnack"/>) has no recipe: it was never planned, only eaten, and always holds its products.
 /// </summary>
 public sealed class MealEntry : AggregateRoot<MealEntryId>
 {
@@ -67,15 +68,57 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
         };
     }
 
+    /// <summary>Records products eaten without a plan; the entry counts as eaten at once.</summary>
+    /// <param name="id">Identifier for the new entry.</param>
+    /// <param name="personId">Person identifier of the owner; required.</param>
+    /// <param name="date">Calendar day the products were eaten.</param>
+    /// <param name="mealSlotId">Slot from the user's meal schedule.</param>
+    /// <param name="products">Products eaten (product, amount, unit), kept in this order; at least one.</param>
+    /// <param name="notes">Optional free-text note.</param>
+    /// <param name="mealTime">Optional time overriding the slot's default.</param>
+    /// <param name="now">Current time, UTC; supplied by the caller.</param>
+    /// <exception cref="ArgumentException"><paramref name="personId"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="mealSlotId"/> or <paramref name="products"/> is null.</exception>
+    /// <exception cref="DietPlannerDomainException">There is no product, or a product line is invalid.</exception>
+    public static MealEntry RecordSnack(
+        MealEntryId id,
+        Guid personId,
+        DateOnly date,
+        MealSlotId mealSlotId,
+        IReadOnlyList<(ProductId ProductId, decimal Amount, string Unit)> products,
+        string? notes,
+        TimeOnly? mealTime,
+        DateTime now)
+    {
+        if (personId == Guid.Empty)
+            throw new ArgumentException("PersonId is required.", nameof(personId));
+        ArgumentNullException.ThrowIfNull(mealSlotId);
+
+        var snack = new MealEntry
+        {
+            Id = id,
+            PersonId = personId,
+            Date = date,
+            MealSlotId = mealSlotId,
+            Notes = notes,
+            MealTime = mealTime,
+            CreatedAt = now,
+        };
+        snack.ApplyOverride(null, products);
+        return snack;
+    }
+
     /// <summary>Person identifier of the owner.</summary>
     public Guid PersonId { get; private set; }
     /// <summary>Calendar day the meal is planned for.</summary>
     public DateOnly Date { get; private set; }
     /// <summary>Slot from the user's meal schedule.</summary>
     public MealSlotId MealSlotId { get; private set; } = default!;
-    /// <summary>The recipe as planned; see <see cref="ActualRecipeId"/> for what was eaten instead.</summary>
-    public RecipeId RecipeId { get; private set; } = default!;
-    /// <summary>Servings of the planned recipe.</summary>
+    /// <summary>The recipe as planned, or <see langword="null"/> for a snack; see <see cref="ActualRecipeId"/> for what was eaten instead.</summary>
+    public RecipeId? RecipeId { get; private set; }
+    /// <summary>Whether the entry is a snack: products eaten without a planned recipe.</summary>
+    public bool IsSnack => RecipeId is null;
+    /// <summary>Servings of the planned recipe; without meaning for a snack.</summary>
     public decimal Servings { get; private set; } = 1m;
     /// <summary>Optional free-text note.</summary>
     public string? Notes { get; private set; }
@@ -121,6 +164,7 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
     /// <param name="mealTime">New time override, or <see langword="null"/> to fall back to the slot time.</param>
     /// <param name="sequenceOrder">New ordering, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="mealSlotId"/> or <paramref name="recipeId"/> is null.</exception>
+    /// <exception cref="DietPlannerDomainException">The entry is a snack; use <see cref="UpdateSnack"/>.</exception>
     public void Update(
         DateOnly date,
         MealSlotId mealSlotId,
@@ -132,6 +176,8 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
     {
         ArgumentNullException.ThrowIfNull(mealSlotId);
         ArgumentNullException.ThrowIfNull(recipeId);
+        if (IsSnack)
+            throw new DietPlannerDomainException("A snack has no planned recipe. Change its products instead.");
 
         servings = StoredAmount.Round(servings, ServingsDecimals);
         bool recipeChanged = Status == MealEntryStatus.Done && recipeId != RecipeId;
@@ -150,10 +196,39 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
         SequenceOrder = sequenceOrder;
     }
 
+    /// <summary>Changes a snack. Its kept figures stay while it holds the same products.</summary>
+    /// <param name="date">New calendar day.</param>
+    /// <param name="mealSlotId">New slot.</param>
+    /// <param name="products">Every product eaten (product, amount, unit), kept in this order; at least one.</param>
+    /// <param name="notes">New note, or <see langword="null"/> to clear it.</param>
+    /// <param name="mealTime">New time override, or <see langword="null"/> to fall back to the slot time.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="mealSlotId"/> or <paramref name="products"/> is null.</exception>
+    /// <exception cref="DietPlannerDomainException">The entry is a planned meal, there is no product, or a product line is invalid.</exception>
+    public void UpdateSnack(
+        DateOnly date,
+        MealSlotId mealSlotId,
+        IReadOnlyList<(ProductId ProductId, decimal Amount, string Unit)> products,
+        string? notes,
+        TimeOnly? mealTime)
+    {
+        ArgumentNullException.ThrowIfNull(mealSlotId);
+        if (!IsSnack)
+            throw new DietPlannerDomainException("This meal was planned with a recipe, so it is not a snack.");
+
+        ApplyOverride(null, products);
+        Date = date;
+        MealSlotId = mealSlotId;
+        Notes = notes;
+        MealTime = mealTime;
+    }
+
     /// <summary>Records that the meal was eaten exactly as planned. Repeating it keeps the figures of the first time.</summary>
-    /// <exception cref="DietPlannerDomainException">The entry has an override; call <see cref="Reset"/> first.</exception>
+    /// <exception cref="DietPlannerDomainException">The entry is a snack, or has an override; call <see cref="Reset"/> first.</exception>
     public void MarkDone()
     {
+        if (IsSnack)
+            throw new DietPlannerDomainException("A snack was not planned; it already counts as eaten.");
+
         if (Status == MealEntryStatus.Modified)
             throw new DietPlannerDomainException(
                 "Cannot mark a modified meal as done. Reset the override first.");
@@ -189,7 +264,7 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
     /// <param name="actualRecipeId">Recipe eaten instead of the planned one, or <see langword="null"/>.</param>
     /// <param name="actualProducts">Individual products eaten (product, amount, unit), kept in this order; may be empty when a recipe is given.</param>
     /// <exception cref="ArgumentNullException"><paramref name="actualProducts"/> is null.</exception>
-    /// <exception cref="DietPlannerDomainException">Neither a recipe nor any product was supplied, or a product line is invalid.</exception>
+    /// <exception cref="DietPlannerDomainException">Neither a recipe nor any product was supplied, a product line is invalid, or a snack gets a recipe.</exception>
     public void ApplyOverride(
         RecipeId? actualRecipeId,
         IReadOnlyList<(ProductId ProductId, decimal Amount, string Unit)> actualProducts)
@@ -199,6 +274,8 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
         if (actualRecipeId is null && actualProducts.Count == 0)
             throw new DietPlannerDomainException(
                 "Override must include either a replacement recipe or at least one product.");
+        if (IsSnack && actualRecipeId is not null)
+            throw new DietPlannerDomainException("A snack holds products only. Plan a meal to record a recipe.");
 
         List<MealEntryActualProduct> eaten = [.. actualProducts.Select((p, position) =>
             MealEntryActualProduct.Create(MealEntryActualProductId.New(), p.ProductId, p.Amount, p.Unit, position))];
@@ -216,8 +293,12 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
     }
 
     /// <summary>Discards completion data and returns the entry to <see cref="MealEntryStatus.Planned"/>.</summary>
+    /// <exception cref="DietPlannerDomainException">The entry is a snack: without its products nothing would be left.</exception>
     public void Reset()
     {
+        if (IsSnack)
+            throw new DietPlannerDomainException("A snack was not planned, so it cannot go back to planned. Delete it instead.");
+
         ActualRecipeId = null;
         _actualProducts.Clear();
         DropEatenNutrition();

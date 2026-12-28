@@ -99,17 +99,18 @@ public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IClassFixture<
             [new ImportScheduleDto("2026-09-01", [new ImportMealDto("Lunch", recipe, 1m, null)])]);
         (await rest.PostAsJsonAsync("/api/v1/meals/import", import, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
         var meal = (await rest.GetFromJsonAsync<IReadOnlyList<MealEntryDto>>("/api/v1/meals?from=2026-09-01&to=2026-09-01", TestContext.Current.CancellationToken))!.Single();
+        Guid recipeId = meal.RecipeId.ShouldNotBeNull();
         await using var client = await _mcp.ConnectAsync(me, WriteScopes);
 
-        var deleted = await McpTestHost.CallAsync<DeletedItemDto>(client, "delete_recipe", new() { ["recipeId"] = meal.RecipeId });
+        var deleted = await McpTestHost.CallAsync<DeletedItemDto>(client, "delete_recipe", new() { ["recipeId"] = recipeId });
         var search = await McpTestHost.CallAsync<CatalogPageDto<CatalogRecipeDto>>(client, "search_recipes", new() { ["query"] = recipe });
-        var get = await rest.GetAsync($"/api/v1/recipes/{meal.RecipeId}", TestContext.Current.CancellationToken);
+        var get = await rest.GetAsync($"/api/v1/recipes/{recipeId}", TestContext.Current.CancellationToken);
         var plan = await rest.PostAsJsonAsync("/api/v1/meals",
-            new CreateMealEntryRequest(new DateOnly(2026, 11, 6), meal.MealSlotId, meal.RecipeId, 1m, null, null, null), TestContext.Current.CancellationToken);
+            new CreateMealEntryRequest(new DateOnly(2026, 11, 6), meal.MealSlotId, recipeId, 1m, null, null, null), TestContext.Current.CancellationToken);
         var diary = (await McpTestHost.CallAsync<IReadOnlyList<DiaryMealDto>>(client, "get_meal_entries", new() { ["from"] = "2026-09-01", ["to"] = "2026-09-01" })).Single();
-        var again = await McpTestHost.CallExpectingErrorAsync(client, "delete_recipe", new() { ["recipeId"] = meal.RecipeId });
+        var again = await McpTestHost.CallExpectingErrorAsync(client, "delete_recipe", new() { ["recipeId"] = recipeId });
 
-        deleted.Id.ShouldBe(meal.RecipeId);
+        deleted.Id.ShouldBe(recipeId);
         search.Items.ShouldBeEmpty();
         get.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         plan.StatusCode.ShouldBe(HttpStatusCode.NotFound);

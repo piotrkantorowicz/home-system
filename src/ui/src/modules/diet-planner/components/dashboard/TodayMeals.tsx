@@ -215,7 +215,7 @@ export function TodayMeals({
                       <h3 className="text-sm font-semibold break-words">
                         {eatenName(meal, fmt.exactQuantity)}
                       </h3>
-                      {isReplaced(meal) && (
+                      {isReplaced(meal) && meal.recipeName !== null && (
                         <p className="text-text-2 text-xs break-words">
                           {t('calendar.planned_meal', { name: meal.recipeName })}
                         </p>

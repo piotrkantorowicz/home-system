@@ -179,12 +179,17 @@ function MealRow({
             <>
               {meal.actualRecipe && <RecipeName {...meal.actualRecipe} />}
               {products && <span className="block font-medium break-words">{products}</span>}
-              <span className="text-text-2 block text-xs break-words">
-                {t('calendar.planned_meal', { name: meal.recipeName })}
-              </span>
+              {meal.recipeName !== null && (
+                <span className="text-text-2 block text-xs break-words">
+                  {t('calendar.planned_meal', { name: meal.recipeName })}
+                </span>
+              )}
             </>
           ) : (
-            <RecipeName id={meal.recipeId} name={meal.recipeName} hidden={meal.recipeHidden} />
+            meal.recipeId !== null &&
+            meal.recipeName !== null && (
+              <RecipeName id={meal.recipeId} name={meal.recipeName} hidden={meal.recipeHidden} />
+            )
           )}
           {showPerson && meal.personName !== null && (
             <Badge variant="secondary" className="mt-1">

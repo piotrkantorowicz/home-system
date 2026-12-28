@@ -28,7 +28,9 @@ internal sealed class MealEntryConfiguration : IEntityTypeConfiguration<MealEntr
             .HasColumnName("meal_slot_id");
 
         builder.Property(x => x.RecipeId)
-            .HasConversion(id => id.Value, value => RecipeId.From(value))
+            .HasConversion(
+                id => id == null ? (Guid?)null : id.Value,
+                value => value == null ? null : RecipeId.From(value.Value))
             .HasColumnName("recipe_id");
 
         builder.Property(x => x.Servings)

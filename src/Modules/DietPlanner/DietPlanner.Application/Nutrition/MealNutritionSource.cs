@@ -24,12 +24,15 @@ internal sealed class MealNutritionSource
     public DateOnly Date { get; init; }
     public MealEntryStatus Status { get; init; }
     public decimal Servings { get; init; }
-    public RecipeId PlannedRecipeId { get; init; } = default!;
+    /// <summary><see langword="null"/> for a snack.</summary>
+    public RecipeId? PlannedRecipeId { get; init; }
     public RecipeId? ActualRecipeId { get; init; }
     public List<MealNutritionProduct> ActualProducts { get; init; } = [];
     public NutritionInfo? EatenNutrition { get; init; }
 
     public bool IsEaten => Status != MealEntryStatus.Planned;
+    /// <summary>A snack was never planned, so it does not count as a planned or completed meal.</summary>
+    public bool IsSnack => PlannedRecipeId is null;
     /// <summary>Figures kept from when the meal was eaten; <see langword="null"/> means they come from the current products.</summary>
     public NutritionInfo? KeptNutrition => IsEaten ? EatenNutrition : null;
     public RecipeId? EffectiveRecipeId => Status == MealEntryStatus.Modified ? ActualRecipeId : PlannedRecipeId;

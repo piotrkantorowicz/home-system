@@ -3,7 +3,7 @@ namespace DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Images;
 
 /// <summary>
-/// A planned meal with its slot and recipe resolved, its completion state, and the macros it contributes — from the planned recipe, or from the override when the entry is modified.
+/// A planned meal, or a snack without a recipe, with its slot and recipe resolved, its completion state, and the macros it contributes — from the planned recipe, or from the override when the entry is modified.
 /// </summary>
 /// <param name="Id">Identifier of the entry.</param>
 /// <param name="PersonId">Household member the meal is planned for.</param>
@@ -13,9 +13,9 @@ using DietPlanner.Application.Images;
 /// <param name="MealSlotName">Display name of the slot.</param>
 /// <param name="MealSlotDefaultTime">The slot's default time of day.</param>
 /// <param name="MealSlotSortOrder">The slot's position in the schedule.</param>
-/// <param name="RecipeId">The planned recipe.</param>
-/// <param name="RecipeName">Display name of the planned recipe; "Private recipe" when <paramref name="RecipeHidden"/>.</param>
-/// <param name="Servings">Servings of the planned recipe.</param>
+/// <param name="RecipeId">The planned recipe; <see langword="null"/> for a snack, which is always <c>Modified</c> and has products only.</param>
+/// <param name="RecipeName">Display name of the planned recipe; "Private recipe" when <paramref name="RecipeHidden"/>, <see langword="null"/> for a snack.</param>
+/// <param name="Servings">Servings of the planned recipe; without meaning for a snack.</param>
 /// <param name="Notes">Optional free-text note.</param>
 /// <param name="MealTime">Time overriding the slot default, if set.</param>
 /// <param name="SequenceOrder">Ordering among entries in the same slot, if set.</param>
@@ -30,7 +30,7 @@ using DietPlanner.Application.Images;
 /// <param name="Fiber">Fibre this entry contributes, grams.</param>
 /// <param name="RecipeImage">Photo metadata of the planned recipe; <see langword="null"/> without a photo or when the caller may not see the recipe.</param>
 /// <param name="RecipeHidden">The planned recipe is another person's private one, so the caller gets no name and cannot open it.</param>
-/// <param name="PlannedCalories">Energy of the meal as planned, kcal; differs from <paramref name="Calories"/> only when modified.</param>
+/// <param name="PlannedCalories">Energy of the meal as planned, kcal; differs from <paramref name="Calories"/> only when modified, and is zero for a snack.</param>
 public sealed record MealEntryDto(
     Guid Id,
     Guid PersonId,
@@ -40,8 +40,8 @@ public sealed record MealEntryDto(
     string MealSlotName,
     TimeOnly MealSlotDefaultTime,
     int MealSlotSortOrder,
-    Guid RecipeId,
-    string RecipeName,
+    Guid? RecipeId,
+    string? RecipeName,
     decimal Servings,
     string? Notes,
     TimeOnly? MealTime,

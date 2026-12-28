@@ -196,7 +196,7 @@ public sealed class MealEntryCompletionTests
         entry.MarkDone();
         entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4), NutritionInfo.Zero);
 
-        entry.Update(entry.Date.AddDays(1), MealSlotId.New(), entry.RecipeId, entry.Servings, "note", null, null);
+        entry.Update(entry.Date.AddDays(1), MealSlotId.New(), entry.RecipeId.ShouldNotBeNull(), entry.Servings, "note", null, null);
 
         entry.EatenNutrition.ShouldBe(new NutritionInfo(100, 1, 2, 3, 4));
     }
@@ -209,7 +209,7 @@ public sealed class MealEntryCompletionTests
         entry.ApplyOverride(RecipeId.New(), []);
         entry.KeepEatenNutrition(new NutritionInfo(100, 1, 2, 3, 4), NutritionInfo.Zero);
 
-        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId, 2m, null, null, null);
+        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId.ShouldNotBeNull(), 2m, null, null, null);
 
         entry.EatenNutrition.ShouldBe(new NutritionInfo(200, 2, 4, 6, 8));
     }
@@ -222,9 +222,9 @@ public sealed class MealEntryCompletionTests
         entry.ApplyOverride(RecipeId.New(), [(ProductId.New(), 50m, "g")]);
         entry.KeepEatenNutrition(new NutritionInfo(400, 10, 20, 30, 40), new NutritionInfo(100, 1, 2, 3, 4));
 
-        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId, 2m, null, null, null);
+        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId.ShouldNotBeNull(), 2m, null, null, null);
         var doubled = entry.EatenNutrition;
-        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId, 3m, null, null, null);
+        entry.Update(entry.Date, entry.MealSlotId, entry.RecipeId.ShouldNotBeNull(), 3m, null, null, null);
 
         doubled.ShouldBe(new NutritionInfo(900, 21, 42, 63, 84));
         entry.EatenNutrition.ShouldBe(new NutritionInfo(1300, 31, 62, 93, 124));
@@ -307,7 +307,7 @@ public sealed class MealEntryCompletionTests
             MealSlotId.New(), RecipeId.New(), value, null, null, null, TestClock.UtcNow);
         var updated = NewEntry();
 
-        updated.Update(updated.Date, updated.MealSlotId, updated.RecipeId, value, null, null, null);
+        updated.Update(updated.Date, updated.MealSlotId, updated.RecipeId.ShouldNotBeNull(), value, null, null, null);
         updated.ApplyOverride(null, [(ProductId.New(), value, "kg")]);
 
         decimal expected = decimal.Parse(servings, System.Globalization.CultureInfo.InvariantCulture);

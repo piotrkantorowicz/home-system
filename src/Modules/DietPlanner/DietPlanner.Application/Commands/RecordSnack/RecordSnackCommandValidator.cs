@@ -1,0 +1,22 @@
+namespace DietPlanner.Application.Commands.RecordSnack;
+
+using DietPlanner.Application.Commands.OverrideMealEntry;
+using Shared.Abstractions.Cqrs;
+
+internal sealed class RecordSnackCommandValidator : ICommandValidator<RecordSnackCommand>
+{
+    public IEnumerable<ValidationError> Validate(RecordSnackCommand command)
+    {
+        if (command.PersonId == Guid.Empty)
+            yield return new ValidationError(nameof(command.PersonId), "PersonId is required.");
+
+        if (command.MealSlotId == Guid.Empty)
+            yield return new ValidationError(nameof(command.MealSlotId), "MealSlotId is required.");
+
+        if (command.Products.Count == 0)
+            yield return new ValidationError(nameof(command.Products), "A snack needs at least one product.");
+
+        foreach (ValidationError error in EatenProductRules.Validate(command.Products, nameof(command.Products)))
+            yield return error;
+    }
+}
