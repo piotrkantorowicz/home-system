@@ -321,17 +321,37 @@ async function mutateWallet(action: WalletAction) {
 }
 
 export function useWalletMutation() {
+  const auth = useAuth();
+  const { household } = useHousehold();
   const client = useQueryClient();
+  /** Shows the wallet as the server answered it, in the lists that are loaded already. */
+  const showSaved = (saved: Wallet) => {
+    const subject = auth.user?.profile.sub;
+    client.setQueryData(walletsOptions(subject, household?.id).queryKey, (wallets) => {
+      if (!wallets) return undefined;
+      // A new wallet goes last; the refetch puts it in the server's order.
+      return wallets.some((w) => w.id === saved.id)
+        ? wallets.map((w) => (w.id === saved.id ? saved : w))
+        : [...wallets, saved];
+    });
+    client.setQueryData(walletOptions(subject, household?.id, saved.id).queryKey, (wallet) =>
+      wallet ? saved : undefined,
+    );
+  };
   return useMutation({
     mutationFn: mutateWallet,
     // Offline, a change fails and says so. Paused it would keep its dialog locked, and be sent
     // later without the person asking.
     networkMode: 'always',
-    // A 409 means the list is stale too, so refresh on failure as well. Only a success waits for it:
-    // after a failure the dialog must not stay locked while requests that may hang are retried.
-    onSettled: (_data, error) => {
-      const refreshed = client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
-      return error ? undefined : refreshed;
+    // Before the dialog closes: the archived section is there to take the focus, and the form opens
+    // again with the version just saved, not with one that would conflict with it.
+    onSuccess: (saved) => {
+      if (saved) showSaved(saved);
+    },
+    // A 409 means the list is stale too, so refresh on failure as well. Nothing waits for it: the
+    // dialog must not stay locked while requests that may hang are on their way.
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
     },
   });
 }
