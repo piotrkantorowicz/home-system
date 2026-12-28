@@ -415,6 +415,18 @@
   }
 }
 
+/* A shadow at the edge where a list on a card scrolls on. The first two layers move with the content
+   and cover the shadow at either end, so nothing shows when there is nothing more to see. */
+@utility scroll-shadow-y {
+  background:
+    linear-gradient(var(--color-card) 30%, transparent) top / 100% 36px no-repeat local,
+    linear-gradient(transparent, var(--color-card) 70%) bottom / 100% 36px no-repeat local,
+    linear-gradient(color-mix(in srgb, var(--color-foreground) 16%, transparent), transparent) top /
+      100% 12px no-repeat scroll,
+    linear-gradient(transparent, color-mix(in srgb, var(--color-foreground) 16%, transparent))
+      bottom / 100% 12px no-repeat scroll;
+}
+
 /* A control that looks smaller than 44 px takes taps on 44 px on a phone. It must be positioned itself,
    and not in a parent that clips. An `input` has no `::after`: there the label is the tap area. */
 @utility touch-target {

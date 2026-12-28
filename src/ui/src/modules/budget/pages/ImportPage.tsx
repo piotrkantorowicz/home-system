@@ -6,7 +6,6 @@ import {
   Button,
   EmptyState,
   Field,
-  Input,
   PageContainer,
   PageHeader,
   Select,
@@ -22,6 +21,7 @@ import { errorProblem, errorStatus } from '../api/client';
 import { useAccountsQuery, useImportMutation, useStatementPreviewMutation } from '../api/queries';
 import { ImportReviewList } from '../components/ImportReviewList';
 import { NoEnvelopes } from '../components/NoEnvelopes';
+import { StatementFileInput } from '../components/StatementFileInput';
 import { importRows, isSelectable, reviewRows, rowErrors } from '../lib/imports';
 import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
 
@@ -245,14 +245,15 @@ export default function ImportPage() {
               label={t('import_file')}
               hint={t('import_file_hint')}
               error={tooLarge ? t('import_file_too_large') : undefined}
+              // A long file name is cut off instead of widening the form.
+              className="min-w-0"
             >
-              <Input
+              <StatementFileInput
                 id="import-file"
-                type="file"
-                accept=".csv,text/csv"
-                aria-invalid={tooLarge}
-                onChange={(event) => {
-                  setFile(event.target.files?.[0] ?? null);
+                file={file}
+                invalid={tooLarge}
+                onSelect={(chosen) => {
+                  setFile(chosen);
                   setStep({ kind: 'upload' });
                 }}
               />

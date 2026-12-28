@@ -67,7 +67,7 @@ export function WeightProgressCard({
         </div>
         <div className="text-right">
           <p className="text-muted-foreground text-sm">
-            {t('weightHistory.progress.kg_remaining', 'kg to target')}
+            {t('weightHistory.progress.remaining', 'To target')}
           </p>
           <p className="text-2xl font-semibold">{kgRemaining.toFixed(1)} kg</p>
           <div className="mt-2 w-40 sm:w-56">

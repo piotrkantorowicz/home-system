@@ -443,6 +443,18 @@ describe('Import statement', () => {
     expect(await screen.findByDisplayValue('Vitamins')).toBeInTheDocument();
   });
 
+  it('names the chosen file in the language of the app', async () => {
+    renderAt('/budget/import');
+    const input = await screen.findByLabelText('Statement file');
+    expect(screen.getByText('Choose file')).toBeInTheDocument();
+    expect(screen.getByText('No file chosen')).toBeInTheDocument();
+
+    await userEvent.upload(input, new File(['csv'], 'october.csv', { type: 'text/csv' }));
+
+    expect(screen.getByText('october.csv')).toBeInTheDocument();
+    expect(screen.queryByText('No file chosen')).not.toBeInTheDocument();
+  });
+
   it('marks a file that is too large as wrong', async () => {
     renderAt('/budget/import');
     const input = await screen.findByLabelText('Statement file');

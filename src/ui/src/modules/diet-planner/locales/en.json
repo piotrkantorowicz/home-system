@@ -963,7 +963,7 @@
     },
     "progress": {
       "current": "Current weight",
-      "kg_remaining": "kg to target",
+      "remaining": "To target",
       "complete": "complete",
       "direction": {
         "losing": "Losing",

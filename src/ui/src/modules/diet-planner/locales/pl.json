@@ -989,7 +989,7 @@
     },
     "progress": {
       "current": "Aktualna waga",
-      "kg_remaining": "kg do celu",
+      "remaining": "Do celu",
       "complete": "ukończono",
       "direction": {
         "losing": "Tracisz",
