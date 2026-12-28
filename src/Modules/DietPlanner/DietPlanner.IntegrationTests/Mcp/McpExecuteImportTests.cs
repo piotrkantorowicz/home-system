@@ -39,7 +39,7 @@ public sealed class McpExecuteImportTests(DatabaseFixture db) : IClassFixture<Da
         result.Stats.ShouldBe(new ImportStatsDto(2, 0, 6, 0, 186));
         (result.From, result.To).ShouldBe((new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31)));
         result.CreatedProductIds.Count.ShouldBe(2);
-        result.CreatedRecipeIds.ShouldBe(meals.Select(m => m.RecipeId).Distinct(), ignoreOrder: true);
+        result.CreatedRecipeIds.ShouldBe(meals.Select(m => m.RecipeId).OfType<Guid>().Distinct(), ignoreOrder: true);
         meals.Count.ShouldBe(186);
         meals.ShouldAllBe(m => m.Status == "Planned");
     }

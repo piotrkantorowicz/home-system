@@ -48,6 +48,8 @@ import { DayView } from '../components/calendar-day/DayView';
 import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
 import { MealScheduleForm } from '../components/settings/MealScheduleForm';
+import { canCopy, isPlanned } from '../utils/copyMeals';
+import { eatenName } from '../utils/eatenMeal';
 import { canWriteLibrary, mealAccess, plannableMembers } from '../utils/householdAccess';
 import { getWeekStart, SHORT_WEEK_DAYS, shortWeek } from '../utils/week';
 
@@ -155,7 +157,7 @@ export default function Calendar() {
   const [mealFormDate, setMealFormDate] = useState('');
   const [mealFormSlotId, setMealFormSlotId] = useState('');
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
-  const [deletingMeal, setDeletingMeal] = useState<Meal | null>(null);
+  const [deletingMeal, setDeletingMeal] = useState<MealEntryDto | null>(null);
   const [copyingMeal, setCopyingMeal] = useState<MealEntryDto | null>(null);
   const [movingMeal, setMovingMeal] = useState<MealEntryDto | null>(null);
   const [resettingMeal, setResettingMeal] = useState<MealEntryDto | null>(null);
@@ -534,9 +536,7 @@ export default function Calendar() {
               onEditMeal={(meal) => {
                 openEditForm(meal as unknown as Meal);
               }}
-              onDeleteMeal={(meal) => {
-                setDeletingMeal(meal as unknown as Meal);
-              }}
+              onDeleteMeal={setDeletingMeal}
               onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
               onResetMeal={requestReset}
               onOverrideMeal={setOverridingMeal}
@@ -554,7 +554,8 @@ export default function Calendar() {
         !planFailed &&
         !planLoading &&
         !noSchedule &&
-        weekQuery.data?.length === 0 ? (
+        // A snack is not planned, so a week with nothing else can still be filled.
+        weekQuery.data?.every((meal) => !isPlanned(meal)) ? (
           <CopyPreviousWeek
             weekStart={weekStart}
             personId={personId}
@@ -584,9 +585,7 @@ export default function Calendar() {
             onOverrideMeal={setOverridingMeal}
             onCopyMeal={setCopyingMeal}
             onMoveMeal={setMovingMeal}
-            onDeleteMeal={(meal) => {
-              setDeletingMeal(meal as unknown as Meal);
-            }}
+            onDeleteMeal={setDeletingMeal}
             onBulkComplete={(date) => void handleBulkComplete(date)}
             canPlan={canPlan}
             canLog={canLog}
@@ -666,7 +665,7 @@ export default function Calendar() {
         </Dialog>
 
         {/* Closed meanwhile, and perhaps opened again for another meal: that one stays. */}
-        {copyingMeal !== null && (
+        {copyingMeal !== null && canCopy(copyingMeal) && (
           <CopyMealDialog
             key={copyingMeal.id}
             meal={copyingMeal}
@@ -676,7 +675,7 @@ export default function Calendar() {
             }}
           />
         )}
-        {movingMeal !== null && (
+        {movingMeal !== null && isPlanned(movingMeal) && (
           <MoveMealDialog
             key={movingMeal.id}
             meal={movingMeal}
@@ -748,7 +747,13 @@ export default function Calendar() {
               <DialogTitle>{t('meal_form.delete_title')}</DialogTitle>
             </DialogHeader>
             <DialogDescription>
-              {t('meal_form.delete_description', { name: deletingMeal?.recipeName ?? '' })}
+              {t('meal_form.delete_description', {
+                // A snack is named by its products.
+                name:
+                  deletingMeal === null
+                    ? ''
+                    : (deletingMeal.recipeName ?? eatenName(deletingMeal, fmt.exactQuantity)),
+              })}
             </DialogDescription>
             <DialogFooter>
               <Button

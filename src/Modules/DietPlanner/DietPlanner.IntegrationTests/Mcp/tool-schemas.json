@@ -122,7 +122,7 @@
   {
     "name": "complete_meal",
     "title": null,
-    "description": "Marks one meal in the caller's diary as eaten exactly as planned (status Done). Already Done stays Done. A Modified meal is refused: if the user now ate it as planned, call reset_meal first.",
+    "description": "Marks one meal in the caller's diary as eaten exactly as planned (status Done). Already Done stays Done. A Modified meal is refused: if the user now ate it as planned, call reset_meal first. A snack (no recipeId) is refused: it is already eaten.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -784,7 +784,7 @@
   {
     "name": "get_meal_entries",
     "title": null,
-    "description": "Lists the caller's planned and eaten meals between two dates (inclusive, at most 31 days), ordered by date and slot. Use it to find occupied slots before planning. A Modified meal lists what was eaten instead in actualRecipeId and actualProducts; send those back to override_meal to keep them when changing that meal. It refuses a deleted product or recipe, and a recipe the caller can no longer see.",
+    "description": "Lists the caller's planned and eaten meals between two dates (inclusive, at most 31 days), ordered by date and slot. Use it to find occupied slots before planning. A meal without a recipeId is a snack: products eaten without a plan, listed in actualProducts. A Modified meal lists what was eaten instead in actualRecipeId and actualProducts; send those back to override_meal to keep them when changing that meal. It refuses a deleted product or recipe, and a recipe the caller can no longer see.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1120,7 +1120,7 @@
   {
     "name": "override_meal",
     "title": null,
-    "description": "Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal: to change part of it, read the meal with get_meal_entries and send its actualRecipeId and every actualProducts line that should stay (productId, amount, unit) with the changes. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again, also one shown as \"Private product\", unless it was deleted.",
+    "description": "Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal: to change part of it, read the meal with get_meal_entries and send its actualRecipeId and every actualProducts line that should stay (productId, amount, unit) with the changes. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again, also one shown as \"Private product\", unless it was deleted. A snack (no recipeId) takes products only.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1508,7 +1508,7 @@
   {
     "name": "reset_meal",
     "title": null,
-    "description": "Returns one meal in the caller's diary to Planned, discarding that it was eaten and any override. Already Planned stays Planned.",
+    "description": "Returns one meal in the caller's diary to Planned, discarding that it was eaten and any override. Already Planned stays Planned. A snack (no recipeId) is refused, because it was never planned: delete_planned_meal removes it.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1930,7 +1930,7 @@
   {
     "name": "update_planned_meal",
     "title": null,
-    "description": "Replaces every field of one meal in the caller's diary: day, slot, recipe, servings, note, time and order. Fields you leave out are cleared, so read the meal first with get_meal_entries and send back what should stay. Changing the recipe needs one the caller can see. Whether the meal was eaten is kept; use the consumption tools for that.",
+    "description": "Replaces every field of one meal in the caller's diary: day, slot, recipe, servings, note, time and order. Fields you leave out are cleared, so read the meal first with get_meal_entries and send back what should stay. Changing the recipe needs one the caller can see. Whether the meal was eaten is kept; use the consumption tools for that. A snack (no recipeId) is refused.",
     "inputSchema": {
       "type": "object",
       "properties": {

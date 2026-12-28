@@ -99,6 +99,8 @@ existing admin policy, never the everyday write grant).
 | GET | `/api/v1/meals/shopping-list` | GetShoppingList | read | `get_shopping_list` | #659 |
 | POST | `/api/v1/meals` | CreateMealEntry | write | `plan_meal` (operation key) | #653 |
 | PUT | `/api/v1/meals/{id:guid}` | UpdateMealEntry | write | `update_planned_meal` | #653 |
+| POST | `/api/v1/meals/snacks` | RecordSnack | write | none yet; `get_meal_entries` reads a snack | #1195 |
+| PUT | `/api/v1/meals/snacks/{id:guid}` | UpdateSnack | write | none; `override_meal` changes the products of a snack | #1195 |
 | PUT | `/api/v1/meals/shopping-list/checks` | SetShoppingCheck | write | `check_shopping_item` | #659 |
 | DELETE | `/api/v1/meals/shopping-list/checks` | ClearShoppingChecks | destructive | `clear_shopping_checks` | #659 |
 | DELETE | `/api/v1/meals/{id:guid}` | DeleteMealEntry | destructive | `delete_planned_meal` | #653 |

@@ -19,7 +19,7 @@ using Shared.Infrastructure.Web;
 /// </summary>
 public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
-    private const string Day = "2026-11-05";
+    private const string Day = "2026-09-10";
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
     private readonly McpTestHost _mcp = db.Mcp;
@@ -165,7 +165,7 @@ public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFix
         var first = await McpTestHost.CallAsync<CompletedDayDto>(client, "complete_day", new() { ["date"] = Day });
         var repeat = await McpTestHost.CallAsync<CompletedDayDto>(client, "complete_day", new() { ["date"] = Day });
         var rest = await (await _mcp.Rest(viaRest).PostAsJsonAsync("/api/v1/meals/bulk-complete",
-            new BulkCompleteMealsRequest(new DateOnly(2026, 11, 5)), TestContext.Current.CancellationToken)).Content
+            new BulkCompleteMealsRequest(new DateOnly(2026, 9, 10)), TestContext.Current.CancellationToken)).Content
             .ReadFromJsonAsync<BulkCompleteMealsResponse>(TestContext.Current.CancellationToken);
 
         first.Completed.ShouldBe(rest!.Completed);
@@ -240,6 +240,44 @@ public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFix
     }
 
     /// <inheritdoc />
+
+    /// <summary>A snack is listed without a recipe; its products can be changed and it can be deleted, but not reset or replanned.</summary>
+    [Fact]
+    public async Task Snack_IsReadWithoutRecipe_AndNeverReset()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var me = $"mc-snack-{_tag}";
+        var (_, product) = await SetUpAsync(me);
+        var planned = (await RestDayAsync(me))[0];
+        var response = await _mcp.Rest(me).PostAsJsonAsync("/api/v1/meals/snacks",
+            new RecordSnackRequest(planned.Date, planned.MealSlotId, [new ActualProductRequest(product, 50m, "g")]), ct);
+        response.EnsureSuccessStatusCode();
+        var snack = await response.Content.ReadFromJsonAsync<Guid>(ct);
+        await using var client = await _mcp.ConnectAsync(me, WriteScopes);
+
+        var read = await DiaryMealAsync(client, snack);
+        await McpTestHost.CallAsync<MealStatusDto>(client, "override_meal", Override(snack, product, 80m));
+        var changed = await DiaryMealAsync(client, snack);
+        var complete = await McpTestHost.CallExpectingErrorAsync(client, "complete_meal", Meal(snack));
+        var reset = await McpTestHost.CallExpectingErrorAsync(client, "reset_meal", Meal(snack));
+        var replan = await McpTestHost.CallExpectingErrorAsync(client, "update_planned_meal", new()
+        {
+            ["mealId"] = snack,
+            ["date"] = Day,
+            ["slotId"] = planned.MealSlotId,
+            ["recipeId"] = planned.RecipeId,
+            ["servings"] = 1,
+        });
+        await McpTestHost.CallAsync<DeletedItemDto>(client, "delete_planned_meal", Meal(snack));
+
+        (read.RecipeId, read.RecipeName, read.Status).ShouldBe((null, null, "Modified"));
+        read.ActualProducts.ShouldHaveSingleItem().Amount.ShouldBe(50m);
+        changed.ActualProducts.ShouldHaveSingleItem().Amount.ShouldBe(80m);
+        complete.ShouldContain("already counts as eaten");
+        reset.ShouldContain("Delete it instead");
+        replan.ShouldContain("no planned recipe");
+        (await RestDayAsync(me)).ShouldNotContain(m => m.Id == snack);
+    }
 
     private static Dictionary<string, object?> Meal(Guid id) => new() { ["mealId"] = id };
 

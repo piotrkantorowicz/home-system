@@ -57,6 +57,23 @@ const oatmeal = {
   fiber: 1,
 };
 
+type ServedMeal = Omit<typeof oatmeal, 'recipeId' | 'recipeName' | 'actualProducts'> & {
+  recipeId: string | null;
+  recipeName: string | null;
+  actualProducts: object[];
+};
+
+const snack: ServedMeal = {
+  ...oatmeal,
+  id: 'snack-1',
+  recipeId: null,
+  recipeName: null,
+  status: 'Modified',
+  actualProducts: [
+    { id: 'l1', productId: 'p1', productName: 'Banana', amount: 100, unit: 'g', hidden: false },
+  ],
+};
+
 interface Body {
   date: string;
 }
@@ -75,7 +92,7 @@ beforeAll(() => {
   });
 });
 
-function serveMeals(meals: (typeof oatmeal)[]) {
+function serveMeals(meals: ServedMeal[]) {
   created = [];
   refused = new Set();
   server.use(
@@ -262,6 +279,31 @@ describe('copying a meal', () => {
 
     expect(await screen.findByRole('menuitem', { name: 'Move to…' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Copy to days…' })).not.toBeInTheDocument();
+  });
+});
+
+describe('a snack without a recipe', () => {
+  it.each(['week', 'day'])('is neither copied nor moved (%s)', async (view) => {
+    serveMeals([snack]);
+    renderCalendar(`/calendar?view=${view}&date=2020-01-15`);
+    await userEvent.click(await screen.findByRole('button', { name: /^(?!Mark).*Banana/ }));
+
+    expect(await screen.findByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Move to…' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Copy to days…' })).not.toBeInTheDocument();
+  });
+
+  it('is left out of the copied week, and does not keep that week from being filled', async () => {
+    serveMeals([oatmeal, snack, { ...snack, id: 'snack-2', date: '2020-01-22' }]);
+    renderCalendar('/calendar?view=week&date=2020-01-22');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Copy the week before (1 meal)' }),
+    );
+
+    expect(await screen.findByText('1 meal copied')).toBeInTheDocument();
+    expect(created).toMatchObject([{ date: '2020-01-22', recipeId: 'recipe-1' }]);
+    expect(screen.queryByText(/left out/)).not.toBeInTheDocument();
   });
 });
 

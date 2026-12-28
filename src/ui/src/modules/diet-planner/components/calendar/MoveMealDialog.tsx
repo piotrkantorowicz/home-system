@@ -1,4 +1,4 @@
-import { useUpdateMeal, type MealEntryDto } from '@modules/diet-planner/api/hooks/useMeals';
+import { useUpdateMeal } from '@modules/diet-planner/api/hooks/useMeals';
 import { saveErrorKey } from '@shared/api/httpError';
 import { Button } from '@shared/components/ui/Button';
 import { DatePicker } from '@shared/components/ui/DatePicker';
@@ -17,8 +17,10 @@ import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { useId, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { PlannedMeal } from '@modules/diet-planner/utils/copyMeals';
+
 interface MoveMealDialogProps {
-  meal: MealEntryDto;
+  meal: PlannedMeal;
   /** The meal slots of the person whose meal it is. */
   slots: { id: string; name: string }[];
   /** Gets the focus after a move, which takes the meal away from where its menu was opened. */

@@ -33,7 +33,7 @@ internal sealed class MealEntryRepository : IMealEntryRepository
     {
         var slots = await _dbContext.MealEntries
             .AsNoTracking()
-            .Where(x => x.PersonId == personId && x.Date >= fromDate && x.Date <= toDate)
+            .Where(x => x.PersonId == personId && x.Date >= fromDate && x.Date <= toDate && x.RecipeId != null)
             .Select(x => new { x.Date, x.MealSlotId })
             .Distinct()
             .ToListAsync(ct);

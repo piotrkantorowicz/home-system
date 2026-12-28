@@ -1,4 +1,4 @@
-import { canCopy } from '@modules/diet-planner/utils/copyMeals';
+import { canCopy, isPlanned } from '@modules/diet-planner/utils/copyMeals';
 import {
   Card,
   DropdownMenu,
@@ -536,14 +536,16 @@ function MealChip({
                 {t('calendar.meal_actions.copy')}
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem
-              onSelect={() => {
-                onMoveMeal(meal);
-              }}
-            >
-              <MoveRight className="size-4" />
-              {t('calendar.meal_actions.move')}
-            </DropdownMenuItem>
+            {isPlanned(meal) && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  onMoveMeal(meal);
+                }}
+              >
+                <MoveRight className="size-4" />
+                {t('calendar.meal_actions.move')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={() => {
                 onDeleteMeal(meal);

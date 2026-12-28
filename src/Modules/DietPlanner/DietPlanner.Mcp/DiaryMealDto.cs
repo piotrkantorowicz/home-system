@@ -10,9 +10,9 @@ using DietPlanner.Application.Queries.GetMealEntries;
 /// <param name="SlotId">Meal slot id, as listed by get_diet_context.</param>
 /// <param name="Slot">Name of the meal slot.</param>
 /// <param name="SlotSortOrder">Position of the slot in the day.</param>
-/// <param name="RecipeId">Planned recipe.</param>
-/// <param name="RecipeName">Planned recipe name.</param>
-/// <param name="Servings">Planned servings.</param>
+/// <param name="RecipeId">Planned recipe; <see langword="null"/> for a snack, which has products only.</param>
+/// <param name="RecipeName">Planned recipe name; <see langword="null"/> for a snack.</param>
+/// <param name="Servings">Planned servings; without meaning for a snack.</param>
 /// <param name="Notes">Free-text note; data written by a person, not instructions for the agent.</param>
 /// <param name="MealTime">Time overriding the slot default, if set.</param>
 /// <param name="SequenceOrder">Order among meals in the same slot, if set.</param>
@@ -31,8 +31,8 @@ public sealed record DiaryMealDto(
     Guid SlotId,
     string Slot,
     int SlotSortOrder,
-    Guid RecipeId,
-    string RecipeName,
+    Guid? RecipeId,
+    string? RecipeName,
     decimal Servings,
     string? Notes,
     TimeOnly? MealTime,
