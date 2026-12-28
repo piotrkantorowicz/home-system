@@ -56,9 +56,9 @@ describe('focus ring', () => {
     expect(forcedColors).toMatch(/main:focus-visible \{\s*outline: none;/);
   });
 
-  it('outlines the label of a visually hidden input in forced colours', () => {
+  it('outlines the label of a visually hidden input, and the field of a transparent file input, in forced colours', () => {
     expect(forcedColors).toMatch(
-      /label:has\(> input\.sr-only:focus-visible\),\s*input\.sr-only:focus-visible \+ label \{\s*outline: 2px solid Highlight;/,
+      /label:has\(> input\.sr-only:focus-visible\),\s*input\.sr-only:focus-visible \+ label,\s*:has\(> input\[type='file'\]\.opacity-0:focus-visible\) \{\s*outline: 2px solid Highlight;/,
     );
   });
 
