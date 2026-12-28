@@ -7,8 +7,8 @@ import { Droplet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 /**
- * Opens the amount popover in place. Nothing while water tracking is off, or while that is not known yet:
- * the summary links to its settings.
+ * Opens the amount popover in place. Nothing while water tracking is off (the summary links to its
+ * settings) or while the settings load. When they fail to load it stays, so that water can still be logged.
  */
 export function LogWaterButton({ date }: { date: string }) {
   const { t } = useTranslation();

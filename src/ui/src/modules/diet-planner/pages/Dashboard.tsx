@@ -61,6 +61,9 @@ export default function Dashboard() {
   const createMeal = useCreateMeal();
   // Only a suggestion for the form, which reports a schedule that did not load itself.
   const slots = useMealSchedule().data?.slots ?? [];
+  // None until today's meals are known: every slot would look free.
+  const suggestedSlot =
+    mealsLoading || mealsFailed ? undefined : nextFreeSlot(slots, todayMeals, now);
 
   const week = consumedNutrition(mealsQuery.data ?? []);
   const todayNutrition = week.find((d) => d.date.slice(0, 10) === today);
@@ -172,7 +175,7 @@ export default function Dashboard() {
         open={mealFormOpen}
         mode="create"
         initialDate={today}
-        initialMealSlotId={nextFreeSlot(slots, todayMeals, now)}
+        initialMealSlotId={suggestedSlot}
         onClose={() => {
           setMealFormOpen(false);
         }}

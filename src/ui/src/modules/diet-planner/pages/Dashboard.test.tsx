@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { format } from 'date-fns';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 
 import type { ComponentType } from 'react';
 
@@ -21,15 +22,24 @@ vi.mock('@modules/diet-planner/api/hooks/useGoals', () => ({
 }));
 
 const createMeal = vi.hoisted(() => vi.fn());
+const meals = vi.hoisted(() => ({
+  data: [] as { date: string; mealSlotId: string }[],
+  isPending: false,
+}));
 vi.mock('@modules/diet-planner/api/hooks/useMeals', () => ({
-  useMeals: () => ({ data: [], isLoading: false }),
+  useMeals: () => meals,
   useNutritionSummary: () => ({ data: [] }),
   useCreateMeal: () => ({ mutateAsync: createMeal, isPending: false }),
 }));
 
 vi.mock('@modules/diet-planner/api/hooks/useMealSchedule', () => ({
   useMealSchedule: () => ({
-    data: { slots: [{ id: 'only-slot', name: 'Lunch', defaultTime: '12:00:00', sortOrder: 0 }] },
+    data: {
+      slots: [
+        { id: 'lunch', name: 'Lunch', defaultTime: '12:00:00', sortOrder: 0 },
+        { id: 'dinner', name: 'Dinner', defaultTime: '12:00:00', sortOrder: 1 },
+      ],
+    },
   }),
 }));
 vi.mock('@modules/diet-planner/components/dashboard/LogWaterButton', () => ({
@@ -88,6 +98,11 @@ function renderDashboard(Dashboard: ComponentType, myRole = 'Owner') {
 }
 
 describe('Dashboard', () => {
+  afterEach(() => {
+    meals.data = [];
+    meals.isPending = false;
+  });
+
   it('renders the Today screen with the summary, meals and week review', async () => {
     const Dashboard = (await import('./Dashboard')).default;
     renderDashboard(Dashboard);
@@ -100,9 +115,19 @@ describe('Dashboard', () => {
 
   it('opens the meal form on a slot of today that is still free', async () => {
     const Dashboard = (await import('./Dashboard')).default;
+    // Both slots are at the same time, so only the meal decides, whatever the clock says.
+    meals.data = [{ date: format(new Date(), 'yyyy-MM-dd'), mealSlotId: 'lunch' }];
     renderDashboard(Dashboard);
 
-    expect(screen.getByRole('status', { name: 'meal-slot' })).toHaveTextContent('only-slot');
+    expect(screen.getByRole('status', { name: 'meal-slot' })).toHaveTextContent('dinner');
+  });
+
+  it('suggests no slot while the meals of today are not known', async () => {
+    const Dashboard = (await import('./Dashboard')).default;
+    meals.isPending = true;
+    renderDashboard(Dashboard);
+
+    expect(screen.getByRole('status', { name: 'meal-slot' })).toBeEmptyDOMElement();
   });
 
   it('sends the meal time entered in the form', async () => {

@@ -28,7 +28,7 @@ the **Today** heading. No data setup.
 
 Heading "Today", the "Log water" and "Plan a meal" buttons are all visible.
 
-### `each figure of the summary appears once, and meals follow it`
+### `each section heading of the screen appears once`
 
 The headings Calories, Weight, Macros, Water and Meals each render exactly once.
 

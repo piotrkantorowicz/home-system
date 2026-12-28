@@ -16,7 +16,7 @@ test.describe('Dashboard', () => {
     await expect(dashboard.planMealButton).toBeVisible();
   });
 
-  test('each figure of the summary appears once, and meals follow it', async ({ page }) => {
+  test('each section heading of the screen appears once', async ({ page }) => {
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
     // The macros show only with goals.

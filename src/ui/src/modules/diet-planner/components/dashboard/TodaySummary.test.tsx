@@ -81,6 +81,22 @@ describe('TodaySummary', () => {
     expect(screen.queryByText('dashboard.hero_within_budget')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['only a calorie target', { ...goals, proteinGrams: null }],
+    ['no goals', null],
+  ])('still shows the protein eaten with %s', (_, set) => {
+    render(
+      <TodaySummary
+        goals={set}
+        nutrition={nutrition(1000, 95)}
+        date="2026-09-03"
+        onSetGoals={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('dashboard.goal_protein')).toBeInTheDocument();
+    expect(screen.getByText('95 g')).toBeInTheDocument();
+  });
+
   it('lists each macro against its goal', () => {
     renderSummary(1000, 150);
     expect(screen.getByText('150 / 140 g')).toBeInTheDocument();

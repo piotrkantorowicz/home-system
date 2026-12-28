@@ -40,12 +40,13 @@ export function TodaySummary({ goals, nutrition, date, onSetGoals }: TodaySummar
   // "1 410 kcal" → the figure gets the large type, the unit sits beside it.
   const figure = (kcal: number) => fmt.energy(kcal).slice(0, -unit.length).trim();
 
+  const proteinTarget = goals?.proteinGrams ?? null;
   const macros: MacroRow[] = [
     {
       key: 'protein',
       label: t('dashboard.goal_protein'),
       value: nutrition?.protein ?? 0,
-      target: goals?.proteinGrams ?? null,
+      target: proteinTarget,
       kind: 'min',
     },
     {
@@ -71,6 +72,16 @@ export function TodaySummary({ goals, nutrition, date, onSetGoals }: TodaySummar
     },
   ];
 
+  // Without a target there is no bar, but the grams still show.
+  const proteinLine = (
+    <p className="text-label flex justify-between gap-3">
+      <span className="font-semibold">{t('dashboard.goal_protein')}</span>
+      <span className="text-text-2 tnum">
+        {nutrition ? `${fmt.grams(nutrition.protein)} g` : '—'}
+      </span>
+    </p>
+  );
+
   const status = goalStatus(eaten, target, 'limit');
   const over = status.state === 'over';
   const left = (target ?? 0) - eaten;
@@ -93,7 +104,8 @@ export function TodaySummary({ goals, nutrition, date, onSetGoals }: TodaySummar
           <Button size="xl" onClick={onSetGoals}>
             {t('dashboard.goals_cta_button')}
           </Button>
-          <div className="border-border w-full border-t pt-3">
+          <div className="border-border flex w-full flex-col gap-3 border-t pt-3">
+            {proteinLine}
             <WeightSummary date={date} />
           </div>
         </div>
@@ -149,6 +161,7 @@ export function TodaySummary({ goals, nutrition, date, onSetGoals }: TodaySummar
             <h2 className="text-label col-span-full font-semibold">
               {t('dashboard.macros_title')}
             </h2>
+            {proteinTarget === null && proteinLine}
             {macros.map((macro) =>
               macro.target === null ? null : (
                 <MacroBar
