@@ -190,6 +190,52 @@ describe('copying a meal', () => {
     expect(dates().at(-1)).toBe('2020-01-18');
   });
 
+  it('stays open while it copies, so that no day is planned twice', async () => {
+    serveMeals([oatmeal]);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+        await held;
+        created.push((await request.json()) as Body);
+        return HttpResponse.json('new', { status: 201 });
+      }),
+    );
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Copy to days…');
+    await userEvent.click(dialog.getByRole('button', { name: 'Next 7 days' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    answer();
+
+    expect(await screen.findByText('Meal copied to 7 days')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(dates()).toHaveLength(7);
+  });
+
+  it('shows a copy that was saved although its answer was lost', async () => {
+    serveMeals([oatmeal]);
+    server.use(
+      http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+        created.push((await request.json()) as Body);
+        return HttpResponse.error();
+      }),
+    );
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Copy to days…');
+    await userEvent.click(dialog.getByRole('button', { name: /January 17th/ }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /Oatmeal/, hidden: true })).toHaveLength(2);
+    });
+    expect(dialog.getByText('1 day selected')).toBeInTheDocument();
+  });
+
   it("does not offer it for another person's private recipe", async () => {
     serveMeals([{ ...oatmeal, recipeHidden: true }]);
     renderCalendar('/calendar?view=week&date=2020-01-15');

@@ -58,7 +58,8 @@ export function CopyMealDialog({ meal, personId, onClose }: CopyMealDialogProps)
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        // Closed while copying, it could be opened again and plan the same days twice.
+        if (!open && !copyMeals.isPending) onClose();
       }}
     >
       <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">

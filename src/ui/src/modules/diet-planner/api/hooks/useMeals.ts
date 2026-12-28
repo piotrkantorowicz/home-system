@@ -133,12 +133,14 @@ export function useCopyMeals() {
       return { copied: requests.length - failed.length, failed, error };
     },
     onSuccess: async ({ copied }) => {
-      if (copied === 0) return;
-      await refreshAfterSave(queryClient, [
+      const refreshed = refreshAfterSave(queryClient, [
         queryKeys.meals.all(),
         queryKeys.nutritionSummary.all(),
         queryKeys.shoppingList.all(),
       ]);
+      // A meal can be saved although its answer was lost, so the plan is read again even when all
+      // failed. The message about that does not wait for it.
+      if (copied > 0) await refreshed;
     },
   });
 }
