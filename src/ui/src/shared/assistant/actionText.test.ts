@@ -105,7 +105,7 @@ describe('actionText', () => {
     ['fundingSource', 'HouseholdFunds', 'Household funds', 'Wspólne środki domu'],
     ['category', 'Groceries', 'Groceries', 'Zakupy spożywcze'],
     ['gender', 'Other', 'Other', 'Inna'],
-    ['activityLevel', 'ModeratelyActive', 'Moderately Active', 'Umiarkowanie Aktywny'],
+    ['activityLevel', 'ModeratelyActive', 'Moderately Active', 'Umiarkowanie aktywny'],
     ['scope', 'shared', 'Shared', 'Wspólne'],
     ['scope', 'personal', 'Personal', 'Osobiste'],
     ['kind', 'TreasuryBonds', 'Treasury bonds', 'Obligacje skarbowe'],
