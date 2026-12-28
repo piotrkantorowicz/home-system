@@ -2,6 +2,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -35,6 +36,7 @@ export function VoidRepaymentDialog({ repayment, onClose }: VoidRepaymentDialogP
   return (
     <Dialog
       open
+      unsaved={trimmed !== '' && !mutation.isPending}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -92,9 +94,11 @@ export function VoidRepaymentDialog({ repayment, onClose }: VoidRepaymentDialogP
             </Banner>
           )}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t('cancel')}
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                {t('cancel')}
+              </Button>
+            </DialogClose>
             <Button type="submit" variant="destructive" disabled={mutation.isPending}>
               {mutation.isPending ? t('saving') : t('void_repayment')}
             </Button>

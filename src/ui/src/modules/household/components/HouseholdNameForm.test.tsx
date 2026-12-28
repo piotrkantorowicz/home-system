@@ -22,13 +22,27 @@ const BASE = 'http://localhost:5050';
 
 function renderForm(household?: { id: string; name: string }) {
   const Wrapper = createWrapper();
-  return render(
+  const form = (current?: { id: string; name: string }) => (
     <Wrapper>
       <ToastProvider>
-        <HouseholdNameForm {...(household ? { household } : {})} />
+        <HouseholdNameForm {...(current ? { household: current } : {})} />
       </ToastProvider>
-    </Wrapper>,
+    </Wrapper>
   );
+  const { rerender } = render(form(household));
+  return {
+    /** The household was read again, with this name. */
+    refetched: (name: string) => {
+      rerender(form({ id: 'home-1', name }));
+    },
+  };
+}
+
+/** Whether the browser would ask before a reload, as it does for unsaved input. */
+function isUnsaved() {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 beforeEach(() => {
@@ -87,5 +101,33 @@ describe('HouseholdNameForm errors', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(screen.queryByText('Server text.')).not.toBeInTheDocument();
+  });
+});
+
+describe('HouseholdNameForm unsaved input', () => {
+  it('is not unsaved when another member renamed the household', async () => {
+    const { refetched } = renderForm({ id: 'home-1', name: 'Our home' });
+    refetched('Their name');
+    expect(isUnsaved()).toBe(false);
+
+    await userEvent.type(screen.getByRole('textbox'), ' 2');
+    expect(isUnsaved()).toBe(true);
+  });
+
+  it('counts the first name as a change after a rename was saved', async () => {
+    server.use(
+      http.put(`${BASE}/api/households/home-1`, () => new HttpResponse(null, { status: 204 })),
+    );
+    const { refetched } = renderForm({ id: 'home-1', name: 'Our home' });
+    const input = screen.getByRole('textbox');
+    await userEvent.type(input, ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Household name saved.');
+    refetched('Our home 2');
+    expect(isUnsaved()).toBe(false);
+
+    await userEvent.type(input, '{Backspace}{Backspace}');
+    expect(input).toHaveValue('Our home');
+    expect(isUnsaved()).toBe(true);
   });
 });

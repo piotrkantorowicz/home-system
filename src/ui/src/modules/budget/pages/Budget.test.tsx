@@ -717,6 +717,38 @@ describe('Envelopes', () => {
     });
   });
 
+  it('keeps the typed name on a conflict and saves it over the latest version', async () => {
+    let stored: Record<string, unknown> = shared;
+    const rename = vi.fn();
+    server.use(
+      http.get(`${BASE}/api/budget/accounts`, () =>
+        HttpResponse.json({ items: [stored], totalCount: 1, page: 1, pageSize: 100 }),
+      ),
+      http.put(`${BASE}/api/budget/accounts/a1`, async ({ request }) => {
+        const body = (await request.json()) as { expectedRevision: number };
+        rename(body);
+        return body.expectedRevision === 2
+          ? HttpResponse.json({ ...stored, revision: 3 })
+          : new HttpResponse(null, { status: 409 });
+      }),
+    );
+    renderAt('/budget/envelopes');
+    await openMenu('Everyday', 'Rename');
+    const name = screen.getByLabelText('Name');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Daily');
+    stored = { ...shared, name: 'Theirs', revision: 2 };
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText(/It is called “Theirs” now/);
+    expect(name).toHaveValue('Daily');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(rename).toHaveBeenLastCalledWith({ name: 'Daily', expectedRevision: 2 });
+  });
+
   it('archives and restores with the expected revision', async () => {
     const calls: string[] = [];
     server.use(

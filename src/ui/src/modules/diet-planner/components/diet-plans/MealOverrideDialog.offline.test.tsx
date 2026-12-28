@@ -103,9 +103,11 @@ describe('MealOverrideDialog without a connection', () => {
     ['Cancel', () => userEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
     ['Esc', () => userEvent.keyboard('{Escape}')],
     ['X', () => userEvent.click(screen.getByRole('button', { name: 'Close' }))],
-  ])('can be closed with %s after the save failed', async (_, close) => {
+  ])('asks before %s discards what a failed save left', async (_, close) => {
     const onClose = await saveOffline();
     await close();
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 });

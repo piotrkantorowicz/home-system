@@ -10,6 +10,7 @@ import {
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
+import { forgetUnsavedInput } from '@shared/lib/leaveGuard';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -69,6 +70,8 @@ export function DeleteWalletDialog({ wallet, onClose }: DeleteWalletDialogProps)
           return;
         }
         deleted.current = true;
+        // What was typed for the wallet went with it: there is nothing left to keep editing.
+        forgetUnsavedInput();
         // Leaving takes the dialog with it, in one step with the page whose queries go next.
         void navigate('/investments', { replace: true });
       },

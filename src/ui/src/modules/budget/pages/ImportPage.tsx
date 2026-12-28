@@ -12,6 +12,7 @@ import {
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useRequestId } from '@shared/hooks/useRequestId';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { FileUp } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -65,6 +66,9 @@ export default function ImportPage() {
   const [step, setStep] = useState<Step>({ kind: 'upload' });
   const [failure, setFailure] = useState<Failure>(null);
   const [errors, setErrors] = useState<Map<string, string[]>>(new Map());
+  // Rows of the review were changed; the file alone is quickly chosen again.
+  const [edited, setEdited] = useState(false);
+  useUnsavedInput(step.kind === 'review' && edited && !importMutation.isPending);
 
   const chosenAccount =
     envelopes.find((a) => a.id === accountId) ??
@@ -115,6 +119,7 @@ export default function ImportPage() {
       {
         onSuccess: (data) => {
           setStep({ kind: 'review', preview: data, rows: reviewRows(data.candidates, previous) });
+          if (previous.length === 0) setEdited(false);
         },
         onError: (error) => {
           if (isForbidden(error)) setFailure('forbidden');
@@ -161,6 +166,7 @@ export default function ImportPage() {
 
   const updateRow = (sourceKey: string, change: Partial<ReviewRow>) => {
     if (step.kind !== 'review') return;
+    setEdited(true);
     setStep({
       ...step,
       rows: step.rows.map((r) => (r.candidate.sourceKey === sourceKey ? { ...r, ...change } : r)),

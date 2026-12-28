@@ -3,6 +3,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -36,7 +37,7 @@ export function ConvertMemberDialog({ householdId, member, onClose }: ConvertMem
     register,
     handleSubmit,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { email: member.pendingEmail ?? '' },
@@ -46,6 +47,7 @@ export function ConvertMemberDialog({ householdId, member, onClose }: ConvertMem
   return (
     <Dialog
       open
+      unsaved={isDirty && !mutation.isPending}
       onOpenChange={(open) => {
         if (!open && !mutation.isPending) onClose();
       }}
@@ -89,9 +91,11 @@ export function ConvertMemberDialog({ householdId, member, onClose }: ConvertMem
           </Field>
           {mutation.isError && <Banner variant="error">{t(errorKey(mutation.error))}</Banner>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onClose}>
-              {t('cancel')}
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost" disabled={mutation.isPending}>
+                {t('cancel')}
+              </Button>
+            </DialogClose>
             <Button type="submit" disabled={mutation.isPending || unchanged}>
               {t(mutation.isPending ? 'saving' : 'save_name')}
             </Button>

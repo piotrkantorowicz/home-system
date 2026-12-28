@@ -9,6 +9,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { BottomTabBar } from './BottomTabBar';
 import { CommandPalette } from './CommandPalette';
 import { Header } from './Header';
+import { LeaveGuard } from './LeaveGuard';
 import { OfflineBanner } from './OfflineBanner';
 import { PageTitle } from './PageTitle';
 import { Sidebar } from './Sidebar';
@@ -38,6 +39,7 @@ export function AppShell() {
   return (
     <div className="flex h-screen overflow-hidden">
       <PageTitle />
+      <LeaveGuard />
       {/* Focuses the content itself: a followed hash would become part of the router's URL. */}
       <a
         href={`#${MAIN_CONTENT_ID}`}

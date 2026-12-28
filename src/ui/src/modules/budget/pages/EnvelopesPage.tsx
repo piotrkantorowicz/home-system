@@ -5,7 +5,6 @@ import { Banner, Button, EmptyState, PageContainer, PageHeader } from '@shared/c
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
-import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +17,6 @@ import {
   useMemberSummariesQueries,
   useSummaryQuery,
 } from '../api/queries';
-import { budgetQueryKeys } from '../api/queryKeys';
 import { EnvelopeFormDialog } from '../components/EnvelopeFormDialog';
 import { EnvelopeRow } from '../components/EnvelopeRow';
 import { LimitDialog } from '../components/LimitDialog';
@@ -32,7 +30,6 @@ export default function EnvelopesPage() {
   const { t } = useTranslation('budget');
   const fmt = useFormat();
   const saveErrorText = useSaveErrorText();
-  const client = useQueryClient();
   const budget = useBudgetQuery();
   const toast = useToast();
   const { members, myPersonId } = useHousehold();
@@ -201,7 +198,9 @@ export default function EnvelopesPage() {
 
       {editing && (
         <EnvelopeFormDialog
-          {...(editing === 'new' ? {} : { account: editing })}
+          {...(editing === 'new'
+            ? {}
+            : { account: accounts.find((a) => a.id === editing.id) ?? editing })}
           onClose={() => {
             setEditing(null);
           }}
@@ -220,10 +219,6 @@ export default function EnvelopesPage() {
           }
           onClose={() => {
             setLimitFor(null);
-          }}
-          onReload={() => {
-            setLimitFor(null);
-            void client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
           }}
         />
       )}

@@ -730,6 +730,23 @@ describe('Duplicate hint', () => {
     });
   });
 
+  it('asks before cancelling the warning discards a correction', async () => {
+    listItems = [{ ...expense, id: 'e2' }];
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = await screen.findByRole('dialog');
+    const reason = within(dialog).getByLabelText('Reason');
+    await userEvent.type(reason, 'typo');
+    await within(dialog).findByText('1 similar expense already exists');
+    const warning = within(dialog)
+      .getAllByRole('status')
+      .find((region) => within(region).queryByRole('button', { name: 'Cancel' }));
+    if (!warning) throw new Error('The warning offers no Cancel');
+    await userEvent.click(within(warning).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(reason).toHaveValue('typo');
+  });
+
   it('cancelling the warning closes the form without creating anything', async () => {
     listItems = [expense];
     const create = vi.fn();
@@ -1442,22 +1459,82 @@ describe('Expense detail', () => {
     });
   });
 
-  it('offers reload on a correction conflict and keeps the typed input until then', async () => {
+  it('keeps the changed fields on a correction conflict and shows the latest of the others', async () => {
+    let stored: Record<string, unknown> = expense;
+    const update = vi.fn();
     server.use(
-      http.put(`${BASE}/api/budget/expenses/e1`, () => new HttpResponse(null, { status: 409 })),
+      http.get(`${BASE}/api/budget/expenses/e1`, () => HttpResponse.json(stored)),
+      http.put(`${BASE}/api/budget/expenses/e1`, async ({ request }) => {
+        const body = (await request.json()) as { expectedRevision: number };
+        update(body);
+        return body.expectedRevision === 2
+          ? HttpResponse.json({ expenseId: 'e1', revision: 3, created: false })
+          : new HttpResponse(null, { status: 409 });
+      }),
+    );
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = await screen.findByRole('dialog');
+    const what = within(dialog).getByRole('textbox', { name: /What for/ });
+    await userEvent.clear(what);
+    await userEvent.type(what, 'Mine');
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'typo');
+
+    stored = { ...expense, revision: 2, amount: '77.00', description: 'Theirs' };
+    await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
+    await within(dialog).findByText(/Someone else changed this expense/);
+    expect(what).toHaveValue('Mine');
+    expect(within(dialog).getByLabelText('Reason')).toHaveValue('typo');
+    expect(within(dialog).getByLabelText(/Amount/)).toHaveValue('77.00');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        expectedRevision: 2,
+        amount: '77.00',
+        description: 'Mine',
+        reason: 'typo',
+      }),
+    );
+  });
+
+  it('says that the expense was voided meanwhile when the server refuses the correction', async () => {
+    let stored: Record<string, unknown> = expense;
+    server.use(
+      http.get(`${BASE}/api/budget/expenses/e1`, () => HttpResponse.json(stored)),
+      http.put(`${BASE}/api/budget/expenses/e1`, () => new HttpResponse(null, { status: 422 })),
     );
     renderAt('/budget/expenses/e1');
     await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Reason'), 'typo');
+    stored = { ...expense, revision: 2, isVoided: true };
     await userEvent.click(within(dialog).getByRole('button', { name: SAVE }));
-    await within(dialog).findByText(/Someone else changed this expense/);
+    expect(await within(dialog).findByText(/Someone else voided this expense/)).toBeVisible();
     expect(within(dialog).getByLabelText('Reason')).toHaveValue('typo');
+  });
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Reload' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+  it('asks before Cancel discards a new expense, and not when nothing was typed', async () => {
+    renderAt('/budget/expenses');
+    const add = await screen.findByRole('button', { name: 'Add expense' });
+    await userEvent.click(add);
+    await screen.findByLabelText(/Amount/);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    await userEvent.click(add);
+    await userEvent.type(await screen.findByLabelText(/Amount/), '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByLabelText(/Amount/)).toHaveValue('12');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('voids with a required reason', async () => {

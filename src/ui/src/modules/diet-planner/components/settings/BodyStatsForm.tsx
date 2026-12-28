@@ -23,6 +23,7 @@ import {
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences, type Preferences } from '@shared/hooks/usePreferences';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { Loader2, Save } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -134,6 +135,7 @@ function BodyStatsFields({
     }),
   });
 
+  useUnsavedInput(isDirty && !saveMutation.isPending);
   const onSubmit = async (data: BodyStatsFormData) => {
     const request = {
       dateOfBirth: data.dateOfBirth ?? null,

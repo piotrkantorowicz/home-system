@@ -58,6 +58,12 @@
     "no_matches": "Brak wyników",
     "admin": "Administracja",
     "dead_letters": "Nieudane wiadomości",
+    "unsaved": {
+      "title": "Odrzucić zmiany?",
+      "body": "Wprowadzone dane nie zostały zapisane.",
+      "keep": "Wróć do edycji",
+      "discard": "Odrzuć"
+    },
     "shell": {
       "settings": "Ustawienia",
       "more": "Więcej",

@@ -4,6 +4,7 @@ import { useCreateRecipe } from '@modules/diet-planner/api/hooks/useRecipes';
 import { saveErrorKey } from '@shared/api/httpError';
 import { PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { forgetUnsavedInput } from '@shared/lib/leaveGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from 'react-oidc-context';
@@ -97,6 +98,7 @@ function RecipeCreateContent({ onSaved }: RecipeCreateContentProps) {
         onSaved();
         if (!isStillOnPage()) return;
         // The recipe exists now: go on in its edit form, where saving again cannot create a second one.
+        forgetUnsavedInput();
         void navigate(`/diet-planner/recipes/${id}/edit`, {
           replace: true,
           flushSync: true,
@@ -109,6 +111,7 @@ function RecipeCreateContent({ onSaved }: RecipeCreateContentProps) {
     onSaved();
     if (!isStillOnPage()) return;
     // Not a transition: that would keep this form on screen while the next page loads.
+    forgetUnsavedInput();
     void navigate(`/diet-planner/recipes/${id}`, { flushSync: true });
   };
 
@@ -126,6 +129,7 @@ function RecipeCreateContent({ onSaved }: RecipeCreateContentProps) {
       <RecipeForm
         onSubmit={handleSubmit}
         isSubmitting={saving}
+        photoChanged={photo !== undefined}
         submitLabel={t('recipe_form.create_btn')}
         photoField={
           <RecipePhotoField
