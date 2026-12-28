@@ -119,7 +119,6 @@ const texts = {
     override: 'Record what was actually eaten',
     menu: 'Actions for Oatmeal',
     snackMenu: 'Actions for Banana (2 pcs)',
-    snackMark: 'Mark Banana (2 pcs) not eaten',
     servings: '1 serving',
     remove: 'Delete',
     hidden: 'Private product (2 pcs), Private product (100 g)',
@@ -135,7 +134,6 @@ const texts = {
     override: 'Zapisz co naprawdę zjadłeś',
     menu: 'Akcje dla: Oatmeal',
     snackMenu: 'Akcje dla: Banana (2 szt.)',
-    snackMark: 'Oznacz „Banana (2 szt.)” jako niezjedzony',
     servings: '1 porcja',
     remove: 'Usuń',
     hidden: 'Prywatny produkt (2 szt.), Prywatny produkt (100 g)',
@@ -255,7 +253,7 @@ describe.each(['en', 'pl'] as const)('what was eaten instead (%s)', (language) =
     renderToday([snack]);
 
     expect(screen.getByRole('heading', { name: text.banana })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: text.snackMark })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.snackMenu })).toBeInTheDocument();
     expect(screen.queryByText(/^(Planned|Zaplanowano): /)).not.toBeInTheDocument();
   });
 

@@ -7,7 +7,8 @@ import { cn } from '@shared/lib/utils';
 import { Droplets } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { consumedNutrition } from '../../utils/consumedNutrition';
+import { consumedNutrition, isConsumed } from '../../utils/consumedNutrition';
+import { isPlanned } from '../../utils/copyMeals';
 import { MacroProgressBar } from '../MacroProgressBar';
 
 import type { MealEntryDto } from '@modules/diet-planner/api/hooks/useMeals';
@@ -46,8 +47,10 @@ export function DaySummaryCard({ date, meals, goals, className }: DaySummaryCard
   const target = goals?.dailyCalorieTarget ?? null;
   const pct = target && target > 0 ? Math.min((totals.calories / target) * 100, 100) : null;
 
-  const completed = meals.filter((m) => m.status === 'Done' || m.status === 'Modified').length;
-  const total = meals.length;
+  // A snack was never planned, so it is not a meal of the plan that got eaten.
+  const planned = meals.filter(isPlanned);
+  const completed = planned.filter(isConsumed).length;
+  const total = planned.length;
 
   const waterMl = intakeQuery.data?.totalMl ?? 0;
   const waterTarget = configQuery.data?.dailyWaterTargetMl ?? null;
