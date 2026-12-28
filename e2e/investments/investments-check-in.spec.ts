@@ -47,8 +47,8 @@ test.describe('Investments check-in', () => {
     await checkIn.balanceFor(ike).fill('1200');
     await checkIn.balanceFor(savings).fill('300,25');
     // The balance being replaced is named, and the change is against the one before the date.
-    await expect(page.getByText(/This replaces 1.?000[.,]50 PLN/)).toBeVisible();
-    await expect(checkIn.changeHint(/\+300[.,]00 PLN/)).toBeVisible();
+    await expect(page.getByText(/This replaces 1.?000[.,]50\sPLN/)).toBeVisible();
+    await expect(checkIn.changeHint(/\+300[.,]00\sPLN/)).toBeVisible();
     await checkIn.saveButton(2).click();
 
     // Back on the dashboard: the total moved by exactly what was recorded, and so did history.

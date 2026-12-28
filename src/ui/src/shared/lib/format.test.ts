@@ -101,9 +101,10 @@ describe('money', () => {
     expect(formatMoney('0.10', en)).toBe('0.10');
     expect(formatMoney('1234567.89', en)).toBe(`1${N}234${N}567.89`);
   });
-  it('shows the currency only when asked', () => {
+  it('shows the currency only when asked, never on a line of its own', () => {
     expect(formatMoney('12', en)).toBe('12.00');
-    expect(formatMoney('12', en, { currency: 'PLN' })).toBe('12.00 PLN');
+    expect(formatMoney('12', en, { currency: 'PLN' })).toBe('12.00\u00a0PLN');
+    expect(formatMoney('1234.5', pl, { currency: 'EUR' })).toBe(`1${N}234,50\u00a0EUR`);
   });
   it('rounds half away from zero at the third decimal and keeps real minus signs', () => {
     expect(toMinorUnits('1.005')).toBe(101n);
