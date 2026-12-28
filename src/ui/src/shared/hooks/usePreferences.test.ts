@@ -6,7 +6,6 @@ import { usePreferences, usePreferenceEffects, __resetPreferences } from './useP
 beforeEach(() => {
   window.localStorage.clear();
   __resetPreferences();
-  delete document.documentElement.dataset.density;
   delete document.documentElement.dataset.palette;
 });
 
@@ -44,24 +43,22 @@ describe('usePreferences', () => {
     expect(result.current.prefs.palette).toBe('lime');
     expect(result.current.prefs.weekStart).toBe('sunday');
   });
+
+  it('keeps the other saved values when one of them is a setting that no longer exists', () => {
+    const { result } = renderHook(() => usePreferences());
+    window.localStorage.setItem(
+      'home-system-prefs',
+      JSON.stringify({ compactDensity: true, weekStart: 'sunday', palette: 'ocean' }),
+    );
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'home-system-prefs' }));
+    });
+    expect(result.current.prefs.weekStart).toBe('sunday');
+    expect(result.current.prefs.palette).toBe('ocean');
+  });
 });
 
 describe('usePreferenceEffects', () => {
-  it('sets data-density=compact on the root when compact density is on', () => {
-    const { result } = renderHook(() => {
-      usePreferenceEffects();
-      return usePreferences();
-    });
-
-    expect(document.documentElement.dataset.density).toBeUndefined();
-
-    act(() => {
-      result.current.set('compactDensity', true);
-    });
-
-    expect(document.documentElement.dataset.density).toBe('compact');
-  });
-
   it('applies the palette as data-palette on the root and persists it', () => {
     const { result } = renderHook(() => {
       usePreferenceEffects();
