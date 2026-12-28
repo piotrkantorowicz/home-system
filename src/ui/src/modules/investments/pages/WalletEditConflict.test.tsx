@@ -128,8 +128,8 @@ const pages = {
     element: <InvestmentsPage />,
     url: '/investments',
     opener: 'Actions for XTB main',
-    async openEdit() {
-      await userEvent.click(await screen.findByRole('button', { name: 'Actions for XTB main' }));
+    async openEdit(name = 'XTB main') {
+      await userEvent.click(await screen.findByRole('button', { name: `Actions for ${name}` }));
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
     },
   },
@@ -466,6 +466,29 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
 
     expect(await dialog.findByText("Couldn't save. Try again.")).toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+
+  it('closes after an accepted save while the refresh hangs, and opens again with what was saved', async () => {
+    const dialog = await openDialog();
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, () => new Promise<never>(() => undefined)),
+      http.get(`${BASE}/api/investments/wallets/w1`, () => new Promise<never>(() => undefined)),
+    );
+    await rename(dialog, 'Mine');
+    await userEvent.click(saveButton(dialog));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    // Read from the answer of the save: with the old version, the next save would conflict with this one.
+    await page.openEdit('Mine');
+    const again = within(await screen.findByRole('dialog'));
+    expect(nameField(again)).toHaveValue('Mine');
+    await rename(again, 'Mine again');
+    await userEvent.click(saveButton(again));
+    await waitFor(() => {
+      expect(stored?.name).toBe('Mine again');
+    });
   });
 
   it.each([

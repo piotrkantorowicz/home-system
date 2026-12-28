@@ -851,6 +851,23 @@ describe('WalletDetailPage archived', () => {
     expect(await screen.findByText("Couldn't save. Try again.")).toBeInTheDocument();
   });
 
+  it('archives and restores while the refresh hangs', async () => {
+    serveArchiveAndRestore();
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Archive' }));
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1`, () => new Promise<never>(() => undefined)),
+    );
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive' }),
+    );
+
+    const restore = await screen.findByRole('button', { name: 'Restore' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.click(restore);
+    expect(await screen.findByRole('button', { name: 'Archive' })).toBeEnabled();
+  });
+
   it('keeps a picked date through a restore', async () => {
     wallet = archived;
     serveArchiveAndRestore();

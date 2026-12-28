@@ -508,6 +508,28 @@ describe('InvestmentsPage', () => {
     });
   });
 
+  it('lists a new wallet at once, also while the refresh hangs', async () => {
+    wallets = [];
+    server.use(
+      http.post(`${BASE}/api/investments/wallets`, () =>
+        HttpResponse.json({ ...xtb, id: 'new', name: 'First one' }, { status: 201 }),
+      ),
+    );
+    renderPage();
+    await screen.findByText('No wallets yet');
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, () => new Promise<never>(() => undefined)),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add wallet' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'First one');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('link', { name: /First one/ })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('No wallets yet')).not.toBeInTheDocument();
+  });
+
   it('lets a child add a wallet only for themselves, private by default', async () => {
     household.myRole = 'Child';
     wallets = [];
@@ -695,6 +717,22 @@ describe('InvestmentsPage archiving', () => {
       expect(screen.getByText('Archived · 2')).toHaveFocus();
     });
     expect(screen.getByText(/Archived wallets don't count in net worth/)).toBeInTheDocument();
+  });
+
+  it('closes and focuses a first archived section while the refresh hangs', async () => {
+    wallets = [xtb, ike];
+    serveArchive(vi.fn());
+    renderPage();
+    const dialog = await chooseArchive('Retirement');
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, () => new Promise<never>(() => undefined)),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Archived · 1')).toHaveFocus();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('stays open with the error when archiving fails', async () => {
