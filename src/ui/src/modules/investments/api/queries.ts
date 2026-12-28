@@ -17,11 +17,11 @@ import { investmentsQueryKeys } from './queryKeys';
 
 import type { HistoryRange } from '../lib/netWorth';
 import type {
+  Contribution,
   ContributionDirection,
   NetWorthScope,
   NewWallet,
   Wallet,
-  WalletVisibility,
 } from '../types';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -194,28 +194,70 @@ function refreshAfterSave(client: QueryClient) {
 }
 
 export type SnapshotAction =
-  | { kind: 'record'; walletId: string; asOf: string; amount: string; note: string | null }
+  | {
+      /** `correct` is the edit of a saved balance: the same request, but nothing waits after it. */
+      kind: 'record' | 'correct';
+      walletId: string;
+      asOf: string;
+      amount: string;
+      note: string | null;
+    }
   | { kind: 'delete'; walletId: string; asOf: string };
 
 async function mutateSnapshot(action: SnapshotAction) {
   const params = { path: { id: action.walletId, asOf: action.asOf } };
   const result =
-    action.kind === 'record'
-      ? await api.PUT('/api/investments/wallets/{id}/snapshots/{asOf}', {
+    action.kind === 'delete'
+      ? await api.DELETE('/api/investments/wallets/{id}/snapshots/{asOf}', { params })
+      : await api.PUT('/api/investments/wallets/{id}/snapshots/{asOf}', {
           params,
           body: { amount: action.amount, note: action.note },
-        })
-      : await api.DELETE('/api/investments/wallets/{id}/snapshots/{asOf}', { params });
+        });
   checkResponse(result);
+  return result.data;
 }
 
 export function useSnapshotMutation() {
+  const auth = useAuth();
+  const { household } = useHousehold();
   const client = useQueryClient();
+  /**
+   * Shows a corrected balance in the history that is loaded already. Only what was saved: the change
+   * and the PLN value come with the refetch.
+   */
+  const showCorrected = (
+    walletId: string,
+    saved: { asOf: string; amount: string; note: string | null },
+  ) => {
+    const prefix = investmentsQueryKeys.snapshotsOf(
+      auth.user?.profile.sub,
+      household?.id,
+      walletId,
+    );
+    const patch = <T extends { asOf: string }>(rows: T[]) =>
+      rows.map((row) =>
+        row.asOf === saved.asOf ? { ...row, amount: saved.amount, note: saved.note } : row,
+      );
+    client.setQueriesData<{ items: { asOf: string }[] } | { asOf: string }[]>(
+      { queryKey: prefix },
+      (cached) => {
+        if (!cached) return undefined;
+        return Array.isArray(cached) ? patch(cached) : { ...cached, items: patch(cached.items) };
+      },
+    );
+  };
   return useMutation({
     mutationFn: mutateSnapshot,
     // The wallet's latest balance and the history both change.
     networkMode: 'always',
-    onSettled: () => refreshAfterSave(client),
+    onSuccess: (saved, action) => {
+      if (action.kind === 'correct' && saved) showCorrected(action.walletId, saved);
+    },
+    onSettled: (_, __, action) => {
+      const refreshed = refreshAfterSave(client);
+      // An edit is safe to send again, so its form does not stay locked while requests hang.
+      return action.kind === 'correct' ? undefined : refreshed;
+    },
   });
 }
 
@@ -260,41 +302,100 @@ export type ContributionAction =
       amount: string;
       note: string | null;
     }
+  | {
+      kind: 'update';
+      walletId: string;
+      contributionId: string;
+      date: string;
+      direction: ContributionDirection;
+      amount: string;
+      /** An empty string clears the saved note. */
+      note: string;
+      version: number;
+    }
   | { kind: 'delete'; walletId: string; contributionId: string };
 
+function sendContribution(action: ContributionAction) {
+  switch (action.kind) {
+    case 'record':
+      return api.POST('/api/investments/wallets/{id}/contributions', {
+        params: { path: { id: action.walletId } },
+        body: {
+          clientRequestId: action.requestId,
+          date: action.date,
+          direction: action.direction,
+          amount: action.amount,
+          note: action.note,
+        },
+      });
+    case 'update':
+      return api.PUT('/api/investments/wallets/{id}/contributions/{contributionId}', {
+        params: { path: { id: action.walletId, contributionId: action.contributionId } },
+        body: {
+          date: action.date,
+          direction: action.direction,
+          amount: action.amount,
+          note: action.note,
+          version: action.version,
+        },
+      });
+    case 'delete':
+      return api.DELETE('/api/investments/wallets/{id}/contributions/{contributionId}', {
+        params: { path: { id: action.walletId, contributionId: action.contributionId } },
+      });
+  }
+}
+
 async function mutateContribution(action: ContributionAction) {
-  const result =
-    action.kind === 'record'
-      ? await api.POST('/api/investments/wallets/{id}/contributions', {
-          params: { path: { id: action.walletId } },
-          body: {
-            clientRequestId: action.requestId,
-            date: action.date,
-            direction: action.direction,
-            amount: action.amount,
-            note: action.note,
-          },
-        })
-      : await api.DELETE('/api/investments/wallets/{id}/contributions/{contributionId}', {
-          params: { path: { id: action.walletId, contributionId: action.contributionId } },
-        });
+  const result = await sendContribution(action);
   checkResponse(result);
+  return result.data;
 }
 
 export function useContributionMutation() {
+  const auth = useAuth();
+  const { household } = useHousehold();
   const client = useQueryClient();
+  /** Shows a corrected entry, with its new version, in the lists that are loaded already. */
+  const showCorrected = (walletId: string, saved: Contribution) => {
+    client.setQueriesData<{ items: Contribution[] }>(
+      {
+        queryKey: investmentsQueryKeys.contributionsOf(
+          auth.user?.profile.sub,
+          household?.id,
+          walletId,
+        ),
+      },
+      (cached) =>
+        cached
+          ? { ...cached, items: cached.items.map((c) => (c.id === saved.id ? saved : c)) }
+          : undefined,
+    );
+  };
   return useMutation({
     mutationFn: mutateContribution,
     // Invested and gain change in the net worth and its history too.
     networkMode: 'always',
-    onSettled: () => refreshAfterSave(client),
+    onSuccess: (saved, action) => {
+      // Without this, opening the entry again before the refetch would send the old version.
+      if (action.kind === 'update' && saved) showCorrected(action.walletId, saved);
+    },
+    onSettled: (_, __, action) => {
+      const refreshed = refreshAfterSave(client);
+      return action.kind === 'update' ? undefined : refreshed;
+    },
   });
 }
 
 export type WalletAction =
   | { kind: 'create'; wallet: NewWallet }
-  | { kind: 'update'; id: string; name: string; visibility: WalletVisibility; version: number }
-  | { kind: 'archive' | 'restore'; id: string };
+  | {
+      kind: 'update';
+      id: string;
+      values: Pick<NewWallet, 'name' | 'institution' | 'kind' | 'visibility'>;
+      version: number;
+    }
+  | { kind: 'archive' | 'restore' | 'delete'; id: string };
 
 async function mutateWallet(action: WalletAction) {
   const result = await (() => {
@@ -304,7 +405,7 @@ async function mutateWallet(action: WalletAction) {
       case 'update':
         return api.PUT('/api/investments/wallets/{id}', {
           params: { path: { id: action.id } },
-          body: { name: action.name, visibility: action.visibility, version: action.version },
+          body: { ...action.values, version: action.version },
         });
       case 'archive':
         return api.POST('/api/investments/wallets/{id}/archive', {
@@ -314,10 +415,29 @@ async function mutateWallet(action: WalletAction) {
         return api.POST('/api/investments/wallets/{id}/restore', {
           params: { path: { id: action.id } },
         });
+      case 'delete':
+        return api.DELETE('/api/investments/wallets/{id}', {
+          params: { path: { id: action.id } },
+        });
     }
   })();
+  // Nothing left to delete for this person: gone already, or no longer theirs to see. `null` says
+  // that this request is not known to have removed it.
+  if (action.kind === 'delete' && result.response.status === 404) return null;
   checkResponse(result);
   return result.data;
+}
+
+/** Drops everything cached about a deleted wallet, once no page reads it. */
+export function useForgetWallet() {
+  const client = useQueryClient();
+  return (id: string) => {
+    client.removeQueries({
+      queryKey: investmentsQueryKeys.all(),
+      predicate: (query) => query.queryKey.includes(id),
+      type: 'inactive',
+    });
+  };
 }
 
 export function useWalletMutation() {
@@ -338,6 +458,11 @@ export function useWalletMutation() {
       wallet ? saved : undefined,
     );
   };
+  const takeOutOfLists = (id: string) => {
+    client.setQueryData(walletsOptions(auth.user?.profile.sub, household?.id).queryKey, (wallets) =>
+      wallets?.filter((w) => w.id !== id),
+    );
+  };
   return useMutation({
     mutationFn: mutateWallet,
     // Offline, a change fails and says so. Paused it would keep its dialog locked, and be sent
@@ -345,13 +470,19 @@ export function useWalletMutation() {
     networkMode: 'always',
     // Before the dialog closes: the archived section is there to take the focus, and the form opens
     // again with the version just saved, not with one that would conflict with it.
-    onSuccess: (saved) => {
-      if (saved) showSaved(saved);
+    onSuccess: (saved, action) => {
+      if (action.kind === 'delete') takeOutOfLists(action.id);
+      else if (saved) showSaved(saved);
     },
     // A 409 means the list is stale too, so refresh on failure as well. Nothing waits for it: the
     // dialog must not stay locked while requests that may hang are on their way.
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
+    onSettled: (_, error, action) => {
+      // A deleted wallet's own queries would only answer 404, under its page that is still open.
+      const gone = action.kind === 'delete' && !error ? action.id : null;
+      void client.invalidateQueries({
+        queryKey: investmentsQueryKeys.all(),
+        predicate: (query) => gone === null || !query.queryKey.includes(gone),
+      });
     },
   });
 }

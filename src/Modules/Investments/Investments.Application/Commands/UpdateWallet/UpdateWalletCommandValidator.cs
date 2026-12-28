@@ -15,5 +15,11 @@ internal sealed class UpdateWalletCommandValidator : ICommandValidator<UpdateWal
 
         if (!EnumValue.TryParse<WalletVisibility>(command.Visibility, out _))
             yield return new ValidationError(nameof(command.Visibility), $"Visibility must be one of {EnumValue.Names<WalletVisibility>()}.");
+
+        if (command.Institution is not null && !EnumValue.TryParse<WalletInstitution>(command.Institution, out _))
+            yield return new ValidationError(nameof(command.Institution), $"Institution must be one of {EnumValue.Names<WalletInstitution>()}.");
+
+        if (command.Kind is not null && !EnumValue.TryParse<WalletKind>(command.Kind, out _))
+            yield return new ValidationError(nameof(command.Kind), $"Kind must be one of {EnumValue.Names<WalletKind>()}.");
     }
 }

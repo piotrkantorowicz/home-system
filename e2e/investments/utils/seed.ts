@@ -58,8 +58,8 @@ export const listWallets = (page: Page) =>
     '/api/investments/wallets?includeArchived=true&pageSize=100',
   );
 
-// Wallets can only be archived, never deleted — remember what each page created and archive it
-// afterwards so totals on the shared worker households stay stable across runs.
+// Only an empty wallet can be deleted — remember what each page created and archive it afterwards
+// so totals on the shared worker households stay stable across runs.
 const created = new Map<Page, string[]>();
 
 export function trackWallet(page: Page, id: string): void {

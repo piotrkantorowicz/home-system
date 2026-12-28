@@ -33,12 +33,12 @@ internal sealed class ListContributionsQueryHandler(InvestmentsAccessService acc
         var rows = await contributions
             .OrderByDescending(c => c.Date).ThenByDescending(c => c.RecordedAt).ThenByDescending(c => c.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(c => new { c.Id, c.Date, c.Direction, c.Amount, c.Note, c.RecordedByPersonId, c.RecordedByName, c.RecordedAt })
+            .Select(c => new { c.Id, c.Date, c.Direction, c.Amount, c.Note, c.RecordedByPersonId, c.RecordedByName, c.RecordedAt, c.Version })
             .ToListAsync(ct);
 
         var items = rows.Select(r => new ContributionDto(
             r.Id.Value, r.Date, r.Direction.ToString(), WalletReadExtensions.Format(r.Amount), r.Note,
-            caller.NameOf(r.RecordedByPersonId) ?? r.RecordedByName, r.RecordedAt)).ToList();
+            caller.NameOf(r.RecordedByPersonId) ?? r.RecordedByName, r.RecordedAt, r.Version)).ToList();
 
         return new PagedList<ContributionDto>(items, total, page, pageSize);
     }

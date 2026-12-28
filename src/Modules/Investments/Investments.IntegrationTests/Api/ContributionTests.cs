@@ -6,6 +6,7 @@ using global::Investments.Domain.ValueObjects;
 using global::Investments.Infrastructure.Persistence;
 using Investments.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 /// <summary>#794 — deposits and withdrawals: validation, archive rules, visibility, ordering.</summary>
 public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture>
@@ -40,10 +41,17 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
         return (await response.Content.ReadFromJsonAsync<Contribution>(Ct))!;
     }
 
+    private static Task<HttpResponseMessage> PutAsync(HttpClient client, Guid walletId, Guid id, object body)
+        => client.PutAsJsonAsync($"/api/investments/wallets/{walletId}/contributions/{id}", body, Ct);
+
+    private static object Correction(string amount, uint version)
+        => new { date = "2026-09-01", direction = "Deposit", amount, version };
+
     private static async Task<ContributionPage> ListAsync(HttpClient client, Guid walletId, string query = "")
         => (await client.GetFromJsonAsync<ContributionPage>($"/api/investments/wallets/{walletId}/contributions{query}", Ct))!;
 
-    private sealed record Contribution(Guid Id, DateOnly Date, string Direction, string Amount, string? Note, string RecordedByName);
+    private sealed record Contribution(
+        Guid Id, DateOnly Date, string Direction, string Amount, string? Note, string RecordedByName, uint Version);
 
     private sealed record ContributionPage(List<Contribution> Items, int TotalCount);
 
@@ -85,6 +93,165 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
         netWorth.Gain.ShouldBeNull();
     }
 
+    /// <summary>All four fields are corrected, also on an archived wallet; an omitted note is kept and an empty one clears it.</summary>
+    [Fact]
+    public async Task Put_CorrectsDateDirectionAmountAndNote()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var created = await CreateAsync(h.Owner, wallet.Id, "2026-09-01", "500");
+        (await h.Owner.PostAsync($"/api/investments/wallets/{wallet.Id}/archive", null, Ct)).EnsureSuccessStatusCode();
+
+        var response = await PutAsync(h.Owner, wallet.Id, created.Id,
+            new { date = "2026-08-20", direction = "Withdrawal", amount = "75.5", note = " moved out ", version = created.Version });
+        var updated = (await response.Content.ReadFromJsonAsync<Contribution>(Ct))!;
+        var kept = await PutAsync(h.Owner, wallet.Id, created.Id,
+            new { date = "2026-08-20", direction = "Withdrawal", amount = "80", version = updated.Version });
+        var keptEntry = (await kept.Content.ReadFromJsonAsync<Contribution>(Ct))!;
+        var cleared = await PutAsync(h.Owner, wallet.Id, created.Id,
+            new { date = "2026-08-20", direction = "Withdrawal", amount = "80", note = "", version = keptEntry.Version });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        updated.ShouldBe(new Contribution(
+            created.Id, new DateOnly(2026, 8, 20), "Withdrawal", "75.50", "moved out", "Owner", updated.Version));
+        updated.Version.ShouldNotBe(created.Version);
+        keptEntry.Note.ShouldBe("moved out");
+        cleared.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var listed = (await ListAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem();
+        listed.ShouldBe(keptEntry with { Note = null, Version = listed.Version });
+    }
+
+    /// <summary>A correction made from an entry that has changed since is a conflict and changes nothing.</summary>
+    [Fact]
+    public async Task Put_StaleVersion_Returns409()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var created = await CreateAsync(h.Owner, wallet.Id, "2026-09-01", "500");
+        (await PutAsync(h.Owner, wallet.Id, created.Id, Correction("600", created.Version))).EnsureSuccessStatusCode();
+
+        var stale = await PutAsync(h.Owner, wallet.Id, created.Id, Correction("700", created.Version));
+
+        stale.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ListAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().Amount.ShouldBe("600.00");
+    }
+
+    /// <summary>A delete that loses to a correction of the same entry is a conflict, and so is a correction that loses to another.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Write_LosingToAnotherCorrection_Returns409(bool delete)
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var created = await CreateAsync(h.Owner, wallet.Id, "2026-09-01", "500");
+
+        var response = await InvestmentsRace.BehindAsync(
+            _fixture.ConnectionString,
+            $"UPDATE contributions SET amount = 600 WHERE id = '{created.Id}'",
+            () => delete
+                ? h.Owner.DeleteAsync($"/api/investments/wallets/{wallet.Id}/contributions/{created.Id}", Ct)
+                : PutAsync(h.Owner, wallet.Id, created.Id, Correction("700", created.Version)));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ListAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().Amount.ShouldBe("600.00");
+    }
+
+    /// <summary>A correction keeps the rules of a new entry: 400 for bad input, 422 for a bad date, 404 for no such entry.</summary>
+    [Fact]
+    public async Task Put_Invalid_IsRefused()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var other = await InvestmentsScenario.CreateWalletAsync(h.Owner, "IKE", kind: "IKE");
+        var created = await CreateAsync(h.Owner, wallet.Id, "2026-09-01", "500");
+
+        var zero = await PutAsync(h.Owner, wallet.Id, created.Id, Correction("0", created.Version));
+        var future = await PutAsync(h.Owner, wallet.Id, created.Id,
+            new { date = "2026-12-31", direction = "Deposit", amount = "500", version = created.Version });
+        var elsewhere = await PutAsync(h.Owner, other.Id, created.Id, Correction("1", created.Version));
+
+        zero.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        future.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        elsewhere.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ListAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().ShouldBe(created);
+    }
+
+    /// <summary>Correcting follows wallet access for a child, a guest, another adult and an adult for a managed member.</summary>
+    [Fact]
+    public async Task Put_FollowsWalletAccess()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var adult = await _scenario.MemberAsync(h, "Adult");
+        var child = await _scenario.MemberAsync(h, "Child");
+        var guest = await _scenario.MemberAsync(h, "Guest");
+        var kid = await InvestmentsScenario.ManagedChildAsync(h);
+        var secret = await InvestmentsScenario.CreateWalletAsync(adult.Client, "Secret", "Private");
+        var kids = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Kid savings", "Private", kid);
+        var own = await InvestmentsScenario.CreateWalletAsync(child.Client, "Piggy bank", "Private");
+        var shared = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Joint");
+        var inSecret = await CreateAsync(adult.Client, secret.Id, "2026-09-01", "1");
+        var inKids = await CreateAsync(h.Owner, kids.Id, "2026-09-01", "1");
+        var inOwn = await CreateAsync(child.Client, own.Id, "2026-09-01", "1");
+        var inShared = await CreateAsync(h.Owner, shared.Id, "2026-09-01", "1");
+
+        Task<HttpResponseMessage> CorrectAsync(HttpClient client, Guid walletId, Contribution entry)
+            => PutAsync(client, walletId, entry.Id, Correction("2", entry.Version));
+
+        (await CorrectAsync(h.Owner, secret.Id, inSecret)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await CorrectAsync(child.Client, shared.Id, inShared)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await CorrectAsync(guest.Client, shared.Id, inShared)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await CorrectAsync(child.Client, own.Id, inOwn)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CorrectAsync(h.Owner, kids.Id, inKids)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CorrectAsync(adult.Client, shared.Id, inShared)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// The first request sent again after its entry was corrected returns the entry as it is now: no second entry and
+    /// no old values. The corrected values under that request id are different data, so a conflict.
+    /// </summary>
+    [Fact]
+    public async Task Post_SameRequestAfterCorrection_ReturnsTheCorrectedEntry()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var requestId = Guid.CreateVersion7();
+        var first = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", note: "top-up", requestId: requestId);
+        var saved = (await first.Content.ReadFromJsonAsync<Contribution>(Ct))!;
+        var once = await PutAsync(h.Owner, wallet.Id, saved.Id, Correction("600", saved.Version));
+        var onceEntry = (await once.Content.ReadFromJsonAsync<Contribution>(Ct))!;
+        (await PutAsync(h.Owner, wallet.Id, saved.Id, Correction("650", onceEntry.Version))).EnsureSuccessStatusCode();
+
+        var again = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", note: "top-up", requestId: requestId);
+        var corrected = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "650", note: "top-up", requestId: requestId);
+
+        again.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await again.Content.ReadFromJsonAsync<Contribution>(Ct))!.Amount.ShouldBe("650.00");
+        corrected.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ListAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().Amount.ShouldBe("650.00");
+    }
+
+    /// <summary>After a note is cleared, nothing in the stored row still spells it.</summary>
+    [Fact]
+    public async Task Put_ClearingTheNote_LeavesNoCopyOfItInTheRow()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var post = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", note: "secret reason");
+        var created = (await post.Content.ReadFromJsonAsync<Contribution>(Ct))!;
+
+        (await PutAsync(h.Owner, wallet.Id, created.Id,
+            new { date = "2026-09-01", direction = "Deposit", amount = "500", note = "", version = created.Version }))
+            .EnsureSuccessStatusCode();
+
+        await using var database = new NpgsqlConnection(_fixture.ConnectionString);
+        await database.OpenAsync(Ct);
+        await using var read = new NpgsqlCommand($"SELECT row_to_json(c)::text FROM contributions c WHERE id = '{created.Id}'", database);
+        var row = (string)(await read.ExecuteScalarAsync(Ct))!;
+        row.ShouldContain("submitted_hash");
+        row.ShouldNotContain("secret");
+    }
+
     /// <summary>A deposit is created with a location and normalised amount, and the list shows it.</summary>
     [Fact]
     public async Task Post_Valid_CreatesAndLists()
@@ -99,7 +266,7 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
         var created = (await response.Content.ReadFromJsonAsync<Contribution>(Ct))!;
         response.Headers.Location!.ToString().ShouldBe($"/api/investments/wallets/{wallet.Id}/contributions/{created.Id}");
         list.Items.ShouldHaveSingleItem().ShouldBe(
-            new Contribution(created.Id, new DateOnly(2026, 9, 1), "Deposit", "500.50", "top-up", "Owner"));
+            new Contribution(created.Id, new DateOnly(2026, 9, 1), "Deposit", "500.50", "top-up", "Owner", created.Version));
     }
 
     /// <summary>The same request again returns the entry that was saved, also with the note untrimmed and once the wallet is archived.</summary>
@@ -305,8 +472,7 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
         post.StatusCode.ShouldBe(HttpStatusCode.Created);
         delete.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await ListAsync(h.Owner, shared.Id)).Items.ShouldHaveSingleItem()
-            .ShouldBe(new Contribution(
-                (await post.Content.ReadFromJsonAsync<Contribution>(Ct))!.Id, new DateOnly(2026, 9, 2), "Withdrawal", "25.00", null, "Adult"));
+            .ShouldBe(await post.Content.ReadFromJsonAsync<Contribution>(Ct));
     }
 
     /// <summary>The list is newest first and pages; several entries on one date are all kept.</summary>

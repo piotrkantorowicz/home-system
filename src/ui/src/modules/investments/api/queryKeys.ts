@@ -13,6 +13,9 @@ export const investmentsQueryKeys = {
     page: number,
     pageSize: number,
   ) => ['investments', 'snapshots', subject, householdId, id, page, pageSize] as const,
+  /** Every cached page and date of one wallet's balances. */
+  snapshotsOf: (subject: string | undefined, householdId: string | undefined, id: string) =>
+    ['investments', 'snapshots', subject, householdId, id] as const,
   snapshotsUpTo: (
     subject: string | undefined,
     householdId: string | undefined,
@@ -26,6 +29,9 @@ export const investmentsQueryKeys = {
     page: number,
     pageSize: number,
   ) => ['investments', 'contributions', subject, householdId, id, page, pageSize] as const,
+  /** Every cached page of one wallet's deposits and withdrawals. */
+  contributionsOf: (subject: string | undefined, householdId: string | undefined, id: string) =>
+    ['investments', 'contributions', subject, householdId, id] as const,
   netWorth: (subject: string | undefined, householdId: string | undefined, scope: string) =>
     ['investments', 'net-worth', subject, householdId, scope] as const,
   netWorthHistory: (
