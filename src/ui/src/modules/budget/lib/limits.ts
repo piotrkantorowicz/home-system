@@ -66,6 +66,7 @@ export function matchesLimitFilter(
 export interface OrderableEnvelope {
   accountId: string;
   name: string;
+  isArchived: boolean;
   spent: string;
   limit: string | null;
 }
@@ -78,8 +79,9 @@ function importance(envelope: OrderableEnvelope): number {
 }
 
 /**
- * Envelopes in overview order, by name in the app's language inside each group. Those with no
- * spending and no limit come apart, as the overview collapses them.
+ * Envelopes in overview order, by name in the app's language inside each group. Archived ones come
+ * after all active ones, as nothing can be done about their limits there. Those with no spending
+ * and no limit come apart, as the overview collapses them.
  */
 export function orderEnvelopes<T extends OrderableEnvelope>(envelopes: T[], language: string) {
   const byName = new Intl.Collator(language);
@@ -90,7 +92,11 @@ export function orderEnvelopes<T extends OrderableEnvelope>(envelopes: T[], lang
       a.accountId.localeCompare(b.accountId),
   );
   const isEmpty = (e: T) => e.limit === null && sumMinor([e.spent]) === 0n;
-  return { listed: sorted.filter((e) => !isEmpty(e)), empty: sorted.filter(isEmpty) };
+  const listed = sorted.filter((e) => !isEmpty(e));
+  return {
+    listed: [...listed.filter((e) => !e.isArchived), ...listed.filter((e) => e.isArchived)],
+    empty: sorted.filter(isEmpty),
+  };
 }
 
 export interface LimitedEnvelope {
