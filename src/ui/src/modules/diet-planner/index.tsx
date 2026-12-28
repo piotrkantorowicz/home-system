@@ -129,12 +129,17 @@ export const dietPlannerModule: AppModule = {
       href: '/diet-planner/profile#goals',
       icon: Target,
       translationKey: 'common.diet_settings',
-      searchKeys: [
-        'profile.tab_profile',
-        'profile.tab_goals',
-        'profile.tab_meal_times',
-        'profile.tab_water',
-        'profile.tab_reminders',
+      searchTargets: [
+        { translationKey: 'profile.tab_profile', href: '/diet-planner/profile#profile' },
+        { translationKey: 'profile.tab_goals', href: '/diet-planner/profile#goals' },
+        {
+          translationKey: 'profile.tab_meal_times',
+          href: '/diet-planner/profile#meal-times',
+          // The page leaves this tab out for a guest.
+          hiddenFromRoles: ['Guest'],
+        },
+        { translationKey: 'profile.tab_water', href: '/diet-planner/profile#water' },
+        { translationKey: 'profile.tab_reminders', href: '/diet-planner/profile#reminders' },
       ],
       group: 'nav_groups.track',
     },

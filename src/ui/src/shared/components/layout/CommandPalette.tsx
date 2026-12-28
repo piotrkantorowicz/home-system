@@ -28,8 +28,8 @@ interface Destination {
   moduleLabel: string;
   href: string;
   label: string;
-  /** Further words that find it. They are not shown. */
-  searchWords: readonly string[];
+  /** Parts of the page that find it as well. Their names are not shown. */
+  searchTargets: readonly { label: string; href: string }[];
   Icon: LucideIcon;
 }
 
@@ -47,7 +47,9 @@ function collectDestinations(
         moduleLabel,
         href: nav.href,
         label: t(nav.translationKey),
-        searchWords: (nav.searchKeys ?? []).map((key) => t(key)),
+        searchTargets: (nav.searchTargets ?? [])
+          .filter((s) => householdRole === null || !s.hiddenFromRoles?.includes(householdRole))
+          .map((s) => ({ label: t(s.translationKey), href: s.href })),
         Icon: nav.icon,
       });
     }
@@ -55,12 +57,17 @@ function collectDestinations(
   return out;
 }
 
+/** The destinations that match. One found only by a part of its page leads to that part. */
 function filterDestinations(destinations: Destination[], query: string): Destination[] {
   const q = query.trim().toLowerCase();
   if (!q) return destinations;
-  return destinations.filter((d) =>
-    [d.label, d.moduleLabel, ...d.searchWords].some((text) => text.toLowerCase().includes(q)),
-  );
+  const matches = (text: string) => text.toLowerCase().includes(q);
+  return destinations.flatMap((d) => {
+    if (matches(d.label)) return [d];
+    const target = d.searchTargets.find((s) => matches(s.label));
+    if (target) return [{ ...d, href: target.href }];
+    return matches(d.moduleLabel) ? [d] : [];
+  });
 }
 
 /**
