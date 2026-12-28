@@ -398,6 +398,8 @@ describe('Limit dialog', () => {
   it.each([
     ['en', '1,234', 'Limit (PLN)', 'Save', /Not clear which amount this is/],
     ['en', '10000000000', 'Limit (PLN)', 'Save', /The amount is too large/],
+    ['en', '100 EUR', 'Limit (PLN)', 'Save', /This amount is in another currency. Enter it in PLN/],
+    ['pl', '100 EUR', /PLN/, 'Zapisz', /Ta kwota jest w innej walucie. Podaj ją w PLN/],
     ['pl', '1,234', /PLN/, 'Zapisz', /Nie wiadomo, o jaką kwotę chodzi/],
     ['pl', '10000000000', /PLN/, 'Zapisz', /Kwota jest za duża/],
   ])('says in %s what is wrong with %s', async (lang, text, label, save, message) => {

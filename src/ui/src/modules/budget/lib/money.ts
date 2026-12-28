@@ -3,14 +3,14 @@ import { parseAmount } from '@shared/lib/amount';
 export { amountErrorKey } from '@shared/lib/amount';
 
 /** The normalised API string (`"12.5"`), or `null` when `text` is not a positive amount the server takes. */
-export function normalizeAmount(text: string): string | null {
-  const { amount } = parseAmount(text);
+export function normalizeAmount(text: string, currency: string): string | null {
+  const { amount } = parseAmount(text, currency);
   return amount !== undefined && /[1-9]/.test(amount) ? amount : null;
 }
 
 /** Like `normalizeAmount` but zero is allowed — a limit of `0` is a real limit, unlike no limit. */
-export function normalizeLimit(text: string): string | null {
-  return parseAmount(text).amount ?? null;
+export function normalizeLimit(text: string, currency: string): string | null {
+  return parseAmount(text, currency).amount ?? null;
 }
 
 /** An API amount (`"12.5"`, `"-40.00"`) in minor units, so amounts compare without floats. */

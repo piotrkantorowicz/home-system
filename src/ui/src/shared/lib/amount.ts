@@ -3,7 +3,7 @@
  * grouping, takes the thousands separators out and writes the decimal mark as a point — it never
  * turns the amount into a number. An amount that could mean two things is refused, never guessed.
  */
-export type AmountProblem = 'invalid' | 'ambiguous' | 'tooLarge';
+export type AmountProblem = 'invalid' | 'ambiguous' | 'tooLarge' | 'otherCurrency';
 
 export type ParsedAmount =
   { amount: string; problem?: never } | { amount?: never; problem: AmountProblem };
@@ -31,8 +31,39 @@ const GROUPED = [
 // "1.234" is 1234 to some and 1.23 (and a bit) to others.
 const AMBIGUOUS = /^[1-9]\d{0,2}\s*[.,]\s*\d{3}$/;
 
-export function parseAmount(text: string): ParsedAmount {
+// Lower case, as the text is compared. "$" is the US dollar: the app has no other dollar.
+const SYMBOLS: Record<string, string> = { zł: 'PLN', '€': 'EUR', $: 'USD' };
+const CURRENCY = '(\\p{L}{3}|zł|\\p{Sc})';
+const CURRENCY_BEFORE = new RegExp(`^${CURRENCY}${SPACE}?(?=\\d)`, 'iu');
+const CURRENCY_AFTER = new RegExp(`(?<=\\d)${SPACE}?${CURRENCY}$`, 'iu');
+
+/** The code a currency sign or code stands for, or `null` for a word that is no currency. */
+function currencyCode(mark: string): string | null {
+  const symbol = SYMBOLS[mark.toLowerCase()];
+  if (symbol !== undefined) return symbol;
+  // A sign this app does not use is still a currency, and never the one of the field.
+  if (/^\p{Sc}$/u.test(mark)) return mark;
+  const code = mark.toUpperCase();
+  return Intl.supportedValuesOf('currency').includes(code) ? code : null;
+}
+
+/**
+ * Reads an amount for a field in `currency` (its ISO code, or `''` while it is not known). The text
+ * may name that currency once, before or after the number. Another one is refused, never converted.
+ */
+export function parseAmount(text: string, currency: string): ParsedAmount {
   const trimmed = text.trim();
+  const named = CURRENCY_BEFORE.exec(trimmed) ?? CURRENCY_AFTER.exec(trimmed);
+  if (!named) return parseNumber(trimmed);
+  const code = currencyCode(named[1] ?? '');
+  const parsed = parseNumber(trimmed.replace(named[0], ''));
+  if (code === null || currency === '' || parsed.problem === 'invalid') {
+    return { problem: 'invalid' };
+  }
+  return code === currency ? parsed : { problem: 'otherCurrency' };
+}
+
+function parseNumber(trimmed: string): ParsedAmount {
   if (AMBIGUOUS.test(trimmed)) return { problem: 'ambiguous' };
   const plain = PLAIN.exec(trimmed);
   const match = plain ?? GROUPED.map((pattern) => pattern.exec(trimmed)).find(Boolean);
@@ -48,11 +79,13 @@ export function parseAmount(text: string): ParsedAmount {
 
 /**
  * The message key for an amount a form refused. `fallback` covers what is not a problem of its
- * own, including a well-formed amount the form does not take (such as zero).
+ * own, including a well-formed amount the form does not take (such as zero). Translate the key with
+ * `{ currency }`: one of the messages names it.
  */
-export function amountErrorKey<K extends string>(text: string, fallback: K) {
-  const { problem } = parseAmount(text);
+export function amountErrorKey<K extends string>(text: string, currency: string, fallback: K) {
+  const { problem } = parseAmount(text, currency);
   if (problem === 'ambiguous') return 'amount_ambiguous';
   if (problem === 'tooLarge') return 'amount_too_large';
+  if (problem === 'otherCurrency') return 'amount_other_currency';
   return fallback;
 }

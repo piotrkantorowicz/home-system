@@ -118,11 +118,15 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
     accounts.find((a) => a.visibility === 'Household')?.id ??
     accounts[0]?.id ??
     '';
+  const currency = budget.data?.currency ?? '';
   const schema = z
     .object({
       amount: z.string().superRefine((v, ctx) => {
-        if (normalizeAmount(v) === null)
-          ctx.addIssue({ code: 'custom', message: t(amountErrorKey(v, 'amount_invalid')) });
+        if (normalizeAmount(v, currency) === null)
+          ctx.addIssue({
+            code: 'custom',
+            message: t(amountErrorKey(v, currency, 'amount_invalid'), { currency }),
+          });
       }),
       description: z.string().trim().max(MAX_DESCRIPTION, t('what_for_limit')),
       occurredOn: z.string().refine(isIsoDate, t('date_invalid')),
@@ -193,10 +197,9 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
     if (ownerPersonId === myPersonId) return t('envelope_personal', { name });
     return t('envelope_managed', { name, owner: memberName(ownerPersonId) });
   };
-  const currency = budget.data?.currency ?? '';
 
   // Possible duplicates come only from the authorised list, never from a separate check.
-  const amount = normalizeAmount(values.amount ?? '');
+  const amount = normalizeAmount(values.amount ?? '', currency);
   const date = values.occurredOn ?? '';
   const hintFilters =
     amount && isIsoDate(date)
@@ -270,7 +273,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
       const note = data.description.trim();
       const input: ExpenseInput = {
         accountId: data.accountId,
-        amount: normalizeAmount(data.amount) ?? data.amount,
+        amount: normalizeAmount(data.amount, currency) ?? data.amount,
         occurredOn: data.occurredOn,
         category: data.category,
         fundingSource: personal ? 'Individual' : data.fundingSource,
