@@ -42,7 +42,6 @@ import { useUrlState } from '../hooks/useUrlState';
 import { currentMonth, daysLeft, FIRST_MONTH, monthEnd, shiftMonth } from '../lib/dates';
 import {
   ENVELOPE_FILTERS,
-  envelopeRowId,
   limitStatus,
   matchesLimitFilter,
   monthDelta,
@@ -408,14 +407,7 @@ export default function BudgetPage() {
             setLimitFor(null);
           }}
           onReload={reload}
-          onCloseAutoFocus={(event) => {
-            // A cleared limit can put the envelope, and the button that opened this, out of sight.
-            // Read from the page: the refetched list may be newer than this render.
-            const toggle = emptyToggle.current;
-            if (!toggle || document.getElementById(envelopeRowId(limitEnvelope.accountId))) return;
-            event.preventDefault();
-            toggle.focus();
-          }}
+          fallbackFocus={emptyToggle}
         />
       )}
     </PageContainer>
