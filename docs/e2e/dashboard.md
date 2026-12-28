@@ -15,8 +15,8 @@ the **Today** heading. No data setup.
 **POM**: `pages/dashboard.page.ts`:
 
 - `heading` — `getByRole('heading', { name: 'Today', level: 1 })`
-- `logWaterLink` — `getByRole('link', { name: /log water/i })`
-- `logMealButton` — `getByRole('button', { name: /log a meal/i }).first()` (the
+- `logWaterButton` — `getByRole('button', { name: 'Log water' })`
+- `planMealButton` — `getByRole('button', { name: 'Plan a meal' }).first()` (the
   same label also appears on the Next up card's empty-state CTA; both open the
   MealForm sheet)
 - `fullPlanLink` — `getByRole('link', { name: /full plan/i })` (on the Next up card)
@@ -26,7 +26,11 @@ the **Today** heading. No data setup.
 
 ### `shows the today hero and quick actions on load`
 
-Heading "Today", "Log water" link, and "Log a meal" button are all visible.
+Heading "Today", the "Log water" and "Plan a meal" buttons are all visible.
+
+### `each section heading of the screen appears once`
+
+The headings Calories, Weight, Macros, Water and Meals each render exactly once.
 
 ### `water card and week review card are visible`
 
@@ -36,13 +40,13 @@ The `Water` and `This week` section headings render.
 
 Clicking `Full plan` navigates to `/diet-planner/calendar`.
 
-### `"Log water" opens the hydration page`
+### `"Log water" opens the amount popover on the same page`
 
-Clicking `Log water` navigates to `/diet-planner/hydration`.
+Clicking `Log water` shows the amount popover with its `Add` button; the URL stays `/diet-planner`.
 
-### `"Log a meal" opens the meal form sheet`
+### `"Plan a meal" opens the meal form sheet`
 
-Clicking `Log a meal` opens a `role="dialog"` (the MealForm).
+Clicking `Plan a meal` opens a `role="dialog"` (the MealForm).
 
 ### Hydration journey in `hydration.spec.ts`
 

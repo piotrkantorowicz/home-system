@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 
 import { WaterSummary } from './WaterSummary';
 
@@ -44,6 +44,31 @@ const renderWater = () =>
   );
 
 describe('WaterSummary', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    [18, true],
+    [8, false],
+  ])('at %i:00 says that 1330 of 2500 ml is behind: %s', (hour, behind) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 3, hour));
+    renderWater();
+
+    expect(screen.queryAllByText('dashboard.water_behind')).toHaveLength(behind ? 1 : 0);
+    expect(screen.getByText('dashboard.water_glasses')).toBeInTheDocument();
+  });
+
+  it('says that the goal is reached', () => {
+    mocks.config.data = { dailyWaterTargetMl: 1000, glassSizeMl: 250, trackWaterIntake: true };
+    renderWater();
+
+    expect(screen.getByText('dashboard.water_reached')).toBeInTheDocument();
+    expect(screen.queryByText('dashboard.water_glasses')).not.toBeInTheDocument();
+    mocks.config.data = { dailyWaterTargetMl: 2500, glassSizeMl: 250, trackWaterIntake: true };
+  });
+
   it('shows progress toward the target and logs the quick amounts', async () => {
     renderWater();
 

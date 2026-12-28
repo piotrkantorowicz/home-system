@@ -14,6 +14,8 @@ export interface WaterCustomAmountPopoverProps {
   onAdd: (amountMl: number, note?: string) => void;
   pending?: boolean;
   triggerSize?: 'xl' | 'sm';
+  /** Replaces the "Other…" button. */
+  trigger?: React.ReactElement;
   /** Fits the button to the ones it stands next to. */
   triggerClassName?: string;
 }
@@ -30,6 +32,7 @@ export function WaterCustomAmountPopover({
   onAdd,
   pending = false,
   triggerSize = 'xl',
+  trigger,
   triggerClassName,
 }: WaterCustomAmountPopoverProps) {
   const { t } = useTranslation();
@@ -68,16 +71,18 @@ export function WaterCustomAmountPopover({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          size={triggerSize}
-          variant="outline"
-          className={cn('border-dashed', triggerClassName)}
-          disabled={pending}
-        >
-          <Plus className="size-4" />
-          {t('hydration.custom_trigger')}
-        </Button>
+        {trigger ?? (
+          <Button
+            type="button"
+            size={triggerSize}
+            variant="outline"
+            className={cn('border-dashed', triggerClassName)}
+            disabled={pending}
+          >
+            <Plus className="size-4" />
+            {t('hydration.custom_trigger')}
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent
         collisionPadding={16}

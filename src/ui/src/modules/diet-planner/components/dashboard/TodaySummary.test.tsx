@@ -11,6 +11,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('./WaterSummary', () => ({ WaterSummary: () => <div data-testid="water" /> }));
+vi.mock('./WeightSummary', () => ({ WeightSummary: () => <div data-testid="weight" /> }));
 
 const goals = {
   id: 'g1',
@@ -50,10 +51,12 @@ describe('TodaySummary', () => {
     expect(screen.getByText('dashboard.goals_cta_title')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'dashboard.goals_cta_button' })).toBeInTheDocument();
     expect(screen.getByTestId('water')).toBeInTheDocument();
+    expect(screen.getByTestId('weight')).toBeInTheDocument();
   });
 
   it('shows kcal left and a within-budget pill when under target', () => {
     renderSummary(1240);
+    expect(screen.getByTestId('weight')).toBeInTheDocument();
     expect(screen.getByText('760')).toBeInTheDocument();
     expect(screen.getByText('dashboard.hero_within_budget')).toBeInTheDocument();
     expect(screen.getByText(/dashboard.hero_left_unit/)).toBeInTheDocument();
@@ -76,6 +79,22 @@ describe('TodaySummary', () => {
     expect(screen.getByText('2 000')).toBeInTheDocument();
     expect(screen.getByText('dashboard.nothing_logged')).toBeInTheDocument();
     expect(screen.queryByText('dashboard.hero_within_budget')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['only a calorie target', { ...goals, proteinGrams: null }],
+    ['no goals', null],
+  ])('still shows the protein eaten with %s', (_, set) => {
+    render(
+      <TodaySummary
+        goals={set}
+        nutrition={nutrition(1000, 95)}
+        date="2026-09-03"
+        onSetGoals={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('dashboard.goal_protein')).toBeInTheDocument();
+    expect(screen.getByText('95 g')).toBeInTheDocument();
   });
 
   it('lists each macro against its goal', () => {
