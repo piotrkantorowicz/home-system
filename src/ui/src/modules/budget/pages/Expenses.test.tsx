@@ -730,6 +730,17 @@ describe('Duplicate hint', () => {
     });
   });
 
+  it('keeps a similar expense amount on the line of its currency', async () => {
+    listItems = [expense];
+    const dialog = await openAddForm();
+    await fillAmount(dialog);
+    await within(dialog).findByText('1 similar expense already exists');
+
+    // Read raw: the text matchers would turn the no-break space into a plain one.
+    const row = within(dialog).getByText(/^1 Oct 2026 · Groceries/);
+    expect(row.textContent).toMatch(/\.\d\d\u00a0PLN ·/);
+  });
+
   it('asks before cancelling the warning discards a correction', async () => {
     listItems = [{ ...expense, id: 'e2' }];
     renderAt('/budget/expenses/e1');
