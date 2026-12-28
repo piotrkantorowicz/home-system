@@ -17,8 +17,10 @@ import {
   useDeleteMeal,
   useExecuteImport,
   useOverrideMeal,
+  useRecordSnack,
   useResetMeal,
   useUpdateMeal,
+  useUpdateSnack,
   useValidateImport,
 } from './useMeals';
 import { useCreateProduct, useDeleteProduct, useUpdateProduct } from './useProducts';
@@ -157,6 +159,20 @@ const saves: [name: string, useSave: () => () => Promise<unknown>][] = [
     () => {
       const m = useOverrideMeal();
       return () => m.mutateAsync({ id: 'm1', data: {} as never });
+    },
+  ],
+  [
+    'record a snack',
+    () => {
+      const m = useRecordSnack();
+      return () => m.mutateAsync({} as never);
+    },
+  ],
+  [
+    'update a snack',
+    () => {
+      const m = useUpdateSnack();
+      return () => m.mutateAsync({ id: 's1', data: {} as never });
     },
   ],
   [

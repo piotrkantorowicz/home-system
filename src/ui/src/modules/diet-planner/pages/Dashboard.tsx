@@ -6,6 +6,7 @@ import { TodayMeals } from '@modules/diet-planner/components/dashboard/TodayMeal
 import { TodaySummary } from '@modules/diet-planner/components/dashboard/TodaySummary';
 import { WeekReviewCard } from '@modules/diet-planner/components/dashboard/WeekReviewCard';
 import { MealForm } from '@modules/diet-planner/components/diet-plans/MealForm';
+import { SnackDialog } from '@modules/diet-planner/components/diet-plans/SnackDialog';
 import { GoalsForm } from '@modules/diet-planner/components/settings';
 import { useHousehold } from '@modules/household';
 import { loadFailed, saveErrorKey } from '@shared/api/httpError';
@@ -23,7 +24,7 @@ import {
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
-import { Plus } from 'lucide-react';
+import { Apple, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -31,6 +32,7 @@ import { consumedNutrition } from '../utils/consumedNutrition';
 import { mealAccess } from '../utils/householdAccess';
 import { nextFreeSlot } from '../utils/nextFreeSlot';
 import { planWeek } from '../utils/planWeek';
+import { slotAt } from '../utils/slotAt';
 
 function toDateString(date: Date): string {
   return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
@@ -46,6 +48,7 @@ export default function Dashboard() {
   const { canPlan, canLog } = mealAccess(myRole, myPersonId ?? undefined, undefined);
   const [goalsSheetOpen, setGoalsSheetOpen] = useState(false);
   const [mealFormOpen, setMealFormOpen] = useState(false);
+  const [snackFormOpen, setSnackFormOpen] = useState(false);
 
   const now = new Date();
   const today = toDateString(now);
@@ -104,6 +107,18 @@ export default function Dashboard() {
         actions={
           <>
             <LogWaterButton date={today} />
+            {canLog && (
+              <Button
+                variant="outline"
+                size="xl"
+                onClick={() => {
+                  setSnackFormOpen(true);
+                }}
+              >
+                <Apple className="size-4" />
+                {t('snack_form.add_title')}
+              </Button>
+            )}
             {canPlan && (
               <Button
                 size="xl"
@@ -184,6 +199,15 @@ export default function Dashboard() {
         }}
         onSubmit={handleCreateMeal}
       />
+      {snackFormOpen && (
+        <SnackDialog
+          initialDate={today}
+          initialSlotId={slotAt(slots, now)}
+          onClose={() => {
+            setSnackFormOpen(false);
+          }}
+        />
+      )}
     </PageContainer>
   );
 }
