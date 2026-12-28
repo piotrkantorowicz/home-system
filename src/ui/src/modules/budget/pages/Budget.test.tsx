@@ -885,7 +885,7 @@ describe('Overview month figures', () => {
     renderAt();
     await screen.findByText('0%');
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
-    await screen.findByText('0.00');
+    await screen.findByText('0.00 PLN');
     expect(screen.queryByText(/^vs\. /)).not.toBeInTheDocument();
   });
 

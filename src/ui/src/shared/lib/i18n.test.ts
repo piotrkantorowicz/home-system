@@ -90,6 +90,11 @@ describe('module locales', () => {
     }).toEqual({ missingInPolish: [], missingInEnglish: [] });
   });
 
+  it.each(Object.keys(sources))('never breaks an amount from its currency: %s', (file) => {
+    // A normal space lets the line end there; the JSON escape \u00a0 does not.
+    expect(sources[file]?.match(/\}\} (\{\{currency\}\}|PLN)/g) ?? []).toEqual([]);
+  });
+
   // Without these forms i18next shows the Polish `_other` text, which is wrong grammar.
   it.each(englishFiles)('has every Polish plural form: %s', (file) => {
     const english = keysOf(file);

@@ -180,8 +180,8 @@ export function ImportReview({
           <ul className="text-text-2 text-meta mt-2 space-y-1">
             {preview.skipped.map((s) => (
               <li key={String(s.lineNumber)}>
-                {dayShort(s.occurredOn)} · {s.description} · {money(s.amount)} {s.currency} —{' '}
-                {t(`import_skip_reason.${s.reason}`)}
+                {dayShort(s.occurredOn)} · {s.description} ·{' '}
+                {money(s.amount, { currency: s.currency })} — {t(`import_skip_reason.${s.reason}`)}
               </li>
             ))}
           </ul>

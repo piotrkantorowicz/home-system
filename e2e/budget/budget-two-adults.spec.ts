@@ -196,7 +196,7 @@ test.describe('Budget with two adults', () => {
       await expect(
         invitee.page.getByText(new RegExp(`owes\\s+${remaining.replace('.', '\\.')}`)),
       ).toBeVisible();
-      await expect(invitee.page.getByText(/paid .* 5\.00 PLN/).first()).toBeVisible();
+      await expect(invitee.page.getByText(/paid .* 5\.00\sPLN/).first()).toBeVisible();
       await page.goto('/budget/settlement');
       await expect(
         page.getByText(new RegExp(`is owed\\s+${remaining.replace('.', '\\.')}`)),

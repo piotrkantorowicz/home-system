@@ -139,7 +139,7 @@ export default function InvestmentsPage() {
         actions={
           <>
             {active.length > 0 && (
-              <Button size="xl" asChild>
+              <Button size="xl" variant="outline" asChild>
                 <Link to="/investments/check-in">{t('update_balances')}</Link>
               </Button>
             )}
@@ -149,21 +149,15 @@ export default function InvestmentsPage() {
       />
       <div className="space-y-8">
         {adult && (
-          <div role="group" aria-label={t('scope')} className="flex gap-2">
-            {NET_WORTH_SCOPES.map((value) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={scope === value ? 'default' : 'outline'}
-                aria-pressed={scope === value}
-                onClick={() => {
-                  setParam('scope', value, 'household');
-                }}
-              >
-                {t(`scope_${value}`)}
-              </Button>
-            ))}
-          </div>
+          <SegmentedControl
+            className="w-fit"
+            label={t('scope')}
+            options={NET_WORTH_SCOPES.map((value) => ({ value, label: t(`scope_${value}`) }))}
+            value={scope}
+            onChange={(value) => {
+              setParam('scope', value, 'household');
+            }}
+          />
         )}
         {netWorth.isError && (
           <Banner
