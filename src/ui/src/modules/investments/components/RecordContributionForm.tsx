@@ -44,10 +44,15 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
 
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const normalized = normalizeAmount(amount);
+    const { currency } = wallet;
+    const normalized = normalizeAmount(amount, currency);
     const amountOk = normalized !== null && toMinor(normalized) > 0;
     const dateOk = date >= EARLIEST_AS_OF && date <= today;
-    setAmountError(amountOk ? null : t(amountErrorKey(amount, 'contribution_amount_invalid')));
+    setAmountError(
+      amountOk
+        ? null
+        : t(amountErrorKey(amount, currency, 'contribution_amount_invalid'), { currency }),
+    );
     setDateError(dateOk ? null : t('date_invalid'));
     if (normalized === null || !amountOk || !dateOk) return;
     const entry = {
