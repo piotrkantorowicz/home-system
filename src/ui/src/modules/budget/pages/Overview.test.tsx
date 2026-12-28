@@ -2,7 +2,7 @@ import { ToastProvider } from '@shared/context/ToastContext';
 import { formatMonth } from '@shared/lib/format';
 import i18n, { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -749,6 +749,40 @@ describe('Envelope order and empty envelopes', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Show 1 empty' })).toHaveFocus();
+    });
+  });
+
+  // Safari does not focus a clicked button: the focus goes to the nearest focusable ancestor.
+  const clickAsSafari = (button: HTMLElement) => {
+    const ancestor = document.body.firstElementChild;
+    if (!(ancestor instanceof HTMLElement)) throw new Error('The page is not rendered');
+    ancestor.tabIndex = -1;
+    ancestor.focus();
+    fireEvent.click(button);
+  };
+
+  it('moves focus to the button for a hidden envelope also when the click did not focus its row', async () => {
+    envelopes = [named('Books', '0.00', '10.00'), named('Car', '3.00', null)];
+    saveLimit(null);
+    renderPage();
+    clickAsSafari(await screen.findByRole('button', { name: 'Change limit for Books' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Clear limit' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Show 1 empty' })).toHaveFocus();
+    });
+  });
+
+  it('returns focus to the envelope on cancel also when the click did not focus its row', async () => {
+    envelopes = [named('Books', '0.00', '10.00'), named('Car', '3.00', null)];
+    renderPage();
+    clickAsSafari(await screen.findByRole('button', { name: 'Change limit for Books' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Change limit for Books' })).toHaveFocus();
     });
   });
 });

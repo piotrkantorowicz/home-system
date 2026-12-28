@@ -104,7 +104,9 @@ function EnvelopeCard({
             aria-label={t(e.limit === null ? 'set_limit_named' : 'change_limit_named', {
               name: e.name,
             })}
-            onClick={() => {
+            onClick={(event) => {
+              // Safari does not focus a clicked button, and the dialog returns focus to what had it.
+              event.currentTarget.focus();
               onLimit(e.accountId);
             }}
           >
