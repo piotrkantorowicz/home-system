@@ -54,7 +54,7 @@ function Row({ row, amount, errors, envelopeGroups, defaultId, onChange }: Impor
   };
 
   return (
-    <li className="py-1" aria-label={candidate.description}>
+    <li className="py-1.5 ps-1 pe-3 @4xl:px-3" aria-label={candidate.description}>
       <div className="flex items-start gap-1">
         {/* The box itself is small: its label is the 44 px tap area where the list is narrow. */}
         <label

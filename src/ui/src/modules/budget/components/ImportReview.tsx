@@ -155,7 +155,7 @@ export function ImportReview({
               >
                 {t('import_skip_to_bar')}
               </button>
-              <ul className="divide-border @container divide-y">
+              <ul className="bg-card divide-border @container divide-y rounded-lg border">
                 {shown.map((row) => (
                   <ImportReviewRow
                     key={row.candidate.sourceKey}
