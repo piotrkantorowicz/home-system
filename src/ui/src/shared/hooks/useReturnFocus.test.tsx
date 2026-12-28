@@ -16,6 +16,8 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode, useState } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { clickAsSafari } from '@/test/utils/clickAsSafari';
+
 // The close buttons are named by translation.
 beforeAll(() => {
   initI18n([]);
@@ -110,6 +112,42 @@ describe('useReturnFocus', () => {
     const opener = screen.getByRole('button', { name: 'Add person' });
     await user.click(opener);
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(opener).toHaveFocus();
+    });
+  });
+
+  it('returns focus to the clicked button when the click focused its ancestor', async () => {
+    render(<Unmounted />, { wrapper: StrictMode });
+    const opener = screen.getByRole('button', { name: 'Add person' });
+    clickAsSafari(opener);
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(opener).toHaveFocus();
+    });
+  });
+
+  it('returns focus to where it went after the click, not to the button clicked before', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Other</button>
+        <Unmounted />
+      </>,
+      { wrapper: StrictMode },
+    );
+    await user.click(screen.getByRole('button', { name: 'Other' }));
+    const opener = screen.getByRole('button', { name: 'Add person' });
+    await user.tab();
+    expect(opener).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog');
 
     await user.keyboard('{Escape}');
 
