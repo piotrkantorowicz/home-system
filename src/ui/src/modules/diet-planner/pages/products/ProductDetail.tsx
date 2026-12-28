@@ -21,7 +21,7 @@ import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { ChevronRight, Package, Pencil, Trash2 } from 'lucide-react';
+import { Package, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useNavigate } from 'react-router-dom';
@@ -102,48 +102,46 @@ export default function ProductDetail() {
   ] as const;
 
   return (
-    <PageContainer className="animate-fade-in flex flex-col gap-5">
-      <nav className="text-muted-foreground text-12-5px flex items-center gap-1">
-        <Link to="/diet-planner/products" className="hover:text-foreground">
-          {t('products.title')}
-        </Link>
-        <ChevronRight className="size-3.5" />
-        <span className="text-text-2 font-semibold">{product.name}</span>
-      </nav>
-
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-26px font-bold tracking-tight">{product.name}</h1>
-          <div className="mt-2 flex items-center gap-2">
+    <PageContainer className="animate-fade-in flex flex-col gap-6">
+      <PageHeader
+        className="mb-0"
+        title={product.name}
+        breadcrumb={[
+          { label: t('products.title'), href: '/diet-planner/products' },
+          { label: product.name },
+        ]}
+        details={
+          <div className="flex flex-wrap items-center gap-2">
             <StatusPill variant="neutral">{unitLabel(product.defaultUnit, t)}</StatusPill>
             <StatusPill variant={product.isOwner ? 'good' : 'neutral'}>
               {product.isOwner ? t('common.you') : t('common.shared')}
             </StatusPill>
             <VisibilityBadge visibility={product.visibility} />
           </div>
-        </div>
-
-        {product.canEdit && (
-          <div className="flex flex-wrap gap-2.5">
-            <Button size="xl" asChild>
-              <Link to={`/diet-planner/products/${id ?? ''}/edit`}>
-                <Pencil className="size-4" />
-                {t('common.edit')}
-              </Link>
-            </Button>
-            <Button
-              size="xl"
-              variant="outline"
-              aria-label={t('common.delete')}
-              onClick={() => {
-                setDeleteDialogOpen(true);
-              }}
-            >
-              <Trash2 className="text-destructive size-4" />
-            </Button>
-          </div>
-        )}
-      </div>
+        }
+        actions={
+          product.canEdit ? (
+            <>
+              <Button size="xl" asChild>
+                <Link to={`/diet-planner/products/${id ?? ''}/edit`}>
+                  <Pencil className="size-4" />
+                  {t('common.edit')}
+                </Link>
+              </Button>
+              <Button
+                size="xl"
+                variant="outline"
+                aria-label={t('common.delete')}
+                onClick={() => {
+                  setDeleteDialogOpen(true);
+                }}
+              >
+                <Trash2 className="text-destructive size-4" />
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
 
       <div className="gap-18px grid items-start lg:grid-cols-3">
         <Card className="p-22px flex flex-col gap-5 lg:col-span-2">

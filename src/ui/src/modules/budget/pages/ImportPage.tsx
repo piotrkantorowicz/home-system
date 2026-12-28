@@ -166,7 +166,7 @@ export default function ImportPage() {
   };
 
   return (
-    <PageContainer width="form">
+    <PageContainer>
       <PageHeader
         title={t('import_title')}
         subtitle={t('import_subtitle')}

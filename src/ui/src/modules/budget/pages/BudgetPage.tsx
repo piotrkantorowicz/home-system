@@ -144,7 +144,7 @@ export default function BudgetPage() {
         }
         actions={
           <Button
-            className="gap-2"
+            size="xl"
             onClick={() => {
               setAdding(true);
             }}

@@ -97,9 +97,9 @@ export default function Inbox() {
             <Button
               type="button"
               variant="secondary"
-              size="sm"
+              size="xl"
               // The Polish label is long: with enlarged text it takes two lines.
-              className="h-auto min-h-9 gap-2 py-1.5 whitespace-normal max-md:h-auto max-md:min-h-11"
+              className="min-h-42px h-auto py-1.5 whitespace-normal max-md:h-auto max-md:min-h-11"
               disabled={unreadTotal === 0 || markAll.isPending}
               onClick={() => {
                 markAll.mutate();
@@ -108,7 +108,7 @@ export default function Inbox() {
               <CheckCheck className="size-4 shrink-0" aria-hidden />
               {t('inbox.mark_all_read')}
             </Button>
-            <Button asChild variant="secondary" size="sm">
+            <Button asChild variant="secondary" size="xl">
               <Link to="/settings/app" aria-label={t('inbox.settings_aria')}>
                 <Settings className="size-4" aria-hidden />
               </Link>

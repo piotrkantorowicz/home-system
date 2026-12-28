@@ -580,6 +580,11 @@ describe('WalletDetailPage', () => {
     renderPage();
 
     expect(await screen.findByText('Wallet not found')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', {
+        name: 'Wallets',
+      }),
+    ).toHaveAttribute('href', '/investments');
     expect(screen.getByRole('link', { name: 'Back to wallets' })).toHaveAttribute(
       'href',
       '/investments',

@@ -8,7 +8,7 @@ import {
   WeightHistorySection,
 } from '@modules/diet-planner/components/settings';
 import { useHousehold } from '@modules/household';
-import { PageContainer } from '@shared/components/ui';
+import { PageContainer, PageHeader } from '@shared/components/ui';
 import { centerInScroller } from '@shared/lib/centerInScroller';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -79,10 +79,11 @@ export default function Profile() {
 
   return (
     <PageContainer className="animate-fade-in flex flex-col gap-6">
-      <div>
-        <h1 className="text-26px font-bold">{t('common.diet_settings')}</h1>
-        <p className="text-muted-foreground mt-1 text-sm">{t('profile.settings_subtitle')}</p>
-      </div>
+      <PageHeader
+        className="mb-0"
+        title={t('common.diet_settings')}
+        subtitle={t('profile.settings_subtitle')}
+      />
 
       <nav
         ref={tabsRef}

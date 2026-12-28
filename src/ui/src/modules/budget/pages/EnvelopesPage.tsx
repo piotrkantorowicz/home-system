@@ -140,13 +140,13 @@ export default function EnvelopesPage() {
   );
 
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       <PageHeader
         title={t('envelopes')}
         subtitle={t('envelopes_subtitle')}
         actions={
           <Button
-            className="gap-2"
+            size="xl"
             onClick={() => {
               setEditing('new');
             }}
