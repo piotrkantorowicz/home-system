@@ -3,6 +3,7 @@ import { Banner, Button, Field, Input } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { cn } from '@shared/lib/utils';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -33,8 +34,12 @@ export function HouseholdNameForm({ household }: HouseholdNameFormProps) {
     defaultValues: { name: household?.name ?? t('suggested_name') },
   });
   // An unchanged name is not a change: Save stays disabled until the trimmed value differs.
-  const unchanged = household?.name === watch('name').trim();
-  useUnsavedInput((household ? !unchanged : isDirty) && !mutation.isPending);
+  const name = watch('name').trim();
+  const unchanged = household?.name === name;
+  // Another member can rename the household behind this form. The old name in the field was then not typed here.
+  const [untouchedName, setUntouchedName] = useState(household?.name);
+  const typed = household ? !unchanged && name !== untouchedName : isDirty;
+  useUnsavedInput(typed && !mutation.isPending);
   return (
     <form
       className={cn(household ? 'flex flex-wrap items-start gap-3' : 'space-y-4')}
@@ -45,7 +50,9 @@ export function HouseholdNameForm({ household }: HouseholdNameFormProps) {
             household ? { kind: 'rename', id: household.id, ...data } : { kind: 'create', ...data },
             {
               onSuccess: () => {
-                if (household) toast.success(t('saved'));
+                if (!household) return;
+                setUntouchedName(data.name);
+                toast.success(t('saved'));
               },
             },
           );
