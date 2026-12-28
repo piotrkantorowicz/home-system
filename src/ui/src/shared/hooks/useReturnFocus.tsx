@@ -14,6 +14,14 @@ document.addEventListener(
   },
   { capture: true },
 );
+// A dialog opened from the keyboard was not opened by a button clicked earlier.
+document.addEventListener(
+  'keydown',
+  () => {
+    clickedButton = null;
+  },
+  { capture: true },
+);
 
 /** The element focus goes back to. A menu item is gone once its menu closes: use the menu's trigger. */
 function openerOf(focused: Element | null): HTMLElement | null {
