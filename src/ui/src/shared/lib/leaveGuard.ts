@@ -48,3 +48,22 @@ export const topLayer = () => layers.at(-1);
 
 export const hasUnsavedInput = () =>
   pageUnsaved.size > 0 || layers.some((layer) => layer.unsaved.size > 0);
+
+let unsavedForms = 0;
+const preventUnload = (event: BeforeUnloadEvent) => {
+  event.preventDefault();
+};
+
+/**
+ * Lets the browser ask before a reload or a closed tab, until every caller has called the function it got back. Counted,
+ * because the browser registers the same listener only once: the first form to become clean would remove it for all.
+ */
+export function warnBeforeUnload() {
+  unsavedForms += 1;
+  // Only while there is something to lose: the listener can keep a page out of the back/forward cache.
+  if (unsavedForms === 1) window.addEventListener('beforeunload', preventUnload);
+  return () => {
+    unsavedForms -= 1;
+    if (unsavedForms === 0) window.removeEventListener('beforeunload', preventUnload);
+  };
+}

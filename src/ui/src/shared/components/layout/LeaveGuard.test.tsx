@@ -113,6 +113,13 @@ async function goBack({ undone = false } = {}) {
   });
 }
 
+/** Whether the browser would ask before a reload. */
+function isWarned() {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 beforeEach(() => {
   initI18n([]);
   // A new tab: this entry counts as the first one of the router.
@@ -226,15 +233,22 @@ describe('Leaving a page', () => {
   it('lets the browser warn before a reload only while something is unsaved', async () => {
     renderApp();
     await act(() => router.navigate('/form'));
-    const isWarned = () => {
-      const event = new Event('beforeunload', { cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
-    };
     expect(isWarned()).toBe(false);
     await userEvent.type(screen.getByLabelText('On page'), 'x');
     expect(isWarned()).toBe(true);
     await userEvent.clear(screen.getByLabelText('On page'));
     expect(isWarned()).toBe(false);
+  });
+
+  it('still warns about the page after a changed dialog over it was discarded', async () => {
+    renderApp();
+    await act(() => router.navigate('/form'));
+    await userEvent.type(screen.getByLabelText('On page'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Open dialog' }));
+    await userEvent.type(screen.getByLabelText('In dialog'), 'y');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(isWarned()).toBe(true);
   });
 });

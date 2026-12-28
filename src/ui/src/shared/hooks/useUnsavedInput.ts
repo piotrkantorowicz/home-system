@@ -1,12 +1,8 @@
-import { pageUnsaved } from '@shared/lib/leaveGuard';
+import { pageUnsaved, warnBeforeUnload } from '@shared/lib/leaveGuard';
 import { createContext, use, useEffect, useId } from 'react';
 
 /** The unsaved forms of the dialog around a component; `null` = part of the page. */
 export const UnsavedScopeContext = createContext<Set<string> | null>(null);
-
-const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-  event.preventDefault();
-};
 
 /** Marks `scope` as holding unsaved input for as long as `unsaved` is true. */
 export function useUnsavedIn(scope: Set<string>, unsaved: boolean) {
@@ -14,11 +10,10 @@ export function useUnsavedIn(scope: Set<string>, unsaved: boolean) {
   useEffect(() => {
     if (!unsaved) return;
     scope.add(id);
-    // Only while there is something to lose: the listener can keep a page out of the back/forward cache.
-    window.addEventListener('beforeunload', warnBeforeUnload);
+    const stopWarning = warnBeforeUnload();
     return () => {
       scope.delete(id);
-      window.removeEventListener('beforeunload', warnBeforeUnload);
+      stopWarning();
     };
   }, [id, scope, unsaved]);
 }
