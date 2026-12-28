@@ -33,7 +33,7 @@
     "welcome_back": "Witaj ponownie, {{name}}!",
     "current": "Bieżący",
     "modules": "Moduły",
-    "diet_planner": "Planer Diety",
+    "diet_planner": "Planer diety",
     "notifications": "Powiadomienia",
     "dismiss_notification": "Zamknij powiadomienie",
     "sidebar": {
@@ -365,11 +365,11 @@
     },
     "values": {
       "activityLevel": {
-        "Sedentary": "Siedzący Tryb Życia",
-        "LightlyActive": "Lekko Aktywny",
-        "ModeratelyActive": "Umiarkowanie Aktywny",
-        "VeryActive": "Bardzo Aktywny",
-        "ExtraActive": "Ekstremalnie Aktywny"
+        "Sedentary": "Siedzący tryb życia",
+        "LightlyActive": "Lekko aktywny",
+        "ModeratelyActive": "Umiarkowanie aktywny",
+        "VeryActive": "Bardzo aktywny",
+        "ExtraActive": "Ekstremalnie aktywny"
       },
       "category": {
         "Groceries": "Zakupy spożywcze",

@@ -134,7 +134,7 @@ const texts = {
     remove: 'Usuń',
     product: 'Produkt',
     amount: 'Ilość',
-    slot: 'Typ Posiłku',
+    slot: 'Typ posiłku',
     menu: 'Akcje dla: Banana (2 szt.)',
     banana: 'Banana (2 szt.)',
     row: 'Breakfast · przekąska',
