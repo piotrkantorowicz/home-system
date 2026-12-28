@@ -1,10 +1,19 @@
 import { ToastProvider } from '@shared/context/ToastContext';
-import { initI18n } from '@shared/lib/i18n';
+import { __resetPreferences, usePreferences } from '@shared/hooks/usePreferences';
+import i18n, { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { dietPlannerModule } from '../../index';
 
@@ -58,6 +67,8 @@ beforeEach(() => {
     ),
   );
 });
+
+afterEach(__resetPreferences);
 
 async function renderProfile() {
   const Wrapper = createWrapper(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
@@ -147,6 +158,73 @@ describe('BodyStatsForm', () => {
         targetWeightKg: null,
       });
     });
+  });
+
+  it('takes weights in lb, stores kg and leaves the untouched one as it was', async () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => {
+      result.current.set('weightUnit', 'lb');
+    });
+    profile = { ...profile, currentWeightKg: 72.46, targetWeightKg: 70 };
+    await renderProfile();
+    expect(screen.getByLabelText('Current Weight (lb)')).toHaveDisplayValue('159.7');
+
+    fireEvent.change(screen.getByLabelText('Target Weight (lb)'), { target: { value: '150' } });
+    await userEvent.click(screen.getByRole('button', { name: /save profile/i }));
+
+    await waitFor(() => {
+      expect(profile.targetWeightKg).toBe(68.04);
+    });
+    expect(profile.currentWeightKg).toBe(72.46);
+    expect(screen.getByLabelText('Target Weight (lb)')).toHaveDisplayValue('150');
+
+    const log = within(screen.getByRole('region', { name: 'log' }));
+    await userEvent.type(log.getByLabelText('Weight (lb)'), '160');
+    await userEvent.click(log.getByRole('button', { name: /log weight/i }));
+    await waitFor(() => {
+      expect(profile.currentWeightKg).toBe(72.57);
+    });
+  });
+
+  it('says the limits in lb', async () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => {
+      result.current.set('weightUnit', 'lb');
+    });
+    await renderProfile();
+    const log = within(screen.getByRole('region', { name: 'log' }));
+
+    await userEvent.type(log.getByLabelText('Weight (lb)'), '1323');
+    await userEvent.click(log.getByRole('button', { name: /log weight/i }));
+
+    expect(await log.findByRole('alert')).toHaveTextContent(
+      /^Weight must be between 2\.3 and 1\s322\.7 lb\.$/,
+    );
+  });
+
+  it('writes the lb limits and examples with a decimal comma in Polish', async () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => {
+      result.current.set('weightUnit', 'lb');
+    });
+    await renderProfile();
+    await act(() => i18n.changeLanguage('pl'));
+    try {
+      const log = within(screen.getByRole('region', { name: 'log' }));
+      expect(log.getByLabelText('Waga (lb)')).toHaveAttribute('placeholder', '166,4');
+      expect(screen.getByLabelText('Aktualna Waga (lb)')).toHaveAttribute('placeholder', '165,3');
+      await userEvent.type(log.getByLabelText('Waga (lb)'), '1323');
+      fireEvent.submit(log.getByLabelText('Waga (lb)'));
+      expect(await log.findByRole('alert')).toHaveTextContent(/2,3–1\s322,7 lb/);
+
+      fireEvent.change(screen.getByLabelText('Aktualna Waga (lb)'), { target: { value: '1' } });
+      fireEvent.submit(screen.getByLabelText('Aktualna Waga (lb)'));
+      await waitFor(() => {
+        expect(document.getElementById('currentWeight-error')).toHaveTextContent('2,3');
+      });
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
   });
 
   it('saves gender and activity level set back to "—" as null', async () => {

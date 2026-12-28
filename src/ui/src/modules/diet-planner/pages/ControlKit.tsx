@@ -23,7 +23,6 @@ import {
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { goalStatus } from '@shared/lib/format';
-import { formatNumber, formatSigned } from '@shared/lib/utils';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -139,17 +138,28 @@ export default function ControlKit() {
           sub="MetricTile · MacroBar · MoneyText · LimitMeter · MonthStepper"
         >
           <div className="grid grid-cols-2 gap-2">
-            <MetricTile label="Calories" value={formatNumber(2150)} hint="kcal" />
-            <MetricTile label="Delta" value={formatSigned(-130)} hint="vs target" accent="fat" />
+            <MetricTile label="Calories" value={f.number(2150)} hint="kcal" />
+            <MetricTile
+              label="Delta"
+              value={f.signed(-130, f.number)}
+              hint="vs target"
+              accent="fat"
+            />
           </div>
-          <MacroBar label="Protein" value={95} target={140} macro="protein" unit="g" />
-          <MacroBar label="Carbs" value={210} target={190} macro="carbs" unit="g" />
+          <MacroBar
+            label="Protein"
+            value={95}
+            target={140}
+            macro="protein"
+            valueText="95 / 140 g"
+          />
+          <MacroBar label="Carbs" value={210} target={190} macro="carbs" valueText="210 / 190 g" />
           <MacroBar
             label="Fibre (minimum goal — no overflow mark)"
             value={34}
             target={30}
             macro="fiber"
-            unit="g"
+            valueText="34 / 30 g"
             showOverflow={false}
           />
           <MoneyText amount="4114.65" currency="PLN" className="text-section font-bold" />

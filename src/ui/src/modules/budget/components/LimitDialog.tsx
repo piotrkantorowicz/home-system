@@ -47,7 +47,7 @@ export function LimitDialog({
   const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useLimitMutation();
-  const [amount, setAmount] = useState(limit?.amount ?? '');
+  const [amount, setAmount] = useState(fmt.amountInput(limit?.amount ?? ''));
   const [touched, setTouched] = useState(false);
   const normalized = normalizeLimit(amount, currency);
   const invalid = touched && normalized === null;
