@@ -109,6 +109,10 @@ beforeEach(() => {
     http.get(`${BASE}/api/investments/wallets`, () =>
       HttpResponse.json({ items: [xtb, saxo, closed], totalCount: 3, page: 1, pageSize: 100 }),
     ),
+    // No history, unless a test serves one.
+    http.get(`${BASE}/api/investments/wallets/:id/snapshots`, () =>
+      HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 2 }),
+    ),
   );
 });
 

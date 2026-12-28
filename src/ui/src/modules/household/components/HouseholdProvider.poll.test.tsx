@@ -100,6 +100,7 @@ beforeEach(() => {
     }),
     http.post(`${BASE}/api/persons/me/sync`, () => HttpResponse.json({ personId: 'adult' })),
     http.get(`${BASE}/api/households/invitations/mine`, () => HttpResponse.json([])),
+    http.get(`${BASE}/api/persons/me/takeover-requests`, () => HttpResponse.json([])),
   );
 });
 

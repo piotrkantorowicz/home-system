@@ -298,6 +298,7 @@ describe('session', () => {
 
   it('shows a failed sign-out and keeps the form', async () => {
     server.use(
+      http.post('*/authentik/application/o/revoke/', () => HttpResponse.error()),
       http.get(`${userManager.settings.authority}.well-known/openid-configuration`, () =>
         HttpResponse.error(),
       ),

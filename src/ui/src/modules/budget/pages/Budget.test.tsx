@@ -151,6 +151,9 @@ beforeEach(() => {
     http.get(`${BASE}/api/budget/accounts`, () =>
       HttpResponse.json({ items: accounts, totalCount: accounts.length, page: 1, pageSize: 100 }),
     ),
+    http.get(`${BASE}/api/budget/settlement`, () =>
+      HttpResponse.json({ currency: 'PLN', isSettled: true, balances: [], suggestions: [] }),
+    ),
   );
 });
 
