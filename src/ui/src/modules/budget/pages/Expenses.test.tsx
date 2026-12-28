@@ -730,6 +730,23 @@ describe('Duplicate hint', () => {
     });
   });
 
+  it('asks before cancelling the warning discards a correction', async () => {
+    listItems = [{ ...expense, id: 'e2' }];
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = await screen.findByRole('dialog');
+    const reason = within(dialog).getByLabelText('Reason');
+    await userEvent.type(reason, 'typo');
+    await within(dialog).findByText('1 similar expense already exists');
+    const warning = within(dialog)
+      .getAllByRole('status')
+      .find((region) => within(region).queryByRole('button', { name: 'Cancel' }));
+    if (!warning) throw new Error('The warning offers no Cancel');
+    await userEvent.click(within(warning).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(reason).toHaveValue('typo');
+  });
+
   it('cancelling the warning closes the form without creating anything', async () => {
     listItems = [expense];
     const create = vi.fn();

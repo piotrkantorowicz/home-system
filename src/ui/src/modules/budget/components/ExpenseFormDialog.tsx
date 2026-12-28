@@ -601,9 +601,18 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
                   >
                     {t('keep_both')}
                   </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={onClose}>
-                    {t('cancel')}
-                  </Button>
+                  {editing ? (
+                    <DialogClose asChild>
+                      <Button type="button" size="sm" variant="outline">
+                        {t('cancel')}
+                      </Button>
+                    </DialogClose>
+                  ) : (
+                    // Not a DialogClose: the expense is already recorded, so there is nothing to ask about.
+                    <Button type="button" size="sm" variant="outline" onClick={onClose}>
+                      {t('cancel')}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
