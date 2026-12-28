@@ -81,6 +81,7 @@
   "setup_title": "Give your home a name",
   "setup_description": "We'll create your home. You can change its name and add people later.",
   "start": "Get started",
+  "appearance_link": "Language and appearance",
   "setup_required": "Create your home first",
   "suggested_name": "My home",
   "rename_later": "You can change this name whenever you like.",

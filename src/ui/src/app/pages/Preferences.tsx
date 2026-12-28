@@ -1,3 +1,4 @@
+import { useHousehold } from '@modules/household';
 import { ChannelPreferencesSection } from '@modules/notifications';
 import {
   Banner,
@@ -49,6 +50,8 @@ export default function Preferences() {
   const { prefs, set } = usePreferences();
   const fmt = useFormat();
   const auth = useAuth();
+  // Diet settings need a home: without one the link would lead back to setup.
+  const { household } = useHousehold();
 
   const profile = auth.user?.profile;
   const displayName = profile?.name ?? profile?.preferred_username ?? profile?.email ?? 'User';
@@ -59,14 +62,18 @@ export default function Preferences() {
         className="mb-0"
         title={t('common.shell.settings')}
         subtitle={t('preferences.subtitle')}
-        details={
-          <Link
-            to="/diet-planner/profile"
-            className="text-primary focus-visible:ring-ring touch-target relative inline-block rounded text-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
-          >
-            {t('common.diet_settings')} →
-          </Link>
-        }
+        {...(household
+          ? {
+              details: (
+                <Link
+                  to="/diet-planner/profile"
+                  className="text-primary focus-visible:ring-ring touch-target relative inline-block rounded text-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  {t('common.diet_settings')} →
+                </Link>
+              ),
+            }
+          : {})}
       />
 
       <div className="gap-18px grid [grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))]">

@@ -9,12 +9,16 @@ import Preferences from './Preferences';
 const setTheme = vi.fn();
 const changeLanguage = vi.fn();
 const signoutRedirect = vi.fn();
+let household: { id: string } | null;
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
     i18n: { language: 'en', changeLanguage },
   }),
+}));
+vi.mock('@modules/household', () => ({
+  useHousehold: () => ({ household }),
 }));
 vi.mock('@modules/notifications', () => ({
   ChannelPreferencesSection: () => <div>channel-section</div>,
@@ -41,6 +45,7 @@ function renderPage() {
 
 beforeEach(() => {
   window.localStorage.clear();
+  household = { id: 'home-1' };
   __resetPreferences();
   setTheme.mockClear();
   changeLanguage.mockClear();
@@ -111,6 +116,13 @@ describe('Preferences', () => {
       'href',
       '/diet-planner/profile',
     );
+  });
+
+  it('offers no diet settings to a person without a home', () => {
+    household = null;
+    renderPage();
+    expect(screen.getByText('channel-section')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /common\.diet_settings/ })).not.toBeInTheDocument();
   });
 
   it('shows a live example in the chosen units and no delete action', async () => {

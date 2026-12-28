@@ -1,3 +1,4 @@
+import { SETTINGS_HREF } from '@shared/components/layout/navModel';
 import { HouseholdRoleContext } from '@shared/context/HouseholdRoleContext';
 import { ModuleLabelsContext } from '@shared/context/ModuleLabelsContext';
 import { NavigationAccessContext } from '@shared/context/NavigationAccessContext';
@@ -41,7 +42,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
               household
                 ? null
                 : {
-                    allowedPath: '/household',
+                    allowedPaths: ['/household', SETTINGS_HREF],
                     reason: t(
                       query.isPending ? 'loading' : query.isError ? 'load_error' : 'setup_required',
                     ),

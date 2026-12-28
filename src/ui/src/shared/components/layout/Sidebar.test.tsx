@@ -141,7 +141,7 @@ function renderSidebar(
       <HouseholdRoleContext value={household}>
         <NavigationAccessContext
           value={
-            restricted ? { allowedPath: '/household', reason: 'Create your home first' } : null
+            restricted ? { allowedPaths: ['/household'], reason: 'Create your home first' } : null
           }
         >
           <Sidebar />

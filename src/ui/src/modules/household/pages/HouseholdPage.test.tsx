@@ -1,3 +1,4 @@
+import { GatedNavLink } from '@shared/components/layout/GatedNavLink';
 import { ToastProvider } from '@shared/context/ToastContext';
 import i18n, { initI18n } from '@shared/lib/i18n';
 import { registerModule } from '@shared/lib/module-registry';
@@ -249,6 +250,39 @@ describe('Household UI', () => {
     expect(
       await screen.findByRole('heading', { name: 'Give your home a name' }),
     ).toBeInTheDocument();
+  });
+
+  it('leads from setup to the language and appearance settings', async () => {
+    household = null;
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Language and appearance' })).toHaveAttribute(
+      'href',
+      '/settings/app',
+    );
+  });
+
+  it('lets a person without a home open Settings, and nothing else', async () => {
+    household = null;
+    const Wrapper = createWrapper();
+    render(
+      <Wrapper>
+        <MemoryRouter initialEntries={['/household']}>
+          <HouseholdProvider>
+            <GatedNavLink href="/settings/app" end={false} className={() => ''}>
+              Settings
+            </GatedNavLink>
+            <GatedNavLink href="/diet-planner" end={false} className={() => ''}>
+              Diet
+            </GatedNavLink>
+          </HouseholdProvider>
+        </MemoryRouter>
+      </Wrapper>,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Diet')).toHaveAttribute('title', 'Create your home first');
+    });
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Diet' })).not.toBeInTheDocument();
   });
 
   it('keeps setup visible after a failed creation', async () => {
