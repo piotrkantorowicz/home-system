@@ -651,6 +651,26 @@
     "delete_error": "Failed to delete meal",
     "person_label": "Plan for"
   },
+  "snack_form": {
+    "add_title": "Add a snack",
+    "edit_title": "Edit snack",
+    "description": "Something eaten that was not planned. It counts as eaten at once.",
+    "products": "Products",
+    "add": "Add snack",
+    "save": "Save changes",
+    "empty": "Add at least one product.",
+    "incomplete": "Pick each product from the list and enter its amount.",
+    "no_slot": "Choose a meal type.",
+    "schedule_required": "Add a meal slot before recording a snack.",
+    "add_success": "Snack added",
+    "edit_success": "Snack updated",
+    "add_error": "Failed to add the snack",
+    "edit_error": "Failed to update the snack",
+    "delete_title": "Delete snack",
+    "delete_success": "Snack removed",
+    "delete_error": "Failed to delete the snack",
+    "slot": "{{slot}} · snack"
+  },
   "profile": {
     "nav": "Profile",
     "title": "My Profile",

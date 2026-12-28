@@ -27,6 +27,7 @@ This README is the hub for cross-cutting concerns and spec discovery. Linked spe
 | [import](import.md) | 2-step import wizard end-to-end | 5 |
 | [assistant](assistant.md) | Plan a week through the assistant, confirm its card, see it in the planner (needs `Assistant__Provider=Fake`) | 1 |
 | [meals](meals.md) | WeekGrid calendar CRUD and week navigation | 6 |
+| [snacks](snacks.md) | Products eaten without a planned meal, from the day view and Today | 2 |
 | [pagination](pagination.md) | List pagination on Products and Recipes | 10 |
 | [products](products.md) | Products CRUD and search, table or rows by width | 6 |
 | [recipes](recipes.md) | Recipes CRUD with ingredients | 4 |

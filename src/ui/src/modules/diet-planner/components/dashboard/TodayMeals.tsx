@@ -4,18 +4,29 @@ import {
   type MealEntryDto,
 } from '@modules/diet-planner/api/hooks/useMeals';
 import { isConsumed } from '@modules/diet-planner/utils/consumedNutrition';
+import { isPlanned } from '@modules/diet-planner/utils/copyMeals';
 import { eatenName, isReplaced } from '@modules/diet-planner/utils/eatenMeal';
 import { saveErrorKey } from '@shared/api/httpError';
-import { Button, Card, Skeleton } from '@shared/components/ui';
+import {
+  Button,
+  Card,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Skeleton,
+} from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { goalStatus } from '@shared/lib/format';
 import { cn } from '@shared/lib/utils';
-import { Check } from 'lucide-react';
+import { Check, Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { DeleteMealDialog } from '../diet-plans/DeleteMealDialog';
+import { SnackDialog } from '../diet-plans/SnackDialog';
 import { MealThumbnail } from '../recipes/MealThumbnail';
 
 interface TodayMealsProps {
@@ -56,6 +67,8 @@ export function TodayMeals({
   useEffect(() => {
     latestMeals.current = meals;
   });
+  const [editingSnack, setEditingSnack] = useState<MealEntryDto | null>(null);
+  const [deletingSnack, setDeletingSnack] = useState<MealEntryDto | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const ordered = meals.toSorted(
     (a, b) =>
@@ -63,7 +76,9 @@ export function TodayMeals({
       Number(a.mealSlotSortOrder) - Number(b.mealSlotSortOrder),
   );
   const next = ordered.find((meal) => !isConsumed(meal));
-  const eatenCount = ordered.filter(isConsumed).length;
+  // A snack was never planned, so it is not a meal of the plan that got eaten.
+  const plannedMeals = ordered.filter(isPlanned);
+  const eatenCount = plannedMeals.filter(isConsumed).length;
   const planned = ordered.reduce((sum, meal) => sum + Number(meal.plannedCalories), 0);
   const plannedStatus = goalStatus(planned, target, 'limit');
 
@@ -134,9 +149,9 @@ export function TodayMeals({
         <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold">
           {t('dashboard.meals_title')}
         </h2>
-        {ordered.length > 0 && (
+        {plannedMeals.length > 0 && (
           <span className="text-text-2 text-sm">
-            {t('dashboard.meals_eaten_count', { eaten: eatenCount, total: ordered.length })}
+            {t('dashboard.meals_eaten_count', { eaten: eatenCount, total: plannedMeals.length })}
           </span>
         )}
         <Link
@@ -165,6 +180,7 @@ export function TodayMeals({
               const isNext = meal.id === next?.id;
               const name =
                 meal.actualRecipe?.name ?? meal.recipeName ?? eatenName(meal, fmt.exactQuantity);
+              const isSnack = !isPlanned(meal);
               const modified = meal.status === 'Modified';
               const mark = (
                 <span
@@ -213,7 +229,9 @@ export function TodayMeals({
                       >
                         {isNext
                           ? t('dashboard.meal_slot_next', { slot: meal.mealSlotName })
-                          : meal.mealSlotName}
+                          : isSnack
+                            ? t('snack_form.slot', { slot: meal.mealSlotName })
+                            : meal.mealSlotName}
                       </p>
                       <h3 className="text-sm font-semibold break-words">
                         {eatenName(meal, fmt.exactQuantity)}
@@ -258,7 +276,38 @@ export function TodayMeals({
                       isNext && canLog && '@2xl:col-start-5',
                     )}
                   >
-                    {canLog ? (
+                    {canLog && isSnack ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label={t('calendar.meal_actions.menu_for', { name })}
+                            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+                          >
+                            <Ellipsis className="size-5" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onSelect={() => {
+                              setEditingSnack(meal);
+                            }}
+                          >
+                            <Pencil />
+                            {t('common.edit')}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => {
+                              setDeletingSnack(meal);
+                            }}
+                            className="text-destructive focus:text-destructive"
+                          >
+                            <Trash2 />
+                            {t('common.delete')}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : canLog ? (
                       <button
                         type="button"
                         aria-pressed={consumed}
@@ -279,7 +328,7 @@ export function TodayMeals({
                       <span
                         role="img"
                         aria-label={t(
-                          `calendar.meal_status.${modified ? 'modified' : consumed ? 'done' : 'planned'}`,
+                          `calendar.meal_status.${modified && !isSnack ? 'modified' : consumed ? 'done' : 'planned'}`,
                         )}
                         className="grid size-11 shrink-0 place-items-center"
                       >
@@ -291,17 +340,37 @@ export function TodayMeals({
               );
             })}
           </ul>
-          <p className="text-text-2 border-t pt-3 text-sm">
-            {target === null || plannedStatus.state === 'none'
-              ? t('dashboard.planned_footer', { kcal: fmt.energy(planned) })
-              : t('dashboard.planned_footer_vs_target', {
-                  kcal: fmt.energy(planned),
-                  status: t(`dashboard.planned_${plannedStatus.state}`, {
-                    kcal: fmt.energy(Math.abs(plannedStatus.diff)),
-                  }),
-                })}
-          </p>
+          {plannedMeals.length > 0 && (
+            <p className="text-text-2 border-t pt-3 text-sm">
+              {target === null || plannedStatus.state === 'none'
+                ? t('dashboard.planned_footer', { kcal: fmt.energy(planned) })
+                : t('dashboard.planned_footer_vs_target', {
+                    kcal: fmt.energy(planned),
+                    status: t(`dashboard.planned_${plannedStatus.state}`, {
+                      kcal: fmt.energy(Math.abs(plannedStatus.diff)),
+                    }),
+                  })}
+            </p>
+          )}
         </>
+      )}
+      {editingSnack !== null && (
+        <SnackDialog
+          snack={editingSnack}
+          fallbackFocus={heading}
+          onClose={() => {
+            setEditingSnack(null);
+          }}
+        />
+      )}
+      {deletingSnack !== null && (
+        <DeleteMealDialog
+          meal={deletingSnack}
+          fallbackFocus={heading}
+          onClose={() => {
+            setDeletingSnack(null);
+          }}
+        />
       )}
     </Card>
   );

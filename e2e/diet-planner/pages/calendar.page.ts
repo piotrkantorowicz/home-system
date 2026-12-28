@@ -142,6 +142,46 @@ export class CalendarPage extends BasePage {
     await expect(this.mealFormDialog).not.toBeVisible({ timeout: 10000 });
   }
 
+  // ── Snack ───────────────────────────────────────────────────────────────────
+
+  /** Day view only, and not on a day to come. */
+  addSnackButton(): Locator {
+    return this.page.getByRole('button', { name: 'Add a snack' });
+  }
+
+  /** The row of a snack is named by its products. */
+  snackMenu(productName: string): Locator {
+    return this.page.getByRole('button', { name: `Actions for ${productName}` });
+  }
+
+  async addSnack(productName: string, amount: number, slotName: string) {
+    await this.addSnackButton().click();
+    const dialog = this.page.getByRole('dialog', { name: 'Add a snack' });
+    await dialog.getByLabel('Meal Type').selectOption(slotName);
+    await dialog.getByRole('combobox', { name: 'Product' }).fill(productName);
+    await dialog.getByRole('option', { name: productName }).click();
+    await dialog.getByLabel('Amount').fill(String(amount));
+    await dialog.getByRole('button', { name: 'Add snack' }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  async changeSnackAmount(productName: string, amount: number) {
+    await this.snackMenu(productName).click();
+    await this.page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    const dialog = this.page.getByRole('dialog', { name: 'Edit snack' });
+    await dialog.getByLabel('Amount').fill(String(amount));
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  async deleteSnack(productName: string) {
+    await this.snackMenu(productName).click();
+    await this.page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    const dialog = this.page.getByRole('dialog', { name: 'Delete snack' });
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+
   // ── Copy / Move meal ────────────────────────────────────────────────────────
 
   async copyToNext7Days(weekday: string, slot: string, recipeName: string) {

@@ -21,7 +21,7 @@ import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useMediaQuery } from '@shared/hooks/useMediaQuery';
 import { usePreferences } from '@shared/hooks/usePreferences';
-import { ChevronLeft, ChevronRight, Clock, Plus, Upload } from 'lucide-react';
+import { Apple, ChevronLeft, ChevronRight, Clock, Plus, Upload } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -32,7 +32,6 @@ import {
   useMeals,
   useCreateMeal,
   useUpdateMeal,
-  useDeleteMeal,
   useCompleteMeal,
   useResetMeal,
   useBulkCompleteMeals,
@@ -45,12 +44,14 @@ import { MoveMealDialog } from '../components/calendar/MoveMealDialog';
 import { WeekGrid } from '../components/calendar/WeekGrid';
 import { WeekMeters, type WeekTotals } from '../components/calendar/WeekMeters';
 import { DayView } from '../components/calendar-day/DayView';
+import { DeleteMealDialog } from '../components/diet-plans/DeleteMealDialog';
 import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
+import { SnackDialog } from '../components/diet-plans/SnackDialog';
 import { MealScheduleForm } from '../components/settings/MealScheduleForm';
-import { canCopy, isPlanned } from '../utils/copyMeals';
-import { eatenName } from '../utils/eatenMeal';
+import { canCopy, isPlanned, type PlannedMeal } from '../utils/copyMeals';
 import { canWriteLibrary, mealAccess, plannableMembers } from '../utils/householdAccess';
+import { slotAt } from '../utils/slotAt';
 import { getWeekStart, SHORT_WEEK_DAYS, shortWeek } from '../utils/week';
 
 function formatLocalDate(date: Date) {
@@ -81,23 +82,6 @@ function resolveSelectedDay(dateParam: string | null): Date {
 const EMPTY_TOTALS: WeekTotals = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
 
 type CalendarView = 'week' | 'day';
-
-interface Meal {
-  id: string;
-  date: string;
-  mealSlotId: string;
-  mealSlotName: string;
-  mealSlotSortOrder: number;
-  recipeId: string;
-  recipeName: string;
-  servings: number | string;
-  notes?: string;
-  mealTime: string | null;
-  sequenceOrder: number | string | null;
-  status?: string;
-  actualRecipe?: { id: string; name: string } | null;
-  actualProducts?: { id: string; productName: string }[];
-}
 
 export default function Calendar() {
   const { t } = useTranslation();
@@ -156,7 +140,7 @@ export default function Calendar() {
   const [mealFormOpen, setMealFormOpen] = useState(false);
   const [mealFormDate, setMealFormDate] = useState('');
   const [mealFormSlotId, setMealFormSlotId] = useState('');
-  const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
+  const [editingMeal, setEditingMeal] = useState<PlannedMeal | null>(null);
   const [deletingMeal, setDeletingMeal] = useState<MealEntryDto | null>(null);
   const [copyingMeal, setCopyingMeal] = useState<MealEntryDto | null>(null);
   const [movingMeal, setMovingMeal] = useState<MealEntryDto | null>(null);
@@ -182,11 +166,12 @@ export default function Calendar() {
 
   const createMeal = useCreateMeal();
   const updateMeal = useUpdateMeal();
-  const deleteMeal = useDeleteMeal();
   const completeMeal = useCompleteMeal();
   const resetMeal = useResetMeal();
   const bulkCompleteMeals = useBulkCompleteMeals();
   const [overridingMeal, setOverridingMeal] = useState<MealEntryDto | null>(null);
+  // Open while set: with the snack to change, or without one to add it.
+  const [snackForm, setSnackForm] = useState<{ snack?: MealEntryDto } | null>(null);
 
   const weekStartDate = new Date(weekStart);
   const weekEndDate = new Date(weekStartDate);
@@ -234,7 +219,11 @@ export default function Calendar() {
     setMealFormOpen(true);
   };
 
-  const openEditForm = (meal: Meal) => {
+  const openEditForm = (meal: MealEntryDto) => {
+    if (!isPlanned(meal)) {
+      setSnackForm({ snack: meal });
+      return;
+    }
     setEditingMeal(meal);
     setMealFormOpen(true);
   };
@@ -269,18 +258,7 @@ export default function Calendar() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deletingMeal) return;
-    try {
-      await deleteMeal.mutateAsync(deletingMeal.id);
-      toast.success(t('meal_form.delete_success'));
-      setDeletingMeal(null);
-    } catch (error) {
-      toast.error(t(saveErrorKey(error, 'meal_form.delete_error')));
-    }
-  };
-
-  const handleComplete = async (meal: Meal) => {
+  const handleComplete = async (meal: MealEntryDto) => {
     try {
       await completeMeal.mutateAsync(meal.id);
       toast.success(t('calendar.meal_action_success.done'));
@@ -350,6 +328,7 @@ export default function Calendar() {
   };
 
   const dayDateStr = formatLocalDate(selectedDay);
+  const todayStr = formatLocalDate(new Date());
   const dayRange = view === 'day' ? { from: dayDateStr, to: dayDateStr } : weekRange;
   const dayQuery = useMeals({
     from: dayRange.from,
@@ -400,13 +379,27 @@ export default function Calendar() {
                 {t('meal_schedule.edit_times')}
               </Button>
             ) : null}
+            {/* It is already eaten, so not on a day to come. */}
+            {view === 'day' && canLog && firstSlot && dayDateStr <= todayStr ? (
+              <Button
+                variant="outline"
+                size="xl"
+                onClick={() => {
+                  setSnackForm({});
+                }}
+              >
+                <Apple className="size-4" />
+                {t('snack_form.add_title')}
+              </Button>
+            ) : null}
             {canPlan && firstSlot ? (
               <Button
                 size="xl"
                 onClick={() => {
-                  const today = formatLocalDate(new Date());
                   const shown = shownDays.map(formatLocalDate);
-                  const weekDate = shown.includes(today) ? today : (shown[0] ?? weekRange.from);
+                  const weekDate = shown.includes(todayStr)
+                    ? todayStr
+                    : (shown[0] ?? weekRange.from);
                   openCreateForm(view === 'day' ? dayDateStr : weekDate, firstSlot.id);
                 }}
               >
@@ -533,11 +526,9 @@ export default function Calendar() {
               onAddMeal={(slotId) => {
                 openCreateForm(dayDateStr, slotId);
               }}
-              onEditMeal={(meal) => {
-                openEditForm(meal as unknown as Meal);
-              }}
+              onEditMeal={openEditForm}
               onDeleteMeal={setDeletingMeal}
-              onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
+              onCompleteMeal={(meal) => void handleComplete(meal)}
               onResetMeal={requestReset}
               onOverrideMeal={setOverridingMeal}
               onCopyMeal={setCopyingMeal}
@@ -577,10 +568,8 @@ export default function Calendar() {
             loading={planLoading}
             bulkPending={bulkCompleteMeals.isPending}
             onAddMeal={openCreateForm}
-            onEditMeal={(meal) => {
-              openEditForm(meal as unknown as Meal);
-            }}
-            onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
+            onEditMeal={openEditForm}
+            onCompleteMeal={(meal) => void handleComplete(meal)}
             onResetMeal={requestReset}
             onOverrideMeal={setOverridingMeal}
             onCopyMeal={setCopyingMeal}
@@ -620,7 +609,7 @@ export default function Calendar() {
                   date: editingMeal.date,
                   mealSlotId: editingMeal.mealSlotId,
                   recipeId: editingMeal.recipeId,
-                  recipeName: editingMeal.recipeName,
+                  recipeName: editingMeal.recipeName ?? '',
                   servings: Number(editingMeal.servings),
                   notes: editingMeal.notes ?? '',
                   mealTime: editingMeal.mealTime?.slice(0, 5) ?? '',
@@ -735,48 +724,31 @@ export default function Calendar() {
           </DialogContent>
         </Dialog>
 
-        {/* Delete confirmation dialog */}
-        <Dialog
-          open={!!deletingMeal}
-          onOpenChange={(v) => {
-            if (!v) setDeletingMeal(null);
-          }}
-        >
-          <DialogContent className="max-w-sm">
-            <DialogHeader>
-              <DialogTitle>{t('meal_form.delete_title')}</DialogTitle>
-            </DialogHeader>
-            <DialogDescription>
-              {t('meal_form.delete_description', {
-                // A snack is named by its products.
-                name:
-                  deletingMeal === null
-                    ? ''
-                    : (deletingMeal.recipeName ?? eatenName(deletingMeal, fmt.exactQuantity)),
-              })}
-            </DialogDescription>
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setDeletingMeal(null);
-                }}
-                disabled={deleteMeal.isPending}
-              >
-                {t('common.cancel')}
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  void handleDelete();
-                }}
-                disabled={deleteMeal.isPending}
-              >
-                {deleteMeal.isPending ? t('common.deleting') : t('common.delete')}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {snackForm !== null && (
+          <SnackDialog
+            snack={snackForm.snack}
+            personId={personId}
+            initialDate={dayDateStr}
+            // The time of day says nothing about another day.
+            initialSlotId={dayDateStr === todayStr ? slotAt(slots, new Date()) : undefined}
+            fallbackFocus={dateHeadingRef}
+            onClose={() => {
+              setSnackForm(null);
+            }}
+          />
+        )}
+
+        {/* Closed meanwhile, and perhaps opened again for another meal: that one stays. */}
+        {deletingMeal !== null && (
+          <DeleteMealDialog
+            key={deletingMeal.id}
+            meal={deletingMeal}
+            fallbackFocus={dateHeadingRef}
+            onClose={() => {
+              setDeletingMeal((current) => (current?.id === deletingMeal.id ? null : current));
+            }}
+          />
+        )}
       </>
     </PageContainer>
   );

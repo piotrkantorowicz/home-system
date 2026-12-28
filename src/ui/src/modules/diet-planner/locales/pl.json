@@ -683,6 +683,26 @@
     "delete_error": "Nie udało się usunąć posiłku",
     "person_label": "Zaplanuj dla"
   },
+  "snack_form": {
+    "add_title": "Dodaj przekąskę",
+    "edit_title": "Edytuj przekąskę",
+    "description": "Coś zjedzonego poza planem. Od razu liczy się jako zjedzone.",
+    "products": "Produkty",
+    "add": "Dodaj przekąskę",
+    "save": "Zapisz zmiany",
+    "empty": "Dodaj przynajmniej jeden produkt.",
+    "incomplete": "Wybierz każdy produkt z listy i podaj jego ilość.",
+    "no_slot": "Wybierz typ posiłku.",
+    "schedule_required": "Dodaj porę posiłku, zanim zapiszesz przekąskę.",
+    "add_success": "Przekąska dodana",
+    "edit_success": "Przekąska zaktualizowana",
+    "add_error": "Nie udało się dodać przekąski",
+    "edit_error": "Nie udało się zaktualizować przekąski",
+    "delete_title": "Usuń przekąskę",
+    "delete_success": "Przekąska usunięta",
+    "delete_error": "Nie udało się usunąć przekąski",
+    "slot": "{{slot}} · przekąska"
+  },
   "profile": {
     "nav": "Profil",
     "title": "Mój profil",
