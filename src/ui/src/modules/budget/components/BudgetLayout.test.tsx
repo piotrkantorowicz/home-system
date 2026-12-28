@@ -72,6 +72,26 @@ function renderBudget(client?: QueryClient) {
 }
 
 describe('BudgetLayout without a budget', () => {
+  it('keeps the page title, without the month switch, while loading and in the setup', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    server.use(
+      http.get(`${BASE}/api/budget`, async () => {
+        await answer.promise;
+        return new HttpResponse(null, { status: 404 });
+      }),
+    );
+    renderBudget();
+
+    const title = await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    expect(screen.getByRole('status')).toHaveTextContent('Loading');
+    expect(screen.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument();
+
+    answer.resolve(undefined);
+    expect(await screen.findByRole('heading', { name: 'Set up Budget' })).toBeInTheDocument();
+    expect(title).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument();
+  });
+
   it('asks once whether the person is still a member, and then offers the setup', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderBudget(client);

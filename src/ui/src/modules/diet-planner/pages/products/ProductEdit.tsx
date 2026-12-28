@@ -63,12 +63,15 @@ export default function ProductEdit() {
 
   return (
     <PageContainer className="animate-fade-in-up">
-      <div className="mb-8">
-        <h1 className="text-26px font-bold">{t('product_form.edit_title')}</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {t('product_form.update_subtitle', { name: product.name })}
-        </p>
-      </div>
+      <PageHeader
+        title={t('product_form.edit_title')}
+        subtitle={t('product_form.update_subtitle', { name: product.name })}
+        breadcrumb={[
+          { label: t('products.title'), href: '/diet-planner/products' },
+          { label: product.name, href: `/diet-planner/products/${id ?? ''}` },
+          { label: t('product_form.edit_title') },
+        ]}
+      />
 
       <ProductForm
         defaultValues={{

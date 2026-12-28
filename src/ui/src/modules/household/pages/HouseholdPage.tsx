@@ -32,7 +32,7 @@ export default function HouseholdPage() {
   const lastOwner =
     owner && household.members.filter((member) => member.role === 'Owner').length === 1;
   return (
-    <PageContainer width="form">
+    <PageContainer width="narrow">
       <PageHeader
         title={t('household_nav')}
         subtitle={

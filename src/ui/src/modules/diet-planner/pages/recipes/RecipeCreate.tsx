@@ -2,7 +2,7 @@ import { api } from '@modules/diet-planner/api/client';
 import { useChangeRecipeImage } from '@modules/diet-planner/api/hooks/useRecipeImage';
 import { useCreateRecipe } from '@modules/diet-planner/api/hooks/useRecipes';
 import { saveErrorKey } from '@shared/api/httpError';
-import { PageContainer } from '@shared/components/ui';
+import { PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -113,11 +113,15 @@ function RecipeCreateContent({ onSaved }: RecipeCreateContentProps) {
   };
 
   return (
-    <PageContainer width="form" className="animate-fade-in-up">
-      <div className="mb-8">
-        <h1 className="mb-2 text-4xl font-bold tracking-tight">{t('recipe_form.create_title')}</h1>
-        <p className="text-muted-foreground text-0-95rem">{t('recipe_form.create_subtitle')}</p>
-      </div>
+    <PageContainer className="animate-fade-in-up">
+      <PageHeader
+        title={t('recipe_form.create_title')}
+        subtitle={t('recipe_form.create_subtitle')}
+        breadcrumb={[
+          { label: t('recipes.title'), href: '/diet-planner/recipes' },
+          { label: t('recipe_form.create_title') },
+        ]}
+      />
 
       <RecipeForm
         onSubmit={handleSubmit}

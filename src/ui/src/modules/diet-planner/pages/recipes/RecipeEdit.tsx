@@ -105,7 +105,7 @@ function RecipeEditContent() {
 
   if (!recipe) {
     return (
-      <PageContainer width="form">
+      <PageContainer>
         <PageHeader title={t('recipes.title')} />
         <EmptyState
           icon={BookOpen}
@@ -117,13 +117,16 @@ function RecipeEditContent() {
   }
 
   return (
-    <PageContainer width="form" className="animate-fade-in-up">
-      <div className="mb-8">
-        <h1 className="mb-2 text-4xl font-bold tracking-tight">{t('recipe_form.edit_title')}</h1>
-        <p className="text-muted-foreground text-0-95rem">
-          {t('recipe_form.update_subtitle', { name: recipe.name })}
-        </p>
-      </div>
+    <PageContainer className="animate-fade-in-up">
+      <PageHeader
+        title={t('recipe_form.edit_title')}
+        subtitle={t('recipe_form.update_subtitle', { name: recipe.name })}
+        breadcrumb={[
+          { label: t('recipes.title'), href: '/diet-planner/recipes' },
+          { label: recipe.name, href: `/diet-planner/recipes/${id ?? ''}` },
+          { label: t('recipe_form.edit_title') },
+        ]}
+      />
 
       <RecipeForm
         defaultValues={{

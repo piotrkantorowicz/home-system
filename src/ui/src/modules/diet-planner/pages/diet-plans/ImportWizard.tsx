@@ -173,7 +173,7 @@ export default function ImportWizard() {
   const errors = (validation?.issues ?? []).filter((issue) => issue.severity === 'error');
 
   return (
-    <PageContainer width="narrow" className="animate-fade-in">
+    <PageContainer className="animate-fade-in">
       <PageHeader
         breadcrumb={[
           { label: t('import_wizard.breadcrumb_plan'), href: '/diet-planner/calendar' },

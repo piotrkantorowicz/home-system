@@ -167,7 +167,7 @@ export default function RecipeDetail() {
         actions={
           <>
             {recipe.canEdit ? (
-              <Button variant="outline" asChild>
+              <Button variant="outline" size="xl" asChild>
                 <Link to={`/diet-planner/recipes/${id ?? ''}/edit`}>
                   <Pencil className="size-4" />
                   {t('common.edit')}
@@ -177,7 +177,7 @@ export default function RecipeDetail() {
             {recipe.canEdit ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" aria-label={t('common.actions')}>
+                  <Button variant="outline" size="xl" aria-label={t('common.actions')}>
                     <Ellipsis className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -196,6 +196,7 @@ export default function RecipeDetail() {
             ) : null}
             {canPlan ? (
               <Button
+                size="xl"
                 onClick={() => {
                   setPlanOpen(true);
                 }}

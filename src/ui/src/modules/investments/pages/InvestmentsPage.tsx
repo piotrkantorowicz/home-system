@@ -122,7 +122,7 @@ export default function InvestmentsPage() {
 
   const addButton = (
     <Button
-      className="gap-2"
+      size="xl"
       onClick={() => {
         setEditing('new');
       }}
@@ -139,7 +139,7 @@ export default function InvestmentsPage() {
         actions={
           <>
             {active.length > 0 && (
-              <Button asChild>
+              <Button size="xl" asChild>
                 <Link to="/investments/check-in">{t('update_balances')}</Link>
               </Button>
             )}

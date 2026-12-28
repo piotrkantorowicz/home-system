@@ -5,17 +5,18 @@ import type { ReactNode } from 'react';
 
 export interface PageContainerProps {
   children: ReactNode;
-  /** Narrower reading width for forms and lists, kept *inside* the standard container so the title never jumps. */
-  width?: 'default' | 'form' | 'narrow';
+  /** `narrow` centres the content at a reading width. All pages of a module use the same one, so the title never jumps. */
+  width?: 'default' | 'narrow';
   className?: string;
 }
 
-const widthClass = { default: '', form: 'max-w-[880px]', narrow: 'max-w-[760px]' } as const;
+const widthClass = { default: '', narrow: 'mx-auto max-w-[760px]' } as const;
 
 /**
  * The stable page body: 1120px max, centred in the main area, 16px padding on phones
- * and 40/48px on desktop. Every page shares this frame, so titles keep one origin per viewport.
- * Narrow content passes `width` rather than re-wrapping.
+ * and 40/48px on desktop. Every page shares this frame, so titles keep one origin per module and
+ * viewport. Budget, Diet planner and Settings use the full width; Household, Investments and
+ * Notifications pass `width="narrow"`.
  */
 export function PageContainer({ children, width = 'default', className }: PageContainerProps) {
   return (
@@ -32,12 +33,21 @@ export interface PageHeaderProps {
   subtitle?: string | undefined;
   /** Parent trail; the last crumb is the current page and is not a link. */
   breadcrumb?: readonly { label: string; href?: string }[];
-  /** At most one primary (filled) button plus secondary (outlined) ones; wraps on narrow screens. */
+  /** What does not fit a line of text, under the subtitle: badges or a link. */
+  details?: ReactNode;
+  /** At most one primary (filled) button plus secondary (outlined) ones, all `size="xl"`; wraps on narrow screens. */
   actions?: ReactNode;
   className?: string;
 }
 
-export function PageHeader({ title, subtitle, breadcrumb, actions, className }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  subtitle,
+  breadcrumb,
+  details,
+  actions,
+  className,
+}: PageHeaderProps) {
   return (
     <header
       className={cn('mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3', className)}
@@ -68,6 +78,7 @@ export function PageHeader({ title, subtitle, breadcrumb, actions, className }: 
         ) : null}
         <h1 className="text-title font-bold tracking-tight wrap-break-word">{title}</h1>
         {subtitle ? <p className="text-body text-muted-foreground">{subtitle}</p> : null}
+        {details ? <div className="mt-2">{details}</div> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

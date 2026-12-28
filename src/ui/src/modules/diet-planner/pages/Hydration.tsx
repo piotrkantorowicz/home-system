@@ -85,7 +85,7 @@ export default function Hydration() {
 
   if (loadFailed(configQuery) || (intakeQuery && loadFailed(intakeQuery)))
     return (
-      <PageContainer width="narrow">
+      <PageContainer>
         {header}
         {/* All the days: the history below would ask for its own Retry next. */}
         <LoadError queries={[configQuery, ...week]} />
@@ -94,7 +94,7 @@ export default function Hydration() {
 
   if (configQuery.isPending || !intakeQuery || intakeQuery.isPending)
     return (
-      <PageContainer width="narrow">
+      <PageContainer>
         {header}
         <Skeleton className="h-420px rounded-22px w-full" />
       </PageContainer>
@@ -102,7 +102,7 @@ export default function Hydration() {
 
   if (config?.trackWaterIntake === false)
     return (
-      <PageContainer width="narrow">
+      <PageContainer>
         {header}
         <Banner variant="info">
           {t('hydration.tracking_off')}{' '}
@@ -147,7 +147,7 @@ export default function Hydration() {
   const toGoMl = goalMl === null ? 0 : Math.max(0, goalMl - totalMl);
 
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       {header}
       <div className="flex flex-col gap-6">
         <Card className="flex flex-col gap-4 p-6">
