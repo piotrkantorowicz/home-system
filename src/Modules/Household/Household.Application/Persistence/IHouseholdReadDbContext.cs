@@ -18,4 +18,7 @@ public interface IHouseholdReadDbContext
 
     /// <summary>Invitations in every status.</summary>
     DbSet<HouseholdInvitation> HouseholdInvitations { get; }
+
+    /// <summary>The preferences of accounts.</summary>
+    DbSet<UserPreferences> UserPreferences { get; }
 }

@@ -116,9 +116,33 @@ async function performLogin(page: Page, authFile: string, workerIndex: number): 
   await page.context().storageState({ path: authFile });
 }
 
+// ── Saved preferences ─────────────────────────────────────────────────────────
+
+const PREFERENCES = '**/api/persons/me/preferences';
+const NOTHING_CHOSEN = {
+  language: null,
+  theme: null,
+  palette: null,
+  energyUnit: null,
+  weightUnit: null,
+  volumeUnit: null,
+  weekStart: null,
+  thinSpaceThousands: null,
+};
+
+interface Options {
+  /**
+   * The specs of a worker share one account, and a saved language or unit would follow into the next one.
+   * So the endpoint answers as an account that never chose, unless a spec asks for the real one.
+   */
+  accountPreferences: 'stubbed' | 'real';
+}
+
 // ── Fixture ───────────────────────────────────────────────────────────────────
 
-export const test = base.extend({
+export const test = base.extend<Options>({
+  accountPreferences: ['stubbed', { option: true }],
+
   // Each worker owns a distinct auth-state file so Playwright loads the right
   // identity into the browser context. Overridden from the default fixture so
   // playwright.config.ts doesn't need to know about per-worker paths.
@@ -129,7 +153,10 @@ export const test = base.extend({
     { scope: 'test' },
   ],
 
-  page: async ({ page }, use, testInfo) => {
+  page: async ({ page, accountPreferences }, use, testInfo) => {
+    if (accountPreferences === 'stubbed') {
+      await page.context().route(PREFERENCES, (route) => route.fulfill({ json: NOTHING_CHOSEN }));
+    }
     const authFile = authStatePath(testInfo.parallelIndex);
 
     // Before each test, try to refresh the OIDC access token so the test

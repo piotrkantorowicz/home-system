@@ -18,13 +18,13 @@ Every tool is a hand-written, typed adapter (see `docs/rules/backend-api-pattern
 | Module | Operations | In epic #605 | Later epic | Transport-only / excluded |
 |---|---:|---:|---:|---:|
 | DietPlanner | 49 | 14 | 34 | 1 |
-| Household | 18 | 0 | 17 | 1 |
+| Household | 20 | 0 | 17 | 3 |
 | Budget | 24 | 0 | 24 | 0 |
 | Investments | 17 | 0 | 17 | 0 |
 | Notifications | 11 | 0 | 11 (5 admin) | 0 |
 | Operations | 5 | 0 | 5 (admin) | 0 |
 | Host | 7 | 0 | 0 | 7 |
-| **Total** | **131** | **14** | **108** | **9** |
+| **Total** | **133** | **14** | **108** | **11** |
 
 "In epic #605" counts routes whose behaviour a first-epic tool covers. Several of them
 share one tool: `get_diet_context` reads profile, goals, meal schedule and reminder
@@ -162,6 +162,8 @@ existing admin policy, never the everyday write grant).
 | GET | `/api/persons/me/takeover-requests` | ListMyTakeoverRequests | read | tbd | Household epic |
 | POST | `/api/persons/me/takeover-requests/{personId:guid}/accept` | AcceptProfileTakeover | destructive | tbd | Household epic |
 | POST | `/api/persons/me/takeover-requests/{personId:guid}/decline` | DeclineProfileTakeover | write | tbd | Household epic |
+| GET | `/api/persons/me/preferences` | GetMyPreferences | excluded | — | UI settings: how the web app looks and counts; an agent has no use for them |
+| PATCH | `/api/persons/me/preferences` | UpdateMyPreferences | excluded | — | UI settings: how the web app looks and counts; an agent has no use for them |
 
 ### Investments
 

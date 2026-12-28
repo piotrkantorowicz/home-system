@@ -14,6 +14,8 @@ export interface SegmentedControlProps<T extends string> {
   options: SegmentedControlOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** A press on the option that is already selected, which `onChange` does not report. */
+  onReselect?: (value: T) => void;
   label: string;
   className?: string;
   /**
@@ -27,6 +29,7 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  onReselect,
   label,
   className,
   tabsId,
@@ -80,6 +83,10 @@ export function SegmentedControl<T extends string>({
         const select = () => {
           if (!active) onChange(option.value);
         };
+        const press = () => {
+          if (active) onReselect?.(option.value);
+          else onChange(option.value);
+        };
         return (
           <RovingFocus.Item key={option.value} tabStopId={option.value} active={active} asChild>
             <button
@@ -96,7 +103,7 @@ export function SegmentedControl<T extends string>({
                 if (movedByKey.current) select();
                 movedByKey.current = false;
               }}
-              onClick={select}
+              onClick={press}
               className={cn(
                 // The tap area fills the padding of the track, which would clip anything larger.
                 'touch-target relative max-md:min-h-9',

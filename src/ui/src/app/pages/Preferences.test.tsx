@@ -1,4 +1,5 @@
 import { __resetPreferences } from '@shared/hooks/usePreferences';
+import { writeSyncState } from '@shared/lib/preferenceSync';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -9,12 +10,16 @@ import Preferences from './Preferences';
 const setTheme = vi.fn();
 const changeLanguage = vi.fn();
 const signoutRedirect = vi.fn();
+let household: { id: string } | null;
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
     i18n: { language: 'en', changeLanguage },
   }),
+}));
+vi.mock('@modules/household', () => ({
+  useHousehold: () => ({ household }),
 }));
 vi.mock('@modules/notifications', () => ({
   ChannelPreferencesSection: () => <div>channel-section</div>,
@@ -41,6 +46,7 @@ function renderPage() {
 
 beforeEach(() => {
   window.localStorage.clear();
+  household = { id: 'home-1' };
   __resetPreferences();
   setTheme.mockClear();
   changeLanguage.mockClear();
@@ -66,6 +72,12 @@ describe('Preferences', () => {
     renderPage();
     await userEvent.click(screen.getByRole('radio', { name: 'Polski' }));
     expect(changeLanguage).toHaveBeenCalledWith('pl');
+  });
+
+  it('saves the language on screen when it is picked', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('radio', { name: 'English' }));
+    expect(changeLanguage).toHaveBeenCalledWith('en');
   });
 
   it('switches the palette with a radio and persists it', async () => {
@@ -113,6 +125,13 @@ describe('Preferences', () => {
     );
   });
 
+  it('offers no diet settings to a person without a home', () => {
+    household = null;
+    renderPage();
+    expect(screen.getByText('channel-section')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /common\.diet_settings/ })).not.toBeInTheDocument();
+  });
+
   it('shows a live example in the chosen units and no delete action', async () => {
     renderPage();
     expect(screen.getByText(/2.150 kcal · 72\.5 kg · 250 ml/)).toBeInTheDocument();
@@ -135,5 +154,19 @@ describe('Preferences', () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /preferences\.sign_out/ }));
     expect(signoutRedirect).toHaveBeenCalled();
+  });
+
+  it('says so when a change could not be saved with the account', () => {
+    writeSyncState({
+      owner: 'alice',
+      adopted: true,
+      unsaved: ['theme'],
+      differences: [],
+      failed: true,
+    });
+
+    renderPage();
+
+    expect(screen.getByText('preferences.unsaved')).toBeInTheDocument();
   });
 });

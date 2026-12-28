@@ -1,3 +1,4 @@
+import { SETTINGS_HREF } from '@shared/components/layout/navModel';
 import { Banner, Button, Card, PageContainer, PageHeader } from '@shared/components/ui';
 import { House, UserPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -77,6 +78,14 @@ export default function HouseholdPage() {
               <p className="text-text-2 mt-2 text-sm">{t('setup_description')}</p>
             </div>
             <HouseholdNameForm />
+            <p className="border-border border-t pt-4">
+              <Link
+                to={SETTINGS_HREF}
+                className="text-primary focus-visible:ring-ring touch-target relative inline-block rounded text-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {t('appearance_link')}
+              </Link>
+            </p>
           </Card>
         </div>
       ) : (
