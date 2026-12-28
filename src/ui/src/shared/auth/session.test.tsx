@@ -60,7 +60,8 @@ describe('session', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    // The manager caches the discovery document; each test serves its own.
+    // The manager caches the discovery document; each test serves its own. `_metadata` is private
+    // to oidc-client-ts 3.x: if a version renames it, tests that serve a failing document break.
     Reflect.set(userManager.metadataService, '_metadata', null);
   });
   afterEach(async () => {

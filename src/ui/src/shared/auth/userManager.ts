@@ -35,6 +35,7 @@ class SharedStoreUserManager extends UserManager {
         console.warn(`Revoking the ${type} failed:`, (error as Error).message);
       }
     }
+    // A failure from here on leaves the user signed in, with the refresh token already revoked.
     return super.signoutRedirect(args);
   }
 
