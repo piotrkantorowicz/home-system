@@ -39,6 +39,8 @@ export interface NewWallet {
   ownerPersonId: string;
 }
 
+export type Contribution = components['schemas']['ContributionDto'];
+
 export type NetWorth = components['schemas']['NetWorthDto'];
 
 export const NET_WORTH_SCOPES = ['household', 'mine'] as const;

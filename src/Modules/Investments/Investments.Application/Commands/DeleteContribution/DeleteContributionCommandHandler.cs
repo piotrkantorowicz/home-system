@@ -20,6 +20,6 @@ internal sealed class DeleteContributionCommandHandler(
             ?? throw new NotFoundException("Contribution", command.ContributionId);
 
         contributions.Remove(contribution);
-        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.CommitOrThrowConflictAsync(ct);
     }
 }

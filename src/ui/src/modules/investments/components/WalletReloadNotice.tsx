@@ -1,7 +1,7 @@
 import { Banner } from '@shared/components/ui';
 import { useTranslation } from 'react-i18next';
 
-import type { WalletVisibility } from '../types';
+import type { WalletInstitution, WalletKind, WalletVisibility } from '../types';
 
 /**
  * `changed`: somebody else's change (409). `changedSinceOpen`: a 409 after a save that got no
@@ -17,6 +17,8 @@ export type ReloadState = { cause: 'changed' | 'changedSinceOpen' | 'forbidden' 
 /** What the person typed and the form no longer shows. */
 export interface UnsavedValues {
   name?: string;
+  institution?: WalletInstitution;
+  kind?: WalletKind;
   visibility?: WalletVisibility;
 }
 
@@ -59,6 +61,12 @@ export function WalletReloadNotice({ reload, unsaved, onRetry }: WalletReloadNot
     >
       <p>{sentences.filter(Boolean).join(' ')}</p>
       {unsaved.name !== undefined && <p>{t('unsaved_name', { name: unsaved.name })}</p>}
+      {unsaved.institution !== undefined && (
+        <p>{t('unsaved_institution', { institution: t(`institution_${unsaved.institution}`) })}</p>
+      )}
+      {unsaved.kind !== undefined && (
+        <p>{t('unsaved_kind', { kind: t(`kind_${unsaved.kind}`) })}</p>
+      )}
       {unsaved.visibility !== undefined && (
         <p>{t('unsaved_visibility', { visibility: t(`visibility_${unsaved.visibility}`) })}</p>
       )}
