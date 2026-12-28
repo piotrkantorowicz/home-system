@@ -5,6 +5,7 @@ import { normalizeWeight } from '@modules/diet-planner/utils/normalizeWeight';
 import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Banner, Button, Card, MetricTile, Skeleton } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { formatNumber, formatSigned } from '@shared/lib/utils';
 import { useTranslation } from 'react-i18next';
 
@@ -30,7 +31,8 @@ function contradictionKey(
 }
 
 export function EnergyModel() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const fmt = useFormat();
   const { data: profile } = useProfile();
   const goalsQuery = useGoals();
   const predictionQuery = useWeightPrediction(goalsQuery.data?.dailyCalorieTarget ?? null);
@@ -39,15 +41,7 @@ export function EnergyModel() {
   // Positive is a deficit, negative a surplus.
   const balance = Math.round(prediction?.dailyDeficit ?? 0);
   const warning = contradictionKey(balance, profile?.currentWeightKg, profile?.targetWeightKg);
-  const goalDate = prediction?.estimatedGoalDate
-    ? new Intl.DateTimeFormat(i18n.language, {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        // A date without a time is read as UTC midnight, so it is formatted in UTC too.
-        timeZone: 'UTC',
-      }).format(new Date(prediction.estimatedGoalDate))
-    : null;
+  const goalDate = prediction?.estimatedGoalDate ? fmt.date(prediction.estimatedGoalDate) : null;
 
   return (
     <Card className="p-22px flex flex-col gap-4">

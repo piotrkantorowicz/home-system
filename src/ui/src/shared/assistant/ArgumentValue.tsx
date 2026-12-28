@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { argumentLabel, argumentValue } from './actionText';
+import { argumentLabel, argumentText } from './actionText';
 import { nameOf } from './nameOf';
 
 import type { Names } from './nameOf';
@@ -14,11 +14,12 @@ interface ArgumentValueProps {
 
 /** One argument of a held write as readable text and lists, never as JSON. */
 export function ArgumentValue({ name, value, names }: ArgumentValueProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   // Not `none`: for several writes a null keeps what is saved or takes a default.
   if (value === null || value === undefined) return t('assistant.not_set');
-  if (typeof value === 'string') return nameOf(names, value, argumentValue(t, name, value));
+  if (typeof value === 'string')
+    return nameOf(names, value, argumentText(t, i18n.language, name, value));
   if (typeof value === 'boolean') return t(value ? 'assistant.yes' : 'assistant.no');
   if (typeof value === 'number') return value;
   // JSON has no other scalar.
@@ -28,7 +29,9 @@ export function ArgumentValue({ name, value, names }: ArgumentValueProps) {
     const items: unknown[] = value;
     if (items.length === 0) return t('assistant.none');
     if (items.every((item) => typeof item === 'string'))
-      return items.map((item) => nameOf(names, item, argumentValue(t, name, item))).join(', ');
+      return items
+        .map((item) => nameOf(names, item, argumentText(t, i18n.language, name, item)))
+        .join(', ');
     return (
       <ul className="flex flex-col gap-1">
         {items.map((item, i) => (

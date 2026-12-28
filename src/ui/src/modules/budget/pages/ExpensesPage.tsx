@@ -28,7 +28,7 @@ import { ScopeControl } from '../components/ScopeControl';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { useUrlState } from '../hooks/useUrlState';
-import { formatMonth, monthEnd, shiftDays, shiftMonth, todayLocal } from '../lib/dates';
+import { monthEnd, shiftDays, shiftMonth, todayLocal } from '../lib/dates';
 import { EXPENSE_CATEGORIES } from '../types';
 
 import type { Expense, ExpenseFilters } from '../types';
@@ -37,8 +37,9 @@ const PAGE_SIZES = [10, 25, 50, 100];
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function ExpensesPage() {
-  const { t, i18n } = useTranslation('budget');
-  const { dayShort } = useFormat();
+  const { t } = useTranslation('budget');
+  const fmt = useFormat();
+  const { dayShort } = fmt;
   const { myPersonId } = useHousehold();
   const { level } = useBudgetAccess();
   const budget = useBudgetQuery();
@@ -167,7 +168,7 @@ export default function ExpensesPage() {
       >
         {!allMonths && (
           <MonthStepper
-            label={formatMonth(month, i18n.language)}
+            label={fmt.month(month)}
             groupLabel={t('month')}
             previousLabel={t('previous_month')}
             nextLabel={t('next_month')}

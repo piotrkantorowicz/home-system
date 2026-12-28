@@ -18,7 +18,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useContributionMutation, useContributionsQuery, useNetWorthQuery } from '../api/queries';
-import { formatDate } from '../lib/dates';
 import { change } from '../lib/money';
 
 import { Gain } from './Gain';
@@ -31,9 +30,9 @@ export interface ContributionListProps {
 
 /** The wallet's deposits and withdrawals, newest first, with its invested capital and gain. */
 export function ContributionList({ wallet }: ContributionListProps) {
-  const { t, i18n } = useTranslation('investments');
+  const { t } = useTranslation('investments');
   const saveErrorText = useSaveErrorText();
-  const { money } = useFormat();
+  const { money, date: formatDate } = useFormat();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const query = useContributionsQuery(wallet.id, page, pageSize);
@@ -104,7 +103,7 @@ export function ContributionList({ wallet }: ContributionListProps) {
       {items.length > 0 && (
         <ul className="bg-card divide-border divide-y rounded-lg border">
           {items.map((c) => {
-            const date = formatDate(c.date, i18n.language);
+            const date = formatDate(c.date);
             const deposit = c.direction === 'Deposit';
             const label = t('delete_contribution', {
               direction: t(`direction_${c.direction}`),

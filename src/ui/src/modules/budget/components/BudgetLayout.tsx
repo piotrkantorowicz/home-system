@@ -2,6 +2,7 @@ import { useHousehold } from '@modules/household';
 import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { EmptyState, MonthStepper, PageContainer, PageHeader } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { Lock, Wallet } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,7 @@ import { errorStatus } from '../api/client';
 import { useBudgetQuery } from '../api/queries';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
 import { useUrlState } from '../hooks/useUrlState';
-import { formatMonth, shiftMonth } from '../lib/dates';
+import { shiftMonth } from '../lib/dates';
 
 import { BudgetCacheBoundary } from './BudgetCacheBoundary';
 import { BudgetSetup } from './BudgetSetup';
@@ -26,7 +27,8 @@ const TITLES: Record<string, string> = {
 
 /** The page's own title and month switch, for as long as the gate stands in for the page. */
 function BudgetPageHeader() {
-  const { t, i18n } = useTranslation('budget');
+  const { t } = useTranslation('budget');
+  const fmt = useFormat();
   const [, , section = '', id] = useLocation().pathname.split('/');
   const { set, month, monthParam } = useUrlState();
   const hasMonth = !id && (section === '' || section === 'expenses');
@@ -40,7 +42,7 @@ function BudgetPageHeader() {
       {hasMonth && (
         <div className="mb-6">
           <MonthStepper
-            label={formatMonth(month, i18n.language)}
+            label={fmt.month(month)}
             groupLabel={t('month')}
             previousLabel={t('previous_month')}
             nextLabel={t('next_month')}

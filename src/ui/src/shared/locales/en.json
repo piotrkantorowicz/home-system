@@ -1,6 +1,7 @@
 {
   "common": {
     "close": "Close",
+    "pick_a_date": "Pick a date",
     "session": {
       "action_failed": "That did not work. Try again.",
       "signed_out": "You are signed out",

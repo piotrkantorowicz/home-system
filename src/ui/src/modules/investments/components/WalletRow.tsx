@@ -13,7 +13,7 @@ import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-import { formatDate, todayInWarsaw } from '../lib/dates';
+import { todayInWarsaw } from '../lib/dates';
 import { daysBetween, gainPercent, isStale } from '../lib/netWorth';
 
 import { Gain } from './Gain';
@@ -47,7 +47,7 @@ export function WalletRow({
   onRestore,
 }: WalletRowProps) {
   const { t, i18n } = useTranslation('investments');
-  const { money } = useFormat();
+  const { money, date: formatDate } = useFormat();
   const meta = [t(`institution_${wallet.institution}`), wallet.currency, ownerLabel].filter(
     Boolean,
   );
@@ -105,9 +105,7 @@ export function WalletRow({
             </p>
           ) : (
             <p className="text-muted-foreground text-meta">
-              {wallet.latestAsOf
-                ? formatDate(wallet.latestAsOf, i18n.language)
-                : t('no_balance_yet')}
+              {wallet.latestAsOf ? formatDate(wallet.latestAsOf) : t('no_balance_yet')}
             </p>
           )}
         </div>

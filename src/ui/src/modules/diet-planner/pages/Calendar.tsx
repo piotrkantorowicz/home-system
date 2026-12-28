@@ -98,7 +98,7 @@ interface Meal {
 }
 
 export default function Calendar() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const fmt = useFormat();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -422,17 +422,9 @@ export default function Calendar() {
             ? compact
               ? rangeLabel
               : t('diet_plan_detail.week_of', {
-                  date:
-                    weekDays[0]?.toLocaleDateString(i18n.language, {
-                      month: 'long',
-                      day: 'numeric',
-                    }) ?? '',
+                  date: fmt.dayLong(weekDays[0], { weekday: false }),
                 })
-            : selectedDay.toLocaleDateString(i18n.language, {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-              })}
+            : fmt.dayLong(selectedDay)}
         </h2>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -508,18 +500,12 @@ export default function Calendar() {
                 variant={formatLocalDate(day) === dayDateStr ? 'default' : 'outline'}
                 className="h-auto min-h-14 min-w-0 flex-col px-1"
                 aria-pressed={formatLocalDate(day) === dayDateStr}
-                aria-label={day.toLocaleDateString(i18n.language, {
-                  weekday: 'long',
-                  month: 'long',
-                  day: 'numeric',
-                })}
+                aria-label={fmt.dayLong(day)}
                 onClick={() => {
                   updateParams({ date: formatLocalDate(day) }, { replace: false });
                 }}
               >
-                <span className="text-xs">
-                  {day.toLocaleDateString(i18n.language, { weekday: 'short' })}
-                </span>
+                <span className="text-xs">{fmt.weekday(day)}</span>
                 <span>{day.getDate()}</span>
               </Button>
             ))}

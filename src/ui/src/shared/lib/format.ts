@@ -284,11 +284,12 @@ export function formatExactQuantity(
 
 // ---- Dates ----
 
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_ONLY = /^\d{4}-\d{2}(-\d{2})?$/;
 
 /**
- * A date-only string is a local calendar day (no UTC shift); anything else is an instant and
- * is shown in the viewer's local time. Returns null when it does not parse.
+ * A date-only string (`YYYY-MM-DD`, or `YYYY-MM` for a month) is a local calendar day (no UTC
+ * shift); anything else is an instant and is shown in the viewer's local time. Returns null when
+ * it does not parse, or names a day that does not exist.
  */
 export function toDate(value: Date | string | null | undefined): Date | null {
   if (value === null || value === undefined) return null;
@@ -297,41 +298,85 @@ export function toDate(value: Date | string | null | undefined): Date | null {
   else if (DATE_ONLY.test(value)) {
     const [y = 0, m = 1, day = 1] = value.split('-').map(Number);
     d = new Date(y, m - 1, day);
+    if (d.getFullYear() !== y || d.getMonth() !== m - 1 || d.getDate() !== day) return null;
   } else d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+export type DateInput = Date | string | null | undefined;
+
+function writeDate(value: DateInput, lang: Lang, options: Intl.DateTimeFormatOptions): string {
+  const d = toDate(value);
+  return d ? sep3(new Intl.DateTimeFormat(localeFor(lang), options).format(d)) : NO_VALUE;
+}
+
+/** "3 Oct 2026" (en) / "3 paź 2026" (pl). */
+export function formatDate(day: DateInput, lang: Lang): string {
+  return writeDate(day, lang, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** "3 Oct" / "3 paź": where the year is clear. */
+export function formatDayMonth(day: DateInput, lang: Lang): string {
+  return writeDate(day, lang, { day: 'numeric', month: 'short' });
+}
+
 /** "Sat 3 Oct" (en) / "sob., 3 paź" (pl). */
-export function formatDayShort(day: Date | string | null | undefined, lang: Lang): string {
-  const d = toDate(day);
-  if (!d) return NO_VALUE;
-  return sep3(
-    new Intl.DateTimeFormat(localeFor(lang), {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    }).format(d),
-  );
+export function formatDayShort(day: DateInput, lang: Lang): string {
+  return writeDate(day, lang, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** "Saturday 3 October" / "sobota, 3 października", for headings and screen readers. */
+export function formatDayLong(
+  day: DateInput,
+  lang: Lang,
+  opts: { weekday?: boolean; year?: boolean } = {},
+): string {
+  return writeDate(day, lang, {
+    ...(opts.weekday === false ? {} : { weekday: 'long' }),
+    day: 'numeric',
+    month: 'long',
+    ...(opts.year ? { year: 'numeric' } : {}),
+  });
+}
+
+/** "Sat" / "sob.". */
+export function formatWeekday(day: DateInput, lang: Lang): string {
+  return writeDate(day, lang, { weekday: 'short' });
+}
+
+/** "October 2026" / "październik 2026", from a day or a `YYYY-MM` month. */
+export function formatMonth(month: DateInput, lang: Lang): string {
+  return writeDate(month, lang, { month: 'long', year: 'numeric' });
+}
+
+/** The name alone: "October" / "październik", or short: "Oct" / "paź". */
+export function formatMonthName(
+  month: DateInput,
+  lang: Lang,
+  style: 'long' | 'short' = 'long',
+): string {
+  return writeDate(month, lang, { month: style });
+}
+
+/** "Oct 26" / "paź 26", for an axis over more than a year. */
+export function formatMonthYearShort(month: DateInput, lang: Lang): string {
+  return writeDate(month, lang, { month: 'short', year: '2-digit' });
 }
 
 /** "28 Sep – 4 Oct". */
-export function formatDayRange(
-  from: Date | string | null | undefined,
-  to: Date | string | null | undefined,
-  lang: Lang,
-): string {
-  const f = toDate(from);
-  const t = toDate(to);
-  if (!f || !t) return NO_VALUE;
-  const fmt = new Intl.DateTimeFormat(localeFor(lang), { day: 'numeric', month: 'short' });
-  return sep3(`${fmt.format(f)} – ${fmt.format(t)}`);
+export function formatDayRange(from: DateInput, to: DateInput, lang: Lang): string {
+  if (!toDate(from) || !toDate(to)) return NO_VALUE;
+  return `${formatDayMonth(from, lang)} – ${formatDayMonth(to, lang)}`;
 }
 
 /** Local time from an ISO instant: "21:12". Never shows "UTC". */
-export function formatTime(iso: Date | string | null | undefined, lang: Lang): string {
-  const d = toDate(iso);
-  if (!d) return NO_VALUE;
-  return new Intl.DateTimeFormat(localeFor(lang), { hour: '2-digit', minute: '2-digit' }).format(d);
+export function formatTime(iso: DateInput, lang: Lang): string {
+  return writeDate(iso, lang, { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Local day and time of an instant: "3 Oct, 21:12". */
+export function formatDateTime(iso: DateInput, lang: Lang): string {
+  return toDate(iso) ? `${formatDayMonth(iso, lang)}, ${formatTime(iso, lang)}` : NO_VALUE;
 }
 
 // ---- Goals ----

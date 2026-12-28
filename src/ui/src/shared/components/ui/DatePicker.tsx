@@ -1,8 +1,10 @@
 import * as PopoverPrimitive from '@radix-ui/react-popover';
+import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
 import { format, isValid, parseISO } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
 import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Calendar } from './Calendar';
 
@@ -39,7 +41,7 @@ function parseDate(value: string | null | undefined): Date | undefined {
 export function DatePicker({
   value,
   onChange,
-  placeholder = 'Pick a date',
+  placeholder,
   className,
   disabled,
   minDate,
@@ -48,6 +50,8 @@ export function DatePicker({
   labelledBy,
   describedBy,
 }: DatePickerProps) {
+  const { t } = useTranslation();
+  const { date: formatDate } = useFormat();
   const selected = parseDate(value);
   const valueId = useId();
 
@@ -78,7 +82,9 @@ export function DatePicker({
             className,
           )}
         >
-          <span id={valueId}>{selected ? format(selected, 'dd MMM yyyy') : placeholder}</span>
+          <span id={valueId}>
+            {selected ? formatDate(selected) : (placeholder ?? t('common.pick_a_date'))}
+          </span>
           <CalendarIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </button>
       </PopoverPrimitive.Trigger>

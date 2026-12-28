@@ -128,7 +128,7 @@ export function WeekGrid({
   canLog = true,
   showPerson = false,
 }: WeekGridProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const fmt = useFormat();
   const todayStr = toDateStr(new Date());
   const nextMeal = findNextMeal(meals, todayStr);
@@ -185,14 +185,14 @@ export function WeekGrid({
               key={dateStr}
               ref={isToday ? todayRef : undefined}
               role="columnheader"
-              aria-label={date.toLocaleDateString(i18n.language, { weekday: 'short' })}
+              aria-label={fmt.weekday(date)}
               className={cn('border-border border-b px-3 py-3 text-left', isToday && 'bg-accent')}
             >
               <div className={cn('text-12px font-bold', isToday && 'text-primary')}>
-                {date.toLocaleDateString(i18n.language, { weekday: 'short' })}
+                {fmt.weekday(date)}
               </div>
               <div className={cn('text-11px', isToday ? 'text-primary' : 'text-muted-foreground')}>
-                {date.toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })}
+                {fmt.dayMonth(date)}
                 {isToday ? ` · ${t('calendar.week_grid.today')}` : ''}
               </div>
             </div>
@@ -329,7 +329,8 @@ function SlotRow({
   onMoveMeal,
   access,
 }: SlotRowProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const fmt = useFormat();
   return (
     <>
       <div
@@ -352,7 +353,7 @@ function SlotRow({
           <div
             key={dateStr}
             role="gridcell"
-            aria-label={`${date.toLocaleDateString(i18n.language, { weekday: 'short' })} ${slot.name}`}
+            aria-label={`${fmt.weekday(date)} ${slot.name}`}
             className={cn('border-border p-1.5', !compact && 'border-t', isToday && 'bg-accent')}
           >
             {cellMeals.length === 0 ? (

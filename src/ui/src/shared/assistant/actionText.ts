@@ -1,3 +1,5 @@
+import { formatDate, formatMonth, toDate } from '@shared/lib/format';
+
 import type { TFunction } from 'i18next';
 
 /** A tool name is `verb_object`; anything else is not looked up, as `.` and `:` mean something to i18next. */
@@ -69,6 +71,19 @@ export function argumentValue(t: TFunction, argument: string, value: string): st
   const sent = value.trim().toLowerCase();
   const code = codes?.find((known) => known.toLowerCase() === sent);
   return code === undefined ? value : t(`assistant.values.${argument}.${code}`);
+}
+
+/** The arguments that hold a day, so that a name or a note that looks like one stays as it is. */
+const DAYS = ['asOf', 'date', 'dateOfBirth', 'from', 'occurredOn', 'paidOn', 'to'];
+
+/** `argumentValue`, with days and months written out. One that does not exist stays as it was sent. */
+export function argumentText(t: TFunction, lang: string, argument: string, value: string): string {
+  if (toDate(value)) {
+    if (DAYS.includes(argument) && /^\d{4}-\d{2}-\d{2}$/.test(value))
+      return formatDate(value, lang);
+    if (argument === 'month' && /^\d{4}-\d{2}$/.test(value)) return formatMonth(value, lang);
+  }
+  return argumentValue(t, argument, value);
 }
 
 /** Why a step failed; the general text when there is no code, or one this build does not know. */

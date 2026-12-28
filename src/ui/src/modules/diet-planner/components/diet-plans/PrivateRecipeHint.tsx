@@ -5,7 +5,16 @@ import { Button } from '@shared/components/ui/Button';
 import { useToast } from '@shared/context/ToastContext';
 import { useTranslation } from 'react-i18next';
 
+import { breaksRecipeLimit } from '../../utils/breaksRecipeLimit';
+import { hasUnknownUnit } from '../../utils/hasUnknownUnit';
 import { sharesPrivateProduct } from '../../utils/sharesPrivateProduct';
+
+function shareErrorKey(error: unknown) {
+  if (sharesPrivateProduct(error)) return 'recipe_form.private_product_error';
+  if (breaksRecipeLimit(error)) return 'meal_form.private_recipe_limit_error';
+  if (hasUnknownUnit(error)) return 'meal_form.private_recipe_unit_error';
+  return saveErrorKey(error, 'meal_form.private_recipe_share_error');
+}
 
 interface PrivateRecipeHintProps {
   recipeId: string;
@@ -42,13 +51,7 @@ export function PrivateRecipeHint({ recipeId, onFocusLost }: PrivateRecipeHintPr
               if (document.activeElement === button) onFocusLost();
             },
             onError: (error) => {
-              toast.error(
-                t(
-                  sharesPrivateProduct(error)
-                    ? 'recipe_form.private_product_error'
-                    : saveErrorKey(error, 'meal_form.private_recipe_share_error'),
-                ),
-              );
+              toast.error(t(shareErrorKey(error)));
             },
           });
         }}
