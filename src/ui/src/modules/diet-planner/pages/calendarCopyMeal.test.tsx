@@ -161,10 +161,10 @@ describe('copying a meal', () => {
     renderCalendar('/calendar?view=week&date=2020-01-15');
     const dialog = await openAction('Copy to days…');
     expect(dialog.getByRole('button', { name: 'Copy' })).toBeDisabled();
-    expect(dialog.getByRole('button', { name: /January 15th/ })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: /15 January/ })).toBeDisabled();
 
-    await userEvent.click(dialog.getByRole('button', { name: /January 24th/ }));
-    await userEvent.click(dialog.getByRole('button', { name: /January 17th/ }));
+    await userEvent.click(dialog.getByRole('button', { name: /24 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: /17 January/ }));
     await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
 
     await waitFor(() => {
@@ -227,7 +227,7 @@ describe('copying a meal', () => {
     );
     renderCalendar('/calendar?view=week&date=2020-01-15');
     const dialog = await openAction('Copy to days…');
-    await userEvent.click(dialog.getByRole('button', { name: /January 17th/ }));
+    await userEvent.click(dialog.getByRole('button', { name: /17 January/ }));
     await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
 
     await waitFor(() => {
@@ -316,7 +316,7 @@ describe('moving a meal', () => {
   it('to another day keeps its slot and time', async () => {
     const sent = await moved(async (dialog) => {
       await userEvent.click(dialog.getByRole('button', { name: /15 Jan 2020/ }));
-      await userEvent.click(await screen.findByRole('button', { name: /January 17th/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /17 January/ }));
     });
 
     expect(sent).toMatchObject({
