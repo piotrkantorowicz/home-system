@@ -54,6 +54,7 @@ const initial: Wallet = {
   version: 3,
   createdAt: '2026-09-01T10:00:00Z',
   canChangeVisibility: true,
+  canDelete: false,
   latestBalance: null,
   latestAsOf: null,
   latestBalancePln: null,
@@ -65,7 +66,13 @@ const initial: Wallet = {
 
 /** The server's wallet; `null` once the person can no longer see it. */
 let stored: Wallet | null;
-let puts: { name: string; visibility: string; version: number }[];
+let puts: {
+  name: string;
+  visibility: string;
+  institution: string;
+  kind: string;
+  version: number;
+}[];
 
 function changeElsewhere(change: Partial<Wallet>) {
   if (stored) stored = { ...stored, ...change, version: Number(stored.version) + 1 };
@@ -111,7 +118,8 @@ beforeEach(() => {
       if (body.version !== stored.version) return new HttpResponse(null, { status: 409 });
       if (body.visibility !== stored.visibility && !stored.canChangeVisibility)
         return new HttpResponse(null, { status: 403 });
-      changeElsewhere({ name: body.name, visibility: body.visibility });
+      const { name, visibility, institution, kind } = body;
+      changeElsewhere({ name, visibility, institution, kind });
       return HttpResponse.json(stored);
     }),
   );
@@ -198,9 +206,69 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
 
     await saved();
     expect(puts).toEqual([
-      { name: 'Mine & "more"', visibility: 'Shared', version: 3 },
-      { name: 'Theirs', visibility: 'Private', version: 4 },
+      {
+        name: 'Mine & "more"',
+        visibility: 'Shared',
+        institution: 'XTB',
+        kind: 'Brokerage',
+        version: 3,
+      },
+      { name: 'Theirs', visibility: 'Private', institution: 'XTB', kind: 'Brokerage', version: 4 },
     ]);
+  });
+
+  it('saves a corrected institution and kind', async () => {
+    const dialog = await openDialog();
+
+    await userEvent.selectOptions(dialog.getByLabelText('Institution'), 'MBank');
+    await userEvent.selectOptions(dialog.getByLabelText('Kind'), 'Savings');
+    await userEvent.click(saveButton(dialog));
+
+    await saved();
+    expect(puts).toEqual([
+      { name: 'XTB main', visibility: 'Shared', institution: 'MBank', kind: 'Savings', version: 3 },
+    ]);
+  });
+
+  it('names an institution and kind that were not saved', async () => {
+    const dialog = await openDialog();
+    changeElsewhere({ name: 'Theirs' });
+    await userEvent.selectOptions(dialog.getByLabelText('Institution'), 'MBank');
+    await userEvent.selectOptions(dialog.getByLabelText('Kind'), 'Savings');
+    await userEvent.click(saveButton(dialog));
+
+    expect(await dialog.findByText('Your unsaved institution: mBank.')).toBeInTheDocument();
+    expect(dialog.getByText('Your unsaved kind: Savings.')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Institution')).toHaveValue('XTB');
+    expect(dialog.getByLabelText('Kind')).toHaveValue('Brokerage');
+    expect(dialog.queryByText(/Your unsaved name/)).not.toBeInTheDocument();
+  });
+
+  it('names an unsaved institution and kind in Polish', async () => {
+    const dialog = await openDialog();
+    changeElsewhere({ name: 'Theirs' });
+    await userEvent.selectOptions(dialog.getByLabelText('Institution'), 'MBank');
+    await userEvent.selectOptions(dialog.getByLabelText('Kind'), 'Savings');
+    await act(() => i18next.changeLanguage('pl'));
+    try {
+      await userEvent.click(dialog.getByRole('button', { name: 'Zapisz' }));
+
+      expect(await dialog.findByText('Twoja niezapisana instytucja: mBank.')).toBeInTheDocument();
+      expect(dialog.getByText(/^Twój niezapisany rodzaj: .+\.$/)).toBeInTheDocument();
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
+  });
+
+  it('does not call a save already there when only its kind differs', async () => {
+    const dialog = await openDialog();
+    changeElsewhere({ name: 'Mine', kind: 'Cash' });
+    await rename(dialog, 'Mine');
+    await userEvent.click(saveButton(dialog));
+
+    expect(await dialog.findByText(/The fields now show/)).toBeInTheDocument();
+    expect(dialog.queryByText(/already has what you entered/)).not.toBeInTheDocument();
+    expect(dialog.getByLabelText('Kind')).toHaveValue('Cash');
   });
 
   it('keeps the version of what it shows when the data is refetched behind it', async () => {
@@ -213,7 +281,15 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
     await waitFor(() => {
       expect(puts).toHaveLength(1);
     });
-    expect(puts).toEqual([{ name: 'XTB main', visibility: 'Private', version: 3 }]);
+    expect(puts).toEqual([
+      {
+        name: 'XTB main',
+        visibility: 'Private',
+        institution: 'XTB',
+        kind: 'Brokerage',
+        version: 3,
+      },
+    ]);
     expect(stored?.name).toBe('Theirs');
     expect(await dialog.findByText(/The fields now show/)).toBeInTheDocument();
     expect(nameField(dialog)).toHaveValue('Theirs');
@@ -274,7 +350,8 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
         `${BASE}/api/investments/wallets/w1`,
         async ({ request }) => {
           const body = (await request.json()) as (typeof puts)[number];
-          changeElsewhere({ name: body.name, visibility: body.visibility });
+          const { name, visibility, institution, kind } = body;
+          changeElsewhere({ name, visibility, institution, kind });
           return new HttpResponse(null, { status: 502 });
         },
         { once: true },
@@ -290,8 +367,11 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
   }
 
   it.each([
-    ['en', 'This wallet already has the name you entered and your choice of who can see it.'],
-    ['pl', 'Ten portfel ma już wpisaną przez Ciebie nazwę i Twój wybór, kto go widzi.'],
+    [
+      'en',
+      'This wallet already has what you entered: its name, institution, kind and who can see it.',
+    ],
+    ['pl', 'Ten portfel ma już to, co wpisano: nazwę, instytucję, rodzaj i to, kto go widzi.'],
   ])('says in %s only that the wallet has the values of a lost save', async (language, text) => {
     const dialog = await openDialog();
     await saveAndLoseTheAnswer(dialog);
@@ -559,7 +639,13 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
     await userEvent.click(saveButton(dialog));
 
     await saved();
-    expect(puts.at(-1)).toEqual({ name: 'XTB main', visibility: 'Shared', version: 3 });
+    expect(puts.at(-1)).toEqual({
+      name: 'XTB main',
+      visibility: 'Shared',
+      institution: 'XTB',
+      kind: 'Brokerage',
+      version: 3,
+    });
   });
 
   it('shows a new visibility in a field the person may not change', async () => {
@@ -574,7 +660,13 @@ describe.each(Object.entries(pages))('editing a wallet from %s', (_, page) => {
     await userEvent.click(saveButton(dialog));
 
     await saved();
-    expect(puts.at(-1)).toEqual({ name: 'XTB main', visibility: 'Private', version: 4 });
+    expect(puts.at(-1)).toEqual({
+      name: 'XTB main',
+      visibility: 'Private',
+      institution: 'XTB',
+      kind: 'Brokerage',
+      version: 4,
+    });
   });
 
   it('says that the wallet was archived meanwhile', async () => {

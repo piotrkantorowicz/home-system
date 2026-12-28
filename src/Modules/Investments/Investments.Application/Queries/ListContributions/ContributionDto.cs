@@ -8,6 +8,7 @@ namespace Investments.Application.Queries.ListContributions;
 /// <param name="Note">Optional note.</param>
 /// <param name="RecordedByName">Who recorded it (current name while they are a member).</param>
 /// <param name="RecordedAt">When it was recorded, UTC.</param>
+/// <param name="Version">Concurrency token; send it back on a correction.</param>
 public sealed record ContributionDto(
     Guid Id,
     DateOnly Date,
@@ -15,4 +16,5 @@ public sealed record ContributionDto(
     string Amount,
     string? Note,
     string RecordedByName,
-    DateTimeOffset RecordedAt);
+    DateTimeOffset RecordedAt,
+    uint Version);

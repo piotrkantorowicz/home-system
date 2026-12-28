@@ -81,7 +81,8 @@ internal static class WalletReadExtensions
             r.OwnerPersonId, caller.NameOf(r.OwnerPersonId) ?? r.OwnerName, r.IsArchived, r.Version, r.CreatedAt,
             caller.CanChangeVisibility(r.OwnerPersonId) && (caller.CanShare || r.Visibility == WalletVisibility.Shared),
             Format(r.LatestBalance), r.LatestAsOf, Format(pln?.Amount), FxRateDto.From(pln?.Rate), pln?.RateMissing ?? false,
-            Format(r.PreviousBalance), Format(change));
+            Format(r.PreviousBalance), Format(change),
+            caller.CanChangeVisibility(r.OwnerPersonId) && r.LatestAsOf is null && !flows[id].Any());
     }
 
     public static string Format(decimal amount) => amount.ToString("F2", CultureInfo.InvariantCulture);

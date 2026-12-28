@@ -22,6 +22,7 @@ using Investments.Application.Common;
 /// <param name="RateMissing">A foreign wallet whose latest balance has no NBP rate on or before its date yet.</param>
 /// <param name="PreviousBalance">The balance recorded before <paramref name="LatestBalance"/>, in the wallet's currency; <see langword="null"/> with fewer than two.</param>
 /// <param name="ChangeSincePrevious">Latest − previous balance without the deposits and withdrawals between them; <see langword="null"/> with fewer than two balances.</param>
+/// <param name="CanDelete">The caller is the owner or a managing adult, and the wallet has no balance, deposit or withdrawal.</param>
 public sealed record WalletDto(
     Guid Id,
     string Name,
@@ -41,4 +42,5 @@ public sealed record WalletDto(
     FxRateDto? Rate,
     bool RateMissing,
     string? PreviousBalance,
-    string? ChangeSincePrevious);
+    string? ChangeSincePrevious,
+    bool CanDelete);

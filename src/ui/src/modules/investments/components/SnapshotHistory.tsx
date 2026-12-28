@@ -12,11 +12,13 @@ import {
 import { useFormat } from '@shared/hooks/useFormat';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { cn } from '@shared/lib/utils';
-import { Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSnapshotMutation, useSnapshotsQuery } from '../api/queries';
+
+import { EditBalanceDialog } from './EditBalanceDialog';
 
 import type { Wallet } from '../types';
 
@@ -34,6 +36,10 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
   const query = useSnapshotsQuery(wallet.id, page, pageSize);
   const mutation = useSnapshotMutation();
   const [pendingDelete, setPendingDelete] = useState<{ asOf: string; date: string } | null>(null);
+  const [editing, setEditing] = useState<NonNullable<typeof query.data>['items'][number] | null>(
+    null,
+  );
+  const heading = useRef<HTMLHeadingElement>(null);
   const currency = { currency: wallet.currency };
   const items = query.data?.items ?? [];
   // For a PLN wallet the PLN value only repeats the balance.
@@ -41,7 +47,7 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
 
   return (
     <section aria-labelledby="history-title" className="space-y-3">
-      <h2 id="history-title" className="text-section font-semibold">
+      <h2 ref={heading} tabIndex={-1} id="history-title" className="text-section font-semibold">
         {t('history')}
       </h2>
       {query.isError && (
@@ -99,7 +105,7 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
                 >
                   {t('note')}
                 </th>
-                <th scope="col" className="w-12">
+                <th scope="col" className="w-20">
                   <span className="sr-only">{t('row_actions')}</span>
                 </th>
               </tr>
@@ -147,7 +153,18 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
                       </td>
                     )}
                     <td className="text-text-2 px-4 max-sm:hidden">{s.note}</td>
-                    <td className="px-2">
+                    <td className="px-2 whitespace-nowrap">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={mutation.isPending}
+                        aria-label={t('edit_balance', { date })}
+                        onClick={() => {
+                          setEditing(s);
+                        }}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -176,6 +193,17 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
           onPageSizeChange={(size) => {
             setPageSize(size);
             setPage(1);
+          }}
+        />
+      )}
+      {editing && (
+        <EditBalanceDialog
+          key={editing.asOf}
+          wallet={wallet}
+          balance={editing}
+          fallbackFocus={heading}
+          onClose={() => {
+            setEditing(null);
           }}
         />
       )}

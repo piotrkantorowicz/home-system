@@ -249,9 +249,73 @@ public sealed class WalletTests : IClassFixture<InvestmentsDatabaseFixture>
         detail.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    /// <summary>Owner, kind and currency are not part of the edit contract.</summary>
+    /// <summary>A wrong institution or kind is corrected, also on an archived wallet; a field left out stays as it is.</summary>
+    [Fact]
+    public async Task Update_InstitutionAndKind_AreCorrected_AndKeptWhenOmitted()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Mine");
+        (await h.Owner.PostAsync($"/api/investments/wallets/{wallet.Id}/archive", null, Ct)).EnsureSuccessStatusCode();
+        var archived = (await h.Owner.GetFromJsonAsync<InvestmentsScenario.WalletBody>($"/api/investments/wallets/{wallet.Id}", Ct))!;
+
+        var both = await PutAsync(h.Owner, wallet.Id,
+            new { name = "Mine", visibility = "Shared", institution = "MBank", kind = "Savings", version = archived.Version });
+        var corrected = (await both.Content.ReadFromJsonAsync<InvestmentsScenario.WalletBody>(Ct))!;
+        var kindOnly = await PutAsync(h.Owner, wallet.Id, new { name = "Mine", visibility = "Shared", kind = "Cash", version = corrected.Version });
+        var cash = (await kindOnly.Content.ReadFromJsonAsync<InvestmentsScenario.WalletBody>(Ct))!;
+        var neither = await PutAsync(h.Owner, wallet.Id, new { name = "Renamed", visibility = "Shared", version = cash.Version });
+        var after = await h.Owner.GetFromJsonAsync<InvestmentsScenario.WalletBody>($"/api/investments/wallets/{wallet.Id}", Ct);
+
+        both.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (corrected.Institution, corrected.Kind).ShouldBe(("MBank", "Savings"));
+        (cash.Institution, cash.Kind).ShouldBe(("MBank", "Cash"));
+        neither.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (after!.Name, after.Institution, after.Kind, after.Currency).ShouldBe(("Renamed", "MBank", "Cash", "PLN"));
+    }
+
+    /// <summary>Correcting the kind follows wallet access: invisible is 404 and a guest has no access.</summary>
+    [Fact]
+    public async Task Update_Kind_FollowsWalletAccess()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var adult = await _scenario.MemberAsync(h, "Adult");
+        var child = await _scenario.MemberAsync(h, "Child");
+        var guest = await _scenario.MemberAsync(h, "Guest");
+        var kid = await InvestmentsScenario.ManagedChildAsync(h);
+        var secret = await InvestmentsScenario.CreateWalletAsync(adult.Client, "Secret", "Private");
+        var kids = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Kid savings", "Private", kid);
+        var own = await InvestmentsScenario.CreateWalletAsync(child.Client, "Piggy bank", "Private");
+        var shared = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Joint");
+
+        Task<HttpResponseMessage> CorrectAsync(HttpClient client, InvestmentsScenario.WalletBody w)
+            => PutAsync(client, w.Id, new { name = w.Name, visibility = w.Visibility, kind = "Cash", version = w.Version });
+
+        (await CorrectAsync(h.Owner, secret)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await CorrectAsync(child.Client, shared)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await CorrectAsync(guest.Client, shared)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await CorrectAsync(child.Client, own)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CorrectAsync(adult.Client, kids)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CorrectAsync(adult.Client, shared)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>An unknown institution or kind is refused with the allowed values.</summary>
     [Theory]
-    [InlineData("kind", "Cash")]
+    [InlineData("institution", "Revolut", "Institution must be one of")]
+    [InlineData("kind", "Crypto", "Kind must be one of")]
+    public async Task Update_UnknownInstitutionOrKind_Returns400(string field, string value, string message)
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Mine");
+        var body = new Dictionary<string, object> { ["name"] = "Mine", ["visibility"] = "Shared", ["version"] = wallet.Version, [field] = value };
+
+        var response = await PutAsync(h.Owner, wallet.Id, body);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(Ct)).ShouldContain(message);
+    }
+
+    /// <summary>Owner and currency are not part of the edit contract.</summary>
+    [Theory]
     [InlineData("currency", "USD")]
     [InlineData("ownerPersonId", "00000000-0000-0000-0000-000000000001")]
     public async Task Update_ImmutableField_Returns400(string field, string value)

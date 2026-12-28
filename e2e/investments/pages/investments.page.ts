@@ -87,9 +87,15 @@ export class WalletDetailPage extends BasePage {
   readonly contributionAmountInput: Locator;
   readonly saveContributionButton: Locator;
   readonly contributions: Locator;
+  readonly editButton: Locator;
+  readonly deleteButton: Locator;
+  readonly dialog: Locator;
 
   constructor(page: Page) {
     super(page);
+    this.editButton = page.getByRole('button', { name: 'Edit', exact: true });
+    this.deleteButton = page.getByRole('button', { name: 'Delete', exact: true });
+    this.dialog = page.getByRole('dialog');
     this.amountInput = page.getByLabel(/^Balance \(/);
     this.saveBalanceButton = page.getByRole('button', { name: 'Save balance' });
     this.history = page.getByRole('table');
@@ -106,6 +112,49 @@ export class WalletDetailPage extends BasePage {
     );
     await this.saveContributionButton.click();
     await saved;
+  }
+
+  /** Edits the newest balance from the history and waits for the save. */
+  async editNewestBalance(amount: string, note: string) {
+    await this.history
+      .getByRole('button', { name: /^Edit balance for/ })
+      .first()
+      .click();
+    await this.dialog.getByLabel(/^Balance \(/).fill(amount);
+    await this.dialog.getByLabel('Note (optional)').fill(note);
+    await this.saveDialog('PUT', '/snapshots/');
+  }
+
+  /** Edits the newest deposit and waits for the save. */
+  async editNewestDeposit(amount: string) {
+    await this.contributions
+      .getByRole('button', { name: /^Edit Deposit of/ })
+      .first()
+      .click();
+    await this.dialog.getByLabel(/^Amount \(/).fill(amount);
+    await this.saveDialog('PUT', '/contributions/');
+  }
+
+  /** Changes the wallet's kind in the edit form. */
+  async correctKind(kind: string) {
+    await this.editButton.click();
+    await this.dialog.getByLabel('Kind').selectOption({ label: kind });
+    await this.saveDialog('PUT', '/api/investments/wallets/');
+  }
+
+  /** Chooses Delete and confirms the question. */
+  async deleteWallet() {
+    await this.deleteButton.click();
+    await this.dialog.getByRole('button', { name: 'Delete' }).click();
+  }
+
+  private async saveDialog(method: string, url: string) {
+    const saved = this.page.waitForResponse(
+      (r) => r.request().method() === method && r.url().includes(url),
+    );
+    await this.dialog.getByRole('button', { name: 'Save' }).click();
+    await saved;
+    await this.dialog.waitFor({ state: 'hidden' });
   }
 
   /** Records a balance for `date` (`YYYY-MM-DD`), or for today, the form's default. */

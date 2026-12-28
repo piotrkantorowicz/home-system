@@ -11,6 +11,7 @@ import { errorStatus } from '../api/client';
 import { useWalletMutation, useWalletQuery } from '../api/queries';
 import { ArchiveWalletDialog } from '../components/ArchiveWalletDialog';
 import { ContributionList } from '../components/ContributionList';
+import { DeleteWalletDialog } from '../components/DeleteWalletDialog';
 import { RecordBalanceForm } from '../components/RecordBalanceForm';
 import { RecordContributionForm } from '../components/RecordContributionForm';
 import { SnapshotHistory } from '../components/SnapshotHistory';
@@ -21,10 +22,11 @@ import type { Wallet } from '../types';
 export default function WalletDetailPage() {
   const { id = '' } = useParams();
   const [editing, setEditing] = useState<Wallet | null>(null);
+  const [deleting, setDeleting] = useState<Wallet | null>(null);
 
   return (
     <>
-      <WalletDetail id={id} onEdit={setEditing} />
+      <WalletDetail id={id} onEdit={setEditing} onDelete={setDeleting} />
       {/* Beside the page, not in it: the page is replaced when the wallet can no longer be read, and
           the form has to stay to say what was not saved. */}
       {editing?.id === id && (
@@ -37,6 +39,15 @@ export default function WalletDetailPage() {
           }}
         />
       )}
+      {deleting?.id === id && (
+        <DeleteWalletDialog
+          key={deleting.id}
+          wallet={deleting}
+          onClose={() => {
+            setDeleting((current) => (current?.id === deleting.id ? null : current));
+          }}
+        />
+      )}
     </>
   );
 }
@@ -44,9 +55,10 @@ export default function WalletDetailPage() {
 interface WalletDetailProps {
   id: string;
   onEdit: (wallet: Wallet) => void;
+  onDelete: (wallet: Wallet) => void;
 }
 
-function WalletDetail({ id, onEdit }: WalletDetailProps) {
+function WalletDetail({ id, onEdit, onDelete }: WalletDetailProps) {
   const { t } = useTranslation('investments');
   const { money, date: formatDate } = useFormat();
   const toast = useToast();
@@ -144,6 +156,17 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
             >
               {wallet.isArchived ? t('restore') : t('archive')}
             </Button>
+            {wallet.canDelete && (
+              <Button
+                size="xl"
+                variant="outline"
+                onClick={() => {
+                  onDelete(wallet);
+                }}
+              >
+                {t('delete')}
+              </Button>
+            )}
           </>
         }
       />
@@ -192,9 +215,9 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
           )}
         </Card>
         <RecordBalanceForm key={`balance-${wallet.id}`} wallet={wallet} />
-        <SnapshotHistory wallet={wallet} />
+        <SnapshotHistory key={`history-${wallet.id}`} wallet={wallet} />
         <RecordContributionForm key={`contribution-${wallet.id}`} wallet={wallet} />
-        <ContributionList wallet={wallet} />
+        <ContributionList key={`contributions-${wallet.id}`} wallet={wallet} />
       </div>
       {archiving?.id === wallet.id && (
         <ArchiveWalletDialog

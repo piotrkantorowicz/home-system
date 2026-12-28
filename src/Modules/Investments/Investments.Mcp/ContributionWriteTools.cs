@@ -11,7 +11,7 @@ using Shared.Infrastructure.Web;
 
 /// <summary>
 /// Deposits and withdrawals through the same commands as REST. Several per date are allowed, so a
-/// recorded contribution is never merged with another; correct one by deleting it and recording again. The operation
+/// recorded contribution is never merged with another; these tools correct one by deleting it and recording again. The operation
 /// key is the command's <c>ClientRequestId</c>, so a retry returns the original entry.
 /// </summary>
 [McpServerToolType]

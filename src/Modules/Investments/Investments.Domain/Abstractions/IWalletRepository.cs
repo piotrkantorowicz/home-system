@@ -22,4 +22,8 @@ public interface IWalletRepository
     /// <param name="householdId">The household they must belong to.</param>
     /// <param name="ct">Cancellation token.</param>
     Task<IReadOnlyList<Wallet>> GetManyAsync(IReadOnlyCollection<WalletId> ids, Guid householdId, CancellationToken ct);
+
+    /// <summary>Stages a wallet for deletion on the next commit; the database refuses one that has entries.</summary>
+    /// <param name="wallet">The wallet to remove.</param>
+    void Remove(Wallet wallet);
 }
