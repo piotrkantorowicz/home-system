@@ -357,8 +357,25 @@ function SlotRow({
             aria-label={`${fmt.weekday(date)} ${slot.name}`}
             className={cn('border-border p-1.5', !compact && 'border-t', isToday && 'bg-accent')}
           >
-            {cellMeals.length === 0 ? (
-              access.canPlan && (
+            <div className="flex flex-col gap-1.5">
+              {cellMeals.map((meal) => (
+                <MealChip
+                  key={meal.id}
+                  meal={meal}
+                  state={stateOf(meal, todayStr, nextId)}
+                  onEditMeal={onEditMeal}
+                  onCompleteMeal={onCompleteMeal}
+                  onResetMeal={onResetMeal}
+                  onOverrideMeal={onOverrideMeal}
+                  onDeleteMeal={onDeleteMeal}
+                  onCopyMeal={onCopyMeal}
+                  onMoveMeal={onMoveMeal}
+                  compact={compact}
+                  access={access}
+                />
+              ))}
+              {/* A snack is not planned, so its slot is still free. */}
+              {access.canPlan && !cellMeals.some(isPlanned) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -370,27 +387,8 @@ function SlotRow({
                 >
                   <Plus className="size-4" />
                 </button>
-              )
-            ) : (
-              <div className="flex flex-col gap-1.5">
-                {cellMeals.map((meal) => (
-                  <MealChip
-                    key={meal.id}
-                    meal={meal}
-                    state={stateOf(meal, todayStr, nextId)}
-                    onEditMeal={onEditMeal}
-                    onCompleteMeal={onCompleteMeal}
-                    onResetMeal={onResetMeal}
-                    onOverrideMeal={onOverrideMeal}
-                    onDeleteMeal={onDeleteMeal}
-                    onCopyMeal={onCopyMeal}
-                    onMoveMeal={onMoveMeal}
-                    compact={compact}
-                    access={access}
-                  />
-                ))}
-              </div>
-            )}
+              )}
+            </div>
           </div>
         );
       })}
@@ -435,6 +433,9 @@ function MealChip({
   const { t } = useTranslation();
   const fmt = useFormat();
   const done = state === 'eaten';
+  const planned = isPlanned(meal);
+  // A snack is personal, like recording what was eaten: whoever may log it may change it.
+  const canEdit = planned ? canPlan : canLog;
   const name = eatenName(meal, fmt.exactQuantity);
   const chipClass = cn(
     'rounded-12px text-11-5px flex w-full flex-col overflow-hidden text-left leading-tight',
@@ -472,7 +473,7 @@ function MealChip({
     </>
   );
 
-  if (!canPlan && !canLog) return <div className={chipClass}>{chipBody}</div>;
+  if (!canEdit && !(canLog && planned)) return <div className={chipClass}>{chipBody}</div>;
 
   return (
     <DropdownMenu>
@@ -495,7 +496,7 @@ function MealChip({
             {t('calendar.meal_actions.mark_done')}
           </DropdownMenuItem>
         )}
-        {canLog && (
+        {canLog && planned && (
           <DropdownMenuItem
             onSelect={() => {
               onOverrideMeal(meal);
@@ -505,7 +506,7 @@ function MealChip({
             {t('calendar.meal_actions.override')}
           </DropdownMenuItem>
         )}
-        {canLog && meal.status !== 'Planned' && (
+        {canLog && planned && meal.status !== 'Planned' && (
           <DropdownMenuItem
             onSelect={() => {
               onResetMeal(meal);
@@ -515,9 +516,9 @@ function MealChip({
             {t('calendar.meal_actions.reset')}
           </DropdownMenuItem>
         )}
-        {canPlan && (
+        {canEdit && (
           <>
-            {canLog && <DropdownMenuSeparator />}
+            {canLog && planned && <DropdownMenuSeparator />}
             <DropdownMenuItem
               onSelect={() => {
                 onEditMeal(meal);
@@ -536,7 +537,7 @@ function MealChip({
                 {t('calendar.meal_actions.copy')}
               </DropdownMenuItem>
             )}
-            {isPlanned(meal) && (
+            {planned && (
               <DropdownMenuItem
                 onSelect={() => {
                   onMoveMeal(meal);

@@ -21,6 +21,11 @@ describe('nextFreeSlot', () => {
     expect(nextFreeSlot(slots, taken('lunch'), at(9))).toBe('dinner');
   });
 
+  it('keeps a slot free that holds only a snack', () => {
+    const snack = { mealSlotId: 'lunch', recipeId: null };
+    expect(nextFreeSlot(slots, [snack], at(9))).toBe('lunch');
+  });
+
   it('falls back to the latest free slot when the day is over', () => {
     expect(nextFreeSlot(slots, taken('dinner'), at(21))).toBe('lunch');
   });

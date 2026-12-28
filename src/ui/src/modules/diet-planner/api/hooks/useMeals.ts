@@ -1,5 +1,11 @@
 import { httpError } from '@shared/api/httpError';
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '../client';
@@ -271,6 +277,50 @@ export function useOverrideMeal() {
   });
 }
 
+type RecordSnackRequest = components['schemas']['RecordSnackRequest'];
+type UpdateSnackRequest = components['schemas']['UpdateSnackRequest'];
+
+function refreshAfterSnack(queryClient: QueryClient) {
+  // The shopping list is not affected: nothing is bought for what is already eaten.
+  return refreshAfterSave(queryClient, [queryKeys.meals.all(), queryKeys.nutritionSummary.all()]);
+}
+
+/** Records products eaten without a planned meal; they count as eaten at once. */
+export function useRecordSnack() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (data: RecordSnackRequest): Promise<void> => {
+      const { response, error } = await api.POST('/api/v1/meals/snacks', { body: data });
+      if (!response.ok)
+        throw Object.assign(httpError('Failed to record snack', response), {
+          unavailable: unavailableItem(error),
+        });
+    },
+    onSuccess: () => refreshAfterSnack(queryClient),
+  });
+}
+
+export function useUpdateSnack() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async ({ id, data }: { id: string; data: UpdateSnackRequest }): Promise<void> => {
+      const { response, error } = await api.PUT('/api/v1/meals/snacks/{id}', {
+        params: { path: { id } },
+        body: data,
+      });
+      if (!response.ok)
+        throw Object.assign(httpError('Failed to update snack', response), {
+          unavailable: unavailableItem(error),
+        });
+    },
+    onSuccess: () => refreshAfterSnack(queryClient),
+  });
+}
+
 export function useResetMeal() {
   const queryClient = useQueryClient();
 
@@ -330,11 +380,14 @@ export function useDeleteMeal() {
       });
       if (!response.response.ok) throw httpError('Failed to delete meal entry', response.response);
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.nutritionSummary.all() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.all() });
-    },
+    // Pending until the plan is read again: the meal is gone before the dialog closes, so the focus
+    // does not go back to something that is about to disappear.
+    onSuccess: () =>
+      refreshAfterSave(queryClient, [
+        queryKeys.meals.all(),
+        queryKeys.nutritionSummary.all(),
+        queryKeys.shoppingList.all(),
+      ]),
   });
 }
 

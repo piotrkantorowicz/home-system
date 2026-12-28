@@ -190,6 +190,9 @@ function MealRow({
   const energy = fmt.energyParts(num(meal.calories));
   const products = eatenProductsText(meal, fmt.exactQuantity);
   const consumed = status === 'Done' || status === 'Modified';
+  const planned = isPlanned(meal);
+  // A snack is personal, like recording what was eaten: whoever may log it may change it.
+  const canEdit = planned ? canPlan : canLog;
   const name = meal.actualRecipe?.name ?? meal.recipeName ?? products;
   // The slot heading already shows the slot's time; only a different one is worth repeating.
   const ownTime = meal.mealTime?.slice(0, 5);
@@ -198,7 +201,8 @@ function MealRow({
     <Card className="hover:border-primary/40 transition-colors">
       <CardContent className="flex flex-wrap items-start gap-3 p-3 sm:flex-nowrap">
         <MealThumbnail meal={meal} className="size-16 rounded-lg" />
-        <MealStatusBadge status={status} className="mt-1 shrink-0" />
+        {/* Nothing was changed about a snack: it had no plan. */}
+        <MealStatusBadge status={planned ? status : 'Done'} className="mt-1 shrink-0" />
 
         <div className="min-w-0 flex-1">
           {isReplaced(meal) ? (
@@ -247,7 +251,7 @@ function MealRow({
             {energy.amount}
             <span className="text-muted-foreground ml-1 text-xs font-normal">{energy.unit}</span>
           </span>
-          {canLog && (
+          {canLog && planned && (
             <button
               type="button"
               aria-pressed={consumed}
@@ -265,7 +269,7 @@ function MealRow({
               </span>
             </button>
           )}
-          {(canLog || canPlan) && (
+          {(canEdit || (canLog && planned)) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -277,21 +281,21 @@ function MealRow({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[180px]">
-                {canLog && (
+                {canLog && planned && (
                   <DropdownMenuItem onSelect={onOverride}>
                     <Sparkles />
                     {t('calendar.meal_actions.override')}
                   </DropdownMenuItem>
                 )}
-                {canLog && status !== 'Planned' && (
+                {canLog && planned && status !== 'Planned' && (
                   <DropdownMenuItem onSelect={onReset}>
                     <RotateCcw />
                     {t('calendar.meal_actions.reset')}
                   </DropdownMenuItem>
                 )}
-                {canPlan && (
+                {canEdit && (
                   <>
-                    {canLog && <DropdownMenuSeparator />}
+                    {canLog && planned && <DropdownMenuSeparator />}
                     <DropdownMenuItem onSelect={onEdit}>
                       <Pencil />
                       {t('common.edit')}
@@ -302,7 +306,7 @@ function MealRow({
                         {t('calendar.meal_actions.copy')}
                       </DropdownMenuItem>
                     )}
-                    {isPlanned(meal) && (
+                    {planned && (
                       <DropdownMenuItem onSelect={onMove}>
                         <MoveRight />
                         {t('calendar.meal_actions.move')}
