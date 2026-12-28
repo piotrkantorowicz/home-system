@@ -55,7 +55,7 @@ export function EnvelopeRow({
   ].filter(Boolean);
 
   return (
-    <li className="border-border flex items-center gap-3 rounded-xl border p-3">
+    <li className="flex items-center gap-3 px-4 py-3">
       <span
         aria-hidden="true"
         className="bg-tint text-foreground flex size-10 shrink-0 items-center justify-center rounded-lg"

@@ -47,7 +47,7 @@ export function ExpenseHistory({ history, currency, myPersonId }: ExpenseHistory
   const { dateTime } = useFormat();
 
   return (
-    <ol className="space-y-3">
+    <ol className="bg-card divide-border divide-y overflow-hidden rounded-lg border">
       {buildTimeline(history).map(({ revision: r, changes }) => {
         const name = r.actorPersonId === myPersonId ? t('you').toLowerCase() : r.actorDisplayName;
         const title =
@@ -59,10 +59,7 @@ export function ExpenseHistory({ history, currency, myPersonId }: ExpenseHistory
               ? 'history_voided'
               : 'history_corrected';
         return (
-          <li
-            key={String(r.revisionNumber)}
-            className="border-border rounded-xl border p-3 text-sm"
-          >
+          <li key={String(r.revisionNumber)} className="p-4 text-sm">
             <p className="font-semibold">{t(title, { name, when: dateTime(r.createdAt) })}</p>
             {r.reason && <p className="text-text-2">“{r.reason}”</p>}
             {changes === null ? (

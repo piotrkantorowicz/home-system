@@ -22,6 +22,8 @@ export interface DayViewProps {
   onAddMeal: (slotId: string) => void;
   onEditMeal: (meal: MealEntryDto) => void;
   onDeleteMeal: (meal: MealEntryDto) => void;
+  onCopyMeal: (meal: MealEntryDto) => void;
+  onMoveMeal: (meal: MealEntryDto) => void;
   onCompleteMeal: (meal: MealEntryDto) => void;
   onResetMeal: (meal: MealEntryDto) => void;
   onOverrideMeal: (meal: MealEntryDto) => void;
@@ -38,6 +40,8 @@ export function DayView({
   onAddMeal,
   onEditMeal,
   onDeleteMeal,
+  onCopyMeal,
+  onMoveMeal,
   onCompleteMeal,
   onResetMeal,
   onOverrideMeal,
@@ -56,6 +60,8 @@ export function DayView({
           onAddMeal={onAddMeal}
           onEditMeal={onEditMeal}
           onDeleteMeal={onDeleteMeal}
+          onCopyMeal={onCopyMeal}
+          onMoveMeal={onMoveMeal}
           onCompleteMeal={onCompleteMeal}
           onResetMeal={onResetMeal}
           onOverrideMeal={onOverrideMeal}

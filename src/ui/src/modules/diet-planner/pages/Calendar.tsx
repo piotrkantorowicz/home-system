@@ -38,13 +38,17 @@ import {
   useBulkCompleteMeals,
   type MealEntryDto,
 } from '../api/hooks/useMeals';
+import { CopyMealDialog } from '../components/calendar/CopyMealDialog';
+import { CopyPreviousWeek } from '../components/calendar/CopyPreviousWeek';
 import { MissingSchedule } from '../components/calendar/MissingSchedule';
+import { MoveMealDialog } from '../components/calendar/MoveMealDialog';
 import { WeekGrid } from '../components/calendar/WeekGrid';
 import { WeekMeters, type WeekTotals } from '../components/calendar/WeekMeters';
 import { DayView } from '../components/calendar-day/DayView';
 import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
 import { MealScheduleForm } from '../components/settings/MealScheduleForm';
+import { canCopy, isPlanned } from '../utils/copyMeals';
 import { eatenName } from '../utils/eatenMeal';
 import { canWriteLibrary, mealAccess, plannableMembers } from '../utils/householdAccess';
 import { getWeekStart, SHORT_WEEK_DAYS, shortWeek } from '../utils/week';
@@ -154,6 +158,8 @@ export default function Calendar() {
   const [mealFormSlotId, setMealFormSlotId] = useState('');
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
   const [deletingMeal, setDeletingMeal] = useState<MealEntryDto | null>(null);
+  const [copyingMeal, setCopyingMeal] = useState<MealEntryDto | null>(null);
+  const [movingMeal, setMovingMeal] = useState<MealEntryDto | null>(null);
   const [resettingMeal, setResettingMeal] = useState<MealEntryDto | null>(null);
 
   const scheduleQuery = useMealSchedule(personId);
@@ -534,6 +540,8 @@ export default function Calendar() {
               onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
               onResetMeal={requestReset}
               onOverrideMeal={setOverridingMeal}
+              onCopyMeal={setCopyingMeal}
+              onMoveMeal={setMovingMeal}
               canPlan={canPlan}
               canLog={canLog}
               otherPerson={viewed !== undefined}
@@ -541,6 +549,19 @@ export default function Calendar() {
           ))}
 
         {view === 'week' && !planFailed && noSchedule ? missingSchedule(viewed) : null}
+        {view === 'week' &&
+        canPlan &&
+        !planFailed &&
+        !planLoading &&
+        !noSchedule &&
+        // A snack is not planned, so a week with nothing else can still be filled.
+        weekQuery.data?.every((meal) => !isPlanned(meal)) ? (
+          <CopyPreviousWeek
+            weekStart={weekStart}
+            personId={personId}
+            onCopied={() => dateHeadingRef.current?.focus()}
+          />
+        ) : null}
         {view === 'week' && !planFailed && !noSchedule ? (
           <WeekGrid
             weekDays={shownDays}
@@ -562,6 +583,8 @@ export default function Calendar() {
             onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
             onResetMeal={requestReset}
             onOverrideMeal={setOverridingMeal}
+            onCopyMeal={setCopyingMeal}
+            onMoveMeal={setMovingMeal}
             onDeleteMeal={setDeletingMeal}
             onBulkComplete={(date) => void handleBulkComplete(date)}
             canPlan={canPlan}
@@ -640,6 +663,29 @@ export default function Calendar() {
             )}
           </DialogContent>
         </Dialog>
+
+        {/* Closed meanwhile, and perhaps opened again for another meal: that one stays. */}
+        {copyingMeal !== null && canCopy(copyingMeal) && (
+          <CopyMealDialog
+            key={copyingMeal.id}
+            meal={copyingMeal}
+            personId={personId}
+            onClose={() => {
+              setCopyingMeal((current) => (current?.id === copyingMeal.id ? null : current));
+            }}
+          />
+        )}
+        {movingMeal !== null && isPlanned(movingMeal) && (
+          <MoveMealDialog
+            key={movingMeal.id}
+            meal={movingMeal}
+            slots={slots}
+            fallbackFocus={dateHeadingRef}
+            onClose={() => {
+              setMovingMeal((current) => (current?.id === movingMeal.id ? null : current));
+            }}
+          />
+        )}
 
         {overridingMeal !== null && (
           <MealOverrideDialog

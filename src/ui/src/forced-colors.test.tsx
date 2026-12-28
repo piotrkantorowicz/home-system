@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { StatementFileInput } from '@modules/budget/components/StatementFileInput';
 import { CommandPalette } from '@shared/components/layout/CommandPalette';
 import { GatedNavLink } from '@shared/components/layout/GatedNavLink';
 import { Button } from '@shared/components/ui/Button';
@@ -112,6 +113,24 @@ describe('forced colours', () => {
 
     expect(forcedStyle(screen.getByTestId('on'))).toMatchObject(SELECTED);
     expect(forcedStyle(screen.getByTestId('off'))).toEqual({});
+  });
+
+  it('draws the focus of the transparent file input on the field around it', async () => {
+    initI18n([]);
+    render(
+      <>
+        <label htmlFor="statement">Statement</label>
+        <StatementFileInput id="statement" file={null} invalid={false} onSelect={vi.fn()} />
+      </>,
+    );
+    const input = screen.getByLabelText('Statement');
+    const field = input.parentElement ?? input;
+    expect(forcedStyle(field)).toEqual({});
+
+    await userEvent.tab();
+
+    expect(input).toHaveFocus();
+    expect(forcedStyle(field)).toMatchObject({ outline: '2px solid Highlight' });
   });
 
   it('draws the frame and the thumb of a switch, and fills it when it is on', () => {

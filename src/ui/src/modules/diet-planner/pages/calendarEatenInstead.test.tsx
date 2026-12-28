@@ -79,6 +79,7 @@ const planned: MealEntryDto = {
   fiber: 4,
   recipeImage: null,
   recipeHidden: false,
+  recipeDeleted: false,
   plannedCalories: 300,
 };
 

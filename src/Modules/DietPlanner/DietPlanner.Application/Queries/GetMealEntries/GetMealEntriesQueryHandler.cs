@@ -50,6 +50,7 @@ internal sealed class GetMealEntriesQueryHandler(
                     me,
                     RecipeName = r == null ? null : r.Name,
                     RecipeHidden = r != null && r.Visibility == Visibility.Private && r.CreatedByUserId != caller,
+                    RecipeDeleted = r != null && r.DeletedAt != null,
                 })
             .Join(dbContext.MealSlots.AsNoTracking(),
                 x => x.me.MealSlotId,
@@ -65,6 +66,7 @@ internal sealed class GetMealEntriesQueryHandler(
                     RecipeId = x.me.RecipeId,
                     RecipeName = x.RecipeName,
                     RecipeHidden = x.RecipeHidden,
+                    RecipeDeleted = x.RecipeDeleted,
                     Servings = x.me.Servings,
                     Notes = x.me.Notes,
                     MealTime = x.me.MealTime,
@@ -216,6 +218,7 @@ internal sealed class GetMealEntriesQueryHandler(
             Math.Round(total.Fiber, 1),
             row.RecipeId is null ? null : images.GetValueOrDefault(row.RecipeId),
             row.RecipeHidden,
+            row.RecipeDeleted,
             Math.Round(plannedCalories, 1));
     }
 
@@ -230,6 +233,7 @@ internal sealed class GetMealEntriesQueryHandler(
         public RecipeId? RecipeId { get; init; }
         public string? RecipeName { get; init; }
         public bool RecipeHidden { get; init; }
+        public bool RecipeDeleted { get; init; }
         public decimal Servings { get; init; }
         public string? Notes { get; init; }
         public TimeOnly? MealTime { get; init; }
