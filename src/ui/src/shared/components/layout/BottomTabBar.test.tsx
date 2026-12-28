@@ -166,7 +166,7 @@ function renderBar(pathname = '/diet-planner', { household = 'Owner', restricted
       <HouseholdRoleContext value={household}>
         <NavigationAccessContext
           value={
-            restricted ? { allowedPath: '/household', reason: 'Create your home first' } : null
+            restricted ? { allowedPaths: ['/household'], reason: 'Create your home first' } : null
           }
         >
           <BottomTabBar />

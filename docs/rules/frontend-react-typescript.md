@@ -35,7 +35,7 @@ Baseline is `tsconfig.app.json`. Do not weaken any of these:
 | Global UI state (theme, toasts, current household) | React Context in `shared/context` or a module's provider; split contexts by update frequency |
 | Local | `useState`; `useReducer` with a discriminated-union action for multi-field state |
 | URL state (filters, page, tab) | search params via React Router — not `useState` |
-| Persisted preferences | `usePreferences` (localStorage-backed) |
+| Persisted preferences | `usePreferences` (kept in localStorage, saved with the account) |
 
 No Zustand / Redux. If a context re-renders too much, split it — do not add a store.
 

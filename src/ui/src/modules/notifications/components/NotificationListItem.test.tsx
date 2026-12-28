@@ -26,7 +26,7 @@ const baseNotification: NotificationDto = {
 function renderItem(
   notification = baseNotification,
   onActivate = vi.fn(),
-  restriction: { allowedPath: string; reason: string } | null = null,
+  restriction: { allowedPaths: readonly string[]; reason: string } | null = null,
 ) {
   render(
     <NavigationAccessContext value={restriction}>
@@ -99,7 +99,7 @@ describe('NotificationListItem', () => {
 
   it('hides the action and does not navigate when the destination is not authorized', async () => {
     const onActivate = renderItem(baseNotification, vi.fn(), {
-      allowedPath: '/household',
+      allowedPaths: ['/household'],
       reason: 'Join a household first',
     });
     const button = screen.getByRole('button');

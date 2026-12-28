@@ -1,8 +1,9 @@
 import { test, expect } from './fixtures';
 import { AppSettingsPage } from './pages/app-settings.page';
 
-// The palette is a client preference (localStorage), applied as data-palette on <html> by the
-// app and, before first paint, by the no-flash script in index.html — so it must survive a reload.
+// The palette is kept in localStorage and saved with the account (here a stub, see the auth
+// fixture). The app applies it as data-palette on <html> and, before first paint, so does the
+// no-flash script in index.html: it must survive a reload.
 test.describe('App palette', () => {
   test('a chosen palette is applied and survives a reload', async ({ page }) => {
     const settings = new AppSettingsPage(page);
