@@ -7,7 +7,8 @@ export const minor = (amount: string) => Math.round(Number(amount) * 100);
 
 /**
  * A regex for a PLN amount as the UI formats it — digit groups may be separated by any
- * (no-break / thin) space, the decimal separator is a point or comma.
+ * (no-break / thin) space, a no-break space stands before PLN, the decimal separator is a point or
+ * comma.
  */
 export function plnPattern(minorUnits: number): RegExp {
   const whole = String(Math.trunc(Math.abs(minorUnits) / 100)).replace(
@@ -15,7 +16,7 @@ export function plnPattern(minorUnits: number): RegExp {
     '\\s?',
   );
   const cents = String(Math.abs(minorUnits) % 100).padStart(2, '0');
-  return new RegExp(`${minorUnits < 0 ? '[-−]' : ''}${whole}[.,]${cents} PLN`);
+  return new RegExp(`${minorUnits < 0 ? '[-−]' : ''}${whole}[.,]${cents}\\sPLN`);
 }
 
 async function json<T>(page: Page, path: string): Promise<T> {

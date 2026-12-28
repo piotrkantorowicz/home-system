@@ -96,7 +96,7 @@ export default function Inbox() {
           <>
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="xl"
               // The Polish label is long: with enlarged text it takes two lines.
               className="min-h-42px h-auto py-1.5 whitespace-normal max-md:h-auto max-md:min-h-11"
@@ -108,7 +108,7 @@ export default function Inbox() {
               <CheckCheck className="size-4 shrink-0" aria-hidden />
               {t('inbox.mark_all_read')}
             </Button>
-            <Button asChild variant="secondary" size="xl">
+            <Button asChild variant="outline" size="xl">
               <Link to="/settings/app" aria-label={t('inbox.settings_aria')}>
                 <Settings className="size-4" aria-hidden />
               </Link>
@@ -195,7 +195,7 @@ export default function Inbox() {
         >
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             size="sm"
             disabled={page <= 1}
             onClick={() => {
@@ -209,7 +209,7 @@ export default function Inbox() {
           </span>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             size="sm"
             disabled={page >= totalPages}
             onClick={() => {

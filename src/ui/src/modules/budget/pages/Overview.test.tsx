@@ -163,9 +163,35 @@ beforeEach(() => {
 });
 
 describe('Overview', () => {
+  it.each([
+    ['en', 'PLN', '12.34 PLN'],
+    ['pl', 'EUR', '12,34 EUR'],
+  ])('shows the main total with the budget currency in %s', async (lang, currency, total) => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, () =>
+        HttpResponse.json({
+          month: '2026-10',
+          scope: 'Shared',
+          currency,
+          totalSpent: '12.34',
+          envelopes: [],
+          categories: [],
+        }),
+      ),
+    );
+    await i18n.changeLanguage(lang);
+    try {
+      renderPage();
+
+      expect(await screen.findByText(total)).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
   it('shows the server total, categories and the shared scope', async () => {
     renderPage();
-    await screen.findByText('12.34');
+    await screen.findByText('12.34 PLN');
     expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Shared', checked: true })).toBeInTheDocument();
     expect(screen.getByText('Groceries')).toBeInTheDocument();
@@ -187,7 +213,7 @@ describe('Overview', () => {
   it('ignores a scope or owner from the address that a child may not use', async () => {
     household.myRole = 'Child';
     renderPage('/budget?month=junk&scope=shared&owner=kid');
-    await screen.findByText('12.34');
+    await screen.findByText('12.34 PLN');
     expect(summaryParams[0]?.get('month')).toBe(currentMonth());
     expect(summaryParams[0]?.get('scope')).toBe('personal');
     expect(summaryParams[0]?.has('ownerPersonId')).toBe(false);
@@ -237,7 +263,7 @@ describe('Overview', () => {
 
   it('moves between months, across the year end, and asks the server for that month', async () => {
     renderPage();
-    await screen.findByText('12.34');
+    await screen.findByText('12.34 PLN');
     const shown = () => screen.getByRole('group', { name: 'Month' }).querySelector('p');
     const label = (delta: number) => formatMonth(shiftMonth(currentMonth(), delta), 'en');
     const asked = () => summaryParams.map((p) => p.get('month'));
@@ -261,7 +287,7 @@ describe('Overview', () => {
 
   it('switches to just mine and can look at a managed member', async () => {
     renderPage();
-    await screen.findByText('12.34');
+    await screen.findByText('12.34 PLN');
     await userEvent.click(screen.getByRole('radio', { name: 'Just mine' }));
     await waitFor(() => {
       expect(summaryParams.at(-1)?.get('scope')).toBe('personal');
@@ -300,7 +326,7 @@ describe('Overview', () => {
     household.myRole = 'Child';
     settlement = { isSettled: false, suggestions: [transfer('me', 'x')] };
     renderPage();
-    await screen.findByText('12.34');
+    await screen.findByText('12.34 PLN');
     expect(screen.queryByRole('radio', { name: 'Shared' })).not.toBeInTheDocument();
     expect(summaryParams[0]?.get('scope')).toBe('personal');
     expect(screen.queryByText(/You owe/)).not.toBeInTheDocument();
@@ -311,10 +337,10 @@ describe('Overview', () => {
     summaryStatus = 500;
     renderPage();
     await screen.findByText(/The server could not load this data/);
-    expect(screen.queryByText('0.00')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.00 PLN')).not.toBeInTheDocument();
     summaryStatus = 200;
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await screen.findByText('12.34');
+    await screen.findByText('12.34 PLN');
   });
 
   it('says so when the settlement fails, as no debt line would read as settled', async () => {
@@ -323,7 +349,7 @@ describe('Overview', () => {
     );
     renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load this data/);
-    expect(screen.getByText('12.34')).toBeInTheDocument();
+    expect(screen.getByText('12.34 PLN')).toBeInTheDocument();
   });
 
   it('prompts to settle up when I owe someone, and hides it when just mine', async () => {
@@ -340,7 +366,7 @@ describe('Overview', () => {
   it('hides the settle card when everyone is settled', async () => {
     settlement = { isSettled: true, suggestions: [] };
     renderPage();
-    await screen.findByText('12.34');
+    await screen.findByText('12.34 PLN');
     await waitFor(() => {
       expect(settlementCalls).toBeGreaterThan(0);
     });
