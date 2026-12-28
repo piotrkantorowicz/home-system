@@ -576,7 +576,7 @@ describe('Envelope order and empty envelopes', () => {
     expect(screen.queryByRole('button', { name: /empty/ })).not.toBeInTheDocument();
   });
 
-  it('places an archived envelope by its figures, like any other', async () => {
+  it('places archived envelopes after the active ones, by their figures', async () => {
     envelopes = [
       named('Car', '3.00', null),
       { ...named('Old trip', '2.00', null), isArchived: true },
@@ -586,7 +586,7 @@ describe('Envelope order and empty envelopes', () => {
     ];
     renderPage();
     await screen.findByText('Car');
-    expect(shownNames()).toEqual(['ZooArchived', 'Dining', 'Car', 'Old tripArchived', 'Toys']);
+    expect(shownNames()).toEqual(['Dining', 'Car', 'Toys', 'ZooArchived', 'Old tripArchived']);
   });
 
   it('says in words that an envelope is near its limit or at it', async () => {
