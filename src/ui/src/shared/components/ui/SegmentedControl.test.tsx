@@ -208,6 +208,35 @@ describe('SegmentedControl', () => {
     rect.mockRestore();
   });
 
+  it('scrolls again when the selected option gets another label', () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.textContent === 'A longer month'
+          ? new DOMRect(400, 0, 100)
+          : new DOMRect(0, 0, 300);
+      });
+    const control = (month: string) => (
+      <SegmentedControl
+        options={[
+          { value: 'week', label: 'Week' },
+          { value: 'month', label: month },
+        ]}
+        value="month"
+        onChange={vi.fn()}
+        label="Range"
+      />
+    );
+    const { rerender } = render(control('Month'));
+    const group = screen.getByRole('radiogroup', { name: 'Range' });
+    expect(group.scrollLeft).toBe(0);
+
+    rerender(control('A longer month'));
+
+    expect(group.scrollLeft).toBe(300);
+    rect.mockRestore();
+  });
+
   it('puts the highlight on the selected option only', () => {
     render(
       <SegmentedControl options={[...options]} value="week" onChange={vi.fn()} label="Range" />,

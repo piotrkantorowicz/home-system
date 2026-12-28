@@ -2,6 +2,7 @@ import { Checkbox, Input, MoneyText, Select, StatusPill } from '@shared/componen
 import { useFormat } from '@shared/hooks/useFormat';
 import { useTranslation } from 'react-i18next';
 
+import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
 import { isSelectable } from '../lib/imports';
 import { EXPENSE_CATEGORIES } from '../types';
 
@@ -36,6 +37,7 @@ export function ImportReviewList({
 }: ImportReviewListProps) {
   const { t } = useTranslation('budget');
   const { dayShort } = useFormat();
+  const envelopeLabel = useEnvelopeLabel();
 
   return (
     <ul className="divide-border divide-y">
@@ -89,7 +91,8 @@ export function ImportReviewList({
               {envelopes.length > 1 && (
                 <Select
                   aria-label={t('import_row_envelope', { description: candidate.description })}
-                  className="w-auto"
+                  // The label says who sees it, which on a phone can be wider than the row.
+                  className="w-auto max-w-full"
                   disabled={!selectable}
                   value={row.accountId ?? defaultId}
                   onChange={(event) => {
@@ -99,7 +102,7 @@ export function ImportReviewList({
                 >
                   {envelopes.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name}
+                      {envelopeLabel(a)}
                     </option>
                   ))}
                 </Select>

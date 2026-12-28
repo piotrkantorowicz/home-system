@@ -1,5 +1,5 @@
 import { ToastProvider } from '@shared/context/ToastContext';
-import { initI18n } from '@shared/lib/i18n';
+import i18n, { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -173,7 +173,7 @@ beforeEach(() => {
   );
 });
 
-async function previewStatement(envelope = 'Everyday') {
+async function previewStatement(envelope = 'Everyday · shared') {
   renderAt('/budget/import');
   const envelopeSelect = await screen.findByLabelText('Envelope');
   await screen.findByRole('option', { name: envelope });
@@ -190,10 +190,78 @@ describe('Import statement', () => {
   it('starts with the envelope used last', async () => {
     window.localStorage.setItem('home-system-budget-envelope:me', 'a2');
     renderAt('/budget/import');
-    await screen.findByRole('option', { name: 'Mine' });
+    await screen.findByRole('option', { name: 'Mine · only you' });
 
     expect(screen.getByLabelText('Envelope')).toHaveValue('a2');
   });
+
+  it.each([
+    {
+      language: 'en',
+      texts: {
+        envelope: 'Envelope',
+        file: 'Statement file',
+        preview: 'Preview',
+        review: 'Statement rows',
+        rowEnvelope: 'Envelope for Pharmacy',
+      },
+      labels: ['Everyday · shared', 'Everyday · only you', 'Everyday · Sam, visible to adults'],
+    },
+    {
+      language: 'pl',
+      texts: {
+        envelope: 'Koperta',
+        file: 'Plik wyciągu',
+        preview: 'Podgląd',
+        review: 'Wiersze wyciągu',
+        rowEnvelope: 'Koperta dla Pharmacy',
+      },
+      labels: ['Everyday · wspólna', 'Everyday · tylko Ty', 'Everyday · Sam, widzą dorośli'],
+    },
+  ])(
+    'tells envelopes of the same name apart by who sees them, for the statement and a row ($language)',
+    async ({ language, texts, labels }) => {
+      server.use(
+        http.get(`${BASE}/api/budget/accounts`, () =>
+          HttpResponse.json({
+            items: [
+              account('a1', 'Everyday', 'Household'),
+              account('a2', 'Everyday', 'Personal', 'me'),
+              account('a3', 'Everyday', 'Personal', 'kid'),
+            ],
+            totalCount: 3,
+            page: 1,
+            pageSize: 100,
+          }),
+        ),
+      );
+      const optionTexts = (select: HTMLElement) =>
+        within(select)
+          .getAllByRole('option')
+          .map((o) => o.textContent);
+      await i18n.changeLanguage(language);
+      try {
+        renderAt('/budget/import');
+        const forStatement = await screen.findByRole('combobox', { name: texts.envelope });
+        await waitFor(() => {
+          expect(optionTexts(forStatement)).toEqual(labels);
+        });
+
+        await userEvent.upload(
+          screen.getByLabelText(texts.file),
+          new File(['csv'], 'statement.csv', { type: 'text/csv' }),
+        );
+        await userEvent.click(screen.getByRole('button', { name: texts.preview }));
+        const review = await screen.findByRole('region', { name: texts.review });
+
+        expect(
+          optionTexts(within(review).getByRole('combobox', { name: texts.rowEnvelope })),
+        ).toEqual(labels);
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    },
+  );
 
   it('explains that an envelope is needed when there is none', async () => {
     server.use(
@@ -298,7 +366,7 @@ describe('Import statement', () => {
   });
 
   it('imports into a personal envelope without funding, payer or split', async () => {
-    await previewStatement('Mine');
+    await previewStatement('Mine · only you');
 
     expect(screen.queryByLabelText('Paid from')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Import 1 expense' }));
@@ -320,7 +388,7 @@ describe('Import statement', () => {
     await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
     await userEvent.selectOptions(
       within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
-      'Mine',
+      'Mine · only you',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
 
@@ -338,7 +406,7 @@ describe('Import statement', () => {
     await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
     await userEvent.selectOptions(
       within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
-      'Mine',
+      'Mine · only you',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
 
@@ -375,10 +443,10 @@ describe('Import statement', () => {
   });
 
   it('asks who paid once a row of a personal import goes to a shared envelope', async () => {
-    const review = await previewStatement('Mine');
+    const review = await previewStatement('Mine · only you');
     await userEvent.selectOptions(
       within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
-      'Everyday',
+      'Everyday · shared',
     );
 
     expect(screen.getByLabelText('Paid from')).toBeInTheDocument();
@@ -475,7 +543,7 @@ describe('Import statement', () => {
       ),
     );
     renderAt('/budget/import');
-    await screen.findByRole('option', { name: 'Everyday' });
+    await screen.findByRole('option', { name: 'Everyday · shared' });
     await userEvent.upload(
       screen.getByLabelText('Statement file'),
       new File(['x'], 'other.csv', { type: 'text/csv' }),

@@ -37,14 +37,17 @@ export function SegmentedControl<T extends string>({
   const movedByKey = useRef(false);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  // Options that do not fit scroll sideways; the selected one must not start off-screen.
+  const selectedLabel = options.find((option) => option.value === value)?.label;
+
+  // Options that do not fit scroll sideways; the selected one must not start off-screen, nor grow
+  // out of view with a longer label.
   useEffect(() => {
     const scroller = scrollerRef.current;
     const selected = scroller?.querySelector<HTMLElement>(
       '[aria-checked="true"], [aria-selected="true"]',
     );
     if (scroller && selected) centerInScroller(scroller, selected);
-  }, [value]);
+  }, [value, selectedLabel]);
 
   // Roving focus itself, not Radix's RadioGroup: that one selects only while the arrow key is
   // still down when focus arrives, so a quick tap would move focus and leave the selection behind.
