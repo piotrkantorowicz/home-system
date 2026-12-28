@@ -26,11 +26,14 @@ class SharedStoreUserManager extends UserManager {
   override async signoutRedirect(args?: Parameters<UserManager['signoutRedirect']>[0]) {
     // Unlike revocation, sign-out cannot go on without the metadata: fail before anything changes.
     await this.metadataService.getMetadata();
-    try {
-      await this.revokeTokens();
-    } catch (error) {
-      // Authentik's revoke endpoint sends no CORS headers, so outside the dev proxy it fails.
-      console.warn('Token revocation failed:', (error as Error).message);
+    // The refresh token first, and each on its own: one failure must not skip the other.
+    for (const type of ['refresh_token', 'access_token'] as const) {
+      try {
+        await this.revokeTokens([type]);
+      } catch (error) {
+        // Authentik's revoke endpoint sends no CORS headers, so outside the dev proxy it fails.
+        console.warn(`Revoking the ${type} failed:`, (error as Error).message);
+      }
     }
     return super.signoutRedirect(args);
   }
