@@ -53,6 +53,7 @@ const xtb: Wallet = {
   version: 3,
   createdAt: '2026-09-01T10:00:00Z',
   canChangeVisibility: true,
+  canDelete: false,
   latestBalance: '300.00',
   latestAsOf: '2026-09-01',
   latestBalancePln: '300.00',
@@ -617,7 +618,7 @@ describe('WalletDetailPage archived', () => {
 
     expect(
       await screen.findByText(
-        /You can still rename it, change who sees it, correct or delete saved balances/,
+        /You can still change its name, institution and kind, change who sees it, and correct or delete saved balances, deposits and withdrawals/,
       ),
     ).toBeInTheDocument();
   });
@@ -626,7 +627,9 @@ describe('WalletDetailPage archived', () => {
     wallet = { ...archived, canChangeVisibility: false };
     renderPage();
 
-    expect(await screen.findByText(/You can still rename it, correct/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/You can still change its name, institution and kind, and correct/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/who sees it/)).not.toBeInTheDocument();
   });
 

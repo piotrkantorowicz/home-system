@@ -53,6 +53,7 @@ const wallet: Wallet = {
   version: 1,
   createdAt: '2026-01-01T10:00:00Z',
   canChangeVisibility: true,
+  canDelete: false,
   latestBalance: '300.00',
   latestAsOf: '2026-09-01',
   latestBalancePln: '300.00',

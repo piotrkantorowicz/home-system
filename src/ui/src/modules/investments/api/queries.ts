@@ -16,13 +16,7 @@ import { api, checkResponse, errorStatus } from './client';
 import { investmentsQueryKeys } from './queryKeys';
 
 import type { HistoryRange } from '../lib/netWorth';
-import type {
-  ContributionDirection,
-  NetWorthScope,
-  NewWallet,
-  Wallet,
-  WalletVisibility,
-} from '../types';
+import type { ContributionDirection, NetWorthScope, NewWallet, Wallet } from '../types';
 import type { QueryClient } from '@tanstack/react-query';
 
 export function walletsOptions(subject: string | undefined, householdId: string | undefined) {
@@ -293,7 +287,12 @@ export function useContributionMutation() {
 
 export type WalletAction =
   | { kind: 'create'; wallet: NewWallet }
-  | { kind: 'update'; id: string; name: string; visibility: WalletVisibility; version: number }
+  | {
+      kind: 'update';
+      id: string;
+      values: Pick<NewWallet, 'name' | 'institution' | 'kind' | 'visibility'>;
+      version: number;
+    }
   | { kind: 'archive' | 'restore'; id: string };
 
 async function mutateWallet(action: WalletAction) {
@@ -304,7 +303,7 @@ async function mutateWallet(action: WalletAction) {
       case 'update':
         return api.PUT('/api/investments/wallets/{id}', {
           params: { path: { id: action.id } },
-          body: { name: action.name, visibility: action.visibility, version: action.version },
+          body: { ...action.values, version: action.version },
         });
       case 'archive':
         return api.POST('/api/investments/wallets/{id}/archive', {

@@ -31,6 +31,7 @@ const wallet: Wallet = {
   version: 1,
   createdAt: '2026-01-01T10:00:00Z',
   canChangeVisibility: true,
+  canDelete: false,
   latestBalance: null,
   latestAsOf: null,
   latestBalancePln: null,

@@ -105,6 +105,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/image-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether recipe photos can be uploaded: photo storage is optional */
+        get: operations["GetRecipeImageSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recipes": {
         parameters: {
             query?: never;
@@ -190,7 +207,7 @@ export interface paths {
         };
         /**
          * Get daily nutrition summary for a date range
-         * @description Aggregates meal entries by day and returns total calories, protein, carbohydrates, fat, and fibre for each day in the range.
+         * @description Aggregates eaten meals (Done or Modified) by day and returns total calories, protein, carbohydrates, fat, and fibre. Days with no eaten meal are omitted.
          */
         get: operations["GetNutritionSummary"];
         put?: never;
@@ -231,15 +248,55 @@ export interface paths {
         get?: never;
         /**
          * Update a meal entry
-         * @description Updates the date, meal slot, servings, and notes of an existing meal entry. Allowed for anyone who may plan meals for the entry's person.
+         * @description Updates the date, meal slot, servings, and notes of an existing meal entry. Allowed for anyone who may plan meals for the entry's person. 422 for a snack.
          */
         put: operations["UpdateMealEntry"];
         post?: never;
         /**
          * Delete a meal entry
-         * @description Permanently removes a meal entry. Allowed for anyone who may plan meals for the entry's person.
+         * @description Permanently removes a meal entry. Allowed for anyone who may plan meals for the entry's person; a snack only for that person, or an adult for a managed member.
          */
         delete: operations["DeleteMealEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meals/snacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a snack without a recipe
+         * @description Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The date cannot be in the future. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`.
+         */
+        post: operations["RecordSnack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meals/snacks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a snack
+         * @description Replaces the day, slot, products, note and time of a snack; the date cannot be in the future. Its nutrition figures stay while the products stay the same. 422 for a meal planned with a recipe.
+         */
+        put: operations["UpdateSnack"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -324,7 +381,7 @@ export interface paths {
         head?: never;
         /**
          * Revert a meal entry to its planned state
-         * @description Clears Done/Modified status and any override data. Idempotent on already-Planned entries.
+         * @description Clears Done/Modified status and any override data. Idempotent on already-Planned entries; 422 for a snack, which was never planned — delete it instead.
          */
         patch: operations["ResetMealEntry"];
         trace?: never;
@@ -431,7 +488,7 @@ export interface paths {
         get: operations["GetMealSchedule"];
         /**
          * Create or update meal schedule configuration
-         * @description Sets the meal slots for the current user, or for the managed member given by `personId` (Owner/Adult only). Replaces all existing slots.
+         * @description Sets the meal slots for the current user, or for the managed member given by `personId` (Owner/Adult only). Replaces all existing slots. Slots are ordered by their default time, not by their place in the list.
          */
         put: operations["UpdateMealSchedule"];
         post?: never;
@@ -873,6 +930,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{id}/members/{personId}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["RenameManagedMember"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{id}/members/{personId}/convert-to-account": {
         parameters: {
             query?: never;
@@ -997,6 +1070,56 @@ export interface paths {
         get: operations["GetCurrentPerson"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/persons/me/takeover-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the managed profiles the signed-in account was asked to take over */
+        get: operations["ListMyTakeoverRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/persons/me/takeover-requests/{personId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take over a managed profile with the signed-in account */
+        post: operations["AcceptProfileTakeover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/persons/me/takeover-requests/{personId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclineProfileTakeover"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1230,6 +1353,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budget/limits/{month}/copy-previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy the previous month's limits to envelopes of one scope that have none; returns the limits added */
+        post: operations["CopyPreviousBudgetLimits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/budget/settlement": {
         parameters: {
             query?: never;
@@ -1309,10 +1449,11 @@ export interface paths {
         };
         /** Get one visible wallet */
         get: operations["GetInvestmentWallet"];
-        /** Rename and/or change visibility with the expected version; owner, kind and currency cannot change */
+        /** Rename, change visibility and/or correct institution and kind with the expected version; owner and currency cannot change */
         put: operations["UpdateInvestmentWallet"];
         post?: never;
-        delete?: never;
+        /** Remove a wallet that has no balances, deposits or withdrawals; its owner or an adult managing them */
+        delete: operations["DeleteInvestmentWallet"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1413,7 +1554,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Correct a deposit or withdrawal with the expected version; also on an archived wallet */
+        put: operations["UpdateInvestmentContribution"];
         post?: never;
         /** Remove a deposit or withdrawal */
         delete: operations["DeleteInvestmentContribution"];
@@ -1705,6 +1847,7 @@ export interface components {
             /** Format: double */
             amount: number | string;
             unit: string;
+            hidden: boolean;
         };
         ActualProductRequest: {
             /** Format: uuid */
@@ -1717,6 +1860,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            image: null | components["schemas"]["RecipeImageDto"];
+            hidden: boolean;
         };
         AssistantDocument: {
             name: string;
@@ -1782,9 +1927,16 @@ export interface components {
             recordedByName: string;
             /** Format: date-time */
             recordedAt: string;
+            /** Format: uint32 */
+            version: number | string;
         };
         ConvertToAccountRequest: {
             email: string;
+        };
+        CopyLimitsRequest: {
+            scope: string;
+            /** Format: uuid */
+            ownerPersonId: null | string;
         };
         CreateAccountRequest: {
             name: string;
@@ -2047,6 +2199,8 @@ export interface components {
             amount: string;
         };
         ExpenseSnapshotDto: {
+            /** Format: uuid */
+            accountId: string;
             amount: string;
             category: string;
             /** Format: date */
@@ -2119,6 +2273,8 @@ export interface components {
             role: string;
             nickname: null | string;
             isManaged: boolean;
+            pendingEmail: null | string;
+            awaitsAcceptance: boolean;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -2165,6 +2321,8 @@ export interface components {
             participantIds: null | string[];
             description?: null | string;
             merchantKey?: null | string;
+            /** Format: uuid */
+            accountId?: null | string;
         };
         ImportExpensesRequest: {
             /** Format: uuid */
@@ -2307,8 +2465,8 @@ export interface components {
             /** Format: int32 */
             mealSlotSortOrder: number | string;
             /** Format: uuid */
-            recipeId: string;
-            recipeName: string;
+            recipeId: null | string;
+            recipeName: null | string;
             /** Format: double */
             servings: number | string;
             notes: null | string;
@@ -2331,6 +2489,11 @@ export interface components {
             fat: number | string;
             /** Format: double */
             fiber: number | string;
+            recipeImage: null | components["schemas"]["RecipeImageDto"];
+            recipeHidden: boolean;
+            recipeDeleted: boolean;
+            /** Format: double */
+            plannedCalories: number | string;
         };
         MealScheduleConfigDto: {
             /** Format: uuid */
@@ -2719,6 +2882,9 @@ export interface components {
             /** @default image/jpeg */
             contentType: string;
         };
+        RecipeImageSettingsDto: {
+            enabled: boolean;
+        };
         RecipeIngredientDto: {
             /** Format: uuid */
             id: string;
@@ -2770,6 +2936,18 @@ export interface components {
             paidOn: string;
             note: null | string;
         };
+        RecordSnackRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            mealSlotId: string;
+            products: components["schemas"]["ActualProductRequest"][];
+            notes?: null | string;
+            /** Format: time */
+            mealTime?: null | string;
+            /** Format: uuid */
+            personId?: null | string;
+        };
         RecordSnapshotRequest: {
             amount: string;
             note: null | string;
@@ -2788,6 +2966,9 @@ export interface components {
         };
         RenameHouseholdRequest: {
             name: string;
+        };
+        RenameManagedMemberRequest: {
+            displayName: string;
         };
         RepaymentDto: {
             /** Format: uuid */
@@ -2839,6 +3020,10 @@ export interface components {
             productId: string;
             unit: string;
             isChecked: boolean;
+            /** Format: double */
+            amount?: null | number | string;
+            /** Format: double */
+            eatenAmount?: null | number | string;
         };
         SettlementBalanceDto: {
             /** Format: uuid */
@@ -2871,6 +3056,10 @@ export interface components {
             unit: string;
             /** @default false */
             isChecked: boolean;
+            /** Format: double */
+            checkedAmount?: null | number | string;
+            /** Format: double */
+            eatenAmount?: null | number | string;
         };
         SnapshotDto: {
             /** Format: date */
@@ -2969,6 +3158,13 @@ export interface components {
             /** Format: uuid */
             personId: string;
         };
+        TakeoverRequestDto: {
+            /** Format: uuid */
+            personId: string;
+            displayName: string;
+            householdName: string;
+            role: string;
+        };
         UnreadCountDto: {
             /** Format: int32 */
             total: number | string;
@@ -2977,6 +3173,15 @@ export interface components {
             consoleEnabled: boolean;
             emailEnabled: boolean;
             webSocketEnabled: boolean;
+        };
+        UpdateContributionRequest: {
+            /** Format: date */
+            date: string;
+            direction: string;
+            amount: string;
+            note: null | string;
+            /** Format: uint32 */
+            version: number | string;
         };
         UpdateExpenseRequest: {
             /** Format: uuid */
@@ -2993,6 +3198,8 @@ export interface components {
             paidByPersonId: null | string;
             participantIds: null | string[];
             description?: null | string;
+            /** Format: uuid */
+            accountId?: null | string;
         };
         UpdateHydrationConfigRequest: {
             /** Format: int32 */
@@ -3049,11 +3256,23 @@ export interface components {
             ingredients: components["schemas"]["RecipeIngredientRequest"][];
             visibility?: null | string;
         };
+        UpdateSnackRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            mealSlotId: string;
+            products: components["schemas"]["ActualProductRequest"][];
+            notes?: null | string;
+            /** Format: time */
+            mealTime?: null | string;
+        };
         UpdateWalletRequest: {
             name: string;
             visibility: string;
             /** Format: uint32 */
             version: number | string;
+            institution?: null | string;
+            kind?: null | string;
         };
         UserProfileDto: {
             /** Format: uuid */
@@ -3135,6 +3354,7 @@ export interface components {
             rateMissing: boolean;
             previousBalance: null | string;
             changeSincePrevious: null | string;
+            canDelete: boolean;
         };
         WaterIntakeEntryDto: {
             /** Format: uuid */
@@ -4059,6 +4279,89 @@ export interface operations {
             };
         };
     };
+    GetRecipeImageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeImageSettingsDto"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListRecipes: {
         parameters: {
             query?: {
@@ -4932,6 +5235,180 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordSnack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSnackRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSnack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSnackRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -8727,6 +9204,94 @@ export interface operations {
             };
         };
     };
+    RenameManagedMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameManagedMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ConvertManagedMemberToAccount: {
         parameters: {
             query?: never;
@@ -9486,6 +10051,255 @@ export interface operations {
             };
         };
     };
+    ListMyTakeoverRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeoverRequestDto"][];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AcceptProfileTakeover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeclineProfileTakeover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetBudget: {
         parameters: {
             query?: never;
@@ -10202,6 +11016,8 @@ export interface operations {
                 excludeId?: string;
                 includeVoided?: boolean;
                 search?: string;
+                scope?: string;
+                ownerPersonId?: string;
             };
             header?: never;
             path?: never;
@@ -11178,6 +11994,95 @@ export interface operations {
             };
         };
     };
+    CopyPreviousBudgetLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyLimitsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyLimitDto"][];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetBudgetSettlement: {
         parameters: {
             query?: never;
@@ -11880,6 +12785,89 @@ export interface operations {
             };
         };
     };
+    DeleteInvestmentWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ArchiveInvestmentWallet: {
         parameters: {
             query?: never;
@@ -12436,6 +13424,96 @@ export interface operations {
             };
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContributionDto"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateInvestmentContribution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                contributionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateContributionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
