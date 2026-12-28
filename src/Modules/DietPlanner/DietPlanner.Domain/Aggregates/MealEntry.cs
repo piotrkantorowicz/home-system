@@ -183,11 +183,11 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
 
     /// <summary>
     /// Records that something other than the plan was eaten and moves the entry to
-    /// <see cref="MealEntryStatus.Modified"/>. Replaces any previous override; repeating the same one changes nothing,
-    /// so the kept figures stay.
+    /// <see cref="MealEntryStatus.Modified"/>. Replaces any previous override. The kept figures stay when the same recipe
+    /// and products are recorded again, also in another order.
     /// </summary>
     /// <param name="actualRecipeId">Recipe eaten instead of the planned one, or <see langword="null"/>.</param>
-    /// <param name="actualProducts">Individual products eaten (product, amount, unit); may be empty when a recipe is given.</param>
+    /// <param name="actualProducts">Individual products eaten (product, amount, unit), kept in this order; may be empty when a recipe is given.</param>
     /// <exception cref="ArgumentNullException"><paramref name="actualProducts"/> is null.</exception>
     /// <exception cref="DietPlannerDomainException">Neither a recipe nor any product was supplied, or a product line is invalid.</exception>
     public void ApplyOverride(
@@ -200,15 +200,18 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
             throw new DietPlannerDomainException(
                 "Override must include either a replacement recipe or at least one product.");
 
-        List<MealEntryActualProduct> eaten = [.. actualProducts.Select(p =>
-            MealEntryActualProduct.Create(MealEntryActualProductId.New(), p.ProductId, p.Amount, p.Unit))];
-        if (Status == MealEntryStatus.Modified && ActualRecipeId == actualRecipeId && HasSameLines(eaten, _actualProducts))
+        List<MealEntryActualProduct> eaten = [.. actualProducts.Select((p, position) =>
+            MealEntryActualProduct.Create(MealEntryActualProductId.New(), p.ProductId, p.Amount, p.Unit, position))];
+        bool sameContent = Status == MealEntryStatus.Modified && ActualRecipeId == actualRecipeId
+            && Content(eaten).Order().SequenceEqual(Content(_actualProducts).Order());
+        if (sameContent && Content(eaten).SequenceEqual(Content(_actualProducts.OrderBy(p => p.Position))))
             return;
 
         ActualRecipeId = actualRecipeId;
         _actualProducts.Clear();
         _actualProducts.AddRange(eaten);
-        DropEatenNutrition();
+        if (!sameContent)
+            DropEatenNutrition();
         Status = MealEntryStatus.Modified;
     }
 
@@ -239,12 +242,7 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
         EatenNutrition = EatenNutrition.Subtract(products).Scale(newServings / Servings).Add(products);
     }
 
-    // Stored lines come back in no fixed order, and old ones may hold an alias of the unit.
-    private static bool HasSameLines(List<MealEntryActualProduct> first, List<MealEntryActualProduct> second)
-    {
-        return Sorted(first).SequenceEqual(Sorted(second));
-
-        static IEnumerable<(Guid, decimal, string)> Sorted(List<MealEntryActualProduct> lines)
-            => lines.Select(l => (l.ProductId.Value, l.Amount, UnitConverter.Canonical(l.Unit))).Order();
-    }
+    // Old lines may hold an alias of the unit.
+    private static IEnumerable<(Guid, decimal, string)> Content(IEnumerable<MealEntryActualProduct> lines)
+        => lines.Select(l => (l.ProductId.Value, l.Amount, UnitConverter.Canonical(l.Unit)));
 }
