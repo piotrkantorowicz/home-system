@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 internal sealed class ContributionConfiguration : IEntityTypeConfiguration<Contribution>
 {
-    // A date, a direction, an amount, a note and the three separators between them.
-    private const int SubmittedAsLength = 40 + Contribution.MaxNoteLength;
+    // SHA-256 in hexadecimal.
+    private const int SubmittedHashLength = 64;
 
     public void Configure(EntityTypeBuilder<Contribution> builder)
     {
@@ -36,7 +36,7 @@ internal sealed class ContributionConfiguration : IEntityTypeConfiguration<Contr
         builder.Property(x => x.RecordedByPersonId).HasColumnName("recorded_by_person_id");
         builder.Property(x => x.RecordedByName).IsRequired().HasMaxLength(Wallet.MaxOwnerNameLength).HasColumnName("recorded_by_name");
         builder.Property(x => x.ClientRequestId).HasColumnName("client_request_id");
-        builder.Property(x => x.SubmittedAs).HasMaxLength(SubmittedAsLength).HasColumnName("submitted_as");
+        builder.Property(x => x.SubmittedHash).HasMaxLength(SubmittedHashLength).HasColumnName("submitted_hash");
         builder.Property(x => x.RecordedAt).HasColumnName("recorded_at");
 
         // Maps to PostgreSQL's xmin system column. See Contribution.Version.

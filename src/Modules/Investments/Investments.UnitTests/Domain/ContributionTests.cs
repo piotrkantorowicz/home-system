@@ -126,4 +126,18 @@ public sealed class ContributionTests
         contribution.MatchesRequest(wallet.Id, Today, ContributionDirection.Deposit, Amount("300"), "a|b").ShouldBeFalse();
         contribution.MatchesRequest(WalletId.New(), Today, ContributionDirection.Deposit, Amount("100"), "a|b").ShouldBeFalse();
     }
+
+    /// <summary>What was first submitted is kept as a hash: the note a person cleared can't be read back.</summary>
+    [Fact]
+    public void Correct_KeepsTheFirstSubmissionAsAHash()
+    {
+        var contribution = Record(NewWallet(), Today, "100", "secret reason");
+
+        contribution.Correct(Today, ContributionDirection.Deposit, Amount("100"), "", Today);
+
+        var kept = contribution.SubmittedHash.ShouldNotBeNull();
+        kept.Length.ShouldBe(64);
+        kept.ShouldAllBe(c => char.IsAsciiHexDigit(c));
+        kept.ShouldNotContain("secret");
+    }
 }

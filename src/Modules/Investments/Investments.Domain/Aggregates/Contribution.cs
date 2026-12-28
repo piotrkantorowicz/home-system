@@ -1,6 +1,8 @@
 namespace Investments.Domain.Aggregates;
 
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Investments.Domain.Exceptions;
 using Investments.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
@@ -82,7 +84,7 @@ public sealed class Contribution : AggregateRoot<ContributionId>
             return;
 
         // Kept from the first correction on, so that a late retry of the request is still recognised.
-        SubmittedAs ??= Describe(Date, Direction, Amount, Note);
+        SubmittedHash ??= Fingerprint(Date, Direction, Amount, Note);
         Date = date;
         Direction = direction;
         Amount = amount.Amount;
@@ -97,11 +99,14 @@ public sealed class Contribution : AggregateRoot<ContributionId>
     /// <param name="note">The note, trimmed before it is compared.</param>
     public bool MatchesRequest(WalletId walletId, DateOnly date, ContributionDirection direction, Money amount, string? note)
         => WalletId == walletId
-           && (SubmittedAs ?? Describe(Date, Direction, Amount, Note)) == Describe(date, direction, amount.Amount, NormalizeNote(note));
+           && (SubmittedHash ?? Fingerprint(Date, Direction, Amount, Note))
+               == Fingerprint(date, direction, amount.Amount, NormalizeNote(note));
 
-    // The note is last, so a separator inside it cannot be mistaken for one between fields.
-    private static string Describe(DateOnly date, ContributionDirection direction, decimal amount, string? note)
-        => string.Create(CultureInfo.InvariantCulture, $"{date:O}|{direction}|{amount:F2}|{note}");
+    // A hash, so that a note the person corrected or cleared is not kept. The note is last in what is
+    // hashed, so a separator inside it cannot be mistaken for one between fields.
+    private static string Fingerprint(DateOnly date, ContributionDirection direction, decimal amount, string? note)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            string.Create(CultureInfo.InvariantCulture, $"{date:O}|{direction}|{amount:F2}|{note}"))));
 
     private static void EnsureValid(DateOnly date, Money amount, string? note, DateOnly today)
     {
@@ -149,10 +154,10 @@ public sealed class Contribution : AggregateRoot<ContributionId>
     public Guid? ClientRequestId { get; private set; }
 
     /// <summary>
-    /// What the creating request sent, kept from the first correction on; <see langword="null"/> while the entry is as
-    /// it was recorded.
+    /// SHA-256 of what the creating request sent, kept from the first correction on; <see langword="null"/> while the
+    /// entry is as it was recorded.
     /// </summary>
-    public string? SubmittedAs { get; private set; }
+    public string? SubmittedHash { get; private set; }
 
     /// <summary>When it was recorded, UTC.</summary>
     public DateTimeOffset RecordedAt { get; private set; }

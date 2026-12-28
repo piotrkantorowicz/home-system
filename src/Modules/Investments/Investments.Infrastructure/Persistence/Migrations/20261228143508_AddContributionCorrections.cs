@@ -11,10 +11,10 @@ namespace Investments.Infrastructure.Persistence.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<string>(
-                name: "submitted_as",
+                name: "submitted_hash",
                 table: "contributions",
-                type: "character varying(240)",
-                maxLength: 240,
+                type: "character varying(64)",
+                maxLength: 64,
                 nullable: true);
 
             migrationBuilder.AddColumn<uint>(
@@ -30,7 +30,7 @@ namespace Investments.Infrastructure.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(
-                name: "submitted_as",
+                name: "submitted_hash",
                 table: "contributions");
 
             migrationBuilder.DropColumn(

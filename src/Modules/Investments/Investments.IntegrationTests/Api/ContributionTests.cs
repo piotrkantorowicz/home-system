@@ -6,6 +6,7 @@ using global::Investments.Domain.ValueObjects;
 using global::Investments.Infrastructure.Persistence;
 using Investments.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 /// <summary>#794 — deposits and withdrawals: validation, archive rules, visibility, ordering.</summary>
 public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture>
@@ -228,6 +229,27 @@ public sealed class ContributionTests : IClassFixture<InvestmentsDatabaseFixture
         (await again.Content.ReadFromJsonAsync<Contribution>(Ct))!.Amount.ShouldBe("650.00");
         corrected.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await ListAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().Amount.ShouldBe("650.00");
+    }
+
+    /// <summary>After a note is cleared, nothing in the stored row still spells it.</summary>
+    [Fact]
+    public async Task Put_ClearingTheNote_LeavesNoCopyOfItInTheRow()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "XTB");
+        var post = await PostAsync(h.Owner, wallet.Id, "2026-09-01", "500", note: "secret reason");
+        var created = (await post.Content.ReadFromJsonAsync<Contribution>(Ct))!;
+
+        (await PutAsync(h.Owner, wallet.Id, created.Id,
+            new { date = "2026-09-01", direction = "Deposit", amount = "500", note = "", version = created.Version }))
+            .EnsureSuccessStatusCode();
+
+        await using var database = new NpgsqlConnection(_fixture.ConnectionString);
+        await database.OpenAsync(Ct);
+        await using var read = new NpgsqlCommand($"SELECT row_to_json(c)::text FROM contributions c WHERE id = '{created.Id}'", database);
+        var row = (string)(await read.ExecuteScalarAsync(Ct))!;
+        row.ShouldContain("submitted_hash");
+        row.ShouldNotContain("secret");
     }
 
     /// <summary>A deposit is created with a location and normalised amount, and the list shows it.</summary>

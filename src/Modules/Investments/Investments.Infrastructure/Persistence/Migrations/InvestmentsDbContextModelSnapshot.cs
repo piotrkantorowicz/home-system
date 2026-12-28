@@ -129,10 +129,10 @@ namespace Investments.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("recorded_by_person_id");
 
-                    b.Property<string>("SubmittedAs")
-                        .HasMaxLength(240)
-                        .HasColumnType("character varying(240)")
-                        .HasColumnName("submitted_as");
+                    b.Property<string>("SubmittedHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("submitted_hash");
 
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
