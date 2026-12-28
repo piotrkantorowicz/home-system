@@ -40,7 +40,7 @@ export function CopyLimitsOffer({
   if (!canCopyLimits(envelopes, previousEnvelopes)) return null;
 
   return (
-    <div className="border-border space-y-2 rounded-xl border p-4">
+    <div className="bg-card space-y-2 rounded-lg border p-4">
       <p className="text-text-2 text-sm">
         {t('copy_limits_hint', {
           month: fmt.month(month),

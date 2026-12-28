@@ -17,4 +17,14 @@ describe('MetricTile', () => {
     expect(container.firstChild).toHaveClass('bg-secondary');
     expect(container.firstChild).not.toHaveClass('bg-highlight');
   });
+
+  it('stands on the page background as a card, but only as a plain tile', () => {
+    const { container, rerender } = render(<MetricTile label="Meals" value="3" surface="card" />);
+    expect(container.firstChild).toHaveClass('bg-card');
+    expect(container.firstChild).not.toHaveClass('bg-secondary');
+
+    rerender(<MetricTile label="Meals" value="3" surface="card" accent="good" />);
+    expect(container.firstChild).toHaveClass('bg-good-soft');
+    expect(container.firstChild).not.toHaveClass('bg-card');
+  });
 });
