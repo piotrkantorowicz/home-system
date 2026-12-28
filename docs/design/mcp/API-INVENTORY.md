@@ -20,11 +20,11 @@ Every tool is a hand-written, typed adapter (see `docs/rules/backend-api-pattern
 | DietPlanner | 49 | 14 | 34 | 1 |
 | Household | 18 | 0 | 17 | 1 |
 | Budget | 24 | 0 | 24 | 0 |
-| Investments | 12 | 0 | 12 | 0 |
+| Investments | 17 | 0 | 17 | 0 |
 | Notifications | 11 | 0 | 11 (5 admin) | 0 |
 | Operations | 5 | 0 | 5 (admin) | 0 |
 | Host | 7 | 0 | 0 | 7 |
-| **Total** | **126** | **14** | **103** | **9** |
+| **Total** | **131** | **14** | **108** | **9** |
 
 "In epic #605" counts routes whose behaviour a first-epic tool covers. Several of them
 share one tool: `get_diet_context` reads profile, goals, meal schedule and reminder
@@ -171,11 +171,16 @@ existing admin policy, never the everyday write grant).
 | POST | `/api/investments/wallets` | CreateInvestmentWallet | write | `create_wallet` | Investments epic (#667) |
 | GET | `/api/investments/wallets/{id:guid}` | GetInvestmentWallet | read | `get_wallet` | Investments epic (#665) |
 | PUT | `/api/investments/wallets/{id:guid}` | UpdateInvestmentWallet | write | `update_wallet` | Investments epic (#667) |
+| DELETE | `/api/investments/wallets/{id:guid}` | DeleteInvestmentWallet | destructive | tbd | #1300 |
 | POST | `/api/investments/wallets/{id:guid}/archive` | ArchiveInvestmentWallet | destructive | `archive_wallet` | Investments epic (#667) |
 | POST | `/api/investments/wallets/{id:guid}/restore` | RestoreInvestmentWallet | write | `restore_wallet` | Investments epic (#667) |
 | GET | `/api/investments/wallets/{id:guid}/snapshots` | ListInvestmentSnapshots | read | `list_snapshots` | Investments epic (#665) |
 | PUT | `/api/investments/wallets/{id:guid}/snapshots/{asOf}` | RecordInvestmentSnapshot | write | `record_snapshot` | Investments epic (#666) |
 | DELETE | `/api/investments/wallets/{id:guid}/snapshots/{asOf}` | DeleteInvestmentSnapshot | destructive | `delete_snapshot` | Investments epic (#666) |
+| GET | `/api/investments/wallets/{id:guid}/contributions` | ListInvestmentContributions | read | `list_contributions` | Investments epic (#811) |
+| POST | `/api/investments/wallets/{id:guid}/contributions` | RecordInvestmentContribution | write | `record_contribution` | Investments epic (#811) |
+| PUT | `/api/investments/wallets/{id:guid}/contributions/{contributionId:guid}` | UpdateInvestmentContribution | write | tbd | #1300 |
+| DELETE | `/api/investments/wallets/{id:guid}/contributions/{contributionId:guid}` | DeleteInvestmentContribution | destructive | `delete_contribution` | Investments epic (#811) |
 | PUT | `/api/investments/snapshots` | RecordInvestmentsCheckIn | write | `record_check_in` | Investments epic (#666) |
 | GET | `/api/investments/net-worth` | GetInvestmentsNetWorth | read | `get_net_worth` | Investments epic (#665) |
 | GET | `/api/investments/net-worth/history` | GetInvestmentsNetWorthHistory | read | `get_net_worth_history` | Investments epic (#665) |
