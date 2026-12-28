@@ -42,4 +42,46 @@ internal static class CsvLine
         fields.Add(field.ToString());
         return [.. fields];
     }
+
+    /// <summary>
+    /// The first character that is not white space in any field, as <see cref="Split"/> would read the line, or
+    /// <see langword="null"/> when every field is blank. Keeps nothing of the line.
+    /// </summary>
+    public static char? FirstContent(string line, char delimiter)
+    {
+        var quoted = false;
+        var fieldIsEmpty = true;
+
+        var i = 0;
+        while (i < line.Length)
+        {
+            var c = line[i++];
+            if (quoted && c == '"')
+            {
+                if (i >= line.Length || line[i] != '"')
+                {
+                    quoted = false;
+                    continue;
+                }
+
+                i++;
+            }
+            else if (!quoted && c == '"' && fieldIsEmpty)
+            {
+                quoted = true;
+                continue;
+            }
+            else if (!quoted && c == delimiter)
+            {
+                fieldIsEmpty = true;
+                continue;
+            }
+
+            if (!char.IsWhiteSpace(c))
+                return c;
+            fieldIsEmpty = false;
+        }
+
+        return null;
+    }
 }

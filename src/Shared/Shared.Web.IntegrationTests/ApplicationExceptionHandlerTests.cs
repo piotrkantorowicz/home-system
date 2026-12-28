@@ -50,6 +50,37 @@ public sealed class ApplicationExceptionHandlerTests
         body.RootElement.GetProperty("traceId").GetString().ShouldNotBeNullOrWhiteSpace();
     }
 
+    /// <summary>A rule that carries values the client writes into its own text sends each as its own extension.</summary>
+    [Fact]
+    public async Task TryHandle_WhenDomainExceptionHasExtensions_WritesThem()
+    {
+        var exception = new DomainException("The file is too long.")
+        {
+            Extensions = new Dictionary<string, object> { ["rowCount"] = 1001 },
+        };
+        await using var host = await ErrorPipelineHost.StartThrowingAsync(exception);
+        using var client = host.CreateClient();
+
+        using var response = await client.GetAsync("/", TestContext.Current.CancellationToken);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        body.RootElement.GetProperty("rowCount").GetInt32().ShouldBe(1001);
+    }
+
+    /// <summary>A value cannot take the name of a member the problem body already has, however it is cased.</summary>
+    [Theory]
+    [InlineData("type")]
+    [InlineData("title")]
+    [InlineData("status")]
+    [InlineData("Detail")]
+    [InlineData("instance")]
+    [InlineData("errors")]
+    [InlineData("CODE")]
+    [InlineData("traceid")]
+    public void DomainException_WhenExtensionTakesAReservedName_Throws(string name)
+        => Should.Throw<ArgumentException>(
+            () => new DomainException("The file is too long.") { Extensions = new Dictionary<string, object> { [name] = 1 } });
+
     /// <summary>400 groups the validation errors by property under <c>errors</c>, like <c>ValidationProblemDetails</c>.</summary>
     [Fact]
     public async Task TryHandle_WhenCommandValidationException_Writes400WithErrorsGroupedByProperty()

@@ -1,5 +1,7 @@
 import { EXPENSE_CATEGORIES } from '../types';
 
+import { sumMinor } from './limits';
+
 import type { Account, ExpenseCategory, ImportRowInput, StatementCandidate } from '../types';
 
 /** One candidate as the user reviews it. */
@@ -125,4 +127,48 @@ export function rowErrors(problem: unknown, sent: ImportRowInput[]): Map<string,
     if (match) add(Number(match[1]), match[2] ?? '');
   }
   return result;
+}
+
+export const IMPORT_FILTERS = ['all', 'new', 'duplicates', 'errors'] as const;
+export type ImportFilter = (typeof IMPORT_FILTERS)[number];
+
+/** `duplicates` is every row that is not new, so each row is under one of the two. */
+export function matchesFilter(
+  row: ReviewRow,
+  filter: ImportFilter,
+  errors: Map<string, string[]>,
+): boolean {
+  if (filter === 'errors') return errors.has(row.candidate.sourceKey);
+  if (filter === 'all') return true;
+  return (row.candidate.status === 'New') === (filter === 'new');
+}
+
+/** The amounts added up in minor units, as an API decimal string. */
+export function selectedTotal(rows: readonly Pick<ImportRowInput, 'amount'>[]): string {
+  const total = sumMinor(rows.map((r) => r.amount));
+  return `${String(total / 100n)}.${String(total % 100n).padStart(2, '0')}`;
+}
+
+/** Line numbers in order, a run of neighbours written as a range: `4–6, 9`. */
+export function lineRanges(lines: readonly number[]): string {
+  const ranges: [number, number][] = [];
+  for (const line of [...lines].sort((a, b) => a - b)) {
+    const last = ranges.at(-1);
+    if (last && line === last[1] + 1) last[1] = line;
+    else ranges.push([line, line]);
+  }
+  return ranges
+    .map(([from, to]) => (from === to ? String(from) : `${String(from)}–${String(to)}`))
+    .join(', ');
+}
+
+/** The row count and limit of a statement refused for its length; `null` for any other refusal. */
+export function rowLimit(problem: unknown): { total: number; max: number } | null {
+  if (typeof problem !== 'object' || problem === null) return null;
+  if (!('code' in problem) || problem.code !== 'budget.statement_too_many_rows') return null;
+  if (!('rowCount' in problem) || !('maxRows' in problem)) return null;
+  const { rowCount, maxRows } = problem;
+  return typeof rowCount === 'number' && typeof maxRows === 'number'
+    ? { total: rowCount, max: maxRows }
+    : null;
 }

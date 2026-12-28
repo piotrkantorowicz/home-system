@@ -2,6 +2,7 @@ namespace Budget.IntegrationTests.Api;
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using Budget.IntegrationTests.Infrastructure;
 using global::Budget.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -172,6 +173,25 @@ public sealed class BudgetStatementPreviewTests : IClassFixture<BudgetDatabaseFi
         (await PreviewAsync(h.Owner, account, "Date,Amount\n2026-10-19,-1.00"u8.ToArray())).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
 
+    /// <summary>A file over the row limit is told apart from an unreadable one, with its row count and the limit.</summary>
+    [Fact]
+    public async Task Preview_TooManyRows_SaysHowManyAndTheLimit()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var header = "#Data księgowania;#Data operacji;#Opis operacji;#Tytuł;#Nadawca/Odbiorca;#Numer konta;#Kwota;#Saldo po operacji;";
+        var file = string.Join('\n', Enumerable.Repeat("2026-10-19;2026-10-19;ZAKUP;A;;'';-1,00;0,00;", 1001).Prepend(header));
+
+        var response = await PreviewAsync(h.Owner, account, Encoding.UTF8.GetBytes(file));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var problem = (await response.Content.ReadFromJsonAsync<RowLimitBody>(Ct))!;
+        problem.Code.ShouldBe("budget.statement_too_many_rows");
+        problem.RowCount.ShouldBe(1001);
+        problem.MaxRows.ShouldBe(1000);
+    }
+
+    private sealed record RowLimitBody(string Code, int RowCount, int MaxRows);
     private sealed record IdBody(Guid ExpenseId);
     private sealed record AccountBody(Guid Id, int Revision);
     private sealed record PageBody(int TotalCount);
