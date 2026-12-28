@@ -14,25 +14,27 @@ import { useFormat } from '@shared/hooks/useFormat';
 import { useRequestId } from '@shared/hooks/useRequestId';
 import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { FileUp } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { errorProblem, errorStatus } from '../api/client';
 import { useAccountsQuery, useImportMutation, useStatementPreviewMutation } from '../api/queries';
-import { ImportReviewList } from '../components/ImportReviewList';
+import { ImportReview } from '../components/ImportReview';
 import { NoEnvelopes } from '../components/NoEnvelopes';
 import { StatementFileInput } from '../components/StatementFileInput';
+import { useEnvelopeAudience } from '../hooks/useEnvelopeAudience';
 import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
-import { importRows, isSelectable, reviewRows, rowErrors } from '../lib/imports';
+import { reviewRows, rowErrors, rowLimit } from '../lib/imports';
 import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
 
-import type { ImportParties, ReviewRow } from '../lib/imports';
-import type { Account, ImportRowInput, StatementPreview } from '../types';
+import type { ImportFailure } from '../components/ImportReview';
+import type { ImportFilter, ImportParties, ReviewRow } from '../lib/imports';
+import type { ImportRowInput, StatementPreview } from '../types';
 
 type Step =
   | { kind: 'upload' }
-  | { kind: 'review'; preview: StatementPreview; rows: ReviewRow[] }
+  | { kind: 'review'; preview: StatementPreview; rows: ReviewRow[]; round: number }
   | { kind: 'done'; count: number; links: ListLink[] };
 
 /** Where imported rows can be seen: one expense list per privacy scope and owner. */
@@ -41,22 +43,33 @@ interface ListLink {
   label: string;
 }
 
-type Failure = 'preview' | 'unreadable' | 'conflict' | 'rows' | 'import' | 'forbidden' | null;
+type Failure =
+  ImportFailure | 'forbidden' | 'preview' | 'unreadable' | { total: number; max: number } | null;
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_ROWS = 1000;
+
+// A refusal is brought into view and announced: Import is pressed far below the top of the page.
+const focusOnMount = (element: HTMLDivElement | null) => element?.focus();
 
 export default function ImportPage() {
   const { t } = useTranslation('budget');
   const { t: tCommon } = useTranslation();
-  const { dayShort, money } = useFormat();
+  const { number } = useFormat();
   const { members, myPersonId } = useHousehold();
   const accounts = useAccountsQuery();
   const preview = useStatementPreviewMutation();
   const importMutation = useImportMutation();
   const requestId = useRequestId();
   const envelopeLabel = useEnvelopeLabel();
+  const envelopeAudience = useEnvelopeAudience();
 
-  const envelopes = (accounts.data ?? []).filter((a) => !a.isArchived);
+  // By hand: the compiler leaves this filter uncached, and every review row would render for it. With
+  // 1 000 rows and the CPU slowed four times, a keystroke took 68 ms of script without this and 8 with.
+  const envelopes = useMemo(
+    () => (accounts.data ?? []).filter((a) => !a.isArchived),
+    [accounts.data],
+  );
   const adults = members.filter((m) => m.role === 'Owner' || m.role === 'Adult');
   // Starts with the envelope used last, as long as it can still be chosen.
   const [accountId, setAccountId] = useState(() => readLastEnvelope(myPersonId) ?? '');
@@ -66,6 +79,7 @@ export default function ImportPage() {
   const [step, setStep] = useState<Step>({ kind: 'upload' });
   const [failure, setFailure] = useState<Failure>(null);
   const [errors, setErrors] = useState<Map<string, string[]>>(new Map());
+  const [filter, setFilter] = useState<ImportFilter>('all');
   // Rows of the review were changed; the file alone is quickly chosen again.
   const [edited, setEdited] = useState(false);
   useUnsavedInput(step.kind === 'review' && edited && !importMutation.isPending);
@@ -110,6 +124,14 @@ export default function ImportPage() {
   };
   const tooLarge = file !== null && file.size > MAX_FILE_BYTES;
 
+  /** Another file or envelope: what was said about the last one no longer holds. */
+  const startOver = () => {
+    setStep({ kind: 'upload' });
+    setFailure(null);
+    setErrors(new Map());
+    setFilter('all');
+  };
+
   const handlePreview = (previous: ReviewRow[] = []) => {
     if (!file || !chosenAccount || tooLarge) return;
     setFailure(null);
@@ -118,12 +140,18 @@ export default function ImportPage() {
       { accountId: chosenAccount.id, file },
       {
         onSuccess: (data) => {
-          setStep({ kind: 'review', preview: data, rows: reviewRows(data.candidates, previous) });
+          setStep((current) => ({
+            kind: 'review',
+            preview: data,
+            rows: reviewRows(data.candidates, previous),
+            round: current.kind === 'review' ? current.round + 1 : 0,
+          }));
           if (previous.length === 0) setEdited(false);
         },
         onError: (error) => {
           if (isForbidden(error)) setFailure('forbidden');
-          else setFailure(errorStatus(error) === 422 ? 'unreadable' : 'preview');
+          else if (errorStatus(error) !== 422) setFailure('preview');
+          else setFailure(rowLimit(errorProblem(error)) ?? 'unreadable');
         },
       },
     );
@@ -158,19 +186,26 @@ export default function ImportPage() {
           else if (perRow.size > 0) {
             setErrors(perRow);
             setFailure('rows');
+            // The filter may be hiding the very rows that were refused.
+            setFilter('errors');
           } else setFailure('import');
         },
       },
     );
   };
 
-  const updateRow = (sourceKey: string, change: Partial<ReviewRow>) => {
-    if (step.kind !== 'review') return;
+  const updateRows = (keys: ReadonlySet<string>, change: Partial<ReviewRow>) => {
     setEdited(true);
-    setStep({
-      ...step,
-      rows: step.rows.map((r) => (r.candidate.sourceKey === sourceKey ? { ...r, ...change } : r)),
-    });
+    setStep((current) =>
+      current.kind === 'review'
+        ? {
+            ...current,
+            rows: current.rows.map((r) =>
+              keys.has(r.candidate.sourceKey) ? { ...r, ...change } : r,
+            ),
+          }
+        : current,
+    );
   };
 
   return (
@@ -214,7 +249,7 @@ export default function ImportPage() {
               variant="outline"
               onClick={() => {
                 setFile(null);
-                setStep({ kind: 'upload' });
+                startOver();
               }}
             >
               {t('import_another')}
@@ -238,7 +273,7 @@ export default function ImportPage() {
                 value={chosenAccount?.id ?? ''}
                 onChange={(event) => {
                   setAccountId(event.target.value);
-                  setStep({ kind: 'upload' });
+                  startOver();
                 }}
               >
                 {envelopes.map((a) => (
@@ -247,11 +282,16 @@ export default function ImportPage() {
                   </option>
                 ))}
               </Select>
+              {chosenAccount && (
+                <p aria-hidden="true" className="text-text-2 text-label mt-1 wrap-anywhere">
+                  {envelopeAudience(chosenAccount)}
+                </p>
+              )}
             </Field>
             <Field
               id="import-file"
               label={t('import_file')}
-              hint={t('import_file_hint')}
+              hint={t('import_file_hint', { rows: number(MAX_ROWS) })}
               error={tooLarge ? t('import_file_too_large') : undefined}
               // A long file name is cut off instead of widening the form.
               className="min-w-0"
@@ -262,7 +302,7 @@ export default function ImportPage() {
                 invalid={tooLarge}
                 onSelect={(chosen) => {
                   setFile(chosen);
-                  setStep({ kind: 'upload' });
+                  startOver();
                 }}
               />
             </Field>
@@ -310,24 +350,44 @@ export default function ImportPage() {
             </div>
           </form>
 
-          {failure === 'forbidden' && (
-            <Banner variant="error">{tCommon('common.forbidden_action')}</Banner>
-          )}
-          {failure === 'preview' && <Banner variant="error">{t('import_preview_error')}</Banner>}
-          {failure === 'unreadable' && <Banner variant="error">{t('import_unreadable')}</Banner>}
+          {(failure === 'forbidden' ||
+            failure === 'preview' ||
+            failure === 'unreadable' ||
+            typeof failure === 'object') &&
+            failure !== null && (
+              <div ref={focusOnMount} tabIndex={-1} className="mb-4">
+                <Banner variant="error">
+                  {typeof failure === 'object'
+                    ? t('import_too_many_rows', {
+                        count: failure.total,
+                        total: number(failure.total),
+                        max: number(failure.max),
+                      })
+                    : failure === 'forbidden'
+                      ? tCommon('common.forbidden_action')
+                      : t(failure === 'preview' ? 'import_preview_error' : 'import_unreadable')}
+                </Banner>
+              </div>
+            )}
 
           {step.kind === 'review' && (
-            <Review
-              step={step}
-              failure={failure}
+            <ImportReview
+              preview={step.preview}
+              round={step.round}
+              rows={step.rows}
+              failure={
+                failure === 'conflict' || failure === 'rows' || failure === 'import'
+                  ? failure
+                  : null
+              }
               errors={errors}
+              filter={filter}
               parties={parties}
               envelopes={envelopes}
               defaultId={chosenAccount?.id ?? ''}
               pending={importMutation.isPending || preview.isPending}
-              dayShort={dayShort}
-              money={money}
-              onChange={updateRow}
+              onFilter={setFilter}
+              onChange={updateRows}
               onImport={handleImport}
               onPreviewAgain={() => {
                 handlePreview(step.rows);
@@ -337,109 +397,5 @@ export default function ImportPage() {
         </>
       )}
     </PageContainer>
-  );
-}
-
-interface ReviewProps {
-  step: Extract<Step, { kind: 'review' }>;
-  failure: Failure;
-  errors: Map<string, string[]>;
-  parties: ImportParties;
-  envelopes: Account[];
-  defaultId: string;
-  pending: boolean;
-  dayShort: (day: string) => string;
-  money: (amount: string) => string;
-  onChange: (sourceKey: string, change: Partial<ReviewRow>) => void;
-  onImport: (payload: ImportRowInput[]) => void;
-  onPreviewAgain: () => void;
-}
-
-function Review({
-  step,
-  failure,
-  errors,
-  parties,
-  envelopes,
-  defaultId,
-  pending,
-  dayShort,
-  money,
-  onChange,
-  onImport,
-  onPreviewAgain,
-}: ReviewProps) {
-  const { t } = useTranslation('budget');
-  const { preview, rows } = step;
-  const payload = importRows(rows, parties, envelopes, defaultId);
-  const selectable = rows.filter((r) => isSelectable(r.candidate)).length;
-
-  return (
-    <section aria-label={t('import_review')} className="space-y-4">
-      <p className="text-text-2 text-meta">
-        {t('import_summary', {
-          profile: preview.profile,
-          from: preview.periodFrom ? dayShort(preview.periodFrom) : '—',
-          to: preview.periodTo ? dayShort(preview.periodTo) : '—',
-          count: preview.candidates.length,
-          selectable,
-        })}
-      </p>
-
-      {failure === 'conflict' && (
-        <Banner variant="warning" onRetry={onPreviewAgain} retryLabel={t('import_preview_again')}>
-          {t('import_conflict')}
-        </Banner>
-      )}
-      {failure === 'rows' && <Banner variant="error">{t('import_rows_rejected')}</Banner>}
-      {failure === 'import' && <Banner variant="error">{t('import_error')}</Banner>}
-      {preview.issues.length > 0 && (
-        <Banner variant="warning">
-          {t('import_issues', {
-            lines: preview.issues.map((i) => String(i.lineNumber)).join(', '),
-            count: preview.issues.length,
-          })}
-        </Banner>
-      )}
-
-      {rows.length === 0 ? (
-        <p>{t('import_no_candidates')}</p>
-      ) : (
-        <ImportReviewList
-          rows={rows}
-          errors={errors}
-          envelopes={envelopes}
-          defaultId={defaultId}
-          onChange={onChange}
-        />
-      )}
-
-      {preview.skipped.length > 0 && (
-        <details>
-          <summary className="text-text-2 text-meta cursor-pointer">
-            {t('import_skipped', { count: preview.skipped.length })}
-          </summary>
-          <ul className="text-text-2 text-meta mt-2 space-y-1">
-            {preview.skipped.map((s) => (
-              <li key={String(s.lineNumber)}>
-                {dayShort(s.occurredOn)} · {s.description} · {money(s.amount)} {s.currency} —{' '}
-                {t(`import_skip_reason.${s.reason}`)}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <div className="flex justify-end">
-        <Button
-          disabled={payload.length === 0 || pending}
-          onClick={() => {
-            onImport(payload);
-          }}
-        >
-          {t('import_confirm', { count: payload.length })}
-        </Button>
-      </div>
-    </section>
   );
 }
