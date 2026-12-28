@@ -36,8 +36,8 @@ vi.mock('@modules/diet-planner/api/hooks/useMealSchedule', () => ({
   useMealSchedule: () => ({
     data: {
       slots: [
-        { id: 'lunch', name: 'Lunch', defaultTime: '12:00:00', sortOrder: 0 },
-        { id: 'dinner', name: 'Dinner', defaultTime: '12:00:00', sortOrder: 1 },
+        { id: 'lunch', name: 'Lunch', defaultTime: '23:59:00', sortOrder: 0 },
+        { id: 'dinner', name: 'Dinner', defaultTime: '23:59:00', sortOrder: 1 },
       ],
     },
   }),
@@ -115,7 +115,7 @@ describe('Dashboard', () => {
 
   it('opens the meal form on a slot of today that is still free', async () => {
     const Dashboard = (await import('./Dashboard')).default;
-    // Both slots are at the same time, so only the meal decides, whatever the clock says.
+    // Both slots are still to come at any time of the day, so only the meal decides.
     meals.data = [{ date: format(new Date(), 'yyyy-MM-dd'), mealSlotId: 'lunch' }];
     renderDashboard(Dashboard);
 

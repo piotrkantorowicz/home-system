@@ -492,8 +492,8 @@
     "density": "Density",
     "weight_per_piece": "Weight per Piece",
     "no_conversion": "No conversion data available",
-    "density_info": "1 ml = {{value}}g",
-    "piece_info": "1 piece = {{value}}g"
+    "density_info": "1 ml = {{value}} g",
+    "piece_info": "1 piece = {{value}}"
   },
   "recipe_photo": {
     "title": "Recipe photo",
@@ -554,7 +554,7 @@
   "day_view": {
     "summary": {
       "calories": "Calories today",
-      "of_target": "of {{target}} kcal target",
+      "of_target": "of {{target}} target",
       "macros": "Macros",
       "meals": "Meals progress",
       "meals_done": "{{done}} / {{total}}",
@@ -635,8 +635,8 @@
     "gender_female": "Female",
     "gender_other": "Other",
     "height": "Height (cm)",
-    "current_weight": "Current Weight (kg)",
-    "target_weight": "Target Weight (kg)",
+    "current_weight": "Current Weight ({{unit}})",
+    "target_weight": "Target Weight ({{unit}})",
     "activity_level": "Activity Level",
     "activity_sedentary": "Sedentary",
     "activity_lightly": "Lightly Active",
@@ -695,6 +695,7 @@
     "water_window_start_label": "Active from",
     "water_window_end_label": "Active until",
     "water_window_empty": "The start and the end must be different times.",
+    "water_window_next_day": "Ends the next day, so reminders also come overnight.",
     "weekly_summary_label": "Send weekly nutrition summary",
     "weekly_summary_day_label": "Day of week",
     "weekly_summary_time_label": "Time of day",
@@ -743,12 +744,12 @@
     "save_settings_btn": "Save Settings",
     "settings_saved": "Settings saved successfully!",
     "settings_save_error": "Failed to save settings. Please try again.",
-    "log_success": "+{{amount}}ml logged",
+    "log_success": "+{{amount}} logged",
     "log_error": "Failed to log water intake. Please try again.",
     "offline_error": "You are offline, so this was not saved. Try again when the connection is back.",
     "delete_success": "Entry removed",
     "delete_error": "Failed to delete entry. Please try again.",
-    "to_go": "{{amount}} L to go",
+    "to_go": "{{amount}} to go",
     "entry_water": "Water",
     "add_glass_aria": "Add a glass ({{amount}} ml)",
     "remove_glass_aria": "Remove last entry",
@@ -842,7 +843,7 @@
     "carbs_label": "Carbs (g) *",
     "fat_label": "Fat (g) *",
     "fiber_label": "Fiber (g)",
-    "macro_warning": "Warning: Total macros ({{total}}g) exceed 100g. Please verify your values.",
+    "macro_warning": "Warning: Total macros ({{total}}) exceed 100 g. Please verify your values.",
     "macro_summary": "Macro Summary",
     "conversions_header": "Optional Conversions",
     "density_label": "Density (g/ml)",
@@ -920,7 +921,7 @@
     "private_product_error": "This recipe uses a private product, so it cannot be shared. Share the product, or make the recipe private."
   },
   "weightHistory": {
-    "weight_range": "Weight must be between {{min}} and {{max}} kg.",
+    "weight_range": "Weight must be between {{min}} and {{max}} {{unit}}.",
     "log_header": "Log a weight entry",
     "log_desc": "Record your weight for any past date. Logging the same date again replaces the entry.",
     "log_success": "Weight logged",
@@ -944,7 +945,7 @@
     "form": {
       "date": "Date",
       "date_placeholder": "Pick a date",
-      "weight_kg": "Weight (kg)",
+      "weight": "Weight ({{unit}})",
       "submit": "Log weight"
     },
     "chart": {
@@ -954,7 +955,7 @@
     },
     "progress": {
       "current": "Current weight",
-      "kg_remaining": "kg to target",
+      "remaining": "To target",
       "complete": "complete",
       "direction": {
         "losing": "Losing",

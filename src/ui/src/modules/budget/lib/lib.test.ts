@@ -22,13 +22,13 @@ describe('normalizeAmount', () => {
     ['1.234,50', '1234.50'],
     ['1,234.50', '1234.50'],
   ])('accepts %s', (input, expected) => {
-    expect(normalizeAmount(input)).toBe(expected);
+    expect(normalizeAmount(input, 'PLN')).toBe(expected);
   });
 
   it.each(['', '0', '0.00', '-1', '+1', '1.234', '1e3', '12 34', '.5', '1.', 'abc', '12345678901'])(
     'rejects %s',
     (input) => {
-      expect(normalizeAmount(input)).toBeNull();
+      expect(normalizeAmount(input, 'PLN')).toBeNull();
     },
   );
 });
@@ -75,13 +75,14 @@ describe('normalizeLimit', () => {
     ['0', '0'],
     ['0,00', '0.00'],
     ['25.5', '25.5'],
+    ['0 PLN', '0'],
     ['1 234,50', '1234.50'],
   ])('accepts %s', (input, expected) => {
-    expect(normalizeLimit(input)).toBe(expected);
+    expect(normalizeLimit(input, 'PLN')).toBe(expected);
   });
 
   it.each(['', '-1', '1.005', '1e2', 'abc'])('rejects %s', (input) => {
-    expect(normalizeLimit(input)).toBeNull();
+    expect(normalizeLimit(input, 'PLN')).toBeNull();
   });
 });
 

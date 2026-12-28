@@ -1,6 +1,7 @@
 import { lastDates } from '@modules/diet-planner/utils/waterHistory';
 import { iso } from '@modules/diet-planner/utils/weekHistory';
-import { render, screen } from '@testing-library/react';
+import { __resetPreferences, usePreferences } from '@shared/hooks/usePreferences';
+import { act, render, renderHook, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -36,6 +37,20 @@ describe('WeightSummary', () => {
     const change = screen.getByText('−0.6 kg');
     expect(change.querySelector('svg')).toHaveClass('lucide-arrow-down-right');
     expect(screen.getByText('dashboard.weight_this_week')).toBeInTheDocument();
+  });
+
+  it('converts the change to lb before rounding it', async () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => {
+      result.current.set('weightUnit', 'lb');
+    });
+    try {
+      renderWeights([yesterday, 80], [today, 80.25]);
+      // 0.25 kg is 0.55 lb; rounded to 0.3 kg first it would read 0.7 lb.
+      expect(await screen.findByText('+0.6 lb')).toBeInTheDocument();
+    } finally {
+      act(__resetPreferences);
+    }
   });
 
   it('shows a change that rounds to zero without an arrow', async () => {

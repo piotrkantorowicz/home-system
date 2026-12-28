@@ -30,8 +30,8 @@ describe('WeightProgressCard', () => {
   it('renders current weight, kg remaining, and progress', () => {
     render(<WeightProgressCard entries={entries} targetWeightKg={80} />);
 
-    expect(screen.getByText('85.0 kg')).toBeInTheDocument();
-    expect(screen.getByText('5.0 kg')).toBeInTheDocument();
+    expect(screen.getByText('85 kg')).toBeInTheDocument();
+    expect(screen.getByText('To target').parentElement).toHaveTextContent(/^To target5 kg/);
     expect(screen.getByText(/50%/)).toBeInTheDocument();
     expect(screen.getByTestId('progress-fill')).toHaveStyle({ width: '50%' });
   });

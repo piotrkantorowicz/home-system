@@ -4,6 +4,7 @@ import i18n from 'i18next';
 import {
   actionName,
   argumentLabel,
+  argumentNumber,
   argumentText,
   argumentValue,
   failureReason,
@@ -132,6 +133,29 @@ describe('actionText', () => {
     ['date', 'tomorrow'],
   ])('leaves the %s "%s" as it was sent, not as a date', (argument, value) => {
     expect(argumentText(i18n.getFixedT('pl'), 'pl', argument, value)).toBe(value);
+  });
+
+  it('writes money in the language, with both decimals', () => {
+    const t = i18n.getFixedT('pl');
+
+    expect(argumentText(t, 'pl', 'amount', '1234.5')).toBe('1\u202f234,50');
+    expect(argumentText(t, 'en', 'amount', '1234.50', false)).toBe('1,234.50');
+  });
+
+  // The card must never show another amount than Confirm sends.
+  it.each([
+    ['amount', '12.345'],
+    ['amount', '12,50'],
+    ['amount', '1e3'],
+    ['note', '12.50'],
+  ])('leaves the %s "%s" as it was sent, not as money', (argument, value) => {
+    expect(argumentText(i18n.getFixedT('pl'), 'pl', argument, value)).toBe(value);
+  });
+
+  it('never rounds a number', () => {
+    expect(argumentNumber('pl', 72.4567)).toBe('72,4567');
+    expect(argumentNumber('en', 72.4567)).toBe('72.4567');
+    expect(argumentNumber('pl', 2100)).toBe('2100');
   });
 
   it('knows a code however the model spells its case, as the server does', () => {

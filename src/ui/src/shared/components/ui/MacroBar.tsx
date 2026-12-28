@@ -1,4 +1,4 @@
-import { cn, formatNumber } from '@shared/lib/utils';
+import { cn } from '@shared/lib/utils';
 
 import { Skeleton } from './Skeleton';
 
@@ -8,10 +8,9 @@ export interface MacroBarProps {
   label: string;
   value: number;
   target: number;
-  unit?: string;
   macro: Macro;
-  /** Override the right-aligned "value / target unit" text. */
-  valueText?: string;
+  /** The right-aligned "value / target unit" text, written with `useFormat()`. */
+  valueText: string;
   loading?: boolean;
   /** Mark the end of the bar when the value passes the target; off for minimum goals such as protein and fibre. */
   showOverflow?: boolean;
@@ -30,7 +29,6 @@ export function MacroBar({
   label,
   value,
   target,
-  unit = 'g',
   macro,
   valueText,
   loading = false,
@@ -44,9 +42,7 @@ export function MacroBar({
     <div className={cn('flex flex-col gap-1.5', className)}>
       <div className="text-label flex justify-between">
         <span className="font-semibold">{label}</span>
-        <span className="text-text-2 tnum">
-          {valueText ?? `${formatNumber(value)} / ${formatNumber(target)}${unit ? ` ${unit}` : ''}`}
-        </span>
+        <span className="text-text-2 tnum">{valueText}</span>
       </div>
       {loading ? (
         <Skeleton className="h-2 w-full rounded-full" />

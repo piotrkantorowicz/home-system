@@ -257,6 +257,21 @@ public sealed class MealEntryCompletionTests
         entry.EatenNutrition.ShouldBe(new NutritionInfo(100, 1, 2, 3, 4));
     }
 
+    /// <summary>The same products in another order take the new order; what was eaten is the same, so the figures stay.</summary>
+    [Fact]
+    public void ApplyOverride_WithSameProductsInOtherOrder_TakesNewOrderAndKeepsFigures()
+    {
+        var entry = NewEntry();
+        var (first, second) = (ProductId.New(), ProductId.New());
+        entry.ApplyOverride(null, [(first, 50m, "g"), (second, 20m, "g")]);
+        entry.KeepEatenNutrition(NutritionInfo.Zero, new NutritionInfo(100, 1, 2, 3, 4));
+
+        entry.ApplyOverride(null, [(second, 20m, "g"), (first, 50m, "g")]);
+
+        entry.ActualProducts.OrderBy(p => p.Position).Select(p => p.ProductId).ShouldBe([second, first]);
+        entry.EatenNutrition.ShouldBe(new NutritionInfo(100, 1, 2, 3, 4));
+    }
+
     /// <summary>An override that differs in recipe, amount or lines drops the figures.</summary>
     /// <param name="sameRecipe">Whether the recipe stays.</param>
     /// <param name="amount">New amount of the product line.</param>

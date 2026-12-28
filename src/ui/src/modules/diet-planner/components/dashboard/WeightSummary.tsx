@@ -4,6 +4,8 @@ import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Skeleton, StatusPill } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { usePreferences } from '@shared/hooks/usePreferences';
+import { weightInUnit } from '@shared/lib/format';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,15 +13,18 @@ import { useTranslation } from 'react-i18next';
 export function WeightSummary({ date }: { date: string }) {
   const { t } = useTranslation();
   const fmt = useFormat();
+  const { prefs } = usePreferences();
   const query = useWeightEntries();
 
   if (loadFailed(query)) return <LoadError queries={[query]} title={t('dashboard.weight_title')} />;
   if (!query.data) return <Skeleton className="h-8 w-full" />;
 
   const weight = weightSummary(query.data, date);
-  // Sign, arrow and text all follow the rounded value; no arrow for no change.
+  // Rounded once, in the unit that is shown. Sign, arrow and text all follow it; no arrow for no change.
   const change =
-    weight === null || weight.deltaKg === null ? null : Math.round(weight.deltaKg * 10) / 10;
+    weight === null || weight.deltaKg === null
+      ? null
+      : Math.round(weightInUnit(weight.deltaKg, prefs.weightUnit) * 10) / 10;
   const sign = change === null || change === 0 ? '±' : change > 0 ? '+' : '−';
 
   return (
@@ -37,7 +42,7 @@ export function WeightSummary({ date }: { date: string }) {
               variant="neutral"
               {...(change === 0 ? {} : { icon: change > 0 ? ArrowUpRight : ArrowDownRight })}
             >
-              {`${sign}${fmt.weight(Math.abs(change))}`}
+              {`${sign}${fmt.number(Math.abs(change), { max: 1 })} ${prefs.weightUnit}`}
             </StatusPill>
             {t('dashboard.weight_this_week')}
           </>

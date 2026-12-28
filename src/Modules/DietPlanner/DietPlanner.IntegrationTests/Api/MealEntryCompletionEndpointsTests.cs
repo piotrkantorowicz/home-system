@@ -207,6 +207,31 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         entry.ActualProducts.Single().ProductId.ShouldBe(snackId);
     }
 
+    /// <summary>Products come back in the order they were entered, and a save in another order replaces it.</summary>
+    [Fact]
+    public async Task PATCH_Override_WithSeveralProducts_KeepsTheirOrder()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = FreshClient($"override-{Guid.NewGuid():N}");
+        var slotId = await EnsureBreakfastSlotAsync(client);
+        var recipeId = await CreateRecipeAsync(client, $"Recipe {Guid.NewGuid():N}");
+        var mealId = await CreateMealAsync(client, slotId, recipeId);
+        List<Guid> products = [];
+        for (var i = 0; i < 6; i++)
+            products.Add(await CreateProductAsync(client, $"Snack {i} {Guid.NewGuid():N}"));
+        Guid[] entered = [.. products];
+        Guid[] reordered = [entered[3], entered[0], entered[5], entered[1], entered[4], entered[2]];
+
+        foreach (Guid[] order in new[] { entered, reordered })
+        {
+            (await client.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override",
+                new OverrideMealEntryRequest(null, [.. order.Select(id => new ActualProductRequest(id, 50m, "g"))]), ct)).EnsureSuccessStatusCode();
+
+            var meals = await client.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct);
+            meals!.Single(m => m.Id == mealId).ActualProducts.Select(p => p.ProductId).ShouldBe(order);
+        }
+    }
+
     /// <summary>With empty body: <c>PATCH</c> override returns 400.</summary>
     [Fact]
     public async Task PATCH_Override_WithEmptyBody_Returns400()

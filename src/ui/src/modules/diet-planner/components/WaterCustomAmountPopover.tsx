@@ -1,5 +1,6 @@
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from '@shared/components/ui';
+import { cn } from '@shared/lib/utils';
 import { Minus, Plus, Waves } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +13,8 @@ export interface WaterCustomAmountPopoverProps {
   triggerSize?: 'xl' | 'sm';
   /** Replaces the "Other…" button. */
   trigger?: React.ReactElement;
+  /** Fits the button to the ones it stands next to. */
+  triggerClassName?: string;
 }
 
 const STEP_ML = 50;
@@ -28,6 +31,7 @@ export function WaterCustomAmountPopover({
   pending = false,
   triggerSize = 'xl',
   trigger,
+  triggerClassName,
 }: WaterCustomAmountPopoverProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -52,7 +56,7 @@ export function WaterCustomAmountPopover({
             type="button"
             size={triggerSize}
             variant="outline"
-            className="border-dashed"
+            className={cn('border-dashed', triggerClassName)}
             disabled={pending}
           >
             <Plus className="size-4" />

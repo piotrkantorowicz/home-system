@@ -415,6 +415,18 @@
   }
 }
 
+/* A shadow at the edge where a list on a card scrolls on. The first two layers move with the content
+   and cover the shadow at either end, so nothing shows when there is nothing more to see. */
+@utility scroll-shadow-y {
+  background:
+    linear-gradient(var(--color-card) 30%, transparent) top / 100% 36px no-repeat local,
+    linear-gradient(transparent, var(--color-card) 70%) bottom / 100% 36px no-repeat local,
+    linear-gradient(color-mix(in srgb, var(--color-foreground) 16%, transparent), transparent) top /
+      100% 12px no-repeat scroll,
+    linear-gradient(transparent, color-mix(in srgb, var(--color-foreground) 16%, transparent))
+      bottom / 100% 12px no-repeat scroll;
+}
+
 /* A control that looks smaller than 44 px takes taps on 44 px on a phone. It must be positioned itself,
    and not in a parent that clips. An `input` has no `::after`: there the label is the tap area. */
 @utility touch-target {
@@ -439,9 +451,11 @@
     outline-offset: 2px;
   }
 
-  /* The outline of a visually hidden input is hidden with it, so its label draws one. */
+  /* The outline of a visually hidden input is hidden with it, so its label draws one, or the field
+     that a transparent file input lies on. */
   label:has(> input.sr-only:focus-visible),
-  input.sr-only:focus-visible + label {
+  input.sr-only:focus-visible + label,
+  :has(> input[type='file'].opacity-0:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -773,20 +787,6 @@ h4 {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* ── Compact density ── Preferences toggle; tightens the shared card + page rhythm ── */
-:root[data-density='compact'] .p-\[22px\] {
-  padding: 16px;
-}
-:root[data-density='compact'] .gap-\[18px\] {
-  gap: 12px;
-}
-:root[data-density='compact'] .py-6 {
-  padding-block: 1rem;
-}
-:root[data-density='compact'] .space-y-5 > * + * {
-  margin-top: 1rem;
 }
 
 /* ── Select styling ── */

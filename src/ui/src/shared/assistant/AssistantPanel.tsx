@@ -8,6 +8,7 @@ import {
   SheetTitle,
   Textarea,
 } from '@shared/components/ui';
+import { usePreferences } from '@shared/hooks/usePreferences';
 import { isSubmitEnter } from '@shared/lib/keyboard';
 import { cn } from '@shared/lib/utils';
 import {
@@ -579,6 +580,7 @@ const ID_COLUMN = /^id$|Ids?$/;
 /** An argument that is a list of records (an import's rows) as a compact table. */
 function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
   const { t, i18n } = useTranslation();
+  const { prefs } = usePreferences();
   // Matching keys mean nothing to the user; the card shows what gets recorded.
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter(
     (key) => !key.endsWith('Key'),
@@ -610,7 +612,7 @@ function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
                   ) : cell === null || cell === undefined ? (
                     ''
                   ) : typeof cell === 'string' ? (
-                    argumentText(t, i18n.language, column, cell)
+                    argumentText(t, i18n.language, column, cell, prefs.thinSpaceThousands)
                   ) : (
                     <ArgumentValue name={column} value={cell} names={names} />
                   )}

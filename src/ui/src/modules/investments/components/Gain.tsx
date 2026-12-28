@@ -1,6 +1,5 @@
 import { useFormat } from '@shared/hooks/useFormat';
 import { cn } from '@shared/lib/utils';
-import { useTranslation } from 'react-i18next';
 
 import { toMinor } from '../lib/money';
 import { gainPercent } from '../lib/netWorth';
@@ -16,14 +15,9 @@ export interface GainProps {
 
 /** A signed gain: `+` and the good colour above zero, the destructive colour below, neutral at zero. */
 export function Gain({ amount, currency, invested, className }: GainProps) {
-  const { i18n } = useTranslation();
-  const { money } = useFormat();
+  const { money, number, signed } = useFormat();
   const minor = toMinor(amount);
   const percent = invested === undefined ? null : gainPercent(amount, invested);
-  const format = new Intl.NumberFormat(i18n.language, {
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-  });
 
   return (
     <span
@@ -34,7 +28,7 @@ export function Gain({ amount, currency, invested, className }: GainProps) {
       )}
     >
       {`${minor > 0 ? '+' : ''}${money(amount, { currency })}`}
-      {percent !== null && ` (${format.format(percent)}%)`}
+      {percent !== null && ` (${signed(percent, (p) => number(p, { max: 1 }))}%)`}
     </span>
   );
 }

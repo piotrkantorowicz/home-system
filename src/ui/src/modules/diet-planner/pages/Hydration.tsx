@@ -18,6 +18,7 @@ import {
   type DailyBar,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { NO_VALUE } from '@shared/lib/format';
 import { Droplet, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -117,13 +118,22 @@ export default function Hydration() {
     week.map((q) => q.data?.totalMl ?? null),
     goalMl,
   );
+  const waterText = (ml: number) => {
+    const { amount, unit } = fmt.waterParts(ml);
+    return `${amount} ${unit}`;
+  };
+  // Litres and ounces go without their unit when the goal line names it.
+  const barText = (ml: number) => {
+    const { amount, unit } = fmt.waterParts(ml);
+    return goalMl === null || unit === 'ml' ? `${amount} ${unit}` : amount;
+  };
   const bars: DailyBar[] = history.days.map((day) => {
     return {
       key: day.date,
       label: fmt.weekday(day.date),
       sublabel: fmt.dayMonth(day.date),
       value: day.totalMl,
-      text: day.totalMl === null ? '' : fmt.litres(day.totalMl),
+      text: day.totalMl === null ? '' : barText(day.totalMl),
       isToday: day.isToday,
       srText: `${fmt.dayShort(day.date)}: ${day.totalMl === null ? t('hydration.nothing_logged') : fmt.volume(day.totalMl)}`,
     };
@@ -172,7 +182,7 @@ export default function Hydration() {
               </div>
               <p className="text-sm font-semibold">
                 {toGoMl > 0
-                  ? t('hydration.to_go', { amount: fmt.litres(toGoMl) })
+                  ? t('hydration.to_go', { amount: waterText(toGoMl) })
                   : t('hydration.goal_reached')}
               </p>
             </>
@@ -193,7 +203,11 @@ export default function Hydration() {
                 <span className="text-text-2 text-label font-normal">{t(`hydration.${key}`)}</span>
               </Button>
             ))}
-            <WaterCustomAmountPopover presets={QUICK.map((q) => q.ml)} onAdd={add} />
+            <WaterCustomAmountPopover
+              presets={QUICK.map((q) => q.ml)}
+              onAdd={add}
+              triggerClassName="h-auto min-h-14 max-md:h-auto"
+            />
           </div>
 
           <div className="flex items-baseline justify-between gap-3 pt-2">
@@ -294,10 +308,10 @@ export default function Hydration() {
                 target={goalMl}
                 {...(goalMl === null
                   ? {}
-                  : { targetLabel: t('hydration.goal_line', { amount: fmt.volume(goalMl) }) })}
+                  : { targetLabel: t('hydration.goal_line', { amount: waterText(goalMl) }) })}
                 ariaLabel={t('hydration.history_title')}
                 overLabel=""
-                missingText="—"
+                missingText={NO_VALUE}
               />
               {goalMl === null ? null : (
                 <p className="text-text-2 text-sm">
@@ -316,7 +330,7 @@ export default function Hydration() {
           <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-text-2">{t('hydration.setup_goal')}</dt>
-              <dd className="font-semibold">{goalMl === null ? '—' : fmt.volume(goalMl)}</dd>
+              <dd className="font-semibold">{goalMl === null ? NO_VALUE : fmt.volume(goalMl)}</dd>
             </div>
             <div>
               <dt className="text-text-2">{t('hydration.setup_glass')}</dt>
@@ -331,7 +345,7 @@ export default function Hydration() {
                         count: Number(reminders.data.waterReminderIntervalMinutes),
                       })
                     : t('hydration.reminders_off')
-                  : '—'}
+                  : NO_VALUE}
               </dd>
             </div>
           </dl>

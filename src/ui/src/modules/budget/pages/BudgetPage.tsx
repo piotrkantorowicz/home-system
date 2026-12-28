@@ -199,10 +199,7 @@ export default function BudgetPage() {
                 {delta !== null && (
                   <p className="text-text-2 text-meta flex flex-wrap items-center gap-2">
                     <StatusPill variant={delta > 0 ? 'over' : delta < 0 ? 'good' : 'neutral'}>
-                      {new Intl.NumberFormat(i18n.language, {
-                        style: 'percent',
-                        signDisplay: 'exceptZero',
-                      }).format(delta / 100)}
+                      {fmt.signed(delta, fmt.number)}%
                     </StatusPill>
                     {t('vs_month', { month: fmt.month(previousMonth) })}
                   </p>
