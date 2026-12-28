@@ -3,6 +3,7 @@ import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18next from 'i18next';
 import { delay, http, HttpResponse } from 'msw';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -237,7 +238,7 @@ describe('deleting a wallet', () => {
     expect(screen.getByRole('heading', { name: 'Another page' })).toBeInTheDocument();
   });
 
-  it('takes a wallet that is already gone as deleted', async () => {
+  it('leaves a wallet that answers 404 without claiming to have deleted it', async () => {
     serveDelete(() => {
       stored = null;
       return new HttpResponse(null, { status: 404 });
@@ -247,8 +248,31 @@ describe('deleting a wallet', () => {
 
     await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
 
-    expect(await screen.findByText('Wallet deleted.')).toBeInTheDocument();
+    expect(await screen.findByText('This wallet is no longer available.')).toBeInTheDocument();
+    expect(screen.queryByText('Wallet deleted.')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Net worth' })).toBeInTheDocument();
+  });
+
+  it.each([
+    [204, 'Usunięto portfel.'],
+    [404, 'Ten portfel nie jest już dostępny.'],
+  ])('tells it in Polish after a %i', async (status, text) => {
+    serveDelete(() => {
+      stored = null;
+      return new HttpResponse(null, { status });
+    });
+    await i18next.changeLanguage('pl');
+    try {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Usuń' }));
+      const dialog = within(await screen.findByRole('dialog'));
+
+      await userEvent.click(dialog.getByRole('button', { name: 'Usuń' }));
+
+      expect(await screen.findByText(text)).toBeInTheDocument();
+    } finally {
+      await i18next.changeLanguage('en');
+    }
   });
 
   it('says that nothing was deleted once something is recorded, and stops offering it', async () => {

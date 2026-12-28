@@ -421,8 +421,9 @@ async function mutateWallet(action: WalletAction) {
         });
     }
   })();
-  // Already gone, perhaps by a delete whose answer was lost: that is what was asked for.
-  if (action.kind === 'delete' && result.response.status === 404) return undefined;
+  // Nothing left to delete for this person: gone already, or no longer theirs to see. `null` says
+  // that this request is not known to have removed it.
+  if (action.kind === 'delete' && result.response.status === 404) return null;
   checkResponse(result);
   return result.data;
 }

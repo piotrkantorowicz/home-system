@@ -53,6 +53,7 @@
   "wallet_archived": "Wallet archived.",
   "wallet_restored": "Wallet restored.",
   "wallet_deleted": "Wallet deleted.",
+  "wallet_gone": "This wallet is no longer available.",
   "delete_wallet_confirm_title": "Delete {{name}}?",
   "delete_wallet_confirm_body": "The wallet is removed for good. It has no balances, deposits or withdrawals.",
   "delete_wallet_refused": "Nothing was deleted. The wallet changed in the meantime, or now has a balance, deposit or withdrawal.",
