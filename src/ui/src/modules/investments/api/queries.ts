@@ -327,9 +327,13 @@ export function useWalletMutation() {
   /** Shows the wallet as the server answered it, in the lists that are loaded already. */
   const showSaved = (saved: Wallet) => {
     const subject = auth.user?.profile.sub;
-    client.setQueryData(walletsOptions(subject, household?.id).queryKey, (wallets) =>
-      wallets?.map((w) => (w.id === saved.id ? saved : w)),
-    );
+    client.setQueryData(walletsOptions(subject, household?.id).queryKey, (wallets) => {
+      if (!wallets) return undefined;
+      // A new wallet goes last; the refetch puts it in the server's order.
+      return wallets.some((w) => w.id === saved.id)
+        ? wallets.map((w) => (w.id === saved.id ? saved : w))
+        : [...wallets, saved];
+    });
     client.setQueryData(walletOptions(subject, household?.id, saved.id).queryKey, (wallet) =>
       wallet ? saved : undefined,
     );
