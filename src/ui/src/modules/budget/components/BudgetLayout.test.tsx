@@ -115,7 +115,10 @@ describe('BudgetLayout without a budget', () => {
     );
     renderBudget();
 
-    expect(await screen.findByText("You're no longer a member of Our home.")).toBeInTheDocument();
+    // The household page is loaded lazily, and its first import can take longer than the default second.
+    expect(
+      await screen.findByText("You're no longer a member of Our home.", {}, { timeout: 10_000 }),
+    ).toBeInTheDocument();
   });
 });
 
