@@ -24,7 +24,7 @@ export const NO_VALUE = '–';
  * The space between thousands: a narrow no-break space, so a number never wraps. Written as an
  * escape, because it looks like an ordinary space and an editor could swap the two unseen.
  */
-export const NNBSP = '\u202f';
+const NNBSP = '\u202f';
 const MINUS = '−';
 const KJ_PER_KCAL = 4.184;
 const LB_PER_KG = 2.2046226218;
