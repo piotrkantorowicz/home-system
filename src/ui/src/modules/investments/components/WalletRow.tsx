@@ -100,7 +100,8 @@ export function WalletRow({
           {wallet.latestAsOf &&
           !wallet.isArchived &&
           isStale(wallet.latestAsOf, todayInWarsaw()) ? (
-            <p className="text-warning text-meta">
+            // Narrower on phones: as the widest line it would break a long word of the name.
+            <p className="text-warning text-meta ml-auto max-w-36 lg:max-w-none">
               {t('updated_days_ago', { count: daysBetween(wallet.latestAsOf, todayInWarsaw()) })}
             </p>
           ) : (

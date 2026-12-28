@@ -69,39 +69,39 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
       )}
       {items.length > 0 && (
         <div className="bg-card overflow-x-auto rounded-lg border">
-          {/* Below desktop there is no room for change, PLN and note columns: they move under the date and balance. */}
+          {/* Below `xl` there is no room for change, PLN and note columns: they move under the date and balance. */}
           <table className="w-full border-collapse text-sm">
             <thead className="bg-tint text-foreground">
               <tr>
                 <th
                   scope="col"
-                  className="h-11 px-2 text-left text-xs font-semibold uppercase lg:px-4"
+                  className="h-11 px-2 text-left text-xs font-semibold uppercase xl:px-4"
                 >
                   {t('date')}
                 </th>
                 <th
                   scope="col"
-                  className="h-11 px-2 text-right text-xs font-semibold uppercase lg:px-4"
+                  className="h-11 px-2 text-right text-xs font-semibold uppercase xl:px-4"
                 >
                   {t('balance')}
                 </th>
                 <th
                   scope="col"
-                  className="h-11 px-4 text-right text-xs font-semibold uppercase max-lg:hidden"
+                  className="h-11 px-4 text-right text-xs font-semibold uppercase max-xl:hidden"
                 >
                   {t('change')}
                 </th>
                 {foreign && (
                   <th
                     scope="col"
-                    className="h-11 px-4 text-right text-xs font-semibold uppercase max-lg:hidden"
+                    className="h-11 px-4 text-right text-xs font-semibold uppercase max-xl:hidden"
                   >
                     PLN
                   </th>
                 )}
                 <th
                   scope="col"
-                  className="h-11 px-4 text-left text-xs font-semibold uppercase max-lg:hidden"
+                  className="h-11 px-4 text-left text-xs font-semibold uppercase max-xl:hidden"
                 >
                   {t('note')}
                 </th>
@@ -122,29 +122,29 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
                 const pln = s.amountPln === null ? null : money(s.amountPln, { currency: 'PLN' });
                 return (
                   <tr key={s.asOf} className="border-border border-t">
-                    <td className="px-2 py-2 lg:px-4">
+                    <td className="px-2 py-2 xl:px-4">
                       {date}
-                      {s.note && <p className="text-text-2 wrap-anywhere lg:hidden">{s.note}</p>}
+                      {s.note && <p className="text-text-2 wrap-anywhere xl:hidden">{s.note}</p>}
                     </td>
-                    <td className="tnum px-2 py-2 text-right whitespace-nowrap lg:px-4">
+                    <td className="tnum px-2 py-2 text-right whitespace-nowrap xl:px-4">
                       {money(s.amount, currency)}
                       {signed !== null && (
-                        <p className={cn('text-meta lg:hidden', tone)}>
+                        <p className={cn('text-meta xl:hidden', tone)}>
                           <span className="sr-only">{t('change')} </span>
                           {signed}
                         </p>
                       )}
                       {foreign && (
-                        <p className="text-text-2 text-meta lg:hidden">
+                        <p className="text-text-2 text-meta xl:hidden">
                           {pln === null ? t('rate_missing_short') : `≈\u00a0${pln}`}
                         </p>
                       )}
                     </td>
-                    <td className={cn('tnum px-4 text-right max-lg:hidden', tone)}>
+                    <td className={cn('tnum px-4 text-right max-xl:hidden', tone)}>
                       {signed ?? '—'}
                     </td>
                     {foreign && (
-                      <td className="tnum text-text-2 px-4 text-right max-lg:hidden">
+                      <td className="tnum text-text-2 px-4 text-right max-xl:hidden">
                         {pln ?? (
                           <span title={t('rate_missing')}>
                             —<span className="sr-only">{t('rate_missing')}</span>
@@ -152,7 +152,7 @@ export function SnapshotHistory({ wallet }: SnapshotHistoryProps) {
                         )}
                       </td>
                     )}
-                    <td className="text-text-2 px-4 max-lg:hidden">{s.note}</td>
+                    <td className="text-text-2 px-4 max-xl:hidden">{s.note}</td>
                     <td className="px-2 whitespace-nowrap">
                       <Button
                         variant="ghost"

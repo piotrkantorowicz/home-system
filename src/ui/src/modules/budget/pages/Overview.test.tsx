@@ -164,9 +164,21 @@ beforeEach(() => {
 
 describe('Overview', () => {
   it.each([
-    ['en', '12.34 PLN'],
-    ['pl', '12,34 PLN'],
-  ])('shows the main total with the budget currency in %s', async (lang, total) => {
+    ['en', 'PLN', '12.34 PLN'],
+    ['pl', 'EUR', '12,34 EUR'],
+  ])('shows the main total with the budget currency in %s', async (lang, currency, total) => {
+    server.use(
+      http.get(`${BASE}/api/budget/summary`, () =>
+        HttpResponse.json({
+          month: '2026-10',
+          scope: 'Shared',
+          currency,
+          totalSpent: '12.34',
+          envelopes: [],
+          categories: [],
+        }),
+      ),
+    );
     await i18n.changeLanguage(lang);
     try {
       renderPage();

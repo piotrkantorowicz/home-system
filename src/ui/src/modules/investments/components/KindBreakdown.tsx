@@ -50,7 +50,7 @@ export function KindBreakdown({ byKind, total }: KindBreakdownProps) {
           />
         ))}
       </div>
-      <ul className="grid gap-2 lg:grid-cols-2">
+      <ul className="grid gap-2 lg:grid-cols-2 lg:gap-x-8">
         {parts.map((p) => (
           <li key={p.kind} className="flex items-center gap-2 text-sm">
             <span
