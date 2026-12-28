@@ -19,6 +19,7 @@ export function useFormat() {
     energy: (kcal: number | null | undefined) => format.formatEnergy(kcal, fp),
     grams: (g: number | null | undefined) => format.formatGrams(g, fp),
     weight: (kg: number | null | undefined) => format.formatWeight(kg, fp),
+    number: (value: number | null | undefined) => format.formatNumber(value, fp),
     volume: (ml: number | null | undefined) => format.formatVolume(ml, fp),
     litres: (ml: number | null | undefined) => format.formatLitres(ml, fp),
     waterProgress: (

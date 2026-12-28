@@ -116,6 +116,11 @@ export function formatVolume(ml: number | null | undefined, prefs: FormatPrefs):
   return asMl;
 }
 
+/** A bare number, for a figure whose unit stands beside it: 0.33 → "0.33" / "0,33". */
+export function formatNumber(value: number | null | undefined, prefs: FormatPrefs): string {
+  return finite(value) ? grouped(value, prefs, 0, 3) : NO_VALUE;
+}
+
 /** Litres with one decimal: 1330 → "1.3". */
 export function formatLitres(ml: number | null | undefined, prefs: FormatPrefs): string {
   if (!finite(ml)) return NO_VALUE;

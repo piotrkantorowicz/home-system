@@ -5,8 +5,13 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 
 import { WaterCustomAmountPopover } from './WaterCustomAmountPopover';
 
+const i18n = vi.hoisted(() => ({ language: 'en' }));
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, opts?: { min: string; max: string; unit: string }) =>
+      opts ? `${key} ${opts.min}–${opts.max} ${opts.unit}` : key,
+    i18n,
+  }),
 }));
 
 describe('WaterCustomAmountPopover', () => {
@@ -38,7 +43,7 @@ describe('WaterCustomAmountPopover', () => {
     render(<WaterCustomAmountPopover presets={[200, 1000]} onAdd={onAdd} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'hydration.custom_trigger' }));
-    await userEvent.click(await screen.findByRole('button', { name: '1000' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^1\s000$/ }));
     await userEvent.click(screen.getByRole('button', { name: /hydration\.add_btn/i }));
 
     expect(onAdd).toHaveBeenCalledWith(1000, undefined);
@@ -74,6 +79,7 @@ describe('WaterCustomAmountPopover', () => {
 
   afterEach(() => {
     setUnit('ml');
+    i18n.language = 'en';
   });
 
   it('adds an amount that was typed, also with Enter', async () => {
@@ -124,6 +130,20 @@ describe('WaterCustomAmountPopover', () => {
     await userEvent.click(screen.getByRole('button', { name: /hydration\.add_btn/i }));
 
     expect(onAdd).toHaveBeenCalledExactlyOnceWith(330, undefined);
+  });
+
+  it('writes amounts the Polish way, except in the number input', async () => {
+    setUnit('L');
+    i18n.language = 'pl';
+    await openPopover(vi.fn(), [330]);
+    const field = await amountField();
+
+    await userEvent.click(screen.getByRole('button', { name: '0,33' }));
+    expect(field).toHaveValue(0.33);
+
+    await userEvent.clear(field);
+    await userEvent.click(screen.getByRole('button', { name: /hydration\.add_btn/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent('0,001–5 L');
   });
 
   it('labels the note', async () => {

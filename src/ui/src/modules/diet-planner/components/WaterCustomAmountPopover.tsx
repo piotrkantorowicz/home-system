@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { waterField } from '@modules/diet-planner/utils/waterAmount';
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences } from '@shared/hooks/usePreferences';
 import { Minus, Plus, Waves } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -30,6 +31,7 @@ export function WaterCustomAmountPopover({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { prefs } = usePreferences();
+  const fmt = useFormat();
   const id = useId();
   const unit = prefs.volumeUnit;
   const field = waterField(unit);
@@ -143,7 +145,7 @@ export function WaterCustomAmountPopover({
                     }}
                     className="border-border bg-card hover:border-border-strong tnum h-30px rounded-9px text-12px border px-2.5 font-bold max-md:h-11 max-md:min-w-11"
                   >
-                    {field.toText(p)}
+                    {fmt.number(field.inUnit(p))}
                   </button>
                 ))}
               </div>
@@ -152,7 +154,11 @@ export function WaterCustomAmountPopover({
 
           {invalid ? (
             <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
-              {t('hydration.custom_amount_range', { min: field.min, max: field.max, unit })}
+              {t('hydration.custom_amount_range', {
+                min: fmt.number(field.min),
+                max: fmt.number(field.max),
+                unit,
+              })}
             </p>
           ) : null}
 

@@ -10,6 +10,17 @@ describe('waterField', () => {
     expect(field.isValid(field.toMl(String(field.max)))).toBe(true);
   });
 
+  it.each([
+    ['ml', 50],
+    ['L', 50],
+    ['oz', 30],
+  ] as const)('gives one step from an empty field in %s, on minus and on plus', (unit, ml) => {
+    const field = waterField(unit);
+
+    expect(field.step(field.toMl(''), -1)).toBe(ml);
+    expect(field.step(field.toMl(''), 1)).toBe(ml);
+  });
+
   it('never raises a small amount on minus, and stops at the limits', () => {
     const { step } = waterField('ml');
 
