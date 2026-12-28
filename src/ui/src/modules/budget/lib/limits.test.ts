@@ -59,9 +59,11 @@ describe('orderEnvelopes', () => {
   const env = (name: string, spent: string, limit: string | null, accountId = name) => ({
     accountId,
     name,
+    isArchived: false,
     spent,
     limit,
   });
+  const archived = (...args: Parameters<typeof env>) => ({ ...env(...args), isArchived: true });
   const names = (list: { name: string }[]) => list.map((e) => e.name);
 
   it('lists over the limit, near it, with spending, then the rest', () => {
@@ -84,6 +86,41 @@ describe('orderEnvelopes', () => {
       'a unused limit',
     ]);
     expect(names(empty)).toEqual(['f empty']);
+  });
+
+  it('lists an archived envelope over its limit below every active one', () => {
+    const { listed } = orderEnvelopes(
+      [
+        archived('a archived over', '12.00', '10.00'),
+        env('b unused limit', '0.00', '10.00'),
+        env('c spending', '1.00', null),
+        env('d near', '8.00', '10.00'),
+      ],
+      'en',
+    );
+    expect(names(listed)).toEqual(['d near', 'c spending', 'b unused limit', 'a archived over']);
+  });
+
+  it('orders archived envelopes among themselves by importance, then name', () => {
+    const { listed } = orderEnvelopes(
+      [
+        archived('a unused limit', '0.00', '10.00'),
+        archived('c spending', '1.00', null),
+        archived('b spending', '1.00', null),
+        archived('d near', '8.00', '10.00'),
+        archived('e over', '10.01', '10.00'),
+        env('f active', '1.00', null),
+      ],
+      'en',
+    );
+    expect(names(listed)).toEqual([
+      'f active',
+      'e over',
+      'd near',
+      'b spending',
+      'c spending',
+      'a unused limit',
+    ]);
   });
 
   it('counts a spent limit as near and any spending against a zero limit as over', () => {
