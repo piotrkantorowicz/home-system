@@ -2,6 +2,7 @@ import { Banner, Button, Field, Input, Select } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -42,6 +43,7 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
     if (!wallet.isArchived && mutation.isError) setOutdated(mutation.submittedAt);
   }
 
+  useUnsavedInput((amount !== '' || note !== '') && !mutation.isPending);
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const { currency } = wallet;

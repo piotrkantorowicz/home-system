@@ -1,11 +1,20 @@
 import { queryClient } from '@shared/api/queryClient';
+import { LeaveGuard } from '@shared/components/layout/LeaveGuard';
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { delay, http, HttpResponse } from 'msw';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  createMemoryRouter,
+  Link,
+  MemoryRouter,
+  Outlet,
+  Route,
+  RouterProvider,
+  Routes,
+} from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { investmentsModule } from '../index';
@@ -166,6 +175,43 @@ describe('deleting a wallet', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(deletes).toBe(0);
     expect(await deleteButton()).toHaveFocus();
+  });
+
+  it('leaves without a question about a balance typed for the deleted wallet', async () => {
+    // Only a data router can hold back a navigation.
+    const router = createMemoryRouter(
+      [
+        {
+          element: (
+            <main tabIndex={-1}>
+              <LeaveGuard />
+              <Outlet />
+            </main>
+          ),
+          children: [
+            { path: '/investments', element: <h1>Wallet list</h1> },
+            { path: '/investments/wallets/:id', element: <WalletDetailPage /> },
+          ],
+        },
+      ],
+      { initialEntries: ['/investments/wallets/w1'] },
+    );
+    const Wrapper = createWrapper(queryClient);
+    render(
+      <Wrapper>
+        <HouseholdStateContext value={{ ...household }}>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </HouseholdStateContext>
+      </Wrapper>,
+    );
+    await userEvent.type(await screen.findByLabelText('Balance (USD)'), '5');
+    const dialog = await ask();
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByRole('heading', { name: 'Wallet list' })).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('is offered only while the wallet can be deleted', async () => {

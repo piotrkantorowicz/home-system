@@ -4,6 +4,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -103,7 +104,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
     control,
     getValues,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: valuesOf(shown),
@@ -224,6 +225,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   return (
     <Dialog
       open
+      unsaved={(isDirty || Object.keys(unsaved).length > 0) && !mutation.isPending}
       onOpenChange={(open) => {
         // A save that is on its way closes the dialog itself.
         if (!open && !mutation.isPending) onClose();
@@ -336,9 +338,11 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
               <Banner variant="error">{saveErrorText(mutation.error, t('save_error'))}</Banner>
             )}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onClose}>
-              {t('cancel')}
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost" disabled={mutation.isPending}>
+                {t('cancel')}
+              </Button>
+            </DialogClose>
             <Button type="submit" disabled={mutation.isPending || blocked}>
               {mutation.isPending ? t('saving') : t('save')}
             </Button>

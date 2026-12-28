@@ -2,6 +2,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -47,6 +48,8 @@ export function EditBalanceDialog({
   const mutation = useSnapshotMutation();
   const [amount, setAmount] = useState(() => amountInput(balance.amount));
   const [note, setNote] = useState(balance.note ?? '');
+  const entered = JSON.stringify([amount, note]);
+  const [initial] = useState(entered);
   const [amountError, setAmountError] = useState<string | null>(null);
   const status = errorStatus(mutation.error);
 
@@ -82,6 +85,7 @@ export function EditBalanceDialog({
   return (
     <Dialog
       open
+      unsaved={entered !== initial && !mutation.isPending}
       onOpenChange={(open) => {
         // A save that is on its way closes the dialog itself.
         if (!open && !mutation.isPending) onClose();
@@ -131,9 +135,11 @@ export function EditBalanceDialog({
             </Banner>
           )}
           <DialogFooter>
-            <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onClose}>
-              {t('cancel')}
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost" disabled={mutation.isPending}>
+                {t('cancel')}
+              </Button>
+            </DialogClose>
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? t('saving') : t('save')}
             </Button>

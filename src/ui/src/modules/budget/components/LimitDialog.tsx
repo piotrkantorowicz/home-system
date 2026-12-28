@@ -2,6 +2,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -26,8 +27,6 @@ interface LimitDialogProps {
   /** The current limit, when one is set. */
   limit: { amount: string; revision: number } | null;
   onClose: () => void;
-  /** A conflict: reload the latest summary (the caller refetches and closes this dialog). */
-  onReload: () => void;
   /** Gets the focus on close when a cleared limit has hidden the button that opened the dialog. */
   fallbackFocus?: React.RefObject<HTMLElement | null>;
 }
@@ -37,9 +36,8 @@ export function LimitDialog({
   accountName,
   month,
   currency,
-  limit,
+  limit: latest,
   onClose,
-  onReload,
   fallbackFocus,
 }: LimitDialogProps) {
   const { t } = useTranslation('budget');
@@ -47,7 +45,13 @@ export function LimitDialog({
   const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useLimitMutation();
-  const [amount, setAmount] = useState(fmt.amountInput(limit?.amount ?? ''));
+  // The version this dialog was opened with, so that a save cannot silently overwrite a change made since. A refused
+  // save has told the user, and moves on to the latest one.
+  const [limit, setLimit] = useState(latest);
+  const conflict = errorStatus(mutation.error) === 409;
+  if (conflict && latest?.revision !== limit?.revision) setLimit(latest);
+  const [initialAmount] = useState(() => fmt.amountInput(limit?.amount ?? ''));
+  const [amount, setAmount] = useState(initialAmount);
   const [touched, setTouched] = useState(false);
   const normalized = normalizeLimit(amount, currency);
   const invalid = touched && normalized === null;
@@ -60,6 +64,7 @@ export function LimitDialog({
   return (
     <Dialog
       open
+      unsaved={amount !== initialAmount && !mutation.isPending}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -113,9 +118,11 @@ export function LimitDialog({
             />
           </Field>
           {mutation.isError &&
-            (errorStatus(mutation.error) === 409 ? (
-              <Banner variant="error" onRetry={onReload} retryLabel={t('reload')}>
-                {t('limit_conflict')}
+            (conflict ? (
+              <Banner variant="error">
+                {limit
+                  ? t('limit_conflict', { amount: fmt.money(limit.amount, { currency }) })
+                  : t('limit_conflict_cleared')}
               </Banner>
             ) : (
               <Banner variant="error">{saveErrorText(mutation.error, t('limit_error'))}</Banner>
@@ -139,9 +146,11 @@ export function LimitDialog({
               <span />
             )}
             <div className="flex gap-2">
-              <Button type="button" variant="ghost" onClick={onClose}>
-                {t('cancel')}
-              </Button>
+              <DialogClose asChild>
+                <Button type="button" variant="ghost">
+                  {t('cancel')}
+                </Button>
+              </DialogClose>
               <Button type="submit" disabled={mutation.isPending}>
                 {mutation.isPending ? t('saving') : t('save')}
               </Button>

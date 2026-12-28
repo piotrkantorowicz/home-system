@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Banner, Button, Field, Select } from '@shared/components/ui';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -16,10 +17,15 @@ export function BudgetSetup() {
   const { t } = useTranslation('budget');
   const saveErrorText = useSaveErrorText();
   const mutation = useBudgetMutation();
-  const { register, handleSubmit } = useForm({
+  const {
+    register,
+    handleSubmit,
+    formState: { isDirty },
+  } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { currency: 'PLN' as const },
   });
+  useUnsavedInput(isDirty && !mutation.isPending);
   return (
     <form
       className="max-w-md space-y-4"

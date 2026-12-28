@@ -2,6 +2,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -22,10 +23,9 @@ import type { Expense } from '../types';
 interface VoidExpenseDialogProps {
   expense: Expense;
   onClose: () => void;
-  onReload: () => void;
 }
 
-export function VoidExpenseDialog({ expense, onClose, onReload }: VoidExpenseDialogProps) {
+export function VoidExpenseDialog({ expense, onClose }: VoidExpenseDialogProps) {
   const { t } = useTranslation('budget');
   const saveErrorText = useSaveErrorText();
   const toast = useToast();
@@ -38,6 +38,7 @@ export function VoidExpenseDialog({ expense, onClose, onReload }: VoidExpenseDia
   return (
     <Dialog
       open
+      unsaved={trimmed !== '' && !mutation.isPending}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -88,8 +89,9 @@ export function VoidExpenseDialog({ expense, onClose, onReload }: VoidExpenseDia
           </Field>
           {mutation.isError &&
             (errorStatus(mutation.error) === 409 ? (
-              <Banner variant="error" onRetry={onReload} retryLabel={t('reload')}>
-                {t('expense_conflict')}
+              // The mutation has refetched, so the page behind this dialog is current.
+              <Banner variant="error">
+                {t(expense.isVoided ? 'expense_conflict_voided' : 'void_conflict')}
               </Banner>
             ) : (
               <Banner variant="error">
@@ -97,9 +99,11 @@ export function VoidExpenseDialog({ expense, onClose, onReload }: VoidExpenseDia
               </Banner>
             ))}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t('cancel')}
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                {t('cancel')}
+              </Button>
+            </DialogClose>
             <Button type="submit" variant="destructive" disabled={mutation.isPending}>
               {mutation.isPending ? t('saving') : t('void_confirm')}
             </Button>

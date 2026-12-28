@@ -1,6 +1,7 @@
 import { LoadError } from '@shared/components/LoadError';
 import { Banner, Button, Field, Input } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { focusHeadingWhenGone } from '@shared/lib/focusHeadingWhenGone';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -67,6 +68,7 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
   const blocked = wallet.isArchived && dateOk && saved !== true;
   const status = errorStatus(mutation.error);
 
+  useUnsavedInput((amount !== '' || note !== '') && !mutation.isPending);
   const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const { currency } = wallet;

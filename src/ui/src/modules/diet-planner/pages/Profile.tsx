@@ -12,7 +12,7 @@ import { PageContainer, PageHeader } from '@shared/components/ui';
 import { centerInScroller } from '@shared/lib/centerInScroller';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 
 import { mealAccess } from '../utils/householdAccess';
 
@@ -90,15 +90,16 @@ export default function Profile() {
         aria-label={t('profile.tabs')}
         className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0"
       >
+        {/* Not plain anchors: the router cannot hold back a history entry that it did not make. */}
         {sections.map((s) => (
-          <a
+          <Link
             key={s.id}
-            href={`#${s.id}`}
+            to={{ hash: `#${s.id}` }}
             aria-current={s === active ? 'page' : undefined}
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground shrink-0 rounded-t-md border-b-2 border-transparent px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none max-md:min-h-11"
           >
             {s.label}
-          </a>
+          </Link>
         ))}
       </nav>
 

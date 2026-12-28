@@ -4,6 +4,8 @@ import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { Banner, Button, Card } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
+import { hasDirtyField } from '@shared/lib/hasDirtyField';
 import { cn } from '@shared/lib/utils';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -89,7 +91,7 @@ export function ProductForm({
     register,
     handleSubmit,
     control,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<ProductFormData>({
     resolver: zodResolver(
       productSchema
@@ -107,6 +109,7 @@ export function ProductForm({
     defaultValues: { defaultUnit: 'g', visibility: DEFAULT_VISIBILITY, ...defaultValues },
   });
 
+  useUnsavedInput(hasDirtyField(dirtyFields) && isSubmitting !== true);
   const calories = useWatch({ control, name: 'caloriesPer100g' }) || 0;
   const protein = useWatch({ control, name: 'proteinPer100g' }) || 0;
   const carbs = useWatch({ control, name: 'carbsPer100g' }) || 0;

@@ -2,6 +2,8 @@ import { Banner, Button, Field, Input, PageContainer, PageHeader } from '@shared
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
+import { forgetUnsavedInput } from '@shared/lib/leaveGuard';
 import { cn } from '@shared/lib/utils';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +41,10 @@ export default function CheckInPage() {
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   // Only notes the user touched; the others are sent as null, which keeps the saved one.
   const [notes, setNotes] = useState<Record<string, string>>({});
+  useUnsavedInput(
+    [...Object.values(amounts), ...Object.values(notes)].some((text) => text.trim() !== '') &&
+      !mutation.isPending,
+  );
 
   const active = (wallets.data ?? []).filter((w) => !w.isArchived);
   const dateInvalid = asOf < EARLIEST_AS_OF || asOf > today;
@@ -98,6 +104,7 @@ export default function CheckInPage() {
       {
         onSuccess: () => {
           toast.success(t('check_in_saved', { count: filled.length }));
+          forgetUnsavedInput();
           void navigate('/investments');
         },
       },

@@ -8,6 +8,7 @@ import { loadFailed, saveErrorKey } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Banner, Card, CardContent, Button, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { Loader2, Save, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -117,6 +118,7 @@ export function MealScheduleForm({ personId, onSuccess }: MealScheduleFormProps)
     return names;
   };
 
+  useUnsavedInput(isDirty && !updateMutation.isPending);
   const onSubmit = async (data: MealScheduleFormData) => {
     try {
       await updateMutation.mutateAsync({ slots: data.slots });
