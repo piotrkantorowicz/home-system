@@ -1,9 +1,10 @@
 import { ToastProvider } from '@shared/context/ToastContext';
-import { render, screen, waitFor } from '@testing-library/react';
+import { __resetPreferences, usePreferences } from '@shared/hooks/usePreferences';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createWrapper } from '../../../test/utils/queryWrapper';
 
@@ -48,6 +49,26 @@ function renderPage() {
 }
 
 describe('Hydration page', () => {
+  afterEach(__resetPreferences);
+
+  it('shows what is left and the days in ounces when those are preferred', async () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => {
+      result.current.set('volumeUnit', 'oz');
+    });
+    server.use(
+      config(),
+      http.get(`${BASE}/api/v1/hydration/intake`, () =>
+        HttpResponse.json({ date: 'x', totalMl: 750, entries: [] }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/hydration.to_go/)).toHaveTextContent('"amount":"59 oz"');
+    expect((await screen.findAllByText('25')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('0.8')).not.toBeInTheDocument();
+  });
+
   it('offers 250/330/500 ml quick adds and lists entries newest first', async () => {
     server.use(
       config(),

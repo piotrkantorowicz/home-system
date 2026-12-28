@@ -71,12 +71,45 @@ function grouped(value: number, prefs: FormatPrefs, min: number, max: number): s
   return (value < 0 && nonZero ? MINUS : '') + group(int, prefs) + (frac ? decimal + frac : '');
 }
 
+/** A figure without a unit of its own, such as a BMI or a percentage: 26.14 → "26.1" (pl: "26,1"). */
+export function formatNumber(
+  value: number | null | undefined,
+  prefs: FormatPrefs,
+  { min = 0, max = 0 }: { min?: number; max?: number } = {},
+): string {
+  return finite(value) ? grouped(value, prefs, min, max) : NO_VALUE;
+}
+
+/**
+ * A change with its sign: `text` writes the amount without one. An amount that reads as zero gets no
+ * sign, so a small change never shows as "−0".
+ */
+export function formatSigned(
+  value: number | null | undefined,
+  text: (amount: number) => string,
+): string {
+  if (!finite(value)) return NO_VALUE;
+  const amount = text(Math.abs(value));
+  if (!/[1-9]/.test(amount)) return amount;
+  return `${value > 0 ? '+' : MINUS}${amount}`;
+}
+
+/** The two halves of `formatEnergy`, for a figure with its unit in smaller type. */
+export function energyParts(
+  kcal: number | null | undefined,
+  prefs: FormatPrefs,
+): { amount: string; unit: string } {
+  const unit = prefs.energyUnit ?? 'kcal';
+  if (!finite(kcal)) return { amount: NO_VALUE, unit };
+  const value = Math.round(unit === 'kJ' ? kcal * KJ_PER_KCAL : kcal);
+  return { amount: grouped(value, prefs, 0, 0), unit };
+}
+
 /** Energy in the preferred unit with its label: 2100 → "2 100 kcal" / "8 786 kJ". */
 export function formatEnergy(kcal: number | null | undefined, prefs: FormatPrefs): string {
   if (!finite(kcal)) return NO_VALUE;
-  if (prefs.energyUnit === 'kJ')
-    return `${grouped(Math.round(kcal * KJ_PER_KCAL), prefs, 0, 0)} kJ`;
-  return `${grouped(Math.round(kcal), prefs, 0, 0)} kcal`;
+  const { amount, unit } = energyParts(kcal, prefs);
+  return `${amount} ${unit}`;
 }
 
 /** Grams of a macro: one decimal only under 10. 46.0 → "46", 4.54 → "4.5", 0 → "0". */
@@ -90,12 +123,21 @@ export function formatGrams(g: number | null | undefined, prefs: FormatPrefs): s
   return grouped(Math.round(g), prefs, 0, 0);
 }
 
+/** Kilograms as a number in the preferred unit, for a chart axis or a form field. */
+export function weightInUnit(kg: number, unit: FormatPrefs['weightUnit']): number {
+  return unit === 'lb' ? kg * LB_PER_KG : kg;
+}
+
+/** The other way round. */
+export function weightInKg(value: number, unit: FormatPrefs['weightUnit']): number {
+  return unit === 'lb' ? value / LB_PER_KG : value;
+}
+
 /** Body weight in the preferred unit: 72.46 kg → "72.5 kg" / "159.7 lb". */
 export function formatWeight(kg: number | null | undefined, prefs: FormatPrefs): string {
   if (!finite(kg)) return NO_VALUE;
-  if (prefs.weightUnit === 'lb')
-    return `${grouped(Math.round(kg * LB_PER_KG * 10) / 10, prefs, 0, 1)} lb`;
-  return `${grouped(Math.round(kg * 10) / 10, prefs, 0, 1)} kg`;
+  const unit = prefs.weightUnit ?? 'kg';
+  return `${grouped(Math.round(weightInUnit(kg, unit) * 10) / 10, prefs, 0, 1)} ${unit}`;
 }
 
 /** A single drink amount in the preferred volume unit: 250 → "250 ml" / "0.25 L" / "8 oz". */
@@ -120,6 +162,19 @@ export function formatVolume(ml: number | null | undefined, prefs: FormatPrefs):
 export function formatLitres(ml: number | null | undefined, prefs: FormatPrefs): string {
   if (!finite(ml)) return NO_VALUE;
   return grouped(Math.round(ml / 100) / 10, prefs, 1, 1);
+}
+
+/**
+ * A daily water total in the unit `formatWaterProgress` uses: litres, or fluid ounces when those are
+ * preferred. An amount that would round to zero stays in ml.
+ */
+export function waterParts(ml: number, prefs: FormatPrefs): { amount: string; unit: string } {
+  const oz = prefs.volumeUnit === 'oz';
+  const rounded = Math.round(ml / (oz ? ML_PER_FL_OZ : 100));
+  if (ml > 0 && rounded === 0) return { amount: grouped(Math.round(ml), prefs, 0, 0), unit: 'ml' };
+  return oz
+    ? { amount: grouped(rounded, prefs, 0, 0), unit: 'oz' }
+    : { amount: formatLitres(ml, prefs), unit: 'L' };
 }
 
 /** "1.3 of 2.5 L" — the one way water progress is written (fluid ounces when that is preferred). */
@@ -199,6 +254,11 @@ export function formatMoney(
 ): string {
   const cents = toMinorUnits(amount);
   return cents === null ? NO_VALUE : formatMinor(cents, prefs, opts);
+}
+
+/** An API decimal as a person types it: "1234.50" → "1234,50" in Polish. For the text of an input. */
+export function amountInput(amount: string, lang: Lang): string {
+  return isPl(lang) ? amount.replace('.', ',') : amount;
 }
 
 // ---- Product units ----

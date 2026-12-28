@@ -16,7 +16,9 @@ vi.mock('./useHydration', () => ({
 vi.mock('@shared/context/ToastContext', () => ({
   useToast: () => ({ success: mocks.success, error: mocks.error }),
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
+}));
 beforeEach(() => vi.resetAllMocks());
 
 describe('useWaterActions', () => {

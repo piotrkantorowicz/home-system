@@ -11,6 +11,7 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useState } from 'react';
@@ -68,9 +69,10 @@ export function RecordRepaymentDialog({
   });
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? '';
 
+  const fmt = useFormat();
   const [from, setFrom] = useState(prefill?.fromPersonId ?? myPersonId ?? people[0]?.id ?? '');
   const [to, setTo] = useState(prefill?.toPersonId ?? people.find((p) => p.id !== from)?.id ?? '');
-  const [amount, setAmount] = useState(prefill?.amount ?? '');
+  const [amount, setAmount] = useState(fmt.amountInput(prefill?.amount ?? ''));
   const [paidOn, setPaidOn] = useState(todayLocal());
   const [note, setNote] = useState('');
   const [reviewing, setReviewing] = useState(startAtReview && !!prefill);
@@ -146,7 +148,7 @@ export function RecordRepaymentDialog({
               {t('repayment_review', {
                 from: nameOf(from),
                 to: nameOf(to),
-                amount: normalized,
+                amount: fmt.money(normalized),
                 currency: settlement.currency,
               })}
             </p>

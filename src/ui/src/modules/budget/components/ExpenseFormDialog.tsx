@@ -161,7 +161,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
-      amount: expense?.amount ?? '',
+      amount: fmt.amountInput(expense?.amount ?? ''),
       description: expense?.description ?? '',
       occurredOn: expense?.occurredOn ?? todayLocal(),
       category: (expense?.category as ExpenseCategory | undefined) ?? DEFAULT_CATEGORY,
@@ -258,7 +258,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   const saveLabel = mutation.isPending
     ? t('saving')
     : amount !== null
-      ? t('save_amount', { amount: minorToDecimal(toMinor(amount)) })
+      ? t('save_amount', { amount: fmt.money(amount) })
       : t('save');
   const chip =
     'border-border bg-card text-text-2 hover:border-border-strong has-checked:border-primary has-checked:bg-accent has-checked:text-primary has-focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold has-focus-visible:ring-2';
@@ -304,7 +304,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
               onClose();
               return;
             }
-            setAdded(minorToDecimal(toMinor(input.amount)));
+            setAdded(input.amount);
             setDecision(null);
             // Whatever was changed while the save ran belongs to the next expense, so it stays.
             const now = getValues();
@@ -340,7 +340,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
       <div ref={body} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-2 md:px-6">
         {/* Always mounted, so that a screen reader hears the text when it comes. */}
         <p role="status" className="text-sm font-semibold empty:sr-only">
-          {added !== null && t('expense_added_next', { amount: added, currency })}
+          {added !== null && t('expense_added_next', { amount: fmt.money(added), currency })}
         </p>
         <Field
           id="expense-amount"
@@ -357,7 +357,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
               // REASON: the amount is the one thing this form is for (SPEC §5.3 asks for autofocus).
               // eslint-disable-next-line jsx-a11y/no-autofocus
               autoFocus
-              placeholder="0.00"
+              placeholder={fmt.amountInput('0.00')}
               className="h-16 pr-16 text-[36px] font-semibold md:pl-5"
               {...register('amount')}
               aria-invalid={!!errors.amount}
@@ -506,7 +506,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
                       <span className="min-w-0 break-words">{personLabel(p)}</span>
                     </span>
                     <span className="tnum" aria-hidden="true">
-                      {on && share !== undefined ? minorToDecimal(share) : '–'}
+                      {on && share !== undefined ? fmt.money(minorToDecimal(share)) : '–'}
                     </span>
                   </label>
                 );
@@ -547,8 +547,9 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
               <ul className="space-y-1 text-sm">
                 {matches.map((m) => (
                   <li key={m.id}>
-                    {fmt.date(m.occurredOn)} · {t(`categories.${m.category}`)} · {m.amount}{' '}
-                    {currency} · {accountName(m.accountId)} · {m.addedByDisplayName}
+                    {fmt.date(m.occurredOn)} · {t(`categories.${m.category}`)} ·{' '}
+                    {fmt.money(m.amount)} {currency} · {accountName(m.accountId)} ·{' '}
+                    {m.addedByDisplayName}
                   </li>
                 ))}
               </ul>

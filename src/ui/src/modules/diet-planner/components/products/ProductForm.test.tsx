@@ -8,6 +8,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) =>
       opts ? `${key} ${JSON.stringify(opts)}` : key,
+    i18n: { language: 'en' },
   }),
 }));
 
@@ -195,9 +196,9 @@ describe('ProductForm macro summary', () => {
     await type('fat', '9');
 
     expect(screen.getByText('product_form.macros_reconcile')).toBeInTheDocument();
-    expect(screen.getByText('17.0 g · 15%')).toBeInTheDocument();
-    expect(screen.getByText('74.0 g · 67%')).toBeInTheDocument();
-    expect(screen.getByText('9.0 g · 18%')).toBeInTheDocument();
+    expect(screen.getByText('17 g · 15%')).toBeInTheDocument();
+    expect(screen.getByText('74 g · 67%')).toBeInTheDocument();
+    expect(screen.getByText('9 g · 18%')).toBeInTheDocument();
   });
 
   it('warns about macros that do not match the calories', async () => {
@@ -231,7 +232,7 @@ describe('ProductForm macro summary', () => {
     await type('fat', '4');
 
     expect(barWidths(container).reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 2);
-    expect(screen.getByText('4.0 g · 33%')).toBeInTheDocument();
+    expect(screen.getByText('4 g · 33%')).toBeInTheDocument();
   });
 
   it('drops the check and empties the summary when the fields are cleared again', async () => {
@@ -248,7 +249,7 @@ describe('ProductForm macro summary', () => {
 
     expectNoCheck();
     expect(barWidths(container)).toEqual([0, 0, 0]);
-    expect(screen.getAllByText('0.0 g · 0%')).toHaveLength(3);
+    expect(screen.getAllByText('0 g · 0%')).toHaveLength(3);
   });
 });
 
