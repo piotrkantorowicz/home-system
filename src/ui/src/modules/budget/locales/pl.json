@@ -188,7 +188,7 @@
   "limit_error": "Nie udało się zapisać limitu. Spróbuj ponownie.",
   "limit_conflict": "Ktoś inny zmienił ten limit. Wczytaj ponownie, aby zobaczyć najnowszy.",
   "copy_limits": "Skopiuj limity z poprzedniego miesiąca",
-  "copy_limits_hint": "Brak limitów na {{month}}. Możesz skopiować te z miesiąca {{previous}}. Niewydane pieniądze nie przechodzą dalej.",
+  "copy_limits_hint": "Co najmniej jedna koperta nie ma limitu na {{month}}, a miała go w miesiącu {{previous}}. Kopiowanie uzupełni tylko brakujące limity, a te już ustawione zostaną bez zmian. Niewydane pieniądze nie przechodzą dalej.",
   "limits_copied_one": "Skopiowano {{count}} limit.",
   "limits_copied_few": "Skopiowano {{count}} limity.",
   "limits_copied_many": "Skopiowano {{count}} limitów.",
