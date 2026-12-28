@@ -1,5 +1,3 @@
-import { NNBSP } from '@shared/lib/format';
-import { setThousandsSeparator } from '@shared/lib/utils';
 import { useEffect, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'home-system-prefs';
@@ -13,7 +11,6 @@ export interface Preferences {
   weightUnit: 'kg' | 'lb';
   volumeUnit: 'ml' | 'L' | 'oz';
   weekStart: 'monday' | 'sunday';
-  compactDensity: boolean;
   thinSpaceThousands: boolean;
   palette: Palette;
 }
@@ -23,7 +20,6 @@ const DEFAULTS: Preferences = {
   weightUnit: 'kg',
   volumeUnit: 'ml',
   weekStart: 'monday',
-  compactDensity: false,
   thinSpaceThousands: true,
   palette: 'lime',
 };
@@ -80,7 +76,7 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Client-only user preferences (units, formats, density, palette) persisted to
+ * Client-only user preferences (units, formats, palette) persisted to
  * localStorage. Theme and language stay in their existing stores.
  */
 export function usePreferences() {
@@ -94,22 +90,11 @@ export function usePreferences() {
 }
 
 /**
- * Applies the client preferences that live outside React state — the thousands
- * separator used by `formatNumber` and the `data-density` / `data-palette`
- * attributes on the document root. Mount once, high in the tree (the app shell).
+ * Applies the client preference that lives outside React state: the `data-palette` attribute on
+ * the document root. Mount once, high in the tree (the app shell).
  */
 export function usePreferenceEffects(): void {
   const { prefs } = usePreferences();
-
-  useEffect(() => {
-    setThousandsSeparator(prefs.thinSpaceThousands ? NNBSP : ',');
-  }, [prefs.thinSpaceThousands]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (prefs.compactDensity) root.dataset.density = 'compact';
-    else delete root.dataset.density;
-  }, [prefs.compactDensity]);
 
   useEffect(() => {
     document.documentElement.dataset.palette = prefs.palette;

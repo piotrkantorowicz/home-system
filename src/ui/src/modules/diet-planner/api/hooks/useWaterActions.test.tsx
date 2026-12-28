@@ -1,3 +1,4 @@
+import { __resetPreferences, usePreferences } from '@shared/hooks/usePreferences';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +17,12 @@ vi.mock('./useHydration', () => ({
 vi.mock('@shared/context/ToastContext', () => ({
   useToast: () => ({ success: mocks.success, error: mocks.error }),
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, opts?: { amount?: string }) => (opts?.amount ? `${key} ${opts.amount}` : key),
+    i18n: { language: 'en' },
+  }),
+}));
 beforeEach(() => vi.resetAllMocks());
 
 describe('useWaterActions', () => {
@@ -48,6 +54,21 @@ describe('useWaterActions', () => {
     });
     expect(result.current.pendingKeys.size).toBe(0);
     expect(mocks.success).toHaveBeenCalledTimes(2);
+  });
+  it('names the logged amount in the chosen unit', async () => {
+    mocks.log.mockResolvedValue('new-entry');
+    const { result: preferences } = renderHook(() => usePreferences());
+    act(() => {
+      preferences.current.set('volumeUnit', 'oz');
+    });
+    const { result } = renderHook(() => useWaterActions('2026-09-03'));
+    act(() => {
+      result.current.add(250);
+    });
+    await waitFor(() => {
+      expect(mocks.success).toHaveBeenCalledWith('hydration.log_success 8 oz', expect.anything());
+    });
+    act(__resetPreferences);
   });
   it('says that nothing was saved because the device is offline', async () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);

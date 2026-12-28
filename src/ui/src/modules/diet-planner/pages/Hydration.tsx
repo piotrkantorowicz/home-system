@@ -118,13 +118,22 @@ export default function Hydration() {
     week.map((q) => q.data?.totalMl ?? null),
     goalMl,
   );
+  const waterText = (ml: number) => {
+    const { amount, unit } = fmt.waterParts(ml);
+    return `${amount} ${unit}`;
+  };
+  // Litres and ounces go without their unit when the goal line names it.
+  const barText = (ml: number) => {
+    const { amount, unit } = fmt.waterParts(ml);
+    return goalMl === null || unit === 'ml' ? `${amount} ${unit}` : amount;
+  };
   const bars: DailyBar[] = history.days.map((day) => {
     return {
       key: day.date,
       label: fmt.weekday(day.date),
       sublabel: fmt.dayMonth(day.date),
       value: day.totalMl,
-      text: day.totalMl === null ? '' : fmt.litres(day.totalMl),
+      text: day.totalMl === null ? '' : barText(day.totalMl),
       isToday: day.isToday,
       srText: `${fmt.dayShort(day.date)}: ${day.totalMl === null ? t('hydration.nothing_logged') : fmt.volume(day.totalMl)}`,
     };
@@ -173,7 +182,7 @@ export default function Hydration() {
               </div>
               <p className="text-sm font-semibold">
                 {toGoMl > 0
-                  ? t('hydration.to_go', { amount: fmt.litres(toGoMl) })
+                  ? t('hydration.to_go', { amount: waterText(toGoMl) })
                   : t('hydration.goal_reached')}
               </p>
             </>
@@ -299,7 +308,7 @@ export default function Hydration() {
                 target={goalMl}
                 {...(goalMl === null
                   ? {}
-                  : { targetLabel: t('hydration.goal_line', { amount: fmt.volume(goalMl) }) })}
+                  : { targetLabel: t('hydration.goal_line', { amount: waterText(goalMl) }) })}
                 ariaLabel={t('hydration.history_title')}
                 overLabel=""
                 missingText={NO_VALUE}

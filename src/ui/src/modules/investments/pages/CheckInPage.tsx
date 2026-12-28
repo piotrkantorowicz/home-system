@@ -64,7 +64,7 @@ export default function CheckInPage() {
     // Saving must not replace a balance the user was never shown.
     const checked = certain || (history !== undefined && isCurrent(history));
     const text = amounts[wallet.id]?.trim() ?? '';
-    const normalized = text === '' ? null : normalizeAmount(text);
+    const normalized = text === '' ? null : normalizeAmount(text, wallet.currency);
     const invalid = text !== '' && normalized === null;
     // A failed or paused fetch does not finish on its own, so the row offers to try again.
     const retry =
@@ -308,7 +308,9 @@ function CheckInRow({
           aria-live="polite"
         >
           {invalid
-            ? t(amountErrorKey(value, 'amount_invalid_short'))
+            ? t(amountErrorKey(value, wallet.currency, 'amount_invalid_short'), {
+                currency: wallet.currency,
+              })
             : (serverError ?? (delta === null ? '' : formatDelta(delta)))}
         </p>
       </div>

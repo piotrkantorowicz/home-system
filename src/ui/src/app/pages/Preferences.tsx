@@ -169,15 +169,6 @@ export default function Preferences() {
               ]}
             />
           </div>
-
-          <SwitchRow
-            label={t('preferences.compact_density')}
-            hint={t('preferences.compact_density_hint')}
-            checked={prefs.compactDensity}
-            onChange={(v) => {
-              set('compactDensity', v);
-            }}
-          />
         </Card>
 
         {/* Units & formats */}

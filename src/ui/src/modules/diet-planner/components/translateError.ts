@@ -7,7 +7,7 @@ import type { TFunction } from 'i18next';
 export const translateError = (
   t: TFunction,
   error: { message?: string | undefined } | undefined,
-  params?: Record<string, number>,
+  params?: Record<string, number | string>,
 ) => {
   if (!error?.message) return undefined;
   return params ? t(error.message, params) : t(error.message);

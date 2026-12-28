@@ -162,6 +162,7 @@ function MealRow({
   const { t } = useTranslation();
   const fmt = useFormat();
   const status = (meal.status as MealStatus | undefined) ?? 'Planned';
+  const energy = fmt.energyParts(num(meal.calories));
   const products = eatenProductsText(meal, fmt.exactQuantity);
   const consumed = status === 'Done' || status === 'Modified';
   const name = meal.actualRecipe?.name ?? meal.recipeName;
@@ -208,8 +209,8 @@ function MealRow({
 
         <div className="flex shrink-0 items-center gap-0.5 max-sm:w-full max-sm:justify-end">
           <span className="numeral mr-1 text-base font-semibold">
-            {Math.round(num(meal.calories))}
-            <span className="text-muted-foreground ml-1 text-xs font-normal">kcal</span>
+            {energy.amount}
+            <span className="text-muted-foreground ml-1 text-xs font-normal">{energy.unit}</span>
           </span>
           {canLog && (
             <button
@@ -304,10 +305,11 @@ interface MacroProps {
 }
 
 function Macro({ label, value }: MacroProps) {
+  const fmt = useFormat();
   return (
     <span>
       <span className="text-muted-foreground/70">{label}</span>{' '}
-      <span className="text-foreground tnum font-medium">{value.toFixed(1)}g</span>
+      <span className="text-foreground tnum font-medium">{fmt.grams(value)} g</span>
     </span>
   );
 }

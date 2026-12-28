@@ -46,8 +46,8 @@ export function WalletRow({
   onArchive,
   onRestore,
 }: WalletRowProps) {
-  const { t, i18n } = useTranslation('investments');
-  const { money, date: formatDate } = useFormat();
+  const { t } = useTranslation('investments');
+  const { money, number, signed, date: formatDate } = useFormat();
   const meta = [t(`institution_${wallet.institution}`), wallet.currency, ownerLabel].filter(
     Boolean,
   );
@@ -56,10 +56,7 @@ export function WalletRow({
     wallet.changeSincePrevious === null || wallet.previousBalance === null
       ? null
       : gainPercent(wallet.changeSincePrevious, wallet.previousBalance);
-  const percent = new Intl.NumberFormat(i18n.language, {
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-  });
+  const percent = (value: number) => signed(value, (p) => number(p, { max: 1 }));
 
   return (
     <li className="bg-card flex items-center gap-3 rounded-lg border p-3">
@@ -117,7 +114,7 @@ export function WalletRow({
               className="tnum"
             >
               <span className="sr-only">{t('change_previous')} </span>
-              {`${percent.format(change)}%`}
+              {`${percent(change)}%`}
             </StatusPill>
           )}
         </div>
