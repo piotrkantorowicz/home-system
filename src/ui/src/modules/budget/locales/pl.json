@@ -386,7 +386,7 @@
   "import_title": "Import wyciągu bankowego",
   "import_subtitle": "Wgraj eksport CSV, przejrzyj wiersze i zapisz je jako wydatki.",
   "import_envelope_hint": "Dotyczy każdego wiersza, chyba że zmienisz ją w wierszu. Duplikaty sprawdzamy względem tej koperty.",
-  "import_row_envelope": "Koperta dla {{description}}",
+  "import_row_envelope": "Koperta dla {{description}}, {{audience}}",
   "import_file": "Plik wyciągu",
   "import_choose_file": "Wybierz plik",
   "import_no_file": "Nie wybrano pliku",

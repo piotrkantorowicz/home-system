@@ -18,6 +18,7 @@ export function useFormat() {
   return {
     number: (value: number | null | undefined, decimals?: { min?: number; max?: number }) =>
       format.formatNumber(value, fp, decimals),
+    compact: (value: number | null | undefined) => format.formatCompact(value, fp),
     signed: format.formatSigned,
     energyParts: (kcal: number | null | undefined) => format.energyParts(kcal, fp),
     energy: (kcal: number | null | undefined) => format.formatEnergy(kcal, fp),

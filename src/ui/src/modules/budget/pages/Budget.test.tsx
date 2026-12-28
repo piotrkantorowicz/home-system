@@ -969,7 +969,7 @@ describe('Spending by envelope', () => {
     return screen.findByRole('table', { name: 'Spending by envelope' });
   };
   const bars = (month: string) =>
-    screen.getByTestId(`spending-${month}`).querySelectorAll('div > span');
+    screen.getByTestId(`spending-${month}`).querySelectorAll('[data-bars] > span');
 
   it('adds the smaller envelopes up as Other', async () => {
     const table = await renderChart();
@@ -1020,13 +1020,32 @@ describe('Spending by envelope', () => {
     expect(bars(shiftMonth(thisMonth, -5))).toHaveLength(0);
   });
 
+  it('writes a total above each bar, a zero for a month without spending', async () => {
+    await renderChart();
+
+    const total = (back: number) =>
+      screen.getByTestId(`spending-${shiftMonth(thisMonth, back)}`).querySelector('p');
+    expect(total(0)).toBeVisible();
+    expect(total(0)).toHaveTextContent('96');
+    expect(total(-5)).toHaveTextContent('0');
+    // The table says the totals to a screen reader, so these stay silent.
+    expect(total(0)).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('stacks the amounts by the width of the card, which a second column narrows', async () => {
+    const table = await renderChart();
+
+    expect(table.parentElement).toHaveClass('@container', 'overflow-x-auto');
+    expect(table).toHaveClass('@max-xl:block');
+  });
+
   it('highlights only the selected month', async () => {
     await renderChart();
 
     const highlighted = [-5, -4, -3, -2, -1, 0].filter((back) =>
       screen
         .getByTestId(`spending-${shiftMonth(thisMonth, back)}`)
-        .querySelector('p > span')
+        .querySelector(':scope > p > span')
         ?.classList.contains('font-bold'),
     );
     expect(highlighted).toEqual([0]);

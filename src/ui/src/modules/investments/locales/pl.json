@@ -135,6 +135,7 @@
   "incomplete_warning": "Pominięte w sumie i w zysku z braku kursu NBP: {{wallets}}. Suma jest niepełna.",
   "incomplete_short": "niepełne",
   "history_chart": "Majątek netto w czasie",
+  "history_scale_note": "Skala nie zaczyna się od zera.",
   "by_kind": "Według rodzaju",
   "net_worth_load_error": "Nie udało się wczytać majątku netto.",
   "net_worth_history_load_error": "Nie udało się wczytać historii majątku netto.",

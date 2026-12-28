@@ -203,7 +203,8 @@ describe('Import statement', () => {
         file: 'Statement file',
         preview: 'Preview',
         review: 'Statement rows',
-        rowEnvelope: 'Envelope for Pharmacy',
+        rowEnvelope: 'Envelope for Pharmacy, shared',
+        groups: ['shared', 'only you', 'Sam, visible to adults'],
       },
       labels: ['Everyday · shared', 'Everyday · only you', 'Everyday · Sam, visible to adults'],
     },
@@ -214,7 +215,8 @@ describe('Import statement', () => {
         file: 'Plik wyciągu',
         preview: 'Podgląd',
         review: 'Wiersze wyciągu',
-        rowEnvelope: 'Koperta dla Pharmacy',
+        rowEnvelope: 'Koperta dla Pharmacy, wspólna',
+        groups: ['wspólna', 'tylko Ty', 'Sam, widzą dorośli'],
       },
       labels: ['Everyday · wspólna', 'Everyday · tylko Ty', 'Everyday · Sam, widzą dorośli'],
     },
@@ -254,9 +256,14 @@ describe('Import statement', () => {
         await userEvent.click(screen.getByRole('button', { name: texts.preview }));
         const review = await screen.findByRole('region', { name: texts.review });
 
+        // A row's closed list shows the name alone, so the open one groups them by who sees them.
+        const forRow = within(review).getByRole('combobox', { name: texts.rowEnvelope });
+        expect(optionTexts(forRow)).toEqual(['Everyday', 'Everyday', 'Everyday']);
         expect(
-          optionTexts(within(review).getByRole('combobox', { name: texts.rowEnvelope })),
-        ).toEqual(labels);
+          within(forRow)
+            .getAllByRole('group')
+            .map((g) => g.getAttribute('label')),
+        ).toEqual(texts.groups);
       } finally {
         await i18n.changeLanguage('en');
       }
@@ -395,8 +402,8 @@ describe('Import statement', () => {
     const review = await previewStatement();
     await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
     await userEvent.selectOptions(
-      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
-      'Mine · only you',
+      within(review).getByRole('combobox', { name: /^Envelope for Pharmacy,/ }),
+      'a2',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
 
@@ -413,8 +420,8 @@ describe('Import statement', () => {
     const review = await previewStatement();
     await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
     await userEvent.selectOptions(
-      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
-      'Mine · only you',
+      within(review).getByRole('combobox', { name: /^Envelope for Pharmacy,/ }),
+      'a2',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
 
@@ -453,8 +460,8 @@ describe('Import statement', () => {
   it('asks who paid once a row of a personal import goes to a shared envelope', async () => {
     const review = await previewStatement('Mine · only you');
     await userEvent.selectOptions(
-      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
-      'Everyday · shared',
+      within(review).getByRole('combobox', { name: /^Envelope for Pharmacy,/ }),
+      'a1',
     );
 
     expect(screen.getByLabelText('Paid from')).toBeInTheDocument();
@@ -894,11 +901,17 @@ describe('Import statement', () => {
     const form = screen.getByRole('form', { name: 'Import bank statement' });
     expect(within(form).getByText('only you')).toBeInTheDocument();
     await userEvent.selectOptions(
-      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
-      'Everyday · shared',
+      within(review).getByRole('combobox', { name: /^Envelope for Pharmacy,/ }),
+      'a1',
     );
     const pharmacy = within(review).getAllByRole('listitem')[0];
     if (!pharmacy) throw new Error('row missing');
     expect(within(pharmacy).getByText('shared')).toBeInTheDocument();
+    expect(within(pharmacy).getByRole('combobox', { name: /^Envelope for/ })).toHaveDisplayValue(
+      'Everyday',
+    );
+    expect(
+      within(pharmacy).getByRole('combobox', { name: 'Envelope for Pharmacy, shared' }),
+    ).toBeInTheDocument();
   });
 });
