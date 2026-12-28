@@ -39,9 +39,24 @@ function deepMerge(
   return target;
 }
 
+/** The first language the browser asks for that the app speaks; English when it asks for neither. */
+function browserLanguage(): 'en' | 'pl' {
+  for (const tag of navigator.languages) {
+    const primary = tag.toLowerCase().split('-')[0];
+    if (primary === 'en' || primary === 'pl') return primary;
+  }
+  return 'en';
+}
+
+// Only a change is stored, so a language taken from the browser stays unchosen.
+function rememberLanguage(lng: string) {
+  localStorage.setItem(STORAGE_KEY, lng);
+  document.documentElement.lang = lng;
+}
+
 export function initI18n(modules: readonly AppModule[]) {
   const storedLang = localStorage.getItem(STORAGE_KEY);
-  const defaultLang = storedLang === 'en' || storedLang === 'pl' ? storedLang : 'en';
+  const defaultLang = storedLang === 'en' || storedLang === 'pl' ? storedLang : browserLanguage();
 
   // Build fresh translation objects (spread to avoid mutating imported modules)
   const enTranslation: Record<string, unknown> = { ...sharedEn };
@@ -64,6 +79,9 @@ export function initI18n(modules: readonly AppModule[]) {
     }
   }
 
+  // `init` announces the language too, and a listener from an earlier call would store it.
+  i18n.off('languageChanged', rememberLanguage);
+
   void i18n.use(initReactI18next).init({
     lng: defaultLang,
     initAsync: false,
@@ -79,10 +97,7 @@ export function initI18n(modules: readonly AppModule[]) {
   // Screen readers pick their voice by it.
   document.documentElement.lang = defaultLang;
 
-  i18n.on('languageChanged', (lng) => {
-    localStorage.setItem(STORAGE_KEY, lng);
-    document.documentElement.lang = lng;
-  });
+  i18n.on('languageChanged', rememberLanguage);
 }
 
 export default i18n;
