@@ -41,18 +41,13 @@ internal static class StatementParser
         List<StatementTransaction> transactions = [];
         List<StatementIssue> issues = [];
 
-        for (var i = headerLine + 1; i < lines.Length; i++)
-        {
-            string[] fields = CsvLine.Split(lines[i].TrimEnd('\r'), profile.Delimiter);
-            var first = fields.FirstOrDefault(f => !string.IsNullOrWhiteSpace(f))?.Trim();
-            // ponytail: data ends at the first blank or '#' line (mBank's closing balance and legal note);
-            // a stray blank line mid-file would end it early, which no supported bank exports.
-            if (first is null || first.StartsWith('#'))
-                break;
-            if (transactions.Count + issues.Count == MaxDataRows)
-                throw new BudgetDomainException($"A statement file can have at most {MaxDataRows} transactions. Export a shorter date range.");
+        var dataRows = DataRows(lines, headerLine, profile.Delimiter).ToList();
+        if (dataRows.Count > MaxDataRows)
+            throw TooManyRows(dataRows.Count);
 
-            var row = new StatementRow(i + 1, fields, columns, preamble);
+        foreach (var (line, fields) in dataRows)
+        {
+            var row = new StatementRow(line, fields, columns, preamble);
             try
             {
                 transactions.Add(profile.Map(row, currency));
@@ -66,6 +61,31 @@ internal static class StatementParser
         var (from, to) = profile.Period?.Invoke(preamble) ?? (null, null);
         return new StatementParseResult(profile.Name, from, to, transactions, issues);
     }
+
+    /// <summary>
+    /// The lines under the header that are data rows, with their line numbers. Data ends at the first blank or
+    /// <c>#</c> line (mBank's closing balance and legal note).
+    /// </summary>
+    private static IEnumerable<(int LineNumber, string[] Fields)> DataRows(string[] lines, int headerLine, char delimiter)
+    {
+        for (var i = headerLine + 1; i < lines.Length; i++)
+        {
+            string[] fields = CsvLine.Split(lines[i].TrimEnd('\r'), delimiter);
+            var first = fields.FirstOrDefault(f => !string.IsNullOrWhiteSpace(f))?.Trim();
+            // ponytail: a stray blank line mid-file would end the data early, which no supported bank exports.
+            if (first is null || first.StartsWith('#'))
+                yield break;
+
+            yield return (i + 1, fields);
+        }
+    }
+
+    private static BudgetDomainException TooManyRows(int count)
+        => new($"The statement file has {count} rows; the limit is {MaxDataRows}. Export a shorter date range.")
+        {
+            Code = BudgetErrorCodes.StatementTooManyRows,
+            Extensions = new Dictionary<string, object> { ["rowCount"] = count, ["maxRows"] = MaxDataRows },
+        };
 
     /// <summary>Strict UTF-8 first; on invalid bytes, Windows-1250 — the Polish banks' export encoding (§2.1).</summary>
     private static (string Text, bool IsUtf8) Decode(byte[] content)

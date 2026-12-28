@@ -1,5 +1,6 @@
 namespace Budget.UnitTests.Application.StatementImports;
 
+using System.Globalization;
 using System.Text;
 using global::Budget.Application.StatementImports;
 using global::Budget.Domain.Exceptions;
@@ -206,6 +207,34 @@ public sealed class StatementParserTests
 
         ParseText(MbankFile([.. rows])).Transactions.Count.ShouldBe(StatementParser.MaxDataRows);
         Should.Throw<BudgetDomainException>(() => ParseText(MbankFile([.. rows, .. rows.Take(1)])));
+    }
+
+    /// <summary>A file over the row limit says how many rows it has, so the person knows how much to cut (§8).</summary>
+    [Theory]
+    [InlineData(1001)]
+    [InlineData(1340)]
+    public void Parse_MoreThanMaxRows_SaysHowManyRowsTheFileHas(int count)
+    {
+        var rows = Enumerable.Repeat("2026-10-19;2026-10-19;ZAKUP;A;;'';-1,00;0,00;", count);
+
+        var exception = Should.Throw<BudgetDomainException>(() => ParseText(MbankFile([.. rows])));
+
+        exception.Code.ShouldBe(BudgetErrorCodes.StatementTooManyRows);
+        exception.Extensions["rowCount"].ShouldBe(count);
+        exception.Extensions["maxRows"].ShouldBe(StatementParser.MaxDataRows);
+        exception.Message.ShouldContain(count.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>The count ends where parsing ends: a footer after the blank line is not a row.</summary>
+    [Fact]
+    public void Parse_MoreThanMaxRows_DoesNotCountTheFooter()
+    {
+        var rows = Enumerable.Repeat("2026-10-19;2026-10-19;ZAKUP;A;;'';-1,00;0,00;", StatementParser.MaxDataRows + 1);
+
+        var exception = Should.Throw<BudgetDomainException>(
+            () => ParseText(MbankFile([.. rows, "", "#Saldo końcowe;1,00;", "Nota prawna;"])));
+
+        exception.Extensions["rowCount"].ShouldBe(StatementParser.MaxDataRows + 1);
     }
 
     /// <summary>An oversized file is rejected before it is decoded.</summary>
