@@ -104,7 +104,7 @@ describe('BodyStatsForm', () => {
 
       expect(screen.getByTestId('date-of-birth-picker')).toHaveTextContent('Wybierz datę');
       expect(screen.getByTestId('date-of-birth-picker')).toHaveAccessibleName(
-        'Data Urodzenia Wybierz datę',
+        'Data urodzenia Wybierz datę',
       );
     } finally {
       localStorage.removeItem('home-system-lang');
@@ -212,13 +212,13 @@ describe('BodyStatsForm', () => {
     try {
       const log = within(screen.getByRole('region', { name: 'log' }));
       expect(log.getByLabelText('Waga (lb)')).toHaveAttribute('placeholder', '166,4');
-      expect(screen.getByLabelText('Aktualna Waga (lb)')).toHaveAttribute('placeholder', '165,3');
+      expect(screen.getByLabelText('Aktualna waga (lb)')).toHaveAttribute('placeholder', '165,3');
       await userEvent.type(log.getByLabelText('Waga (lb)'), '1323');
       fireEvent.submit(log.getByLabelText('Waga (lb)'));
       expect(await log.findByRole('alert')).toHaveTextContent(/2,3–1\s322,7 lb/);
 
-      fireEvent.change(screen.getByLabelText('Aktualna Waga (lb)'), { target: { value: '1' } });
-      fireEvent.submit(screen.getByLabelText('Aktualna Waga (lb)'));
+      fireEvent.change(screen.getByLabelText('Aktualna waga (lb)'), { target: { value: '1' } });
+      fireEvent.submit(screen.getByLabelText('Aktualna waga (lb)'));
       await waitFor(() => {
         expect(document.getElementById('currentWeight-error')).toHaveTextContent('2,3');
       });
