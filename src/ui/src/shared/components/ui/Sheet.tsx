@@ -4,9 +4,11 @@ import { cn } from '@shared/lib/utils';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { Dialog } from './Dialog';
+
 import type * as React from 'react';
 
-const Sheet = DialogPrimitive.Root;
+const Sheet = Dialog;
 
 export const SheetTrigger = DialogPrimitive.Trigger;
 export type SheetTriggerProps = React.ComponentProps<typeof DialogPrimitive.Trigger>;

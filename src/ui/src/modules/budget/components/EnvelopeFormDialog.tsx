@@ -4,6 +4,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -13,6 +14,7 @@ import {
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -39,13 +41,14 @@ function isNameTaken(error: unknown) {
   );
 }
 
-export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps) {
+export function EnvelopeFormDialog({ account: latest, onClose }: EnvelopeFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation('budget');
   const saveErrorText = useSaveErrorText();
   const toast = useToast();
   const mutation = useBudgetMutation();
+  const [account, setAccount] = useState(latest);
   const { level } = useBudgetAccess();
   const { members, myPersonId } = useHousehold();
   const adult = level === 'adult';
@@ -60,7 +63,7 @@ export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps
     register,
     handleSubmit,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -73,9 +76,13 @@ export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps
   const nameTaken = isNameTaken(mutation.error);
   const nameError = errors.name?.message ?? (nameTaken ? t('name_taken') : undefined);
   const renaming = account !== undefined;
+  const conflict = errorStatus(mutation.error) === 409 && !nameTaken;
+  // As in LimitDialog: only a refused save moves on to the version that somebody else saved.
+  if (conflict && latest?.revision !== account?.revision) setAccount(latest);
   return (
     <Dialog
       open
+      unsaved={isDirty && !mutation.isPending}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -148,15 +155,19 @@ export function EnvelopeFormDialog({ account, onClose }: EnvelopeFormDialogProps
           )}
           {mutation.isError && !nameTaken && (
             <Banner variant="error">
-              {errorStatus(mutation.error) === 409
-                ? t('conflict_error')
+              {conflict
+                ? account
+                  ? t('rename_conflict', { name: account.name })
+                  : t('conflict_error')
                 : saveErrorText(mutation.error, t('save_error'))}
             </Banner>
           )}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t('cancel')}
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                {t('cancel')}
+              </Button>
+            </DialogClose>
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? t('saving') : t('save')}
             </Button>

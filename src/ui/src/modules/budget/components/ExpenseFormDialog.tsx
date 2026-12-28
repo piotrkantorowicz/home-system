@@ -7,6 +7,7 @@ import {
   Button,
   Checkbox,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -18,6 +19,7 @@ import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { initials } from '@shared/lib/initials';
 import { cn } from '@shared/lib/utils';
 import { useEffect, useRef, useState } from 'react';
@@ -29,6 +31,7 @@ import { z } from 'zod';
 import { errorStatus } from '../api/client';
 import {
   useAccountsQuery,
+  useCachedExpense,
   useBudgetQuery,
   useExpenseMutation,
   useExpensesQuery,
@@ -48,8 +51,6 @@ interface ExpenseFormDialogProps {
   /** Present when correcting an expense; absent when recording a new one. */
   expense?: Expense;
   onClose: () => void;
-  /** Correction conflict: reload the latest version (the caller refetches and closes this form). */
-  onReload?: () => void;
 }
 
 interface Person {
@@ -63,7 +64,7 @@ const MAX_DESCRIPTION = 80;
 const HOUSEHOLD_PAYER = 'household';
 const DEFAULT_CATEGORY: ExpenseCategory = 'Groceries';
 
-function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
+function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation('budget');
@@ -76,6 +77,10 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   const envelopeLabel = useEnvelopeLabel();
   const budget = useBudgetQuery();
   const accountsQuery = useAccountsQuery();
+  const cachedExpense = useCachedExpense();
+  // The version the fields were filled from. A refetch behind the form must not swap it, or a save would silently
+  // overwrite a change the user has not seen; only `showLatest` replaces it, together with the fields.
+  const [expense, setExpense] = useState(opened);
   const editing = expense !== undefined;
 
   // A correction can only move between envelopes the same people see; the server enforces it.
@@ -155,6 +160,19 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
       }
     });
 
+  const valuesOf = (source: Expense | undefined) => ({
+    amount: fmt.amountInput(source?.amount ?? ''),
+    description: source?.description ?? '',
+    occurredOn: source?.occurredOn ?? todayLocal(),
+    category: (source?.category as ExpenseCategory | undefined) ?? DEFAULT_CATEGORY,
+    accountId: source?.accountId ?? initialAccount,
+    fundingSource: (source?.fundingSource as FundingSource | undefined) ?? 'Individual',
+    paidByPersonId:
+      source?.paidByPersonId ??
+      (myPersonId && adultIds.includes(myPersonId) ? myPersonId : (adultIds[0] ?? '')),
+    participantIds: source ? source.shares.map((s) => s.personId) : adultIds,
+    reason: '',
+  });
   const {
     register,
     handleSubmit,
@@ -163,23 +181,14 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
     getValues,
     reset,
     setFocus,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: {
-      amount: fmt.amountInput(expense?.amount ?? ''),
-      description: expense?.description ?? '',
-      occurredOn: expense?.occurredOn ?? todayLocal(),
-      category: (expense?.category as ExpenseCategory | undefined) ?? DEFAULT_CATEGORY,
-      accountId: initialAccount,
-      fundingSource: (expense?.fundingSource as FundingSource | undefined) ?? 'Individual',
-      paidByPersonId:
-        expense?.paidByPersonId ??
-        (myPersonId && adultIds.includes(myPersonId) ? myPersonId : (adultIds[0] ?? '')),
-      participantIds: expense ? expense.shares.map((s) => s.personId) : adultIds,
-      reason: '',
-    },
+    defaultValues: valuesOf(expense),
   });
+  // Typed during "Save and add another": the reset after that save made it the clean state.
+  const [carriedOver, setCarriedOver] = useState(false);
+  useUnsavedInput((isDirty || carriedOver) && !mutation.isPending);
   const values = useWatch({ control });
   const account = accounts.find((a) => a.id === values.accountId);
   const personal = account?.visibility === 'Personal';
@@ -234,7 +243,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
     setValue(
       'participantIds',
       current.includes(id) ? current.filter((p) => p !== id) : [...current, id],
-      { shouldValidate: true },
+      { shouldValidate: true, shouldDirty: true },
     );
   };
 
@@ -246,11 +255,11 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
   const payer = values.fundingSource === 'HouseholdFunds' ? HOUSEHOLD_PAYER : values.paidByPersonId;
   const choosePayer = (choice: string) => {
     if (choice === HOUSEHOLD_PAYER) {
-      setValue('fundingSource', 'HouseholdFunds', { shouldValidate: true });
+      setValue('fundingSource', 'HouseholdFunds', { shouldValidate: true, shouldDirty: true });
       return;
     }
-    setValue('fundingSource', 'Individual', { shouldValidate: true });
-    setValue('paidByPersonId', choice, { shouldValidate: true });
+    setValue('fundingSource', 'Individual', { shouldValidate: true, shouldDirty: true });
+    setValue('paidByPersonId', choice, { shouldValidate: true, shouldDirty: true });
   };
   const personLabel = (p: Person) =>
     p.former ? t('former', { name: p.name }) : p.id === myPersonId ? t('you') : p.name;
@@ -261,6 +270,26 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
       : t('save');
   const chip =
     'border-border bg-card text-text-2 hover:border-border-strong has-checked:border-primary has-checked:bg-accent has-checked:text-primary has-focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold has-focus-visible:ring-2';
+
+  /** After a refused save: the fields the user changed stay, the others show what the server has now. */
+  const showLatest = (before: Expense) => {
+    // The mutation has refetched by now. Still the same version: the refetch failed, and nothing can be shown.
+    const latest = cachedExpense(before.id);
+    if (!latest || latest.revision === before.revision) return;
+    const typed = getValues();
+    const old = valuesOf(before);
+    const isChanged = (name: keyof typeof old) =>
+      JSON.stringify(typed[name]) !== JSON.stringify(old[name]);
+    // One choice on screen: who paid.
+    const payerChanged = isChanged('fundingSource') || isChanged('paidByPersonId');
+    reset(valuesOf(latest));
+    for (const name of Object.keys(old) as (keyof typeof old)[]) {
+      const isPayer = name === 'fundingSource' || name === 'paidByPersonId';
+      if (isPayer ? payerChanged : isChanged(name))
+        setValue(name, typed[name], { shouldDirty: true });
+    }
+    setExpense(latest);
+  };
 
   // `another` keeps the form open for the next receipt: same date, envelope, payer and split.
   const save = (another: boolean) =>
@@ -295,6 +324,12 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
             }
           : { kind: 'create', requestId: key, input },
         {
+          onError: (error) => {
+            if (!expense) return;
+            // A voided expense is refused as invalid (422), not as a conflict.
+            if (errorStatus(error) === 409 || cachedExpense(expense.id)?.isVoided)
+              showLatest(expense);
+          },
           onSuccess: () => {
             requestId.reset();
             if (!editing) rememberEnvelope(myPersonId, input.accountId);
@@ -308,6 +343,7 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
             // Whatever was changed while the save ran belongs to the next expense, so it stays.
             const now = getValues();
             const next = changed.current;
+            setCarriedOver(next.has('amount') || next.has('description'));
             // First the focus: reset drops the field refs until the next render.
             if (next.size === 0) setFocus('amount');
             reset({
@@ -606,12 +642,9 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
         </div>
 
         {mutation.isError &&
-          (errorStatus(mutation.error) === 409 && editing ? (
-            <Banner
-              variant="error"
-              {...(onReload ? { onRetry: onReload, retryLabel: t('reload') } : {})}
-            >
-              {t('expense_conflict')}
+          (expense && (errorStatus(mutation.error) === 409 || expense.isVoided) ? (
+            <Banner variant="error">
+              {t(expense.isVoided ? 'expense_conflict_voided' : 'expense_conflict')}
             </Banner>
           ) : (
             <Banner variant="error">
@@ -631,15 +664,11 @@ function ExpenseForm({ expense, onClose, onReload }: ExpenseFormDialogProps) {
         </p>
         {/* Save comes first on a phone, where the buttons are stacked. */}
         <div className="flex flex-1 gap-2 max-md:w-full max-md:flex-col-reverse md:flex-none">
-          <Button
-            type="button"
-            variant="outline"
-            size="xl"
-            onClick={onClose}
-            className="max-md:hidden"
-          >
-            {t('cancel')}
-          </Button>
+          <DialogClose asChild>
+            <Button type="button" variant="outline" size="xl" className="max-md:hidden">
+              {t('cancel')}
+            </Button>
+          </DialogClose>
           {!editing && (
             <Button
               type="button"

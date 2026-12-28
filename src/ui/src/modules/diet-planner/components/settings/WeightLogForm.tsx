@@ -6,6 +6,7 @@ import { Button, DatePicker, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { usePreferences, type Preferences } from '@shared/hooks/usePreferences';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { Loader2, Plus } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -64,7 +65,7 @@ function WeightLogFields({
     handleSubmit,
     reset,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(weightSchema(field.range)),
     defaultValues: {
@@ -72,6 +73,7 @@ function WeightLogFields({
       weight: '' as unknown as number,
     },
   });
+  useUnsavedInput(isDirty && !mutation.isPending);
 
   const onSubmit = async (data: FormData) => {
     try {

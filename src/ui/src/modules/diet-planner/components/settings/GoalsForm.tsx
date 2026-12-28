@@ -14,6 +14,7 @@ import {
   Field,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { Loader2, Save } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -132,6 +133,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
     }),
   });
 
+  useUnsavedInput(isDirty && !saveMutation.isPending);
   const onSubmit = async (data: GoalFormData) => {
     const request = {
       dailyCalorieTarget: data.dailyCalorieTarget ?? null,

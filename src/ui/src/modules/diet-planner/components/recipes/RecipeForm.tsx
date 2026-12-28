@@ -15,6 +15,8 @@ import {
   Textarea,
 } from '@shared/components/ui';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
+import { hasDirtyField } from '@shared/lib/hasDirtyField';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -85,6 +87,8 @@ interface RecipeFormProps {
   canChangeVisibility?: boolean;
   /** Shown at the top of the basic information. */
   photoField?: React.ReactNode;
+  /** A photo was chosen or removed and is not saved yet. */
+  photoChanged?: boolean;
 }
 
 interface ProductPickerProps {
@@ -241,6 +245,7 @@ export function RecipeForm({
   submitLabel,
   canChangeVisibility = true,
   photoField,
+  photoChanged = false,
 }: RecipeFormProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
@@ -253,7 +258,7 @@ export function RecipeForm({
     control,
     setValue,
     trigger,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<RecipeFormData>({
     resolver: zodResolver(recipeSchema),
     defaultValues: {
@@ -264,6 +269,7 @@ export function RecipeForm({
     },
   });
 
+  useUnsavedInput((photoChanged || hasDirtyField(dirtyFields)) && isSubmitting !== true);
   const submitButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!isSubmitting) return;

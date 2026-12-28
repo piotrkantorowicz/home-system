@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Banner, Button, Field, Input } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { cn } from '@shared/lib/utils';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -26,13 +27,14 @@ export function HouseholdNameForm({ household }: HouseholdNameFormProps) {
     register,
     handleSubmit,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { name: household?.name ?? t('suggested_name') },
   });
   // An unchanged name is not a change: Save stays disabled until the trimmed value differs.
   const unchanged = household?.name === watch('name').trim();
+  useUnsavedInput((household ? !unchanged : isDirty) && !mutation.isPending);
   return (
     <form
       className={cn(household ? 'flex flex-wrap items-start gap-3' : 'space-y-4')}
