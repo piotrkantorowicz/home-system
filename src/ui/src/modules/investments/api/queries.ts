@@ -320,7 +320,7 @@ export type WalletAction =
       values: Pick<NewWallet, 'name' | 'institution' | 'kind' | 'visibility'>;
       version: number;
     }
-  | { kind: 'archive' | 'restore'; id: string };
+  | { kind: 'archive' | 'restore' | 'delete'; id: string };
 
 async function mutateWallet(action: WalletAction) {
   const result = await (() => {
@@ -340,10 +340,28 @@ async function mutateWallet(action: WalletAction) {
         return api.POST('/api/investments/wallets/{id}/restore', {
           params: { path: { id: action.id } },
         });
+      case 'delete':
+        return api.DELETE('/api/investments/wallets/{id}', {
+          params: { path: { id: action.id } },
+        });
     }
   })();
+  // Already gone, perhaps by a delete whose answer was lost: that is what was asked for.
+  if (action.kind === 'delete' && result.response.status === 404) return undefined;
   checkResponse(result);
   return result.data;
+}
+
+/** Drops everything cached about a deleted wallet, once no page reads it. */
+export function useForgetWallet() {
+  const client = useQueryClient();
+  return (id: string) => {
+    client.removeQueries({
+      queryKey: investmentsQueryKeys.all(),
+      predicate: (query) => query.queryKey.includes(id),
+      type: 'inactive',
+    });
+  };
 }
 
 export function useWalletMutation() {
@@ -364,6 +382,11 @@ export function useWalletMutation() {
       wallet ? saved : undefined,
     );
   };
+  const takeOutOfLists = (id: string) => {
+    client.setQueryData(walletsOptions(auth.user?.profile.sub, household?.id).queryKey, (wallets) =>
+      wallets?.filter((w) => w.id !== id),
+    );
+  };
   return useMutation({
     mutationFn: mutateWallet,
     // Offline, a change fails and says so. Paused it would keep its dialog locked, and be sent
@@ -371,13 +394,19 @@ export function useWalletMutation() {
     networkMode: 'always',
     // Before the dialog closes: the archived section is there to take the focus, and the form opens
     // again with the version just saved, not with one that would conflict with it.
-    onSuccess: (saved) => {
-      if (saved) showSaved(saved);
+    onSuccess: (saved, action) => {
+      if (action.kind === 'delete') takeOutOfLists(action.id);
+      else if (saved) showSaved(saved);
     },
     // A 409 means the list is stale too, so refresh on failure as well. Nothing waits for it: the
     // dialog must not stay locked while requests that may hang are on their way.
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: investmentsQueryKeys.all() });
+    onSettled: (_, error, action) => {
+      // A deleted wallet's own queries would only answer 404, under its page that is still open.
+      const gone = action.kind === 'delete' && !error ? action.id : null;
+      void client.invalidateQueries({
+        queryKey: investmentsQueryKeys.all(),
+        predicate: (query) => gone === null || !query.queryKey.includes(gone),
+      });
     },
   });
 }
