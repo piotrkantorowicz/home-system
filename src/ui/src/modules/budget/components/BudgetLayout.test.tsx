@@ -16,9 +16,6 @@ import { BudgetLayout } from './BudgetLayout';
 import { server } from '@/test/mocks/server';
 import { createWrapper } from '@/test/utils/queryWrapper';
 
-// The route loads this page lazily. Loaded here, its import does not count against a query's one-second timeout.
-import '@modules/household/pages/HouseholdPage';
-
 vi.mock('react-oidc-context', () => ({
   useAuth: () => ({ isAuthenticated: true, user: { profile: { sub: 'alex' } } }),
 }));
@@ -118,7 +115,10 @@ describe('BudgetLayout without a budget', () => {
     );
     renderBudget();
 
-    expect(await screen.findByText("You're no longer a member of Our home.")).toBeInTheDocument();
+    // The household page is loaded lazily, and its first import can take longer than the default second.
+    expect(
+      await screen.findByText("You're no longer a member of Our home.", {}, { timeout: 10_000 }),
+    ).toBeInTheDocument();
   });
 });
 
