@@ -191,7 +191,7 @@ export default function EnvelopesPage() {
           )}
         {archived.length > 0 && (
           <details className="bg-card rounded-lg border">
-            <summary className="cursor-pointer p-4 font-semibold">
+            <summary className="cursor-pointer rounded-lg p-4 font-semibold">
               {t('archived')} · {archived.length}
             </summary>
             <ul className="divide-border divide-y border-t">{archived.map(renderRow)}</ul>
