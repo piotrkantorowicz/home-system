@@ -661,11 +661,11 @@ describe('Import statement', () => {
     const review = await previewStatement();
 
     expect(bar(review)).toHaveTextContent('1 row selected');
-    expect(bar(review)).toHaveTextContent('12.50');
+    expect(bar(review)).toHaveTextContent('12.50 PLN');
     await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
 
     expect(bar(review)).toHaveTextContent('2 rows selected');
-    expect(bar(review)).toHaveTextContent('25.00');
+    expect(bar(review)).toHaveTextContent('25.00 PLN');
     // Announced once the ticking pauses, from a region of its own.
     await waitFor(
       () => {
@@ -699,24 +699,89 @@ describe('Import statement', () => {
     expect(shownRows(review)).toHaveLength(3);
   });
 
-  it('selects all or none of the shown rows that can be selected', async () => {
+  const withVoided = () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          candidates: [...preview.candidates, candidate('d', 'Cinema', 'VoidedEarlier')],
+        }),
+      ),
+    );
+  };
+
+  it.each([
+    { filter: 'All (4)', ticked: ['Pharmacy'] },
+    { filter: 'New (1)', ticked: ['Pharmacy'] },
+    { filter: 'Duplicates (3)', ticked: ['Bakery', 'Cinema'] },
+  ])('selects what "$filter" is there to select, and unselects all it shows', async (c) => {
+    withVoided();
+    const review = await previewStatement();
+    const ticked = () =>
+      within(review)
+        .queryAllByRole<HTMLInputElement>('checkbox')
+        .filter((box) => box.checked)
+        .map((box) => box.getAttribute('aria-label')?.replace('Import ', ''));
+    await userEvent.click(within(review).getByRole('radio', { name: c.filter }));
+    const all = within(review).getByRole('button', { name: 'Select all shown' });
+    const none = within(review).getByRole('button', { name: 'Unselect all shown' });
+
+    await userEvent.click(none);
+    if (c.ticked.includes('Pharmacy')) expect(ticked()).toEqual([]);
+    expect(all).toHaveAttribute('aria-disabled', String(c.ticked.length === 0));
+    await userEvent.click(all);
+
+    expect(ticked()).toEqual(c.ticked);
+    // Nothing is left for it to tick, whatever else is unticked.
+    expect(all).toHaveAttribute('aria-disabled', 'true');
+    expect(none).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it('leaves a duplicate the person ticked alone when selecting all, and clears it on unselect', async () => {
     const review = await previewStatement();
     const box = (name: string) => within(review).getByRole('checkbox', { name: `Import ${name}` });
+    await userEvent.click(box('Bakery'));
+    await userEvent.click(box('Pharmacy'));
 
     await userEvent.click(within(review).getByRole('button', { name: 'Select all shown' }));
+    expect(box('Pharmacy')).toBeChecked();
     expect(box('Bakery')).toBeChecked();
-    expect(box('Fuel')).not.toBeChecked();
-    expect(bar(review)).toHaveTextContent('2 rows selected');
 
-    await userEvent.click(within(review).getByRole('radio', { name: 'Duplicates (2)' }));
     await userEvent.click(within(review).getByRole('button', { name: 'Unselect all shown' }));
+    expect(box('Pharmacy')).not.toBeChecked();
     expect(box('Bakery')).not.toBeChecked();
-    expect(bar(review)).toHaveTextContent('1 row selected');
+  });
+
+  it('lets the keyboard jump from the top of the rows to the bar', async () => {
+    const review = await previewStatement();
+
+    await userEvent.click(
+      within(review).getByRole('button', { name: 'Skip to the Import button' }),
+    );
+    expect(bar(review)).toHaveFocus();
+    await userEvent.tab();
+
+    expect(within(review).getByRole('button', { name: 'Import 1 expense' })).toHaveFocus();
+  });
+
+  it('brings the review into view once it has loaded, each time', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const review = await previewStatement();
+
+    expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
+    expect(within(review).getByText(/mbank statement/)).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Preview again' }));
+    await waitFor(() => {
+      expect(scrolled).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('keeps the focus on a button that has just done all it could', async () => {
     const review = await previewStatement();
     const all = within(review).getByRole('button', { name: 'Select all shown' });
+    await userEvent.click(within(review).getByRole('button', { name: 'Unselect all shown' }));
 
     await userEvent.click(all);
 
@@ -726,7 +791,7 @@ describe('Import statement', () => {
 
   it('changes the category of the selected shown rows as a choice of the person', async () => {
     const review = await previewStatement();
-    await userEvent.click(within(review).getByRole('button', { name: 'Select all shown' }));
+    await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
     await userEvent.click(within(review).getByRole('radio', { name: 'Duplicates (2)' }));
     await userEvent.selectOptions(
       within(review).getByRole('combobox', { name: 'Category for the selected rows' }),

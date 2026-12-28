@@ -182,10 +182,13 @@ Breaking a limit is rejected with the limit named, and nothing is partially pars
 
 A statement can hold 1,000 rows, so the review must be usable without scrolling to its end.
 
-- A bar stays at the foot of the screen with the number of selected rows, their sum and the only Import button. The sum is added in minor units. The bar counts every selected row and says how many of them the filter hides.
+- A bar stays at the foot of the screen with the number of selected rows, their sum and the only Import button. The sum is added in minor units and written with the Budget's currency. The bar counts every selected row and says how many of them the filter hides.
 - Rows can be filtered to all, new or duplicates. `Duplicates` is every status other than `New`, so no row is under neither. After a refused import a `Rejected` filter is offered and chosen, so that a filter never hides a refused row.
-- Select and unselect act on the shown rows that can be selected, `PossibleDuplicate` and `VoidedEarlier` included: ticking a possible duplicate is the "Keep both" of §4.3. A category can be set for the selected rows that are shown; it counts as chosen by the person (§5.1).
-- Each envelope list, closed, also writes who sees the envelope beside it, because a long name cuts that off.
+- "Select all shown" ticks the shown rows with the status `New`. Under `Duplicates` it ticks the shown `PossibleDuplicate` and `VoidedEarlier` rows, because the person is looking at exactly those; ticking a possible duplicate is the "Keep both" of §4.3. Elsewhere those rows stay as the person left them. It is disabled once every row it would tick is ticked.
+- "Unselect all shown" clears every shown row. A single row can be ticked under any filter.
+- A category can be set for the ticked rows that are shown; it counts as chosen by the person (§5.1).
+- A new preview is brought into view, and a link before the rows moves the keyboard to the bar.
+- Each envelope list, closed, also writes who sees the envelope, inside it or under it, because a long name cuts that off.
 - Unreadable lines are grouped by their reason code (§2.2), neighbouring line numbers as a range.
 - The filter is not kept in the URL: the review itself is not.
 

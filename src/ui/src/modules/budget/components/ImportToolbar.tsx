@@ -15,8 +15,8 @@ export interface ImportToolbarProps {
   /** Rows under each filter; `errors` is offered only while there are some. */
   counts: Record<ImportFilter, number>;
   onFilter: (filter: ImportFilter) => void;
-  /** Shown rows that can be ticked, and how many of them are. */
-  selectable: number;
+  /** Whether "Select all shown" has a row left to tick, and how many shown rows are ticked. */
+  canSelect: boolean;
   selected: number;
   onSelectShown: (selected: boolean) => void;
   onCategory: (category: ExpenseCategory) => void;
@@ -27,7 +27,7 @@ export function ImportToolbar({
   filter,
   counts,
   onFilter,
-  selectable,
+  canSelect,
   selected,
   onSelectShown,
   onCategory,
@@ -55,9 +55,9 @@ export function ImportToolbar({
           variant="outline"
           size="sm"
           className={BUTTON}
-          aria-disabled={selected === selectable}
+          aria-disabled={!canSelect}
           onClick={() => {
-            if (selected !== selectable) onSelectShown(true);
+            if (canSelect) onSelectShown(true);
           }}
         >
           {t('import_select_all')}

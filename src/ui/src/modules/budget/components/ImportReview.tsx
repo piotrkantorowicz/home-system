@@ -1,12 +1,16 @@
 import { Banner } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useBudgetQuery } from '../api/queries';
+import { useEnvelopeAudience } from '../hooks/useEnvelopeAudience';
+import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
 import { importRows, isSelectable, matchesFilter, selectedTotal } from '../lib/imports';
 
 import { ImportBar } from './ImportBar';
 import { ImportIssues } from './ImportIssues';
-import { ImportReviewList } from './ImportReviewList';
+import { ImportReviewRow } from './ImportReviewRow';
 import { ImportToolbar } from './ImportToolbar';
 
 import type { ImportFilter, ImportParties, ReviewRow } from '../lib/imports';
@@ -17,6 +21,8 @@ export type ImportFailure = 'conflict' | 'rows' | 'import';
 
 export interface ImportReviewProps {
   preview: StatementPreview;
+  /** Counts the previews of this review: each one brings it into view. */
+  round: number;
   rows: ReviewRow[];
   failure: ImportFailure | null;
   errors: Map<string, string[]>;
@@ -33,8 +39,17 @@ export interface ImportReviewProps {
 
 const focusOnMount = (element: HTMLDivElement | null) => element?.focus();
 
+// At the top of the screen the bar has the whole height to stick to; under the form it is partly covered.
+const bringIntoView = (summary: HTMLParagraphElement | null) => {
+  summary?.focus({ preventScroll: true });
+  // REASON: jsdom has no scrollIntoView, which the DOM types do not say.
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  summary?.closest('section')?.scrollIntoView?.({ block: 'start' });
+};
+
 export function ImportReview({
   preview,
+  round,
   rows,
   failure,
   errors,
@@ -50,6 +65,11 @@ export function ImportReview({
 }: ImportReviewProps) {
   const { t } = useTranslation('budget');
   const { dayShort, money } = useFormat();
+  const currency = useBudgetQuery().data?.currency;
+  const label = useEnvelopeLabel();
+  const audience = useEnvelopeAudience();
+  const barRef = useRef<HTMLDivElement>(null);
+  const options = envelopes.map((a) => ({ id: a.id, label: label(a), audience: audience(a) }));
   const payload = importRows(rows, parties, envelopes, defaultId);
   const active = filter === 'errors' && errors.size === 0 ? 'all' : filter;
   const count = (f: ImportFilter) => rows.filter((r) => matchesFilter(r, f, errors)).length;
@@ -62,6 +82,10 @@ export function ImportReview({
   const shown = rows.filter((r) => matchesFilter(r, active, errors));
   const shownSelectable = shown.filter((r) => isSelectable(r.candidate));
   const shownSelected = shownSelectable.filter((r) => r.selected);
+  // A duplicate is ticked for the person only while they are looking at duplicates.
+  const toTick = shownSelectable.filter(
+    (r) => active === 'duplicates' || r.candidate.status === 'New',
+  );
   const keys = (of: ReviewRow[]) => new Set(of.map((r) => r.candidate.sourceKey));
   // Named apart from the JSX, so that it keeps its identity and a row is not rendered for it.
   const changeRow = (key: string, change: Partial<ReviewRow>) => {
@@ -70,7 +94,7 @@ export function ImportReview({
 
   return (
     <section aria-label={t('import_review')} className="space-y-4">
-      <p className="text-text-2 text-meta">
+      <p key={round} ref={bringIntoView} tabIndex={-1} className="text-text-2 text-meta">
         {t('import_summary', {
           profile: preview.profile,
           from: preview.periodFrom ? dayShort(preview.periodFrom) : '—',
@@ -107,10 +131,10 @@ export function ImportReview({
             filter={active}
             counts={counts}
             onFilter={onFilter}
-            selectable={shownSelectable.length}
+            canSelect={toTick.some((r) => !r.selected)}
             selected={shownSelected.length}
             onSelectShown={(selected) => {
-              onChange(keys(shownSelectable), { selected });
+              onChange(keys(selected ? toTick : shownSelectable), { selected });
             }}
             onCategory={(category) => {
               onChange(keys(shownSelected), { category, categoryChosen: true });
@@ -119,13 +143,31 @@ export function ImportReview({
           {shown.length === 0 ? (
             <p>{t('import_filter_empty')}</p>
           ) : (
-            <ImportReviewList
-              rows={shown}
-              errors={errors}
-              envelopes={envelopes}
-              defaultId={defaultId}
-              onChange={changeRow}
-            />
+            <>
+              {/* The bar is last in the page: without this, Tab passes every row on the way to it. */}
+              <button
+                type="button"
+                className="bg-card text-meta sr-only rounded-md font-semibold underline focus:not-sr-only focus:inline-flex focus:min-h-11 focus:items-center focus:px-3"
+                onClick={() => {
+                  barRef.current?.focus();
+                }}
+              >
+                {t('import_skip_to_bar')}
+              </button>
+              <ul className="divide-border @container divide-y">
+                {shown.map((row) => (
+                  <ImportReviewRow
+                    key={row.candidate.sourceKey}
+                    row={row}
+                    amount={money(row.candidate.amount)}
+                    errors={errors.get(row.candidate.sourceKey)}
+                    envelopes={options}
+                    defaultId={defaultId}
+                    onChange={changeRow}
+                  />
+                ))}
+              </ul>
+            </>
           )}
         </>
       )}
@@ -148,6 +190,8 @@ export function ImportReview({
 
       {rows.length > 0 && (
         <ImportBar
+          ref={barRef}
+          currency={currency}
           count={payload.length}
           total={selectedTotal(payload)}
           hidden={payload.length - shownSelected.length}

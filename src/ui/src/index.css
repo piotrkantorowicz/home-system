@@ -443,6 +443,34 @@
   }
 }
 
+/* One row of the statement review. In a narrow list: date and amount, the description, then the two
+   lists side by side. From 56rem one line, in fixed columns so that every row lines up. */
+@utility import-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    'head head'
+    'note note'
+    'category envelope';
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+
+  /* Large text: the two lists no longer fit side by side. */
+  @container (width < 17rem) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'note'
+      'category'
+      'envelope';
+  }
+
+  @container (width >= 56rem) {
+    grid-template-columns: 6rem minmax(0, 1fr) 9rem 12rem 14rem;
+    grid-template-areas: 'date note category envelope money';
+  }
+}
+
 /* A bar stuck to the foot of the page's scroller. On a phone the floating tab bar covers it: the offset
    clears that bar and its raised button, in rem because they grow with the text. It is measured from
    inside the scroller's own bottom padding, `pb-28`. */
@@ -456,10 +484,10 @@
 
 /* A control the keyboard reaches must not end up under such a bar, the tab bar included. */
 main:has(.above-tab-bar) {
-  scroll-padding-bottom: 5.5rem;
+  scroll-padding-bottom: 7rem;
 
   @media (width < 48rem) {
-    scroll-padding-bottom: 13rem;
+    scroll-padding-bottom: 14rem;
   }
 }
 

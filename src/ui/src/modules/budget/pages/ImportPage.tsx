@@ -33,7 +33,7 @@ import type { ImportRowInput, StatementPreview } from '../types';
 
 type Step =
   | { kind: 'upload' }
-  | { kind: 'review'; preview: StatementPreview; rows: ReviewRow[] }
+  | { kind: 'review'; preview: StatementPreview; rows: ReviewRow[]; round: number }
   | { kind: 'done'; count: number; links: ListLink[] };
 
 /** Where imported rows can be seen: one expense list per privacy scope and owner. */
@@ -63,7 +63,8 @@ export default function ImportPage() {
   const envelopeLabel = useEnvelopeLabel();
   const envelopeAudience = useEnvelopeAudience();
 
-  // By hand: the compiler leaves this filter uncached, and every review row would render for it.
+  // By hand: the compiler leaves this filter uncached, and every review row would render for it. With
+  // 1 000 rows and the CPU slowed four times, a keystroke took 68 ms of script without this and 8 with.
   const envelopes = useMemo(
     () => (accounts.data ?? []).filter((a) => !a.isArchived),
     [accounts.data],
@@ -135,7 +136,12 @@ export default function ImportPage() {
       { accountId: chosenAccount.id, file },
       {
         onSuccess: (data) => {
-          setStep({ kind: 'review', preview: data, rows: reviewRows(data.candidates, previous) });
+          setStep((current) => ({
+            kind: 'review',
+            preview: data,
+            rows: reviewRows(data.candidates, previous),
+            round: current.kind === 'review' ? current.round + 1 : 0,
+          }));
         },
         onError: (error) => {
           if (isForbidden(error)) setFailure('forbidden');
@@ -361,6 +367,7 @@ export default function ImportPage() {
           {step.kind === 'review' && (
             <ImportReview
               preview={step.preview}
+              round={step.round}
               rows={step.rows}
               failure={
                 failure === 'conflict' || failure === 'rows' || failure === 'import'

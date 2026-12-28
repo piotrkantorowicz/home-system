@@ -51,12 +51,12 @@ function Row({ row, amount, errors, envelopes, defaultId, onChange }: ImportRevi
   };
 
   return (
-    <li className="py-1.5" aria-label={candidate.description}>
+    <li className="py-1" aria-label={candidate.description}>
       <div className="flex items-start gap-1">
-        {/* The box itself is small: its label is the 44 px tap area on a phone. */}
+        {/* The box itself is small: its label is the 44 px tap area where the list is narrow. */}
         <label
           htmlFor={tickId}
-          className="grid size-11 flex-none place-items-center md:h-10.5 md:w-8"
+          className="grid size-11 flex-none place-items-center @4xl:h-11 @4xl:w-8"
         >
           <Checkbox
             id={tickId}
@@ -68,12 +68,24 @@ function Row({ row, amount, errors, envelopes, defaultId, onChange }: ImportRevi
             }}
           />
         </label>
-        {/* A phone: description, then date and amount, then the two lists side by side. */}
-        <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] items-center gap-x-2 gap-y-1 md:flex md:flex-wrap">
-          <span className="text-text-2 text-meta md:w-24">{day(candidate.occurredOn)}</span>
+        <div className="import-row min-w-0 flex-1">
+          {/* One line of its own in a narrow list, so that neither is held to half the width. */}
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 [grid-area:head] @4xl:contents">
+            <span className="text-text-2 text-meta whitespace-nowrap @4xl:[grid-area:date]">
+              {day(candidate.occurredOn)}
+            </span>
+            <div className="ms-auto flex flex-wrap items-center justify-end gap-x-2 @4xl:ms-0 @4xl:[grid-area:money]">
+              <Num className="font-semibold whitespace-nowrap @4xl:ms-auto">{amount}</Num>
+              <span className="@4xl:w-36">
+                <StatusPill variant={statusVariant[status]}>
+                  {t(`import_status.${status}`)}
+                </StatusPill>
+              </span>
+            </div>
+          </div>
           <Input
             aria-label={t('import_row_description', { description: candidate.description })}
-            className="min-w-0 max-md:order-first max-md:col-span-full md:flex-1 md:basis-44"
+            className="min-w-0 [grid-area:note]"
             maxLength={MAX_DESCRIPTION}
             disabled={!selectable}
             value={row.description}
@@ -83,7 +95,7 @@ function Row({ row, amount, errors, envelopes, defaultId, onChange }: ImportRevi
           />
           <Select
             aria-label={t('import_row_category', { description: candidate.description })}
-            className="max-w-full max-md:order-1 md:w-auto"
+            className="min-w-0 [grid-area:category]"
             disabled={!selectable}
             value={row.category}
             onChange={(event) => {
@@ -100,10 +112,11 @@ function Row({ row, amount, errors, envelopes, defaultId, onChange }: ImportRevi
             ))}
           </Select>
           {envelopes.length > 1 && (
-            <div className="max-w-full min-w-0 max-md:order-1">
+            // Who sees the envelope is written inside the closed list: a long name cuts that off.
+            <div className="relative min-w-0 [grid-area:envelope]">
               <Select
                 aria-label={t('import_row_envelope', { description: candidate.description })}
-                className="max-w-full md:w-auto md:max-w-56"
+                className="peer min-h-11 pb-3.5"
                 disabled={!selectable}
                 value={row.accountId ?? defaultId}
                 onChange={(event) => {
@@ -118,26 +131,25 @@ function Row({ row, amount, errors, envelopes, defaultId, onChange }: ImportRevi
                 ))}
               </Select>
               {/* The list's own value says this to a screen reader. */}
-              <p aria-hidden="true" className="text-text-2 text-label wrap-anywhere">
+              <p
+                aria-hidden="true"
+                className="text-text-2 text-label pointer-events-none absolute inset-x-3 bottom-0.5 truncate peer-disabled:opacity-50"
+              >
                 {envelope?.audience}
               </p>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-end gap-2 md:ms-auto md:min-w-56">
-            <Num className="min-w-20 text-end font-semibold">{amount}</Num>
-            <StatusPill variant={statusVariant[status]}>{t(`import_status.${status}`)}</StatusPill>
-          </div>
         </div>
       </div>
       {looksLike && (
-        <p className="text-text-2 text-meta mt-1 ps-12 md:ps-9">
+        <p className="text-text-2 text-meta mt-1 ps-12 @4xl:ps-9">
           {more > 0
             ? t('import_duplicate_of_more', { ...looksLike, count: more })
             : t('import_duplicate_of', looksLike)}
         </p>
       )}
       {errors?.map((message) => (
-        <p key={message} role="alert" className="text-destructive text-label mt-1 ps-12 md:ps-9">
+        <p key={message} role="alert" className="text-destructive text-label mt-1 ps-12 @4xl:ps-9">
           {message}
         </p>
       ))}
