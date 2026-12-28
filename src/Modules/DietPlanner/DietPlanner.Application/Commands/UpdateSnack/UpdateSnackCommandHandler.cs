@@ -14,6 +14,7 @@ internal sealed class UpdateSnackCommandHandler(
     IProductRepository productRepository,
     IMealNutritionService nutrition,
     IUnitOfWork unitOfWork,
+    TimeProvider clock,
     HouseholdRosterProvider households) : ICommandHandler<UpdateSnackCommand>
 {
     public async Task HandleAsync(UpdateSnackCommand command, CancellationToken ct = default)
@@ -34,7 +35,7 @@ internal sealed class UpdateSnackCommandHandler(
         var products = await EatenProductReader.ReadAsync(
             productRepository, library, command.Products, snack.ActualProducts, ct);
 
-        snack.UpdateSnack(command.Date, slotId, products, command.Notes, command.MealTime);
+        snack.UpdateSnack(command.Date, slotId, products, command.Notes, command.MealTime, clock.GetUtcNow().UtcDateTime);
         await nutrition.KeepEatenFiguresAsync([snack], ct);
         repository.Update(snack);
         await unitOfWork.CommitAsync(ct);

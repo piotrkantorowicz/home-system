@@ -19,7 +19,7 @@ using Shared.Infrastructure.Web;
 /// </summary>
 public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
-    private const string Day = "2026-11-05";
+    private const string Day = "2026-09-10";
     private static readonly string WriteScopes = $"{DietPlannerMcp.ReadScope} {DietPlannerMcp.WriteScope}";
 
     private readonly McpTestHost _mcp = db.Mcp;
@@ -165,7 +165,7 @@ public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFix
         var first = await McpTestHost.CallAsync<CompletedDayDto>(client, "complete_day", new() { ["date"] = Day });
         var repeat = await McpTestHost.CallAsync<CompletedDayDto>(client, "complete_day", new() { ["date"] = Day });
         var rest = await (await _mcp.Rest(viaRest).PostAsJsonAsync("/api/v1/meals/bulk-complete",
-            new BulkCompleteMealsRequest(new DateOnly(2026, 11, 5)), TestContext.Current.CancellationToken)).Content
+            new BulkCompleteMealsRequest(new DateOnly(2026, 9, 10)), TestContext.Current.CancellationToken)).Content
             .ReadFromJsonAsync<BulkCompleteMealsResponse>(TestContext.Current.CancellationToken);
 
         first.Completed.ShouldBe(rest!.Completed);

@@ -79,7 +79,7 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
     /// <exception cref="ArgumentException"><paramref name="personId"/> is empty.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="mealSlotId"/> or <paramref name="products"/> is null.</exception>
-    /// <exception cref="DietPlannerDomainException">There is no product, or a product line is invalid.</exception>
+    /// <exception cref="DietPlannerDomainException">The date is in the future by <see cref="IsFutureSnackDate"/>, there is no product, or a product line is invalid.</exception>
     public static MealEntry RecordSnack(
         MealEntryId id,
         Guid personId,
@@ -93,6 +93,7 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
         if (personId == Guid.Empty)
             throw new ArgumentException("PersonId is required.", nameof(personId));
         ArgumentNullException.ThrowIfNull(mealSlotId);
+        EnsureNotFutureSnack(date, now);
 
         var snack = new MealEntry
         {
@@ -196,24 +197,34 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
         SequenceOrder = sequenceOrder;
     }
 
+    /// <summary>Whether <paramref name="date"/> is too late for a snack recorded at <paramref name="now"/>: it is already eaten.</summary>
+    /// <param name="date">The day of the snack, in the caller's calendar.</param>
+    /// <param name="now">Current time, UTC.</param>
+    public static bool IsFutureSnackDate(DateOnly date, DateTime now)
+        // In the zone furthest ahead, today is at most one day after the UTC day.
+        => date > DateOnly.FromDateTime(now).AddDays(1);
+
     /// <summary>Changes a snack. Its kept figures stay while it holds the same products.</summary>
     /// <param name="date">New calendar day.</param>
     /// <param name="mealSlotId">New slot.</param>
     /// <param name="products">Every product eaten (product, amount, unit), kept in this order; at least one.</param>
     /// <param name="notes">New note, or <see langword="null"/> to clear it.</param>
     /// <param name="mealTime">New time override, or <see langword="null"/> to fall back to the slot time.</param>
+    /// <param name="now">Current time, UTC; supplied by the caller.</param>
     /// <exception cref="ArgumentNullException"><paramref name="mealSlotId"/> or <paramref name="products"/> is null.</exception>
-    /// <exception cref="DietPlannerDomainException">The entry is a planned meal, there is no product, or a product line is invalid.</exception>
+    /// <exception cref="DietPlannerDomainException">The entry is a planned meal, the date is in the future by <see cref="IsFutureSnackDate"/>, there is no product, or a product line is invalid.</exception>
     public void UpdateSnack(
         DateOnly date,
         MealSlotId mealSlotId,
         IReadOnlyList<(ProductId ProductId, decimal Amount, string Unit)> products,
         string? notes,
-        TimeOnly? mealTime)
+        TimeOnly? mealTime,
+        DateTime now)
     {
         ArgumentNullException.ThrowIfNull(mealSlotId);
         if (!IsSnack)
             throw new DietPlannerDomainException("This meal was planned with a recipe, so it is not a snack.");
+        EnsureNotFutureSnack(date, now);
 
         ApplyOverride(null, products);
         Date = date;
@@ -326,4 +337,10 @@ public sealed class MealEntry : AggregateRoot<MealEntryId>
     // Old lines may hold an alias of the unit.
     private static IEnumerable<(Guid, decimal, string)> Content(IEnumerable<MealEntryActualProduct> lines)
         => lines.Select(l => (l.ProductId.Value, l.Amount, UnitConverter.Canonical(l.Unit)));
+
+    private static void EnsureNotFutureSnack(DateOnly date, DateTime now)
+    {
+        if (IsFutureSnackDate(date, now))
+            throw new DietPlannerDomainException("A snack is already eaten, so its date cannot be in the future.");
+    }
 }

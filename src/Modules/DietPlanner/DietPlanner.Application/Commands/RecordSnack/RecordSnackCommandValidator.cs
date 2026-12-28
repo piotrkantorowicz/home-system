@@ -1,9 +1,10 @@
 namespace DietPlanner.Application.Commands.RecordSnack;
 
 using DietPlanner.Application.Commands.OverrideMealEntry;
+using DietPlanner.Domain.Aggregates;
 using Shared.Abstractions.Cqrs;
 
-internal sealed class RecordSnackCommandValidator : ICommandValidator<RecordSnackCommand>
+internal sealed class RecordSnackCommandValidator(TimeProvider clock) : ICommandValidator<RecordSnackCommand>
 {
     public IEnumerable<ValidationError> Validate(RecordSnackCommand command)
     {
@@ -12,6 +13,9 @@ internal sealed class RecordSnackCommandValidator : ICommandValidator<RecordSnac
 
         if (command.MealSlotId == Guid.Empty)
             yield return new ValidationError(nameof(command.MealSlotId), "MealSlotId is required.");
+
+        if (MealEntry.IsFutureSnackDate(command.Date, clock.GetUtcNow().UtcDateTime))
+            yield return new ValidationError(nameof(command.Date), "Date cannot be in the future.");
 
         if (command.Products.Count == 0)
             yield return new ValidationError(nameof(command.Products), "A snack needs at least one product.");

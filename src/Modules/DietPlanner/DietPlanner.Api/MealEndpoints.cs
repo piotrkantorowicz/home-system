@@ -66,12 +66,12 @@ public static class MealEndpoints
         group.MapPost("/snacks", RecordSnack)
             .WithName("RecordSnack")
             .WithSummary("Record a snack without a recipe")
-            .WithDescription("Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`.");
+            .WithDescription("Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The date cannot be in the future. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`.");
 
         group.MapPut("/snacks/{id:guid}", UpdateSnack)
             .WithName("UpdateSnack")
             .WithSummary("Update a snack")
-            .WithDescription("Replaces the day, slot, products, note and time of a snack. Its nutrition figures stay while the products stay the same. 422 for a meal planned with a recipe.");
+            .WithDescription("Replaces the day, slot, products, note and time of a snack; the date cannot be in the future. Its nutrition figures stay while the products stay the same. 422 for a meal planned with a recipe.");
 
         group.MapPut("/shopping-list/checks", SetShoppingCheck)
             .WithName("SetShoppingCheck")
@@ -86,7 +86,7 @@ public static class MealEndpoints
         group.MapDelete("/{id:guid}", DeleteMealEntry)
             .WithName("DeleteMealEntry")
             .WithSummary("Delete a meal entry")
-            .WithDescription("Permanently removes a meal entry. Allowed for anyone who may plan meals for the entry's person.");
+            .WithDescription("Permanently removes a meal entry. Allowed for anyone who may plan meals for the entry's person; a snack only for that person, or an adult for a managed member.");
 
         group.MapPatch("/{id:guid}/complete", CompleteMealEntry)
             .WithName("CompleteMealEntry")

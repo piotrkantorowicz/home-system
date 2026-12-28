@@ -254,7 +254,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a meal entry
-         * @description Permanently removes a meal entry. Allowed for anyone who may plan meals for the entry's person.
+         * @description Permanently removes a meal entry. Allowed for anyone who may plan meals for the entry's person; a snack only for that person, or an adult for a managed member.
          */
         delete: operations["DeleteMealEntry"];
         options?: never;
@@ -273,7 +273,7 @@ export interface paths {
         put?: never;
         /**
          * Record a snack without a recipe
-         * @description Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`.
+         * @description Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The date cannot be in the future. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`.
          */
         post: operations["RecordSnack"];
         delete?: never;
@@ -292,7 +292,7 @@ export interface paths {
         get?: never;
         /**
          * Update a snack
-         * @description Replaces the day, slot, products, note and time of a snack. Its nutrition figures stay while the products stay the same. 422 for a meal planned with a recipe.
+         * @description Replaces the day, slot, products, note and time of a snack; the date cannot be in the future. Its nutrition figures stay while the products stay the same. 422 for a meal planned with a recipe.
          */
         put: operations["UpdateSnack"];
         post?: never;

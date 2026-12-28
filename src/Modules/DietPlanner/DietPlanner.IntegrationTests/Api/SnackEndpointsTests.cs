@@ -121,6 +121,22 @@ public sealed class SnackEndpointsTests : IClassFixture<DatabaseFixture>, IAsync
         (await PostSnackAsync(Guid.NewGuid(), new ActualProductRequest(_banana, 1m, "g"))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    /// <summary>A snack can be dated tomorrow by UTC, for zones ahead of it, but not later.</summary>
+    [Fact]
+    public async Task Snack_AfterTomorrow_Returns400()
+    {
+        Guid id = await RecordAsync((_banana, 120m));
+        ActualProductRequest[] products = [new(_banana, 120m, "g")];
+
+        var tomorrow = await _client.PostAsJsonAsync("/api/v1/meals/snacks", new RecordSnackRequest(Day.AddDays(1), _slotId, products), Ct);
+        var later = await _client.PostAsJsonAsync("/api/v1/meals/snacks", new RecordSnackRequest(Day.AddDays(2), _slotId, products), Ct);
+        var moved = await _client.PutAsJsonAsync($"/api/v1/meals/snacks/{id}", new UpdateSnackRequest(Day.AddDays(2), _slotId, products), Ct);
+
+        tomorrow.StatusCode.ShouldBe(HttpStatusCode.Created);
+        later.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        moved.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     /// <summary>Nothing is bought for a snack; the planned meal keeps its rows.</summary>
     [Fact]
     public async Task ShoppingList_LeavesSnackOut()

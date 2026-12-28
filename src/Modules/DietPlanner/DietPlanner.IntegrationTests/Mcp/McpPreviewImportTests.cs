@@ -1,5 +1,6 @@
 namespace DietPlanner.IntegrationTests.Mcp;
 
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using DietPlanner.Api;
@@ -95,11 +96,12 @@ public sealed class McpPreviewImportTests(DatabaseFixture db) : IClassFixture<Da
         var product = await rest.PostAsJsonAsync("/api/v1/products",
             new CreateProductRequest($"Banana {_tag}", 100m, null, null, null, null, "g", null, null), ct);
         product.EnsureSuccessStatusCode();
-        (await rest.PostAsJsonAsync("/api/v1/meals/snacks", new RecordSnackRequest(new DateOnly(2026, 10, 1), schedule.Slots[0].Id,
+        (await rest.PostAsJsonAsync("/api/v1/meals/snacks", new RecordSnackRequest(TestClock.Today, schedule.Slots[0].Id,
             [new ActualProductRequest(await product.Content.ReadFromJsonAsync<Guid>(ct), 50m, "g")]), ct)).EnsureSuccessStatusCode();
         await using var client = await _mcp.ConnectAsync(me, DietPlannerMcp.ReadScope);
 
-        var preview = await PreviewAsync(client, MonthPlan());
+        var plan = MonthPlan();
+        var preview = await PreviewAsync(client, plan with { Schedule = [plan.Schedule![0] with { Date = TestClock.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }] });
 
         preview.Preview.Issues.ShouldNotContain(i => i.Severity == "error");
         preview.Preview.CanExecute.ShouldBeTrue();
