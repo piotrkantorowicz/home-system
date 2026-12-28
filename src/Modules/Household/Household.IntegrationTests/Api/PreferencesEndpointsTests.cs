@@ -149,19 +149,26 @@ public sealed class PreferencesEndpointsTests : IClassFixture<HouseholdDatabaseF
     [Fact]
     public async Task Patch_DifferentFieldsAtOnce_KeepsThemAll()
     {
-        var sub = Subject();
         object[] changes =
         [
             new { language = "pl" }, new { theme = "dark" }, new { palette = "lilac" }, new { energyUnit = "kJ" },
             new { weightUnit = "lb" }, new { volumeUnit = "L" }, new { weekStart = "sunday" }, new { thinSpaceThousands = false },
         ];
 
-        var responses = await Task.WhenAll(
-            changes.Select(c => _factory.CreateClientFor(sub).PatchAsJsonAsync(Preferences, c, Ct)));
+        // The first save of an account is the one that can collide, so several new accounts, and their clients are
+        // made beforehand: creating one takes long enough for the requests to run one after another.
+        var accounts = Enumerable.Range(0, 20)
+            .Select(_ => Subject())
+            .Select(sub => (Sub: sub, Clients: changes.Select(_ => _factory.CreateClientFor(sub)).ToArray()))
+            .ToArray();
+
+        var responses = await Task.WhenAll(accounts.SelectMany(
+            account => changes.Select((change, i) => account.Clients[i].PatchAsJsonAsync(Preferences, change, Ct))));
 
         responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
-        (await GetAsync(_factory.CreateClientFor(sub)))
-            .ShouldBe(new Body("pl", "dark", "lilac", "kJ", "lb", "L", "sunday", false));
+        var expected = new Body("pl", "dark", "lilac", "kJ", "lb", "L", "sunday", false);
+        foreach (var (sub, _) in accounts)
+            (await GetAsync(_factory.CreateClientFor(sub))).ShouldBe(expected);
     }
 
     /// <summary>A managed member has no settings; the account that takes the profile over keeps its own.</summary>

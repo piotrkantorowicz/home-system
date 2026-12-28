@@ -22,16 +22,30 @@ public sealed record PreferencesDto(
     string? WeekStart,
     bool? ThinSpaceThousands)
 {
+    internal static PreferencesDto Nothing { get; } = new(null, null, null, null, null, null, null, null);
+
+    internal static PreferencesDto From(UserPreferences? preferences) => preferences is null
+        ? Nothing
+        : new PreferencesDto(
+            preferences.Language,
+            preferences.Theme,
+            preferences.Palette,
+            preferences.EnergyUnit,
+            preferences.WeightUnit,
+            preferences.VolumeUnit,
+            preferences.WeekStart,
+            preferences.ThinSpaceThousands).OfferedOnly();
+
     /// <summary>A stored value that the app no longer offers is returned as not chosen.</summary>
-    internal static PreferencesDto From(UserPreferences? preferences) => new(
-        Known(preferences?.Language, PreferenceValues.Languages),
-        Known(preferences?.Theme, PreferenceValues.Themes),
-        Known(preferences?.Palette, PreferenceValues.Palettes),
-        Known(preferences?.EnergyUnit, PreferenceValues.EnergyUnits),
-        Known(preferences?.WeightUnit, PreferenceValues.WeightUnits),
-        Known(preferences?.VolumeUnit, PreferenceValues.VolumeUnits),
-        Known(preferences?.WeekStart, PreferenceValues.WeekStarts),
-        preferences?.ThinSpaceThousands);
+    internal PreferencesDto OfferedOnly() => new(
+        Known(Language, PreferenceValues.Languages),
+        Known(Theme, PreferenceValues.Themes),
+        Known(Palette, PreferenceValues.Palettes),
+        Known(EnergyUnit, PreferenceValues.EnergyUnits),
+        Known(WeightUnit, PreferenceValues.WeightUnits),
+        Known(VolumeUnit, PreferenceValues.VolumeUnits),
+        Known(WeekStart, PreferenceValues.WeekStarts),
+        ThinSpaceThousands);
 
     private static string? Known(string? value, IReadOnlyList<string> offered)
         => value is not null && offered.Contains(value) ? value : null;

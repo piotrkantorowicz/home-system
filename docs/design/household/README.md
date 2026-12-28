@@ -233,7 +233,7 @@ unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
 - Two devices that change different settings both keep theirs; for the same setting the last save wins.
 - The browser keeps a copy, so the app looks right before the answer arrives and works without a connection. A change that
   could not be sent wins over the account until it is sent.
-- A language taken from the browser is not saved. It is saved once the person picks one.
+- A language taken from the browser is not saved. It is saved once the person picks one, the one already on screen included.
 - The first device that opens the app with settings of its own sets the account's. Another one takes the account's and shows
   once what differs, with a button that saves its own instead. A different account on the same browser inherits nothing.
 - Leaving or deleting a household changes nothing here.

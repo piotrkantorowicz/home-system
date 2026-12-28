@@ -53,10 +53,18 @@ function takeDeviceSettings(differences: readonly PreferenceDifference[]) {
 
 /** Shown once on a device whose own settings the account replaced. */
 export function PreferencesNotice() {
-  const { t } = useTranslation();
   const differences = useSyncExternalStore(subscribeSyncState, () => readSyncState()?.differences);
-  if (!differences?.length) return null;
 
+  // The live region is there before the notice is, or a screen reader would not read the notice out.
+  return (
+    <div aria-live="polite">
+      {differences?.length ? <Notice differences={differences} /> : null}
+    </div>
+  );
+}
+
+function Notice({ differences }: { differences: readonly PreferenceDifference[] }) {
+  const { t } = useTranslation();
   return (
     <section
       aria-labelledby="preferences-notice-title"

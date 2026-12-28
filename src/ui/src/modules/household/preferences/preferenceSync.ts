@@ -7,7 +7,8 @@ import {
   writeSyncState,
 } from '@shared/lib/preferenceSync';
 
-import { api, checkResponse } from '../api/client';
+import { checkResponse } from '../api/client';
+import { preferencesClient } from '../api/preferencesClient';
 
 import type { components } from '../api/generated/schema';
 import type {
@@ -20,12 +21,18 @@ import type {
 type PreferencesDto = components['schemas']['PreferencesDto'];
 
 const PATH = '/api/persons/me/preferences';
+// A request that never answers would hold back every later one, and Settings would not say so.
+const REQUEST_TIMEOUT_MS = 10_000;
 
 /**
  * Keeps the local preferences of `subject` in step with the account until the returned function is called.
  * Not a query: the answer goes into the local stores, and writes have to reach the server in order.
  */
-export function startPreferenceSync(subject: string): () => void {
+export function startPreferenceSync(
+  subject: string,
+  requestTimeoutMs = REQUEST_TIMEOUT_MS,
+): () => void {
+  const api = preferencesClient(subject);
   const life = { stopped: false, again: false };
   let running = false;
 
@@ -79,7 +86,11 @@ export function startPreferenceSync(subject: string): () => void {
 
   /** The first meeting of this device and the account: the account wins, and an empty field takes the device's. */
   async function adopt(before: PreferenceSyncState, changed: PreferenceValues) {
-    if (before.unsaved.length > 0) await save(changed, false);
+    if (before.unsaved.length > 0) {
+      await save(changed, false);
+      // The local copy may have changed hands meanwhile, and what follows reads it.
+      if (!(await mine())) return;
+    }
     // What was changed here has just been sent; the rest may only fill what the account lacks.
     const here: PreferenceValues = Object.fromEntries(
       Object.entries(chosenHere()).filter(
@@ -145,6 +156,15 @@ export function startPreferenceSync(subject: string): () => void {
     writeSyncState({ ...state, failed: state.unsaved.length > 0 });
   }
 
+  async function load(): Promise<PreferencesDto> {
+    return answerOf(await api.GET(PATH, { signal: AbortSignal.timeout(requestTimeoutMs) }));
+  }
+
+  async function save(values: PreferenceValues, fillOnly: boolean): Promise<PreferencesDto> {
+    const body = { ...(values as Partial<PreferencesDto>), fillOnly };
+    return answerOf(await api.PATCH(PATH, { body, signal: AbortSignal.timeout(requestTimeoutMs) }));
+  }
+
   const sync = () => {
     void run();
   };
@@ -191,18 +211,6 @@ function valuesOf(fields: readonly PreferenceField[]): PreferenceValues {
     if (value !== undefined) values[field] = value;
   }
   return values;
-}
-
-async function load(): Promise<PreferencesDto> {
-  const result = await api.GET(PATH);
-  return answerOf(result);
-}
-
-async function save(values: PreferenceValues, fillOnly: boolean): Promise<PreferencesDto> {
-  const result = await api.PATCH(PATH, {
-    body: { ...(values as Partial<PreferencesDto>), fillOnly },
-  });
-  return answerOf(result);
 }
 
 function answerOf(result: { data?: PreferencesDto; response: Response; error?: unknown }) {

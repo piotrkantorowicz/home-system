@@ -185,6 +185,10 @@ export default function Preferences() {
               onChange={(lng) => {
                 void i18n.changeLanguage(lng);
               }}
+              // A language taken from the browser is saved only once it is picked.
+              onReselect={(lng) => {
+                void i18n.changeLanguage(lng);
+              }}
               options={[
                 { value: 'en', label: 'English' },
                 { value: 'pl', label: 'Polski' },

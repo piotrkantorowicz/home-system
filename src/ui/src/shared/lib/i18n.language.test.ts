@@ -57,3 +57,19 @@ describe('the first language', () => {
     expect(localStorage.getItem('home-system-lang')).toBeNull();
   });
 });
+
+describe('a language changed in another tab', () => {
+  afterEach(() => {
+    localStorage.clear();
+    document.documentElement.lang = 'en';
+  });
+
+  it('is applied to this one', () => {
+    initI18n([]);
+    localStorage.setItem('home-system-lang', 'pl');
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'home-system-lang' }));
+
+    expect(i18n.language).toBe('pl');
+  });
+});

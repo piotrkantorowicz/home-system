@@ -74,6 +74,12 @@ describe('Preferences', () => {
     expect(changeLanguage).toHaveBeenCalledWith('pl');
   });
 
+  it('saves the language on screen when it is picked', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('radio', { name: 'English' }));
+    expect(changeLanguage).toHaveBeenCalledWith('en');
+  });
+
   it('switches the palette with a radio and persists it', async () => {
     renderPage();
     const lime = screen.getByRole('radio', { name: 'preferences.palette_lime' });

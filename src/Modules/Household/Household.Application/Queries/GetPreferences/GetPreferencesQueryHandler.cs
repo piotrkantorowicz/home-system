@@ -11,7 +11,18 @@ internal sealed class GetPreferencesQueryHandler(IHouseholdReadDbContext db)
     public async Task<PreferencesDto> HandleAsync(GetPreferencesQuery query, CancellationToken ct = default)
     {
         var id = new UserPreferencesId(query.AuthSubject);
-        var preferences = await db.UserPreferences.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
-        return PreferencesDto.From(preferences);
+        var stored = await db.UserPreferences.AsNoTracking()
+            .Where(p => p.Id == id)
+            .Select(p => new PreferencesDto(
+                p.Language,
+                p.Theme,
+                p.Palette,
+                p.EnergyUnit,
+                p.WeightUnit,
+                p.VolumeUnit,
+                p.WeekStart,
+                p.ThinSpaceThousands))
+            .FirstOrDefaultAsync(ct);
+        return stored?.OfferedOnly() ?? PreferencesDto.Nothing;
     }
 }
