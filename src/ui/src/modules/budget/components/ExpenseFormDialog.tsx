@@ -583,7 +583,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
                 {matches.map((m) => (
                   <li key={m.id}>
                     {fmt.date(m.occurredOn)} · {t(`categories.${m.category}`)} ·{' '}
-                    {fmt.money(m.amount)} {currency} · {accountName(m.accountId)} ·{' '}
+                    {fmt.money(m.amount, { currency })} · {accountName(m.accountId)} ·{' '}
                     {m.addedByDisplayName}
                   </li>
                 ))}

@@ -66,7 +66,7 @@ function WalletDetail({ id, onEdit, onDelete }: WalletDetailProps) {
   const query = useWalletQuery(id);
   const mutation = useWalletMutation();
   const [archiving, setArchiving] = useState<Wallet | null>(null);
-  const breadcrumb = [{ label: t('wallets_title'), href: '/investments' }];
+  const breadcrumb = [{ label: t('net_worth'), href: '/investments' }];
 
   if (query.isPending)
     return (
@@ -85,7 +85,7 @@ function WalletDetail({ id, onEdit, onDelete }: WalletDetailProps) {
             icon={WalletIcon}
             title={t('wallet_not_found_title')}
             description={t('wallet_not_found_body')}
-            action={{ label: t('back_to_wallets'), href: '/investments' }}
+            action={{ label: t('back_to_net_worth'), href: '/investments' }}
           />
         ) : (
           <Banner
@@ -195,7 +195,7 @@ function WalletDetail({ id, onEdit, onDelete }: WalletDetailProps) {
           </p>
           {wallet.currency !== 'PLN' && wallet.latestBalancePln !== null && (
             <p className="text-body tnum">
-              ≈ {money(wallet.latestBalancePln, { currency: 'PLN' })}
+              ≈&nbsp;{money(wallet.latestBalancePln, { currency: 'PLN' })}
             </p>
           )}
           {wallet.rate && (

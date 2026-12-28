@@ -314,11 +314,12 @@ describe('InvestmentsPage net worth', () => {
   it('switches to my net worth', async () => {
     renderPage();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Mine' }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'Mine' }));
 
     expect(await screen.findByText('My net worth')).toBeInTheDocument();
     expect(netWorthScopes).toContain('mine');
-    expect(screen.getByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('radio', { name: 'Mine' })).toBeChecked();
+    expect(screen.getByRole('radiogroup', { name: 'Whose net worth' })).toBeInTheDocument();
   });
 
   it('names the wallets left out for lack of a rate', async () => {
@@ -378,16 +379,36 @@ describe('InvestmentsPage net worth', () => {
       return within(item);
     };
     const pill = async (name: string) =>
-      (await row(name)).getByText('Change since the previous balance:').parentElement;
+      (await row(name)).getByText('vs previous balance').previousElementSibling;
 
     expect(await pill('XTB main')).toHaveTextContent('+24.5%');
     expect(await pill('XTB main')).toHaveClass('text-good');
     expect(await pill('Sam savings')).toHaveTextContent('−17%');
     expect(await pill('Sam savings')).toHaveClass('text-over');
-    expect(await pill('Joint deposit')).toHaveTextContent(/ 0%/);
+    expect(await pill('Joint deposit')).toHaveTextContent(/^0%$/);
     expect(await pill('Joint deposit')).toHaveClass('text-muted-foreground');
     for (const name of ['From zero', 'Retirement'])
       expect((await row(name)).queryByText(/%/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', 'vs previous balance'],
+    ['pl', 'względem poprzedniego salda'],
+  ])('says in %s what the change is compared with, once', async (lang, caption) => {
+    wallets = [{ ...xtb, previousBalance: '10000.00', changeSincePrevious: '2450.10' }];
+    await i18next.changeLanguage(lang);
+    try {
+      renderPage();
+
+      const item = (await screen.findByRole('link', { name: 'XTB main' })).closest('li');
+      if (!item) throw new Error('wallet row not found');
+      const captions = within(item).getAllByText(/previous balance|poprzedniego salda/);
+      expect(captions).toHaveLength(1);
+      expect(captions[0]).toHaveTextContent(caption);
+      expect(captions[0]).not.toHaveClass('sr-only');
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
   });
 
   it('shows the change without the deposit: 1100, deposit 200, then 1320 is about +2%', async () => {
@@ -826,5 +847,5 @@ it('shows a child only their own net worth, whatever the address says', async ()
     expect(netWorthScopes).toEqual(['mine']);
   });
   expect(historyQueries.at(-1)?.get('scope')).toBe('mine');
-  expect(screen.queryByRole('group', { name: 'Whose net worth' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('radiogroup', { name: 'Whose net worth' })).not.toBeInTheDocument();
 });

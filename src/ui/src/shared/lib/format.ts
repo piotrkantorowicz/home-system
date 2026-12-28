@@ -25,6 +25,8 @@ export const NO_VALUE = '–';
  * escape, because it looks like an ordinary space and an editor could swap the two unseen.
  */
 const NNBSP = '\u202f';
+/** Between an amount and its currency: a no-break space, so the currency never takes a line alone. */
+const NBSP = '\u00a0';
 const MINUS = '−';
 const KJ_PER_KCAL = 4.184;
 const LB_PER_KG = 2.2046226218;
@@ -240,7 +242,7 @@ export function formatMinor(
   const frac = (abs % 100n).toString().padStart(2, '0');
   const decimal = isPl(prefs.lang) ? ',' : '.';
   const text = `${neg && abs !== 0n ? MINUS : ''}${group(int, prefs)}${decimal}${frac}`;
-  return opts.currency ? `${text} ${opts.currency}` : text;
+  return opts.currency ? `${text}${NBSP}${opts.currency}` : text;
 }
 
 /**

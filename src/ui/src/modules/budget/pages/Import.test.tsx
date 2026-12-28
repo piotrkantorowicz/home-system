@@ -300,6 +300,14 @@ describe('Import statement', () => {
     expect(within(review).getByText('1 row skipped')).toBeInTheDocument();
   });
 
+  it('keeps a skipped row amount on the line of its currency', async () => {
+    const review = await previewStatement();
+
+    // Read raw: the text matchers would turn the no-break space into a plain one.
+    const row = within(review).getByText(/Salary/);
+    expect(row.textContent).toMatch(/000\.00\u00a0PLN —/);
+  });
+
   it('offers a row that was voided earlier without ticking it', async () => {
     server.use(
       http.post(`${BASE}/api/budget/imports/preview`, () =>

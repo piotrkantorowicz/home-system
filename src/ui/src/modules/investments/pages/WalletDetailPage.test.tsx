@@ -576,21 +576,29 @@ describe('WalletDetailPage', () => {
     expect(within(section).queryByText('No balances recorded yet.')).not.toBeInTheDocument();
   });
 
-  it('shows not-found for a missing or private wallet, with a way back', async () => {
-    wallet = null;
-    renderPage();
+  it.each([
+    ['en', 'Wallet not found', 'Net worth', 'Back to net worth'],
+    ['pl', /Nie (znaleziono|ma) /, 'Majątek netto', 'Wróć do majątku netto'],
+  ])(
+    'shows not-found for a missing or private wallet in %s, with a way back to net worth',
+    async (lang, title, crumb, back) => {
+      wallet = null;
+      await i18next.changeLanguage(lang);
+      try {
+        renderPage();
 
-    expect(await screen.findByText('Wallet not found')).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', {
-        name: 'Wallets',
-      }),
-    ).toHaveAttribute('href', '/investments');
-    expect(screen.getByRole('link', { name: 'Back to wallets' })).toHaveAttribute(
-      'href',
-      '/investments',
-    );
-  });
+        expect(await screen.findByText(title)).toBeInTheDocument();
+        expect(
+          within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', {
+            name: crumb,
+          }),
+        ).toHaveAttribute('href', '/investments');
+        expect(screen.getByRole('link', { name: back })).toHaveAttribute('href', '/investments');
+      } finally {
+        await act(() => i18next.changeLanguage('en'));
+      }
+    },
+  );
 });
 
 describe('WalletDetailPage archived', () => {

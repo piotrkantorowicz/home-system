@@ -186,7 +186,8 @@ export default function BudgetPage() {
                 </h2>
                 <MoneyText
                   amount={summary.data.totalSpent}
-                  className="text-display block font-bold"
+                  currency={currency}
+                  className="text-title sm:text-display block font-bold"
                 />
                 {delta !== null && (
                   <p className="text-text-2 text-meta flex flex-wrap items-center gap-2">

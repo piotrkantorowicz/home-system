@@ -251,7 +251,7 @@ describe('CheckInPage', () => {
     );
     renderPage();
     const input = await screen.findByLabelText('XTB IKE');
-    const shown = /1.000\.00 PLN/.exec(screen.getByText(/Last:/).textContent)?.[0] ?? '';
+    const shown = /1.000\.00\sPLN/.exec(screen.getByText(/Last:/).textContent)?.[0] ?? '';
 
     await userEvent.click(input);
     await userEvent.paste(shown);
