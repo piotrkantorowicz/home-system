@@ -162,7 +162,9 @@ const distance = (a: Rgb, b: Rgb, matrix: number[] | null) => {
 
 // [one, other, least distance with normal vision, least with colour blindness]. Any two of the three
 // series and "Other" can touch, because a month leaves out envelopes without spending. `highlight` is
-// the third payer share and today's bar. `series-4` marks a day without a value, told by its height.
+// checked as the third payer share only: today's bar stands beside `series-1`, a pair that is not
+// checked, because today does not rely on colour alone (a thicker border and a bold label). `series-4`
+// marks a day without a value, told by its height.
 const APART: [string, string, number, number][] = [
   ['series-1', 'series-2', 15, 10],
   ['series-1', 'series-3', 15, 10],

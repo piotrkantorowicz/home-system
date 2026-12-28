@@ -295,6 +295,12 @@ describe('formatCompact', () => {
     [9999, '9,999', '9\u202f999'],
     [12_345, '12.3K', '12,3\u00a0tys.'],
     [999_950, '1M', '1\u00a0mln'],
+    [99_949, '99.9K', '99,9\u00a0tys.'],
+    // Three digits before the suffix take no decimal: the form has to stay short.
+    [116_400, '116K', '116\u00a0tys.'],
+    [-188_800, '\u2212189K', '\u2212189\u00a0tys.'],
+    [999_499, '999K', '999\u00a0tys.'],
+    [116_400_000, '116M', '116\u00a0mln'],
     [1_234_567, '1.2M', '1,2\u00a0mln'],
     [-1_234_567, '−1.2M', '−1,2\u00a0mln'],
   ])('writes %d briefly in both languages', (value, en, pl) => {

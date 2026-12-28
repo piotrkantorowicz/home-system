@@ -61,6 +61,18 @@ describe('NetWorthChart', () => {
     expect(screen.queryByText('0', { selector: 'tspan' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['en', ['85', '87.5', '90', '92.5', '95']],
+    ['pl', ['85', '87,5', '90', '92,5', '95']],
+  ])('keeps the decimal of a step of 2.5 on the axis (%s)', async (language, labels) => {
+    await i18n.changeLanguage(language);
+    render(<NetWorthChart points={points.slice(0, 1).map((p) => ({ ...p, total: '90.30' }))} />);
+
+    for (const label of labels) {
+      expect(screen.getByText(label, { selector: 'tspan' })).toBeInTheDocument();
+    }
+  });
+
   it('says nothing about the scale when it starts at zero', () => {
     render(<NetWorthChart points={points.map((p, i) => ({ ...p, total: String(i * 900) }))} />);
 

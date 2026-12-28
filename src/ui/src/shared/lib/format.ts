@@ -104,10 +104,14 @@ export function formatSigned(
 export function formatCompact(value: number | null | undefined, prefs: FormatPrefs): string {
   if (!finite(value)) return NO_VALUE;
   if (Math.abs(Math.round(value)) < 10_000) return grouped(Math.round(value), prefs, 0, 0);
-  const short = new Intl.NumberFormat(localeFor(prefs.lang), {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(Math.abs(value));
+  const write = (maximumFractionDigits: number) =>
+    new Intl.NumberFormat(localeFor(prefs.lang), {
+      notation: 'compact',
+      maximumFractionDigits,
+    }).format(Math.abs(value));
+  const tenths = write(1);
+  // Three digits before the suffix take no decimal: "116,4 tys." is too wide for a chart on a phone.
+  const short = /\d{3}/.test(tenths) ? write(0) : tenths;
   return `${value < 0 ? MINUS : ''}${short}`;
 }
 

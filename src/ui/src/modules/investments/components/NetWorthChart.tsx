@@ -65,7 +65,7 @@ export function NetWorthChart({ points }: NetWorthChartProps) {
               tickFormatter={(v: number) =>
                 inThousands
                   ? `${number(v / 1000, { max: 2 })}k`
-                  : number(v, { max: scale.step < 1 ? 2 : 0 })
+                  : number(v, { max: Number.isInteger(scale.step) ? 0 : 2 })
               }
               tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
               stroke="var(--color-border)"
