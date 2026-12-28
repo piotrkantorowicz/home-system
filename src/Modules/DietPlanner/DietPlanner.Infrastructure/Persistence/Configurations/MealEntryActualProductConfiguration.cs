@@ -30,6 +30,8 @@ internal sealed class MealEntryActualProductConfiguration : IEntityTypeConfigura
             .HasMaxLength(32)
             .HasColumnName("unit");
 
+        builder.Property(x => x.Position).HasColumnName("position");
+
         // Block product deletion when actual-product references exist.
         builder.HasOne<Product>()
             .WithMany()

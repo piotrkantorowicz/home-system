@@ -84,7 +84,10 @@ internal sealed class GetMealEntriesQueryHandler(
                                 Hidden = p.Visibility == Visibility.Private && p.CreatedByUserId != caller,
                                 Amount = ap.Amount,
                                 Unit = ap.Unit,
+                                Position = ap.Position,
                             })
+                        .OrderBy(ap => ap.Position)
+                        .ThenBy(ap => ap.Id)
                         .ToList(),
                 })
             .OrderBy(x => x.Date)
@@ -247,6 +250,7 @@ internal sealed class GetMealEntriesQueryHandler(
     private sealed class ActualProductRow
     {
         public MealEntryActualProductId Id { get; init; } = default!;
+        public int Position { get; init; }
         public ProductId ProductId { get; init; } = default!;
         public string ProductName { get; init; } = default!;
         public bool Hidden { get; init; }

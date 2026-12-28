@@ -574,6 +574,10 @@ namespace DietPlanner.Infrastructure.Migrations
                         .HasColumnType("numeric(10,3)")
                         .HasColumnName("amount");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
