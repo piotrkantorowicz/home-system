@@ -90,7 +90,7 @@ export default function SettlementPage() {
     ]).size < 2;
 
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       <PageHeader
         title={t('settlement_nav')}
         subtitle={
@@ -100,6 +100,7 @@ export default function SettlementPage() {
           query.isSuccess ? (
             <Button
               variant="outline"
+              size="xl"
               disabled={tooFewPeople}
               aria-describedby={tooFewPeople ? 'record-needs-two' : undefined}
               onClick={() => {

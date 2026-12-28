@@ -30,6 +30,14 @@ describe('PageHeader', () => {
     expect(screen.getByText('Lidl', { selector: 'span' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('shows the details under the subtitle', () => {
+    render(<PageHeader title="Oats" subtitle="Grain" details={<span>Private</span>} />);
+    const details = screen.getByText('Private');
+    expect(screen.getByText('Grain').compareDocumentPosition(details)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it('omits empty optional parts', () => {
     render(<PageHeader title="Today" />);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
@@ -37,8 +45,8 @@ describe('PageHeader', () => {
 });
 
 describe('PageContainer', () => {
-  it('applies the narrower width inside the standard container', () => {
-    render(<PageContainer width="form">body</PageContainer>);
-    expect(screen.getByText('body')).toHaveClass('max-w-[880px]');
+  it('centres the narrower width inside the standard container', () => {
+    render(<PageContainer width="narrow">body</PageContainer>);
+    expect(screen.getByText('body')).toHaveClass('mx-auto', 'max-w-[760px]');
   });
 });

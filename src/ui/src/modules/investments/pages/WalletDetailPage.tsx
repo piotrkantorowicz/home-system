@@ -113,6 +113,7 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
         actions={
           <>
             <Button
+              size="xl"
               variant="outline"
               onClick={() => {
                 onEdit(wallet);
@@ -121,6 +122,7 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
               {t('edit')}
             </Button>
             <Button
+              size="xl"
               variant="outline"
               disabled={mutation.isPending}
               onClick={() => {

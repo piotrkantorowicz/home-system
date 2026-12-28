@@ -233,7 +233,7 @@ export default function ShoppingList() {
   );
 
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       <PageHeader
         title={t('shopping_list.title')}
         subtitle={
@@ -248,8 +248,8 @@ export default function ShoppingList() {
           <>
             <Popover open={rangeOpen} onOpenChange={setRangeOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" data-testid="shopping-list-range">
-                  <CalendarDays className="mr-2 size-4" />
+                <Button variant="outline" size="xl" data-testid="shopping-list-range">
+                  <CalendarDays className="size-4" />
                   {dayRange(appliedRange.from, appliedRange.to)}
                 </Button>
               </PopoverTrigger>
@@ -309,20 +309,21 @@ export default function ShoppingList() {
             </Popover>
             <Button
               variant="outline"
+              size="xl"
               disabled={todo.length === 0}
               onClick={() => {
                 void handleCopy();
               }}
               data-testid="shopping-list-copy"
             >
-              <Clipboard className="mr-2 size-4" />
+              <Clipboard className="size-4" />
               {t('shopping_list.copy')}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
-                  size="icon"
+                  size="xl"
                   aria-label={t('shopping_list.more')}
                   data-testid="shopping-list-more"
                 >

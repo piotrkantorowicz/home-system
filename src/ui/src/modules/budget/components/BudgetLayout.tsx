@@ -25,13 +25,18 @@ const TITLES: Record<string, string> = {
   import: 'import_title',
 };
 
+interface BudgetPageHeaderProps {
+  /** Leaves out the month switch: a click on it is lost when the page takes over. */
+  titleOnly?: boolean;
+}
+
 /** The page's own title and month switch, for as long as the gate stands in for the page. */
-function BudgetPageHeader() {
+function BudgetPageHeader({ titleOnly = false }: BudgetPageHeaderProps) {
   const { t } = useTranslation('budget');
   const fmt = useFormat();
   const [, , section = '', id] = useLocation().pathname.split('/');
   const { set, month, monthParam } = useUrlState();
-  const hasMonth = !id && (section === '' || section === 'expenses');
+  const hasMonth = !titleOnly && !id && (section === '' || section === 'expenses');
   const go = (months: number) => {
     set({ month: monthParam(shiftMonth(month, months)), page: null });
   };
@@ -92,7 +97,13 @@ function useBudgetGateState() {
         <LoadError queries={[query]} />
       </>
     );
-  if (query.isPending) return <p role="status">{t('loading')}</p>;
+  if (query.isPending)
+    return (
+      <>
+        <BudgetPageHeader titleOnly />
+        <p role="status">{t('loading')}</p>
+      </>
+    );
   if (query.data === null)
     return level === 'adult' ? (
       <section aria-labelledby="setup-title" className="space-y-4">
