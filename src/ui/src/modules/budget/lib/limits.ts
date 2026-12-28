@@ -70,9 +70,6 @@ export interface OrderableEnvelope {
   limit: string | null;
 }
 
-/** The overview row's element id, to tell whether an envelope is on the page. */
-export const envelopeRowId = (accountId: string) => `overview-envelope-${accountId}`;
-
 /** Position on the overview: over the limit, near it, with spending, then the rest. */
 function importance(envelope: OrderableEnvelope): number {
   if (matchesLimitFilter(envelope, 'over')) return 0;

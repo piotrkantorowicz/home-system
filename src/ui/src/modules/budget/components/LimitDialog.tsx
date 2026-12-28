@@ -28,8 +28,8 @@ interface LimitDialogProps {
   onClose: () => void;
   /** A conflict: reload the latest summary (the caller refetches and closes this dialog). */
   onReload: () => void;
-  /** Runs before focus returns to what opened the dialog; prevent the event to send it elsewhere. */
-  onCloseAutoFocus?: (event: Event) => void;
+  /** Gets the focus on close when a cleared limit has hidden the button that opened the dialog. */
+  fallbackFocus?: React.RefObject<HTMLElement | null>;
 }
 
 export function LimitDialog({
@@ -40,7 +40,7 @@ export function LimitDialog({
   limit,
   onClose,
   onReload,
-  onCloseAutoFocus,
+  fallbackFocus,
 }: LimitDialogProps) {
   const { t } = useTranslation('budget');
   const fmt = useFormat();
@@ -66,7 +66,7 @@ export function LimitDialog({
     >
       <DialogContent
         aria-describedby="limit-description"
-        {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
+        {...(fallbackFocus ? { fallbackFocus } : {})}
       >
         <DialogTitle>
           {t('limit_title', { name: accountName, month: fmt.month(month) })}
