@@ -184,7 +184,7 @@
   "limit_error": "Could not save the limit. Try again.",
   "limit_conflict": "Someone else changed this limit. Reload to see the latest.",
   "copy_limits": "Copy last month's limits",
-  "copy_limits_hint": "No limits set for {{month}}. You can copy the ones from {{previous}}. Unspent money is not carried over.",
+  "copy_limits_hint": "At least one envelope has no limit for {{month}} but had one in {{previous}}. Copying fills in only what is missing: limits already set stay as they are. Unspent money is not carried over.",
   "limits_copied_one": "Copied {{count}} limit.",
   "limits_copied_other": "Copied {{count}} limits.",
   "limits_copied_none": "No limits left to copy. They may have been set already.",

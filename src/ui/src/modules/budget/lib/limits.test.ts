@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { limitStatus, matchesLimitFilter, monthDelta, orderEnvelopes } from './limits';
+import {
+  canCopyLimits,
+  limitStatus,
+  matchesLimitFilter,
+  monthDelta,
+  orderEnvelopes,
+} from './limits';
 
 describe('limitStatus', () => {
   it('is exactly over by one cent', () => {
@@ -125,5 +131,31 @@ describe('orderEnvelopes', () => {
       'żłobek',
     ]);
     expect(ids(list.toReversed())).toEqual(expected);
+  });
+});
+
+describe('canCopyLimits', () => {
+  const envelope = (accountId: string, limit: string | null, isArchived = false) => ({
+    accountId,
+    limit,
+    isArchived,
+  });
+
+  it('offers a copy while an envelope without a limit had one the month before', () => {
+    const now = [envelope('food', '5.00'), envelope('fun', null)];
+    const before = [envelope('food', '4.00'), envelope('fun', '0.00')];
+    expect(canCopyLimits(now, before)).toBe(true);
+  });
+
+  it('offers nothing when only other envelopes had a limit', () => {
+    const now = [envelope('food', '0.00'), envelope('fun', null)];
+    const before = [envelope('food', '4.00'), envelope('fun', null)];
+    expect(canCopyLimits(now, before)).toBe(false);
+  });
+
+  it('leaves out an archived envelope', () => {
+    const now = [envelope('fun', null, true)];
+    const before = [envelope('fun', '4.00', true)];
+    expect(canCopyLimits(now, before)).toBe(false);
   });
 });

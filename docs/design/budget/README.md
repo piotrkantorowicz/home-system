@@ -175,7 +175,7 @@ Required sequence: create → edit → retry original create; the retry matches 
 
 Store one optional limit per `(BudgetAccountId, MonthStart)`. There is no rollover, auto-copy, income allocation, or account balance. Missing limit means “No limit,” not zero. A `0.00` limit means any spending exceeds the target.
 
-When no active envelope in the shown scope (shared, the caller’s own, or a managed member’s) has a limit for the month and the month before had one, the overview offers “Copy last month’s limits”. It is one explicit action and one atomic operation on that scope: it gives each active envelope without a limit the previous month’s amount, never changes a limit that is already set, and adds no unspent money. It works for any month.
+While at least one active envelope in the shown scope (shared, the caller’s own, or a managed member’s) has no limit for the month and had one the month before, the overview offers “Copy last month’s limits”. It is one explicit action and one atomic operation on that scope: it gives each active envelope without a limit the previous month’s amount, never changes a limit that is already set, and adds no unspent money. It works for any month.
 
 The overview lists envelopes over the limit first, then near it (80% of the limit or more), then those with spending, then the rest, by name inside each group. Envelopes with no spending and no limit are collapsed behind a button. The limit summary shows only when an active envelope has a limit. A row near its limit or at it says so in words and in amber. An archived envelope still shows its limit, with a note that the total leaves it out.
 
