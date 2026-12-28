@@ -62,10 +62,10 @@ test('consumed nutrition, undo, and responsive agenda work with real meals', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/diet-planner/calendar?date=2026-09-03');
   await expect(page.getByRole('group', { name: 'Choose a day' })).toBeVisible();
-  await page.getByRole('button', { name: 'Friday, September 4', exact: true }).click();
+  await page.getByRole('button', { name: 'Friday 4 September', exact: true }).click();
   await expect(page).toHaveURL(/date=2026-09-04/);
   await expect(
-    page.getByRole('heading', { name: 'Friday, September 4', exact: true }),
+    page.getByRole('heading', { name: 'Friday 4 September', exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('calendar-mobile.png'),

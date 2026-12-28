@@ -5,6 +5,8 @@ import { archiveTrackedWallets, createWallet, listWallets, plnPattern, status } 
 
 // Wallets made here are archived afterwards; the deleted one is already gone.
 test.describe('Investments corrections', () => {
+  // Open the app first: the seed helpers read the access token from its localStorage.
+  test.beforeEach(async ({ page }) => new InvestmentsPage(page).goto());
   test.afterEach(async ({ page }) => archiveTrackedWallets(page));
 
   test('correct a balance, a deposit and the wallet kind', async ({ page }) => {

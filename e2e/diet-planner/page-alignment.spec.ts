@@ -1,3 +1,5 @@
+import { ensureBudget } from '../budget/utils/seed';
+
 import { expect, test } from './fixtures';
 import { createApiContext } from './utils/seed';
 
@@ -19,12 +21,16 @@ const STATIC_ROUTES: AlignedRoute[] = [
   '/diet-planner/shopping-list',
   '/diet-planner/hydration',
   '/diet-planner/nutrition',
-  '/budget',
-  '/budget/expenses',
-  '/budget/envelopes',
-  '/budget/settlement',
   '/settings/app',
 ].map((path) => ({ path }));
+
+// The Budget gate has a title of its own while the page behind it loads: wait for what only the page has.
+const BUDGET_ROUTES: AlignedRoute[] = [
+  { path: '/budget', ready: 'Add expense' },
+  { path: '/budget/expenses', ready: 'Add expense' },
+  { path: '/budget/envelopes', ready: 'New envelope' },
+  { path: '/budget/settlement', ready: 'Record payment' },
+];
 
 // These modules are narrow and centred, so their titles start further to the right on a wide screen (#929).
 const NARROW_ROUTES: AlignedRoute[] = ['/household', '/notifications', '/investments'].map(
@@ -113,7 +119,13 @@ for (const width of [390, 768, 1440, 1920, 2560]) {
     await page.goto('/diet-planner');
     const created: string[] = [];
     try {
-      const fullRoutes = [...STATIC_ROUTES, ...(await seedLibraryRoutes(page, created))];
+      // Without a budget the gate is all there is to see, and the pages behind it would not be measured.
+      await ensureBudget(page);
+      const fullRoutes = [
+        ...STATIC_ROUTES,
+        ...BUDGET_ROUTES,
+        ...(await seedLibraryRoutes(page, created)),
+      ];
       await page.setViewportSize({ width, height: 900 });
       for (const routes of [fullRoutes, NARROW_ROUTES]) {
         const origins: string[] = [];

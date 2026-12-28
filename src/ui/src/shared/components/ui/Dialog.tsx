@@ -1,7 +1,11 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useReturnFocus } from '@shared/hooks/useReturnFocus';
-import { UnsavedScopeContext, useUnsavedIn } from '@shared/hooks/useUnsavedInput';
-import { registerLayer } from '@shared/lib/leaveGuard';
+import {
+  CloseWithoutAskingContext,
+  UnsavedScopeContext,
+  useUnsavedIn,
+} from '@shared/hooks/useUnsavedInput';
+import { closeAgreed, registerLayer } from '@shared/lib/leaveGuard';
 import { cn } from '@shared/lib/utils';
 import { X } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
@@ -14,8 +18,8 @@ import type * as React from 'react';
 export interface DialogProps extends React.ComponentProps<typeof DialogPrimitive.Root> {
   /**
    * The dialog holds input that closing would lose, so closing asks first. A form rendered inside the dialog can say so
-   * itself, with `useUnsavedInput`. Closing through `onOpenChange` asks; calling the parent's `onClose` does not, so a
-   * Cancel button is a `DialogClose`.
+   * itself, with `useUnsavedInput`. Closing through `onOpenChange` asks, so a Cancel button is a `DialogClose`. A button
+   * inside the dialog that must close without the question uses `useCloseWithoutAsking`, not the parent's `onClose`.
    */
   unsaved?: boolean;
   /** Only for the question that asks about unsaved input. */
@@ -39,6 +43,9 @@ function Dialog({
     if (!open && scope.size > 0) setAsking(true);
     else onOpenChange?.(open);
   }
+  function closeWithoutAsking() {
+    closeAgreed(scope, () => onOpenChange?.(false));
+  }
   const close = useEffectEvent(() => {
     handleOpenChange(false);
   });
@@ -55,9 +62,11 @@ function Dialog({
 
   return (
     <UnsavedScopeContext value={scope}>
-      <DialogPrimitive.Root {...props} onOpenChange={handleOpenChange}>
-        {children}
-      </DialogPrimitive.Root>
+      <CloseWithoutAskingContext value={closeWithoutAsking}>
+        <DialogPrimitive.Root {...props} onOpenChange={handleOpenChange}>
+          {children}
+        </DialogPrimitive.Root>
+      </CloseWithoutAskingContext>
       {asking && isOpen && (
         <DiscardChangesDialog
           onKeep={() => {
@@ -65,7 +74,7 @@ function Dialog({
           }}
           onDiscard={() => {
             setAsking(false);
-            onOpenChange?.(false);
+            closeWithoutAsking();
           }}
         />
       )}

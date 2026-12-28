@@ -46,8 +46,26 @@ export const forgetUnsavedInput = () => {
 
 export const topLayer = () => layers.at(-1);
 
+/** The input of the dialog that is closing right now, by an agreed close. */
+let agreed: ReadonlySet<string> | null = null;
+
+/**
+ * Closes a dialog whose input the user has given up. A dialog that the address opened closes by a navigation, which
+ * would ask about that input again. The agreement holds only while `close` runs, so a dialog that stays open keeps its
+ * input protected.
+ */
+export function closeAgreed(unsaved: ReadonlySet<string>, close: () => void) {
+  agreed = unsaved;
+  try {
+    close();
+  } finally {
+    agreed = null;
+  }
+}
+
 export const hasUnsavedInput = () =>
-  pageUnsaved.size > 0 || layers.some((layer) => layer.unsaved.size > 0);
+  pageUnsaved.size > 0 ||
+  layers.some((layer) => layer.unsaved !== agreed && layer.unsaved.size > 0);
 
 let unsavedForms = 0;
 const preventUnload = (event: BeforeUnloadEvent) => {
