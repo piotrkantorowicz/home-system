@@ -11,6 +11,15 @@ export interface PageHandle {
  * because the shell already links the page (e.g. Settings). */
 export const NAV_GROUP_SETTINGS = '__settings__';
 
+/** A part of a page, e.g. one of its tabs, that the command palette finds and opens. */
+export interface NavSearchTarget {
+  /** i18n key of the name that finds it. */
+  translationKey: string;
+  href: string;
+  /** Household roles that do not have this part. People without a household have it. */
+  hiddenFromRoles?: readonly string[];
+}
+
 export interface NavItem {
   name: string;
   href: string;
@@ -18,8 +27,8 @@ export interface NavItem {
   translationKey: string;
   /** i18n key of a shorter label for the phone tab, where the full one does not fit. */
   tabTranslationKey?: string;
-  /** i18n keys of further words that find the item in the command palette, e.g. the names of its tabs. */
-  searchKeys?: readonly string[];
+  /** Parts of the page that also find the item in the command palette, which then opens that part. */
+  searchTargets?: readonly NavSearchTarget[];
   Badge?: ComponentType;
   /** Paths of sub-pages that lie outside `href` and still belong to this item, e.g. `/budget/import`. */
   activePaths?: readonly string[];
