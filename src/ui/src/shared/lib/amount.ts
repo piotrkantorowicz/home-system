@@ -32,8 +32,16 @@ const GROUPED = [
 const AMBIGUOUS = /^[1-9]\d{0,2}\s*[.,]\s*\d{3}$/;
 
 // Lower case, as the text is compared. "$" is the US dollar: the app has no other dollar.
-const SYMBOLS: Record<string, string> = { zł: 'PLN', '€': 'EUR', $: 'USD' };
-const CURRENCY = '(\\p{L}{3}|zł|\\p{Sc})';
+// The last three are here to be named as another currency; "kr" stands for several, all of them foreign.
+const SYMBOLS: Record<string, string> = {
+  zł: 'PLN',
+  '€': 'EUR',
+  $: 'USD',
+  kč: 'CZK',
+  ft: 'HUF',
+  kr: 'SEK',
+};
+const CURRENCY = '(\\p{L}{2,3}|\\p{Sc})';
 const CURRENCY_BEFORE = new RegExp(`^${CURRENCY}${SPACE}?(?=\\d)`, 'iu');
 const CURRENCY_AFTER = new RegExp(`(?<=\\d)${SPACE}?${CURRENCY}$`, 'iu');
 

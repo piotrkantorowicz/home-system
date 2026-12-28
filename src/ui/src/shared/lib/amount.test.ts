@@ -79,6 +79,7 @@ describe('parseAmount', () => {
     '1234.567',
     '12.3456',
     '100 abc',
+    '100 ab',
     'PLN',
     'PLN 100 PLN',
     'zł 100 PLN',
@@ -115,6 +116,7 @@ describe('parseAmount', () => {
     ),
   )('reads back what the app shows: %o', ({ amount, ...prefs }) => {
     expect(parseAmount(formatMoney(amount, prefs), 'PLN')).toEqual({ amount });
+    expect(parseAmount(formatMoney(amount, prefs, { currency: 'PLN' }), 'PLN')).toEqual({ amount });
   });
 });
 
@@ -142,6 +144,9 @@ describe('parseAmount with a currency', () => {
     ['$100', 'EUR'],
     ['100 zł', 'EUR'],
     ['100 GBP', 'PLN'],
+    ['100 Kč', 'PLN'],
+    ['100 kr', 'PLN'],
+    ['100 Ft', 'PLN'],
     ['£100', 'PLN'],
     // The currency is the first thing wrong with it, whatever the separator means.
     ['1.234 EUR', 'PLN'],
