@@ -451,9 +451,11 @@
     outline-offset: 2px;
   }
 
-  /* The outline of a visually hidden input is hidden with it, so its label draws one. */
+  /* The outline of a visually hidden input is hidden with it, so its label draws one, or the field
+     that a transparent file input lies on. */
   label:has(> input.sr-only:focus-visible),
-  input.sr-only:focus-visible + label {
+  input.sr-only:focus-visible + label,
+  :has(> input[type='file'].opacity-0:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }

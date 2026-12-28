@@ -17,10 +17,10 @@ export function StatementFileInput({ id, file, invalid, onSelect }: StatementFil
   const { t } = useTranslation('budget');
 
   return (
-    <div className="group border-input bg-secondary has-focus-visible:ring-ring has-aria-[invalid=true]:border-destructive text-meta h-42px relative flex items-center gap-3 rounded-md border px-1.5 transition-colors has-focus-visible:ring-2 max-md:h-13">
+    <div className="group border-input bg-secondary has-focus-visible:ring-ring has-aria-[invalid=true]:border-destructive text-meta h-42px relative flex items-center gap-3 rounded-md border px-1.5 transition-colors has-focus-visible:ring-2 max-md:h-11">
       <span
         aria-hidden="true"
-        className="border-input bg-card group-hover:bg-muted text-label inline-flex h-8 flex-none items-center gap-1.5 rounded-sm border px-3 font-semibold transition-colors max-md:h-10"
+        className="border-input bg-card group-hover:bg-muted text-label inline-flex h-8 flex-none items-center gap-1.5 rounded-sm border px-3 font-semibold transition-colors"
       >
         <FileUp className="size-4" />
         {t('import_choose_file')}
