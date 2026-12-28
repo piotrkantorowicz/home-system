@@ -129,6 +129,13 @@ export const dietPlannerModule: AppModule = {
       href: '/diet-planner/profile#goals',
       icon: Target,
       translationKey: 'common.diet_settings',
+      searchKeys: [
+        'profile.tab_profile',
+        'profile.tab_goals',
+        'profile.tab_meal_times',
+        'profile.tab_water',
+        'profile.tab_reminders',
+      ],
       group: 'nav_groups.track',
     },
     // Command palette only: the shell links Settings in every module
