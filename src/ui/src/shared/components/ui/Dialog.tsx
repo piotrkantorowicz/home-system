@@ -1,12 +1,77 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useReturnFocus } from '@shared/hooks/useReturnFocus';
+import { UnsavedScopeContext, useUnsavedIn } from '@shared/hooks/useUnsavedInput';
+import { registerLayer } from '@shared/lib/leaveGuard';
 import { cn } from '@shared/lib/utils';
 import { X } from 'lucide-react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { Button } from './Button';
 
 import type * as React from 'react';
 
-const Dialog = DialogPrimitive.Root;
+export interface DialogProps extends React.ComponentProps<typeof DialogPrimitive.Root> {
+  /**
+   * The dialog holds input that closing would lose, so closing asks first. A form rendered inside the dialog can say so
+   * itself, with `useUnsavedInput`. Closing through `onOpenChange` asks; calling the parent's `onClose` does not, so a
+   * Cancel button is a `DialogClose`.
+   */
+  unsaved?: boolean;
+  /** Only for the question that asks about unsaved input. */
+  isQuestion?: boolean;
+}
+
+/** The browser's Back closes it like Escape does. */
+function Dialog({
+  unsaved = false,
+  isQuestion = false,
+  onOpenChange,
+  children,
+  ...props
+}: DialogProps) {
+  const [scope] = useState(() => new Set<string>());
+  const [asking, setAsking] = useState(false);
+  const isOpen = props.open === true;
+  useUnsavedIn(scope, unsaved && isOpen);
+
+  function handleOpenChange(open: boolean) {
+    if (!open && scope.size > 0) setAsking(true);
+    else onOpenChange?.(open);
+  }
+  const close = useEffectEvent(() => {
+    handleOpenChange(false);
+  });
+  useEffect(() => {
+    if (!isOpen) return;
+    return registerLayer({
+      close: () => {
+        close();
+      },
+      unsaved: scope,
+      isQuestion,
+    });
+  }, [isOpen, isQuestion, scope]);
+
+  return (
+    <UnsavedScopeContext value={scope}>
+      <DialogPrimitive.Root {...props} onOpenChange={handleOpenChange}>
+        {children}
+      </DialogPrimitive.Root>
+      {asking && isOpen && (
+        <DiscardChangesDialog
+          onKeep={() => {
+            setAsking(false);
+          }}
+          onDiscard={() => {
+            setAsking(false);
+            onOpenChange?.(false);
+          }}
+        />
+      )}
+    </UnsavedScopeContext>
+  );
+}
 
 const DialogTrigger = DialogPrimitive.Trigger;
 
@@ -124,8 +189,43 @@ function DialogDescription({
   );
 }
 
+interface DiscardChangesDialogProps {
+  onKeep: () => void;
+  onDiscard: () => void;
+}
+
+/** Rendered only while the question is open. */
+function DiscardChangesDialog({ onKeep, onDiscard }: DiscardChangesDialogProps) {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      open
+      isQuestion
+      onOpenChange={(open) => {
+        if (!open) onKeep();
+      }}
+    >
+      <DialogContent role="alertdialog" className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{t('common.unsaved.title')}</DialogTitle>
+          <DialogDescription>{t('common.unsaved.body')}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onKeep}>
+            {t('common.unsaved.keep')}
+          </Button>
+          <Button type="button" variant="destructive" onClick={onDiscard}>
+            {t('common.unsaved.discard')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export {
   Dialog,
+  DiscardChangesDialog,
   DialogPortal,
   DialogOverlay,
   DialogClose,

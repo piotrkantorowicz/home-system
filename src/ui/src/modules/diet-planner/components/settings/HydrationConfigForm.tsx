@@ -18,6 +18,7 @@ import {
   Checkbox,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { Loader2, Save } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -85,6 +86,7 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
     }),
   });
 
+  useUnsavedInput(isDirty && !updateConfigMutation.isPending);
   const onSubmit = async (data: HydrationConfigFormData) => {
     try {
       await updateConfigMutation.mutateAsync(data);

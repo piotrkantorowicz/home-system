@@ -5,6 +5,7 @@ import { Button } from '@shared/components/ui/Button';
 import { Calendar } from '@shared/components/ui/Calendar';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -55,6 +56,7 @@ export function CopyMealDialog({ meal, personId, onClose }: CopyMealDialogProps)
   return (
     <Dialog
       open
+      unsaved={days.length > 0 && !copyMeals.isPending}
       onOpenChange={(open) => {
         // Closed while copying, it could be opened again and plan the same days twice.
         if (!open && !copyMeals.isPending) onClose();
@@ -91,9 +93,11 @@ export function CopyMealDialog({ meal, personId, onClose }: CopyMealDialogProps)
           {t('calendar.copy_meal.selected', { count: days.length })}
         </p>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose} disabled={copyMeals.isPending}>
-            {t('common.cancel')}
-          </Button>
+          <DialogClose asChild>
+            <Button type="button" variant="outline" disabled={copyMeals.isPending}>
+              {t('common.cancel')}
+            </Button>
+          </DialogClose>
           <Button
             type="button"
             onClick={() => {

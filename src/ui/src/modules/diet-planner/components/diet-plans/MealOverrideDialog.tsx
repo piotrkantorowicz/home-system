@@ -10,6 +10,7 @@ import { saveErrorKey } from '@shared/api/httpError';
 import { Button } from '@shared/components/ui/Button';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -76,6 +77,7 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
       : NO_RECIPE,
   );
   const [productRows, setProductRows] = useState(() => savedRows(meal));
+  const [initial] = useState(() => JSON.stringify([recipe, productRows]));
 
   const products = productRows.filter((r) => r.productId !== '' && Number(r.amount) > 0);
   // Something was typed that would not be sent: a name without a pick, or a product without an amount.
@@ -133,6 +135,7 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
   return (
     <Dialog
       open={open}
+      unsaved={JSON.stringify([recipe, productRows]) !== initial && !overrideMutation.isPending}
       onOpenChange={(v) => {
         // Closed while saving, it could be reopened with the old entry and then closed by this save.
         if (!v && !overrideMutation.isPending) onClose();
@@ -263,9 +266,11 @@ export function MealOverrideDialog({ open, onClose, meal }: MealOverrideDialogPr
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={overrideMutation.isPending}>
-            {t('override_dialog.cancel')}
-          </Button>
+          <DialogClose asChild>
+            <Button variant="outline" disabled={overrideMutation.isPending}>
+              {t('override_dialog.cancel')}
+            </Button>
+          </DialogClose>
           <Button
             onClick={() => void handleSubmit()}
             disabled={!isValid || overrideMutation.isPending}

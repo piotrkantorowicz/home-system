@@ -16,6 +16,7 @@ import {
   Select,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { Loader2, Save } from 'lucide-react';
 import { useEffect } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
@@ -192,6 +193,7 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
     }
   }, [settings, reset]);
 
+  useUnsavedInput(isDirty && !updateMutation.isPending);
   const onSubmit = async (values: FormData) => {
     // An invalid time only gets here while its reminder is off: the last saved one stays.
     const saved = { ...DEFAULT_VALUES, ...defaultValues };

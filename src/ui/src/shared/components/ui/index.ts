@@ -15,6 +15,7 @@ export {
 } from './Table';
 export {
   Dialog,
+  DiscardChangesDialog,
   DialogPortal,
   DialogOverlay,
   DialogTrigger,
@@ -24,6 +25,7 @@ export {
   DialogTitle,
   DialogDescription,
   DialogClose,
+  type DialogProps,
 } from './Dialog';
 export { ThemeToggle } from './ThemeToggle';
 export { LanguageSwitcher } from './LanguageSwitcher';

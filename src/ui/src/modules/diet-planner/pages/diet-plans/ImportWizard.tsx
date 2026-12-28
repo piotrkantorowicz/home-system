@@ -3,6 +3,7 @@ import { saveErrorKey } from '@shared/api/httpError';
 import { Banner, Button, Card, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { cn } from '@shared/lib/utils';
 import { Check, FileJson, TriangleAlert, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -51,6 +52,7 @@ export default function ImportWizard() {
 
   const validateMutation = useValidateImport();
   const importMutation = useExecuteImport();
+  useUnsavedInput(step !== 'done' && jsonInput.trim() !== '' && !importMutation.isPending);
 
   const runValidation = async (data: ImportDto) => {
     try {

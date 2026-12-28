@@ -481,23 +481,32 @@ describe('Limit dialog', () => {
     });
   });
 
-  it('offers reload on a revision conflict', async () => {
+  it('keeps the typed limit on a conflict and saves it over the latest version', async () => {
     envelopes = [envelope({ limit: '10.00', limitRevision: 4, remaining: '10.00' })];
+    const put = vi.fn();
     server.use(
-      http.put(
-        `${BASE}/api/budget/accounts/a1/limits/${currentMonth()}`,
-        () => new HttpResponse(null, { status: 409 }),
-      ),
+      http.put(`${BASE}/api/budget/accounts/a1/limits/${currentMonth()}`, async ({ request }) => {
+        const body = (await request.json()) as { expectedRevision: number };
+        put(body);
+        return new HttpResponse(null, { status: body.expectedRevision === 5 ? 204 : 409 });
+      }),
     );
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Change limit for Everyday' }));
     const dialog = await screen.findByRole('dialog');
+    const amount = within(dialog).getByLabelText('Limit (PLN)');
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '20');
+    envelopes = [envelope({ limit: '15.00', limitRevision: 5, remaining: '15.00' })];
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await within(dialog).findByText(/Someone else changed this limit/);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Reload' }));
+    await within(dialog).findByText(/It is .*15\.00.* now/);
+    expect(amount).toHaveValue('20');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+    expect(put).toHaveBeenLastCalledWith({ amount: '20', expectedRevision: 5 });
   });
 });
 

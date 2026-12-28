@@ -3,6 +3,7 @@ import { isNameTaken } from '@modules/diet-planner/utils/isNameTaken';
 import { saveErrorKey } from '@shared/api/httpError';
 import { PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { forgetUnsavedInput } from '@shared/lib/leaveGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -39,6 +40,7 @@ export default function ProductCreate() {
     }
     toast.success(t('product_form.create_success'));
     // Not a transition: that would keep this form on screen, open for a second save, while the list loads.
+    forgetUnsavedInput();
     void navigate('/diet-planner/products', { flushSync: true });
   };
 

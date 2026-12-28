@@ -3,6 +3,7 @@ import { recipeOptions, useUpdateRecipe } from '@modules/diet-planner/api/hooks/
 import { saveErrorKey } from '@shared/api/httpError';
 import { EmptyState, PageContainer, PageHeader } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { forgetUnsavedInput } from '@shared/lib/leaveGuard';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { BookOpen } from 'lucide-react';
 import { useState } from 'react';
@@ -100,6 +101,7 @@ function RecipeEditContent() {
     setPhoto(undefined);
     if (!isStillOnPage()) return;
     // Not a transition: that would keep this form on screen while the next page loads.
+    forgetUnsavedInput();
     void navigate(`/diet-planner/recipes/${id ?? ''}`, { flushSync: true });
   };
 
@@ -145,6 +147,7 @@ function RecipeEditContent() {
         }}
         onSubmit={handleSubmit}
         isSubmitting={saving}
+        photoChanged={photo !== undefined}
         submitLabel={t('recipe_form.update_btn')}
         canChangeVisibility={recipe.isOwner}
         photoField={

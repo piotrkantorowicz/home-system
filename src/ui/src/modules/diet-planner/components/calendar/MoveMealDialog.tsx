@@ -4,6 +4,7 @@ import { Button } from '@shared/components/ui/Button';
 import { DatePicker } from '@shared/components/ui/DatePicker';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -67,6 +68,7 @@ export function MoveMealDialog({ meal, slots, fallbackFocus, onClose }: MoveMeal
   return (
     <Dialog
       open
+      unsaved={!unmoved && !updateMeal.isPending}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -111,14 +113,11 @@ export function MoveMealDialog({ meal, slots, fallbackFocus, onClose }: MoveMeal
             </Select>
           </div>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={updateMeal.isPending}
-            >
-              {t('common.cancel')}
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" disabled={updateMeal.isPending}>
+                {t('common.cancel')}
+              </Button>
+            </DialogClose>
             <Button type="submit" disabled={unmoved || updateMeal.isPending}>
               {updateMeal.isPending ? t('common.saving') : t('calendar.move_meal.submit')}
             </Button>

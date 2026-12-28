@@ -3,6 +3,7 @@ import {
   Banner,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogTitle,
   DialogDescription,
@@ -13,6 +14,7 @@ import {
   tabPanelProps,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -102,7 +104,7 @@ function AddMemberForm({ mode, id, hideHint = false, onClose }: AddMemberFormPro
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -110,6 +112,7 @@ function AddMemberForm({ mode, id, hideHint = false, onClose }: AddMemberFormPro
       role: mode === 'managed' ? ('Child' as const) : ('Adult' as const),
     },
   });
+  useUnsavedInput(isDirty && !mutation.isPending);
   return (
     <form
       className="space-y-4"
@@ -154,9 +157,11 @@ function AddMemberForm({ mode, id, hideHint = false, onClose }: AddMemberFormPro
       <p className="text-muted-foreground text-xs">{t('role_hint')}</p>
       {mutation.isError && <Banner variant="error">{t(errorKey(mutation.error))}</Banner>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t('cancel')}
-        </Button>
+        <DialogClose asChild>
+          <Button type="button" variant="ghost">
+            {t('cancel')}
+          </Button>
+        </DialogClose>
         <Button type="submit" disabled={mutation.isPending}>
           {t(mutation.isPending ? 'saving' : mode === 'invite' ? 'invite_action' : 'add_member')}
         </Button>
