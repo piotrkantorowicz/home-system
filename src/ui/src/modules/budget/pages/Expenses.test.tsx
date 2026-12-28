@@ -53,7 +53,7 @@ vi.mock('@shared/api/tokenInterceptor', () => ({
 
 const BASE = 'http://localhost:5050';
 // "Save" or "Save 12.50"; not "Save without checking".
-const SAVE = /^Save( [\d.]+)?$/;
+const SAVE = /^Save( [\d.\s]+)?$/;
 const account = (id: string, name: string, visibility: string, owner: string | null = null) => ({
   id,
   name,
@@ -594,9 +594,9 @@ describe('Add expense', () => {
 
     expect(within(dialog).getAllByText('617.25')).toHaveLength(2);
     await waitFor(() => {
-      expect(within(dialog).getByRole('button', { name: 'Save 1234.50' })).toBeEnabled();
+      expect(within(dialog).getByRole('button', { name: /^Save 1\s234\.50$/ })).toBeEnabled();
     });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save 1234.50' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Save 1\s234\.50$/ }));
 
     await waitFor(() => {
       expect(create).toHaveBeenCalledTimes(1);
@@ -607,6 +607,7 @@ describe('Add expense', () => {
   it.each([
     ['1.234', /Not clear which amount this is/],
     ['10 000 000 000', /The amount is too large/],
+    ['100 EUR', /This amount is in another currency. Enter it in PLN/],
   ])('shows no shares for %s and says why on save', async (text, message) => {
     const dialog = await openAddForm();
     await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), text);
@@ -1224,6 +1225,41 @@ describe('Expense detail', () => {
     expect(within(history).getByText(/Corrected by you/)).toBeInTheDocument();
     expect(within(history).getByText('“typo”')).toBeInTheDocument();
     expect(within(history).getByText(/Each share/)).toBeInTheDocument();
+  });
+
+  it('fills in and names amounts with a decimal comma in Polish, and sends a point', async () => {
+    const update = vi.fn();
+    server.use(
+      http.get(`${BASE}/api/budget/expenses/e1`, () =>
+        HttpResponse.json({ ...expense, amount: '1234.50' }),
+      ),
+      http.put(`${BASE}/api/budget/expenses/e1`, async ({ request }) => {
+        update(await request.json());
+        return HttpResponse.json({ expenseId: 'e1', revision: 2, created: false });
+      }),
+    );
+    await i18n.changeLanguage('pl');
+    try {
+      renderAt('/budget/expenses/e1');
+      await userEvent.click(await screen.findByRole('button', { name: 'Popraw' }));
+      const dialog = await screen.findByRole('dialog');
+      const amount = within(dialog).getByLabelText('Kwota (PLN)');
+      expect(amount).toHaveValue('1234,50');
+      expect(amount).toHaveAttribute('placeholder', '0,00');
+
+      await userEvent.type(within(dialog).getByLabelText('Powód'), 'test');
+      const save = await within(dialog).findByRole('button', { name: /^Zapisz 1\s234,50$/ });
+      await waitFor(() => {
+        expect(save).toBeEnabled();
+      });
+      await userEvent.click(save);
+      await waitFor(() => {
+        expect(update).toHaveBeenCalledTimes(1);
+      });
+      expect(update.mock.calls[0]?.[0]).toMatchObject({ amount: '1234.50' });
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('moves a corrected expense between shared envelopes and offers no personal one', async () => {

@@ -39,6 +39,16 @@ describe('NetWorthChart', () => {
     expect(screen.getByText('Net worth')).toBeInTheDocument();
   });
 
+  it.each([
+    ['1200.00', /^1\s200$/, /k$/],
+    ['1200000.00', /^1\s200k$/, /000/],
+  ])('groups the axis of a total of %s', (total, shown, never) => {
+    render(<NetWorthChart points={points.map((p) => ({ ...p, total, invested: null }))} />);
+
+    expect(screen.getByText(shown, { selector: 'tspan' })).toBeInTheDocument();
+    expect(screen.queryByText(never, { selector: 'tspan' })).not.toBeInTheDocument();
+  });
+
   it('draws no invested line without contributions', () => {
     render(<NetWorthChart points={points.map((p) => ({ ...p, invested: null }))} />);
 

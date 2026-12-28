@@ -20,7 +20,7 @@ export interface NetWorthChartProps {
 /** Month-end net worth in PLN. Incomplete points are drawn but marked in the tooltip. */
 export function NetWorthChart({ points }: NetWorthChartProps) {
   const { t } = useTranslation('investments');
-  const { money, monthName, monthYearShort } = useFormat();
+  const { money, number, monthName, monthYearShort } = useFormat();
   // Past a year the month names repeat, so they carry the year.
   const data = points.map((p) => ({
     label: points.length > 13 ? monthYearShort(p.date) : monthName(p.date, 'short'),
@@ -28,6 +28,8 @@ export function NetWorthChart({ points }: NetWorthChartProps) {
     invested: p.invested ? Number(p.invested) : null,
     point: p,
   }));
+  // Whole thousands say nothing about small totals, so those are written out.
+  const inThousands = data.some((d) => Math.abs(d.total) >= 10_000);
   // No contributions anywhere → no invested series.
   const hasInvested = points.some((p) => !!p.invested);
 
@@ -43,7 +45,9 @@ export function NetWorthChart({ points }: NetWorthChartProps) {
           />
           <YAxis
             width={64}
-            tickFormatter={(v: number) => `${String(Math.round(v / 1000))}k`}
+            tickFormatter={(v: number) =>
+              inThousands ? `${number(v / 1000, { max: 1 })}k` : number(v)
+            }
             tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
             stroke="var(--color-border)"
           />

@@ -6,7 +6,6 @@ import { loadFailed } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Banner, Button, Card, MetricTile, Skeleton } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
-import { formatNumber, formatSigned } from '@shared/lib/utils';
 import { useTranslation } from 'react-i18next';
 
 // The same tolerance as the server's goal date estimate.
@@ -41,6 +40,8 @@ export function EnergyModel() {
   // Positive is a deficit, negative a surplus.
   const balance = Math.round(prediction?.dailyDeficit ?? 0);
   const warning = contradictionKey(balance, profile?.currentWeightKg, profile?.targetWeightKg);
+  const bmr = fmt.energyParts(prediction?.bmr);
+  const tdee = fmt.energyParts(prediction?.tdee);
   const goalDate = prediction?.estimatedGoalDate ? fmt.date(prediction.estimatedGoalDate) : null;
 
   return (
@@ -62,27 +63,31 @@ export function EnergyModel() {
         <>
           {warning ? <Banner variant="warning">{t(warning)}</Banner> : null}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <MetricTile label="BMR" value={formatNumber(prediction.bmr)} hint="kcal" />
-            <MetricTile label="TDEE" value={formatNumber(prediction.tdee)} hint="kcal" />
+            <MetricTile label="BMR" value={bmr.amount} hint={bmr.unit} />
+            <MetricTile label="TDEE" value={tdee.amount} hint={tdee.unit} />
             <MetricTile
               label={t(
                 balance < 0 ? 'profile.overview.daily_surplus' : 'profile.overview.daily_deficit',
               )}
-              value={formatSigned(-balance)}
+              value={fmt.signed(-balance, (kcal) => fmt.energyParts(kcal).amount)}
               accent={balance > 0 && profile && !warning ? 'good' : 'default'}
-              hint="kcal"
+              hint={bmr.unit}
             />
             <MetricTile
               label={t('profile.overview.weekly_change')}
-              value={`${formatSigned(prediction.weeklyWeightChange)} kg`}
+              value={fmt.signed(prediction.weeklyWeightChange, fmt.weight)}
             />
             <MetricTile
               label={t('profile.overview.current_bmi')}
-              value={prediction.currentBmi.toFixed(1)}
+              value={fmt.number(prediction.currentBmi, { min: 1, max: 1 })}
             />
             <MetricTile
               label={t('profile.overview.target_bmi')}
-              value={prediction.targetBmi !== null ? prediction.targetBmi.toFixed(1) : '—'}
+              value={
+                prediction.targetBmi === null
+                  ? '—'
+                  : fmt.number(prediction.targetBmi, { min: 1, max: 1 })
+              }
             />
             {goalDate ? (
               <MetricTile

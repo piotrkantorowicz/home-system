@@ -380,7 +380,7 @@ describe('InvestmentsPage net worth', () => {
 
     expect(await pill('XTB main')).toHaveTextContent('+24.5%');
     expect(await pill('XTB main')).toHaveClass('text-good');
-    expect(await pill('Sam savings')).toHaveTextContent('-17%');
+    expect(await pill('Sam savings')).toHaveTextContent('−17%');
     expect(await pill('Sam savings')).toHaveClass('text-over');
     expect(await pill('Joint deposit')).toHaveTextContent(/ 0%/);
     expect(await pill('Joint deposit')).toHaveClass('text-muted-foreground');

@@ -784,7 +784,7 @@ describe('Overview month figures', () => {
     client.clear();
     totals('92.00', '100.00');
     renderAt();
-    expect(await screen.findByText('-8%')).toHaveClass('text-good');
+    expect(await screen.findByText('−8%')).toHaveClass('text-good');
   });
 
   it('compares with the previous month of the same scope and person', async () => {
@@ -813,7 +813,7 @@ describe('Overview month figures', () => {
     renderAt();
     await screen.findByText('+8%');
     await userEvent.click(screen.getByRole('radio', { name: 'Just mine' }));
-    expect(await screen.findByText('-75%')).toBeInTheDocument();
+    expect(await screen.findByText('−75%')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Whose spending'), 'kid');
     expect(await screen.findByText('+100%')).toBeInTheDocument();
   });

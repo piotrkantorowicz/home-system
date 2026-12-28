@@ -1,9 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLogWeightEntry } from '@modules/diet-planner/api/hooks/useWeightEntries';
-import { INPUT_LIMITS } from '@modules/diet-planner/limits';
 import { iso } from '@modules/diet-planner/utils/weekHistory';
+import { weightField } from '@modules/diet-planner/utils/weightField';
 import { Button, DatePicker, Input, Label } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
+import { usePreferences, type Preferences } from '@shared/hooks/usePreferences';
 import { Loader2, Plus } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -16,19 +18,19 @@ import { requiredNumber } from './optionalNumber';
 
 const todayIso = () => iso(new Date());
 
-const WEIGHT_RANGE = { min: INPUT_LIMITS.minWeightKg, max: INPUT_LIMITS.maxWeightKg };
+const weightSchema = (range: { min: number; max: number }) =>
+  z.object({
+    // Picking the chosen day again clears the date to `null`.
+    date: z
+      .string({ error: 'form_errors.required' })
+      .min(1, 'form_errors.required')
+      .refine((d) => d <= todayIso(), 'form_errors.date_future'),
+    /** In the chosen unit. */
+    weight: requiredNumber(range, 'weightHistory.weight_range'),
+  });
 
-const weightSchema = z.object({
-  // Picking the chosen day again clears the date to `null`.
-  date: z
-    .string({ error: 'form_errors.required' })
-    .min(1, 'form_errors.required')
-    .refine((d) => d <= todayIso(), 'form_errors.date_future'),
-  weightKg: requiredNumber(WEIGHT_RANGE, 'weightHistory.weight_range'),
-});
-
-type FormInput = z.input<typeof weightSchema>;
-type FormData = z.output<typeof weightSchema>;
+type FormInput = z.input<ReturnType<typeof weightSchema>>;
+type FormData = z.output<ReturnType<typeof weightSchema>>;
 
 export interface WeightLogFormProps {
   onSuccess?: () => void;
@@ -36,12 +38,26 @@ export interface WeightLogFormProps {
   className?: string;
 }
 
-export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFormProps) {
+export function WeightLogForm(props: WeightLogFormProps) {
+  const { prefs } = usePreferences();
+  // A new unit starts a new form: a number typed in the old one would change its meaning.
+  return <WeightLogFields key={prefs.weightUnit} unit={prefs.weightUnit} {...props} />;
+}
+
+function WeightLogFields({
+  unit,
+  onSuccess,
+  defaultDate,
+  className,
+}: WeightLogFormProps & { unit: Preferences['weightUnit'] }) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
   const { t } = useTranslation();
   const toast = useToast();
   const mutation = useLogWeightEntry();
+  const fmt = useFormat();
+  const field = weightField(unit);
+  const oneDecimal = (value: number) => fmt.number(value, { max: 1 });
 
   const {
     register,
@@ -50,22 +66,22 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
     control,
     formState: { errors },
   } = useForm<FormInput, unknown, FormData>({
-    resolver: zodResolver(weightSchema),
+    resolver: zodResolver(weightSchema(field.range)),
     defaultValues: {
       date: defaultDate ?? todayIso(),
-      weightKg: '' as unknown as number,
+      weight: '' as unknown as number,
     },
   });
 
   const onSubmit = async (data: FormData) => {
     try {
-      await mutation.mutateAsync({ date: data.date, weightKg: data.weightKg });
+      await mutation.mutateAsync({ date: data.date, weightKg: field.toKg(data.weight) });
     } catch {
       toast.error(t('weightHistory.log_error', 'Failed to log weight'));
       return;
     }
     toast.success(t('weightHistory.log_success', 'Weight logged'));
-    reset({ date: defaultDate ?? todayIso(), weightKg: '' as unknown as number });
+    reset({ date: defaultDate ?? todayIso(), weight: '' as unknown as number });
     onSuccess?.();
   };
 
@@ -82,13 +98,13 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
           <Controller
             name="date"
             control={control}
-            render={({ field }) => (
+            render={({ field: date }) => (
               <DatePicker
                 testId="weight-date-picker"
                 labelledBy="weight-date-label"
                 describedBy={errors.date && 'weight-date-error'}
-                value={field.value}
-                onChange={field.onChange}
+                value={date.value}
+                onChange={date.onChange}
                 placeholder={t('weightHistory.form.date_placeholder', 'Pick a date')}
                 className="mt-1"
               />
@@ -101,19 +117,23 @@ export function WeightLogForm({ onSuccess, defaultDate, className }: WeightLogFo
           )}
         </div>
         <div>
-          <Label htmlFor="weight-kg">{t('weightHistory.form.weight_kg', 'Weight (kg)')}</Label>
+          <Label htmlFor="weight-value">{t('weightHistory.form.weight', { unit })}</Label>
           <Input
-            id="weight-kg"
+            id="weight-value"
             type="number"
             step="0.1"
-            placeholder="e.g., 75.5"
-            {...errorProps('weight-kg', errors.weightKg)}
+            placeholder={oneDecimal(field.toField(75.5))}
+            {...errorProps('weight-value', errors.weight)}
             className="mt-1"
-            {...register('weightKg')}
+            {...register('weight')}
           />
-          {errors.weightKg && (
-            <p id="weight-kg-error" role="alert" className="text-destructive text-11-5px mt-1">
-              {translateError(t, errors.weightKg, WEIGHT_RANGE)}
+          {errors.weight && (
+            <p id="weight-value-error" role="alert" className="text-destructive text-11-5px mt-1">
+              {translateError(t, errors.weight, {
+                min: oneDecimal(field.range.min),
+                max: oneDecimal(field.range.max),
+                unit,
+              })}
             </p>
           )}
         </div>

@@ -18,7 +18,8 @@ import {
   StatusPill,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
-import { cn, formatNumber } from '@shared/lib/utils';
+import { useFormat } from '@shared/hooks/useFormat';
+import { cn } from '@shared/lib/utils';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { ChevronRight, Package, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -27,6 +28,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 
 export default function ProductDetail() {
   const { t, i18n } = useTranslation();
+  const fmt = useFormat();
   const toast = useToast();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -57,6 +59,8 @@ export default function ProductDetail() {
     );
   }
 
+  const energy = fmt.energyParts(product.caloriesPer100g);
+  const density = fmt.number(product.densityGramsPerMl, { max: 3 });
   const macros = [
     {
       key: 'protein',
@@ -153,10 +157,10 @@ export default function ProductDetail() {
           <div className="border-border flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b pb-4">
             <span className="text-15px font-semibold">{t('products.table.calories')}</span>
             <span className="numeral text-34px leading-none font-bold">
-              <span className="tnum">
-                {product.caloriesPer100g === null ? '—' : formatNumber(product.caloriesPer100g)}
+              <span className="tnum">{product.caloriesPer100g === null ? '—' : energy.amount}</span>
+              <span className="text-muted-foreground text-12px ml-1 font-medium">
+                {energy.unit}
               </span>
-              <span className="text-muted-foreground text-12px ml-1 font-medium">kcal</span>
             </span>
           </div>
 
@@ -201,10 +205,10 @@ export default function ProductDetail() {
                 <dd className="text-text-2 tnum text-right">
                   {row.grams === null || row.grams === undefined
                     ? '—'
-                    : `${row.grams.toFixed(1)} g`}
+                    : fmt.exactQuantity(row.grams, 'Gram')}
                   {row.share !== null ? (
                     <span className="text-muted-foreground text-12px ml-2">
-                      ({row.share.toFixed(0)}%)
+                      ({fmt.number(row.share)}%)
                     </span>
                   ) : null}
                 </dd>
@@ -234,9 +238,9 @@ export default function ProductDetail() {
               <div className="text-muted-foreground text-11px font-semibold uppercase">
                 {t('product_detail.density')}
               </div>
-              <p className="tnum text-13px mt-0.5">{product.densityGramsPerMl.toFixed(2)} g/ml</p>
+              <p className="tnum text-13px mt-0.5">{density} g/ml</p>
               <p className="text-muted-foreground text-11px mt-1">
-                {t('product_detail.density_info', { value: product.densityGramsPerMl.toFixed(2) })}
+                {t('product_detail.density_info', { value: density })}
               </p>
             </div>
           ) : null}
@@ -246,9 +250,13 @@ export default function ProductDetail() {
               <div className="text-muted-foreground text-11px font-semibold uppercase">
                 {t('product_detail.weight_per_piece')}
               </div>
-              <p className="tnum text-13px mt-0.5">{product.gramPerPiece.toFixed(1)} g</p>
+              <p className="tnum text-13px mt-0.5">
+                {fmt.exactQuantity(product.gramPerPiece, 'Gram')}
+              </p>
               <p className="text-muted-foreground text-11px mt-1">
-                {t('product_detail.piece_info', { value: product.gramPerPiece.toFixed(1) })}
+                {t('product_detail.piece_info', {
+                  value: fmt.exactQuantity(product.gramPerPiece, 'Gram'),
+                })}
               </p>
             </div>
           ) : null}
