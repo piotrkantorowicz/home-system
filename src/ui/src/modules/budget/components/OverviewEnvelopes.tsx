@@ -88,7 +88,7 @@ function EnvelopeCard({
   return (
     <li
       id={envelopeRowId(e.accountId)}
-      className="border-border min-w-0 space-y-1.5 rounded-xl border p-3"
+      className="bg-card min-w-0 space-y-1.5 rounded-lg border p-3"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="min-w-0 font-semibold break-words">

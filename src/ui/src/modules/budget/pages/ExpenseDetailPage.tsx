@@ -182,7 +182,7 @@ export default function ExpenseDetailPage() {
         {canChange && (
           <section
             aria-labelledby="void-title"
-            className="border-destructive/50 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+            className="border-destructive/50 bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
           >
             <div className="min-w-0">
               <h2 id="void-title" className="font-semibold">

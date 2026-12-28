@@ -183,16 +183,19 @@ export default function NutritionSummary() {
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <MetricTile
+              className="bg-card"
               label={t('nutrition_page.avg_intake')}
               value={summary.avgCalories === null ? '—' : fmt.energy(summary.avgCalories)}
               {...(intakeHint === null ? {} : { hint: intakeHint })}
             />
             <MetricTile
+              className="bg-card"
               label={t('nutrition_page.avg_protein')}
               value={summary.avgProtein === null ? '—' : g(summary.avgProtein)}
               {...(proteinHint === null ? {} : { hint: proteinHint })}
             />
             <MetricTile
+              className="bg-card"
               label={t('nutrition_page.days_logged')}
               value={t('nutrition_page.logged_of', {
                 logged: summary.loggedCount,
@@ -201,6 +204,7 @@ export default function NutritionSummary() {
               hint={t('nutrition_page.averages_note', { count: summary.fullDays })}
             />
             <MetricTile
+              className="bg-card"
               label={t('nutrition_page.over_days')}
               value={target === null || summary.fullDays === 0 ? '—' : String(summary.overDays)}
               {...(overHint === null ? {} : { hint: overHint })}

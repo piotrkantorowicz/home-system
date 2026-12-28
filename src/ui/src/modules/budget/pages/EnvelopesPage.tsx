@@ -133,7 +133,9 @@ export default function EnvelopesPage() {
         </h2>
         <p className="text-muted-foreground text-meta">{note}</p>
       </div>
-      <ul className="space-y-2">{rows.map(renderRow)}</ul>
+      <ul className="bg-card divide-border divide-y overflow-hidden rounded-lg border">
+        {rows.map(renderRow)}
+      </ul>
     </section>
   );
 
@@ -188,11 +190,11 @@ export default function EnvelopesPage() {
             allMine ? t('personal_note') : t('personal_note_mixed'),
           )}
         {archived.length > 0 && (
-          <details className="border-border rounded-xl border p-4">
-            <summary className="cursor-pointer font-semibold">
+          <details className="bg-card rounded-lg border">
+            <summary className="cursor-pointer p-4 font-semibold">
               {t('archived')} · {archived.length}
             </summary>
-            <ul className="mt-3 space-y-2">{archived.map(renderRow)}</ul>
+            <ul className="divide-border divide-y border-t">{archived.map(renderRow)}</ul>
           </details>
         )}
       </div>

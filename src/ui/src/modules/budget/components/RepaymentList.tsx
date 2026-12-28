@@ -44,12 +44,9 @@ export function RepaymentList({ currency, onVoid }: RepaymentListProps) {
 
   return (
     <>
-      <ul className="space-y-2">
+      <ul className="bg-card divide-border divide-y overflow-hidden rounded-lg border">
         {shown.map((r) => (
-          <li
-            key={r.id}
-            className="border-border flex items-start justify-between gap-3 rounded-xl border p-4 text-sm"
-          >
+          <li key={r.id} className="flex items-start justify-between gap-3 p-4 text-sm">
             <div className="min-w-0 space-y-1">
               <p className={r.isVoided ? 'line-through' : undefined}>
                 {t('repayment_line', {
