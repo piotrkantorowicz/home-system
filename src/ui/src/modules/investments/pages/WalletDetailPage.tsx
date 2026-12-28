@@ -59,7 +59,7 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
   if (query.isPending)
     return (
       <PageContainer width="narrow">
-        <PageHeader title={t('wallet')} breadcrumb={breadcrumb} />
+        <PageHeader title={t('wallet')} breadcrumb={[...breadcrumb, { label: t('wallet') }]} />
         <p role="status">{t('loading')}</p>
       </PageContainer>
     );
@@ -67,7 +67,7 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
   if (query.isError)
     return (
       <PageContainer width="narrow">
-        <PageHeader title={t('wallet')} breadcrumb={breadcrumb} />
+        <PageHeader title={t('wallet')} breadcrumb={[...breadcrumb, { label: t('wallet') }]} />
         {errorStatus(query.error) === 404 ? (
           <EmptyState
             icon={WalletIcon}
