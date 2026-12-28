@@ -53,7 +53,7 @@ test.describe('Budget statement import', () => {
     await page.goto('/budget/expenses');
     await page.getByRole('link', { name: 'Import statement' }).click();
     const form = page.getByRole('form', { name: 'Import bank statement' });
-    await form.getByLabel('Envelope').selectOption({ label: envelope });
+    await form.getByLabel('Envelope').selectOption({ label: `${envelope} · shared` });
     await form.getByLabel('Statement file').setInputFiles(file);
     // Household funds keep the journey independent of other members.
     await form.getByLabel('Paid from').selectOption('HouseholdFunds');
@@ -77,7 +77,7 @@ test.describe('Budget statement import', () => {
 
     // The same statement again: every row is already imported, so nothing can be confirmed.
     await page.getByRole('link', { name: 'Import statement' }).click();
-    await form.getByLabel('Envelope').selectOption({ label: envelope });
+    await form.getByLabel('Envelope').selectOption({ label: `${envelope} · shared` });
     await form.getByLabel('Statement file').setInputFiles(file);
     await form.getByRole('button', { name: 'Preview' }).click();
     await expect(review.getByText('Already imported', { exact: true })).toHaveCount(2);

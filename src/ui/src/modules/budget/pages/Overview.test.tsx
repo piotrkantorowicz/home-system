@@ -272,6 +272,29 @@ describe('Overview', () => {
     });
   });
 
+  it.each([
+    { language: 'en', own: 'Just mine', theirs: "Just Sam's", whose: 'Whose spending' },
+    { language: 'pl', own: 'Tylko moje', theirs: 'Tylko: Sam', whose: 'Czyje wydatki' },
+  ])(
+    'names the managed member on the switch while their spending is shown ($language)',
+    async ({ language, own, theirs, whose }) => {
+      await i18n.changeLanguage(language);
+      try {
+        renderPage('/budget?scope=personal&owner=kid');
+
+        expect(await screen.findByRole('radio', { name: theirs })).toBeChecked();
+        expect(screen.queryByRole('radio', { name: own })).not.toBeInTheDocument();
+
+        await userEvent.selectOptions(screen.getByLabelText(whose), '');
+
+        expect(await screen.findByRole('radio', { name: own })).toBeChecked();
+        expect(screen.queryByRole('radio', { name: theirs })).not.toBeInTheDocument();
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    },
+  );
+
   it('gives a child only their own spending, with no shared scope and no settle card', async () => {
     household.myRole = 'Child';
     settlement = { isSettled: false, suggestions: [transfer('me', 'x')] };

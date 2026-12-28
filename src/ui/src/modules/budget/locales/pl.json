@@ -161,6 +161,7 @@
   "scope": "Zakres wydatków",
   "scope_shared": "Wspólne",
   "scope_mine": "Tylko moje",
+  "scope_of": "Tylko: {{name}}",
   "whose_spending": "Czyje wydatki",
   "total_shared": "Wspólne wydatki · {{month}}",
   "total_mine": "Moje wydatki · {{month}}",

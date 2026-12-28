@@ -13,6 +13,8 @@ export function ScopeControl({ spending, onChange }: ScopeControlProps) {
   const { t } = useTranslation('budget');
   const { adult, scope, owner, managed } = spending;
   if (!adult) return null;
+  // The same choice also shows a managed member's spending, which is not "mine".
+  const member = managed.find((m) => m.personId === owner);
   return (
     <>
       <SegmentedControl
@@ -23,7 +25,10 @@ export function ScopeControl({ spending, onChange }: ScopeControlProps) {
         }}
         options={[
           { value: 'shared', label: t('scope_shared') },
-          { value: 'personal', label: t('scope_mine') },
+          {
+            value: 'personal',
+            label: member ? t('scope_of', { name: member.displayName }) : t('scope_mine'),
+          },
         ]}
       />
       {scope === 'personal' && managed.length > 0 && (
