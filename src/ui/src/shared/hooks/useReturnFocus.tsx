@@ -2,8 +2,32 @@ import { useEffect, useRef, useState } from 'react';
 
 import type * as React from 'react';
 
+/**
+ * The button clicked last. Safari does not focus it: the focus goes to its nearest focusable
+ * ancestor, often the page's `<main>`, which is no opener and outlives the button.
+ */
+let clickedButton: Element | null = null;
+document.addEventListener(
+  'click',
+  (event) => {
+    clickedButton = event.target instanceof Element ? event.target.closest('button') : null;
+  },
+  { capture: true },
+);
+// A dialog opened from the keyboard was not opened by a button clicked earlier.
+document.addEventListener(
+  'keydown',
+  () => {
+    clickedButton = null;
+  },
+  { capture: true },
+);
+
 /** The element focus goes back to. A menu item is gone once its menu closes: use the menu's trigger. */
 function openerOf(focused: Element | null): HTMLElement | null {
+  if (clickedButton instanceof HTMLElement && focused?.contains(clickedButton)) {
+    return clickedButton;
+  }
   if (!(focused instanceof HTMLElement) || focused === document.body) return null;
   const menu = focused.closest('[role="menu"]');
   if (!menu) return focused;

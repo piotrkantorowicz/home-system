@@ -11,10 +11,14 @@ import {
   SheetTitle,
 } from '@shared/components/ui';
 import { initI18n } from '@shared/lib/i18n';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useState } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+import type * as React from 'react';
+
+import { clickAsSafari } from '@/test/utils/clickAsSafari';
 
 // The close buttons are named by translation.
 beforeAll(() => {
@@ -103,6 +107,28 @@ function NonModal({ onClosed }: { onClosed?: (event: Event) => void }) {
   );
 }
 
+// The session-lost dialog: no click or key on the page opens it.
+function OpensItself({ open }: { open: boolean }) {
+  const [closed, setClosed] = useState(false);
+  return (
+    <>
+      <button type="button">Other</button>
+      <p>Some text</p>
+      <input aria-label="On the page" />
+      <Dialog
+        open={open && !closed}
+        onOpenChange={() => {
+          setClosed(true);
+        }}
+      >
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Notice</DialogTitle>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 describe('useReturnFocus', () => {
   it('returns focus to the button after a dialog that unmounts closes', async () => {
     const user = userEvent.setup();
@@ -115,6 +141,69 @@ describe('useReturnFocus', () => {
 
     await waitFor(() => {
       expect(opener).toHaveFocus();
+    });
+  });
+
+  it('returns focus to the clicked button when the click focused its ancestor', async () => {
+    render(<Unmounted />, { wrapper: StrictMode });
+    const opener = screen.getByRole('button', { name: 'Add person' });
+    clickAsSafari(opener);
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(opener).toHaveFocus();
+    });
+  });
+
+  describe('when an earlier click did not open the dialog', () => {
+    async function openAndClose(rerender: (ui: React.ReactNode) => void) {
+      rerender(<OpensItself open />);
+      await screen.findByRole('dialog', { name: 'Notice' });
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+    }
+
+    it('leaves the clicked button alone after a key press', async () => {
+      const { container, rerender } = render(<OpensItself open={false} />);
+      clickAsSafari(screen.getByRole('button', { name: 'Other' }));
+      await userEvent.keyboard('{Control}');
+
+      await openAndClose(rerender);
+
+      await waitFor(() => {
+        expect(container).toHaveFocus();
+      });
+    });
+
+    it('leaves the clicked button alone after a click elsewhere', async () => {
+      const { container, rerender } = render(<OpensItself open={false} />);
+      clickAsSafari(screen.getByRole('button', { name: 'Other' }));
+      fireEvent.click(screen.getByText('Some text'));
+
+      await openAndClose(rerender);
+
+      await waitFor(() => {
+        expect(container).toHaveFocus();
+      });
+    });
+
+    it('returns focus to the field that got it after the click', async () => {
+      const { rerender } = render(<OpensItself open={false} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Other' }));
+      const field = screen.getByRole('textbox', { name: 'On the page' });
+      act(() => {
+        field.focus();
+      });
+
+      await openAndClose(rerender);
+
+      await waitFor(() => {
+        expect(field).toHaveFocus();
+      });
     });
   });
 
