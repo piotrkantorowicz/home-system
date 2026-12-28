@@ -60,7 +60,8 @@ describe('session', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    // The manager caches the discovery document; each test serves its own.
+    // The manager caches the discovery document; each test serves its own. `_metadata` is private
+    // to oidc-client-ts 3.x: if a version renames it, tests that serve a failing document break.
     Reflect.set(userManager.metadataService, '_metadata', null);
   });
   afterEach(async () => {
@@ -312,7 +313,13 @@ describe('session', () => {
 
   it('signs out even when token revocation fails', async () => {
     authentik(() => HttpResponse.error());
-    server.use(http.post('*/revoke/', () => HttpResponse.error()));
+    const revoked: (string | null)[] = [];
+    server.use(
+      http.post('*/revoke/', async ({ request }) => {
+        revoked.push(new URLSearchParams(await request.text()).get('token'));
+        return HttpResponse.error();
+      }),
+    );
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     renderSignedIn(3600, new QueryClient(), <SignOut />);
     await screen.findByLabelText('note');
@@ -323,6 +330,7 @@ describe('session', () => {
       expect(localStorage.getItem(userKey)).toBeNull();
     });
     expect(screen.queryByText(/action_failed|did not work/i)).not.toBeInTheDocument();
+    expect(revoked).toEqual(['refresh', 'token']);
     warn.mockRestore();
   });
 
