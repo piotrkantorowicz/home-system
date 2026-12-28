@@ -225,8 +225,8 @@ const cases: Case[] = [
     name: 'water of a day',
     ui: <DaySummaryCard date="2026-01-01" meals={[]} goals={null} />,
     path: 'hydration/intake',
-    hidden: /\/2500ml/,
-    loaded: /\/2500ml/,
+    hidden: /of 2\.5 L/,
+    loaded: /of 2\.5 L/,
   },
   {
     name: 'energy model',

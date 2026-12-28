@@ -326,7 +326,7 @@ export default function RecipeDetail() {
                 {MACROS.map((m) => (
                   <div key={m} className="flex justify-between gap-4 py-2.5 text-sm">
                     <dt className="font-medium">{t(`nutrition_summary.${m}`)}</dt>
-                    <dd className="text-text-2 tnum">{fmt.grams(n(per[m]))}</dd>
+                    <dd className="text-text-2 tnum">{fmt.grams(n(per[m]))} g</dd>
                   </div>
                 ))}
               </dl>

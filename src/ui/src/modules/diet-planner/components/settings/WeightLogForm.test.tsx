@@ -31,7 +31,7 @@ function capturePosts(): unknown[] {
 }
 
 async function submitWeight() {
-  await userEvent.type(screen.getByLabelText('Weight (kg)'), '80');
+  await userEvent.type(screen.getByLabelText('weightHistory.form.weight'), '80');
   await userEvent.click(screen.getByRole('button', { name: 'Log weight' }));
 }
 
@@ -54,7 +54,7 @@ describe('WeightLogForm dates', () => {
     await submitWeight();
 
     await vi.waitFor(() => {
-      expect(screen.getByLabelText('Weight (kg)')).toHaveValue(null);
+      expect(screen.getByLabelText('weightHistory.form.weight')).toHaveValue(null);
     });
     expect(posts).toEqual([{ date: '2026-07-15', weightKg: 80 }]);
     expect(picker).toHaveAttribute('data-value', '2026-07-15');

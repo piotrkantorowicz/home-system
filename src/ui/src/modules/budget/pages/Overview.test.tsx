@@ -531,6 +531,18 @@ describe('Envelope order and empty envelopes', () => {
     }
   });
 
+  it('fills in a saved limit with a decimal comma in Polish', async () => {
+    await i18n.changeLanguage('pl');
+    try {
+      envelopes = [envelope({ limit: '1234.50', limitRevision: 1, spent: '1.00' })];
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Zmień limit: Everyday' }));
+      expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('1234,50');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
   it('says that nothing happened yet when every envelope is empty', async () => {
     envelopes = [named('Books', '0.00', null)];
     renderPage();

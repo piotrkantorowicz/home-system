@@ -1,20 +1,12 @@
-import { formatNumber, setThousandsSeparator } from '@shared/lib/utils';
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { usePreferences, usePreferenceEffects, __resetPreferences } from './usePreferences';
-
-const NNBSP = '\u202f';
 
 beforeEach(() => {
   window.localStorage.clear();
   __resetPreferences();
-  setThousandsSeparator(NNBSP);
   delete document.documentElement.dataset.palette;
-});
-
-afterEach(() => {
-  setThousandsSeparator(NNBSP);
 });
 
 describe('usePreferences', () => {
@@ -67,21 +59,6 @@ describe('usePreferences', () => {
 });
 
 describe('usePreferenceEffects', () => {
-  it('switches the thousands separator to a comma when thin-space is off', () => {
-    const { result } = renderHook(() => {
-      usePreferenceEffects();
-      return usePreferences();
-    });
-
-    expect(formatNumber(2150)).toBe(`2${NNBSP}150`);
-
-    act(() => {
-      result.current.set('thinSpaceThousands', false);
-    });
-
-    expect(formatNumber(2150)).toBe('2,150');
-  });
-
   it('applies the palette as data-palette on the root and persists it', () => {
     const { result } = renderHook(() => {
       usePreferenceEffects();

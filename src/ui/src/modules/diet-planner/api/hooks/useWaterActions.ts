@@ -1,4 +1,5 @@
 import { useToast } from '@shared/context/ToastContext';
+import { useFormat } from '@shared/hooks/useFormat';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -6,6 +7,7 @@ import { useDeleteWaterIntake, useLogWaterIntake } from './useHydration';
 
 export function useWaterActions(date: string) {
   const { t } = useTranslation();
+  const fmt = useFormat();
   const toast = useToast();
   const log = useLogWaterIntake();
   const deletion = useDeleteWaterIntake();
@@ -45,7 +47,7 @@ export function useWaterActions(date: string) {
       async () => {
         const id = await log.mutateAsync({ date, amountMl, ...(note ? { note } : {}) });
         let available = true;
-        toast.success(t('hydration.log_success', { amount: amountMl }), {
+        toast.success(t('hydration.log_success', { amount: fmt.volume(amountMl) }), {
           ...(id
             ? {
                 action: {

@@ -1,6 +1,7 @@
 import { computeWeightProgress } from '@modules/diet-planner/utils/computeWeightProgress';
 import { normalizeWeight } from '@modules/diet-planner/utils/normalizeWeight';
 import { Card, CardContent } from '@shared/components/ui';
+import { useFormat } from '@shared/hooks/useFormat';
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -19,6 +20,7 @@ export function WeightProgressCard({
   planStartDate,
 }: WeightProgressCardProps) {
   const { t } = useTranslation();
+  const fmt = useFormat();
 
   if (targetWeightKg === null || targetWeightKg === undefined || entries.length === 0) {
     return null;
@@ -59,7 +61,7 @@ export function WeightProgressCard({
           <p className="text-muted-foreground text-sm">
             {t('weightHistory.progress.current', 'Current weight')}
           </p>
-          <p className="text-3xl font-bold">{current.toFixed(1)} kg</p>
+          <p className="text-3xl font-bold">{fmt.weight(current)}</p>
           <p className={`mt-1 flex items-center gap-1 text-sm font-medium ${directionColor}`}>
             <DirectionIcon className="h-4 w-4" />
             {t(`weightHistory.progress.direction.${direction}`, direction)}
@@ -67,9 +69,9 @@ export function WeightProgressCard({
         </div>
         <div className="text-right">
           <p className="text-muted-foreground text-sm">
-            {t('weightHistory.progress.kg_remaining', 'kg to target')}
+            {t('weightHistory.progress.remaining', 'To target')}
           </p>
-          <p className="text-2xl font-semibold">{kgRemaining.toFixed(1)} kg</p>
+          <p className="text-2xl font-semibold">{fmt.weight(kgRemaining)}</p>
           <div className="mt-2 w-40 sm:w-56">
             <div className="bg-track h-2 overflow-hidden rounded-full">
               <div
@@ -79,7 +81,7 @@ export function WeightProgressCard({
               />
             </div>
             <p className="text-muted-foreground mt-1 text-xs">
-              {percentComplete.toFixed(0)}% {t('weightHistory.progress.complete', 'complete')}
+              {fmt.number(percentComplete)}% {t('weightHistory.progress.complete', 'complete')}
             </p>
           </div>
         </div>

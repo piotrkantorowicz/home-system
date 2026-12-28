@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  amountInput,
+  energyParts,
   formatDate,
   formatDateTime,
   formatDayLong,
@@ -15,7 +17,9 @@ import {
   formatMonth,
   formatMonthName,
   formatMonthYearShort,
+  formatNumber,
   formatQuantity,
+  formatSigned,
   formatTime,
   formatVolume,
   formatWaterProgress,
@@ -26,6 +30,7 @@ import {
   overspendMinor,
   toMinorUnits,
   unitLabel,
+  waterParts,
 } from './format';
 
 const en = { lang: 'en', thinSpaceThousands: true } as const;
@@ -232,5 +237,52 @@ describe('goalStatus', () => {
     expect(goalStatus(undefined, 2000, 'limit').state).toBe('none');
     expect(goalStatus(100, null, 'min').state).toBe('none');
     expect(goalStatus(Number.NaN, 100, 'limit').state).toBe('none');
+  });
+});
+
+describe('figures without a unit of their own', () => {
+  const en = { lang: 'en', thinSpaceThousands: true };
+  const pl = { lang: 'pl', thinSpaceThousands: true };
+
+  it('writes the decimal mark of the language and groups the thousands', () => {
+    expect(formatNumber(26.14, en, { min: 1, max: 1 })).toBe('26.1');
+    expect(formatNumber(26, pl, { min: 1, max: 1 })).toBe('26,0');
+    expect(formatNumber(2150, pl)).toBe('2\u202f150');
+    expect(formatNumber(2150, { ...en, thinSpaceThousands: false })).toBe('2,150');
+    expect(formatNumber(null, en)).toBe(NO_VALUE);
+  });
+
+  it('signs a change, and never one that reads as zero', () => {
+    const kg = (value: number) => formatWeight(value, pl);
+
+    expect(formatSigned(-0.51, kg)).toBe('−0,5 kg');
+    expect(formatSigned(0.5, kg)).toBe('+0,5 kg');
+    expect(formatSigned(-0.04, kg)).toBe('0 kg');
+    expect(formatSigned(undefined, kg)).toBe(NO_VALUE);
+  });
+
+  it('gives energy and its unit apart, in the preferred unit', () => {
+    expect(energyParts(2100, en)).toEqual({ amount: '2\u202f100', unit: 'kcal' });
+    expect(energyParts(100, { ...en, energyUnit: 'kJ' })).toEqual({ amount: '418', unit: 'kJ' });
+  });
+
+  it('writes an API amount as it is typed, without groups', () => {
+    expect(amountInput('1234.50', 'pl')).toBe('1234,50');
+    expect(amountInput('1234.50', 'en')).toBe('1234.50');
+    expect(amountInput('', 'pl')).toBe('');
+  });
+});
+
+describe('waterParts', () => {
+  const prefs = { lang: 'pl', thinSpaceThousands: true };
+
+  it('uses litres, or ounces when they are preferred', () => {
+    expect(waterParts(1330, { ...prefs, volumeUnit: 'ml' })).toEqual({ amount: '1,3', unit: 'L' });
+    expect(waterParts(1330, { ...prefs, volumeUnit: 'oz' })).toEqual({ amount: '45', unit: 'oz' });
+  });
+
+  it('keeps an amount in ml that would round to zero', () => {
+    expect(waterParts(30, { ...prefs, volumeUnit: 'L' })).toEqual({ amount: '30', unit: 'ml' });
+    expect(waterParts(0, { ...prefs, volumeUnit: 'L' })).toEqual({ amount: '0,0', unit: 'L' });
   });
 });

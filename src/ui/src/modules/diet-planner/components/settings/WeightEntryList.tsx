@@ -59,7 +59,7 @@ export function WeightEntryList({ entries, limit = 10 }: WeightEntryListProps) {
             <div>
               <p className="font-medium">{fmt.date(entry.date)}</p>
               <p className="text-muted-foreground text-sm">
-                {normalizeWeight(entry.weightKg).toFixed(1)} kg
+                {fmt.weight(normalizeWeight(entry.weightKg))}
               </p>
             </div>
             <Button

@@ -1,5 +1,3 @@
-import { NNBSP } from '@shared/lib/format';
-import { setThousandsSeparator } from '@shared/lib/utils';
 import { useEffect, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'home-system-prefs';
@@ -92,16 +90,11 @@ export function usePreferences() {
 }
 
 /**
- * Applies the client preferences that live outside React state — the thousands
- * separator used by `formatNumber` and the `data-palette` attribute on the
- * document root. Mount once, high in the tree (the app shell).
+ * Applies the client preference that lives outside React state: the `data-palette` attribute on
+ * the document root. Mount once, high in the tree (the app shell).
  */
 export function usePreferenceEffects(): void {
   const { prefs } = usePreferences();
-
-  useEffect(() => {
-    setThousandsSeparator(prefs.thinSpaceThousands ? NNBSP : ',');
-  }, [prefs.thinSpaceThousands]);
 
   useEffect(() => {
     document.documentElement.dataset.palette = prefs.palette;

@@ -38,7 +38,7 @@ shared/                      # Domain-agnostic — never imports from modules/
     ErrorBoundary.tsx
   context/                   # ThemeContext, ToastContext
   hooks/                     # usePreferences, …
-  lib/                       # module-registry.ts, i18n.ts, utils.ts (cn, formatNumber)
+  lib/                       # module-registry.ts, i18n.ts, utils.ts (cn), format.ts (numbers, units, dates)
   locales/                   # shared i18n keys
 
 test/                        # Vitest infrastructure

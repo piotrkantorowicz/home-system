@@ -16,9 +16,14 @@ export function useFormat() {
   };
 
   return {
+    number: (value: number | null | undefined, decimals?: { min?: number; max?: number }) =>
+      format.formatNumber(value, fp, decimals),
+    signed: format.formatSigned,
+    energyParts: (kcal: number | null | undefined) => format.energyParts(kcal, fp),
     energy: (kcal: number | null | undefined) => format.formatEnergy(kcal, fp),
     grams: (g: number | null | undefined) => format.formatGrams(g, fp),
     weight: (kg: number | null | undefined) => format.formatWeight(kg, fp),
+    waterParts: (ml: number) => format.waterParts(ml, fp),
     volume: (ml: number | null | undefined) => format.formatVolume(ml, fp),
     litres: (ml: number | null | undefined) => format.formatLitres(ml, fp),
     waterProgress: (
@@ -28,6 +33,7 @@ export function useFormat() {
     ) => format.formatWaterProgress(ml, goalMl, fp, ofWord),
     money: (amount: string | number | null | undefined, opts?: { currency?: string }) =>
       format.formatMoney(amount, fp, opts),
+    amountInput: (amount: string) => format.amountInput(amount, lang),
     quantity: (amount: number | null | undefined, unit: format.ProductUnit, decimals?: number) =>
       format.formatQuantity(amount, unit, fp, decimals),
     quantityParts: (amount: number, unit: format.ProductUnit) =>
