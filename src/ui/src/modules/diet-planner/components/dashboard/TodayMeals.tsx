@@ -163,7 +163,8 @@ export function TodayMeals({
             {ordered.map((meal) => {
               const consumed = isConsumed(meal);
               const isNext = meal.id === next?.id;
-              const name = meal.actualRecipe?.name ?? meal.recipeName;
+              const name =
+                meal.actualRecipe?.name ?? meal.recipeName ?? eatenName(meal, fmt.exactQuantity);
               const modified = meal.status === 'Modified';
               const mark = (
                 <span

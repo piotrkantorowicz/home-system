@@ -45,6 +45,7 @@ import { DayView } from '../components/calendar-day/DayView';
 import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
 import { MealScheduleForm } from '../components/settings/MealScheduleForm';
+import { eatenName } from '../utils/eatenMeal';
 import { canWriteLibrary, mealAccess, plannableMembers } from '../utils/householdAccess';
 import { getWeekStart, SHORT_WEEK_DAYS, shortWeek } from '../utils/week';
 
@@ -152,7 +153,7 @@ export default function Calendar() {
   const [mealFormDate, setMealFormDate] = useState('');
   const [mealFormSlotId, setMealFormSlotId] = useState('');
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
-  const [deletingMeal, setDeletingMeal] = useState<Meal | null>(null);
+  const [deletingMeal, setDeletingMeal] = useState<MealEntryDto | null>(null);
   const [resettingMeal, setResettingMeal] = useState<MealEntryDto | null>(null);
 
   const scheduleQuery = useMealSchedule(personId);
@@ -529,9 +530,7 @@ export default function Calendar() {
               onEditMeal={(meal) => {
                 openEditForm(meal as unknown as Meal);
               }}
-              onDeleteMeal={(meal) => {
-                setDeletingMeal(meal as unknown as Meal);
-              }}
+              onDeleteMeal={setDeletingMeal}
               onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
               onResetMeal={requestReset}
               onOverrideMeal={setOverridingMeal}
@@ -563,9 +562,7 @@ export default function Calendar() {
             onCompleteMeal={(meal) => void handleComplete(meal as unknown as Meal)}
             onResetMeal={requestReset}
             onOverrideMeal={setOverridingMeal}
-            onDeleteMeal={(meal) => {
-              setDeletingMeal(meal as unknown as Meal);
-            }}
+            onDeleteMeal={setDeletingMeal}
             onBulkComplete={(date) => void handleBulkComplete(date)}
             canPlan={canPlan}
             canLog={canLog}
@@ -704,7 +701,13 @@ export default function Calendar() {
               <DialogTitle>{t('meal_form.delete_title')}</DialogTitle>
             </DialogHeader>
             <DialogDescription>
-              {t('meal_form.delete_description', { name: deletingMeal?.recipeName ?? '' })}
+              {t('meal_form.delete_description', {
+                // A snack is named by its products.
+                name:
+                  deletingMeal === null
+                    ? ''
+                    : (deletingMeal.recipeName ?? eatenName(deletingMeal, fmt.exactQuantity)),
+              })}
             </DialogDescription>
             <DialogFooter>
               <Button

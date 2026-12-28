@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using DietPlanner.Api;
 using DietPlanner.Application.Commands.ValidateImport;
+using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.IntegrationTests.Infrastructure;
 using DietPlanner.Mcp;
@@ -80,6 +81,28 @@ public sealed class McpPreviewImportTests(DatabaseFixture db) : IClassFixture<Da
         again.Preview.Fingerprint.ShouldBe(first.Preview.Fingerprint);
         shorter.Preview.Fingerprint.ShouldNotBe(first.Preview.Fingerprint);
         appending.Preview.Fingerprint.ShouldNotBe(first.Preview.Fingerprint);
+    }
+
+    /// <summary>A snack does not occupy its slot, so a strict import can still plan a meal there.</summary>
+    [Fact]
+    public async Task PreviewPlanImport_SlotWithSnackOnly_IsFree()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var me = $"pv-snack-{_tag}";
+        var rest = _mcp.Rest(me);
+        await SetScheduleAsync(me, SixSlots);
+        var schedule = (await rest.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", ct)).ShouldNotBeNull();
+        var product = await rest.PostAsJsonAsync("/api/v1/products",
+            new CreateProductRequest($"Banana {_tag}", 100m, null, null, null, null, "g", null, null), ct);
+        product.EnsureSuccessStatusCode();
+        (await rest.PostAsJsonAsync("/api/v1/meals/snacks", new RecordSnackRequest(new DateOnly(2026, 10, 1), schedule.Slots[0].Id,
+            [new ActualProductRequest(await product.Content.ReadFromJsonAsync<Guid>(ct), 50m, "g")]), ct)).EnsureSuccessStatusCode();
+        await using var client = await _mcp.ConnectAsync(me, DietPlannerMcp.ReadScope);
+
+        var preview = await PreviewAsync(client, MonthPlan());
+
+        preview.Preview.Issues.ShouldNotContain(i => i.Severity == "error");
+        preview.Preview.CanExecute.ShouldBeTrue();
     }
 
     /// <summary>Editing a reused recipe after the preview changes the fingerprint, so the old token cannot execute it.</summary>

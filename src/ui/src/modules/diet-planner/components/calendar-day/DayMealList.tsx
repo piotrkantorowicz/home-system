@@ -164,7 +164,7 @@ function MealRow({
   const status = (meal.status as MealStatus | undefined) ?? 'Planned';
   const products = eatenProductsText(meal, fmt.exactQuantity);
   const consumed = status === 'Done' || status === 'Modified';
-  const name = meal.actualRecipe?.name ?? meal.recipeName;
+  const name = meal.actualRecipe?.name ?? meal.recipeName ?? products;
   // The slot heading already shows the slot's time; only a different one is worth repeating.
   const ownTime = meal.mealTime?.slice(0, 5);
 
@@ -198,8 +198,13 @@ function MealRow({
           )}
           <p className="text-muted-foreground mt-0.5 text-xs">
             {ownTime && ownTime !== slotTime.slice(0, 5) && `${ownTime} · `}
-            {t('recipes.servings', { count: num(meal.servings) || 1 })}
-            {meal.notes && ` · ${meal.notes}`}
+            {[
+              // A snack has no recipe to count servings of.
+              meal.recipeId !== null && t('recipes.servings', { count: num(meal.servings) || 1 }),
+              meal.notes,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
             <Macro label={t('day_view.macro.protein')} value={num(meal.protein)} />
