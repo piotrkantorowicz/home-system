@@ -16,6 +16,9 @@ import { BudgetLayout } from './BudgetLayout';
 import { server } from '@/test/mocks/server';
 import { createWrapper } from '@/test/utils/queryWrapper';
 
+// The route loads this page lazily. Loaded here, its import does not count against a query's one-second timeout.
+import '@modules/household/pages/HouseholdPage';
+
 vi.mock('react-oidc-context', () => ({
   useAuth: () => ({ isAuthenticated: true, user: { profile: { sub: 'alex' } } }),
 }));
