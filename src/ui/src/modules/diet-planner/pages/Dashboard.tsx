@@ -1,6 +1,7 @@
 import { useGoals } from '@modules/diet-planner/api/hooks/useGoals';
+import { useMealSchedule } from '@modules/diet-planner/api/hooks/useMealSchedule';
 import { useCreateMeal, useMeals } from '@modules/diet-planner/api/hooks/useMeals';
-import { TodayKpis } from '@modules/diet-planner/components/dashboard/TodayKpis';
+import { LogWaterButton } from '@modules/diet-planner/components/dashboard/LogWaterButton';
 import { TodayMeals } from '@modules/diet-planner/components/dashboard/TodayMeals';
 import { TodaySummary } from '@modules/diet-planner/components/dashboard/TodaySummary';
 import { WeekReviewCard } from '@modules/diet-planner/components/dashboard/WeekReviewCard';
@@ -22,13 +23,13 @@ import {
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
-import { Droplet, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 
 import { consumedNutrition } from '../utils/consumedNutrition';
 import { mealAccess } from '../utils/householdAccess';
+import { nextFreeSlot } from '../utils/nextFreeSlot';
 import { planWeek } from '../utils/planWeek';
 
 function toDateString(date: Date): string {
@@ -59,6 +60,11 @@ export default function Dashboard() {
   const mealsFailed = loadFailed(mealsQuery);
   const todayMeals = (mealsQuery.data ?? []).filter((meal) => meal.date.slice(0, 10) === today);
   const createMeal = useCreateMeal();
+  // Only a suggestion for the form, which reports a schedule that did not load itself.
+  const slots = useMealSchedule().data?.slots ?? [];
+  // None until today's meals are known: every slot would look free.
+  const suggestedSlot =
+    mealsLoading || mealsFailed ? undefined : nextFreeSlot(slots, todayMeals, now);
 
   const week = consumedNutrition(mealsQuery.data ?? []);
   const todayNutrition = week.find((d) => d.date.slice(0, 10) === today);
@@ -97,12 +103,7 @@ export default function Dashboard() {
         }
         actions={
           <>
-            <Button size="xl" variant="outline" asChild>
-              <Link to="/diet-planner/hydration">
-                <Droplet className="size-4" />
-                {t('dashboard.log_water')}
-              </Link>
-            </Button>
+            <LogWaterButton date={today} />
             {canPlan && (
               <Button
                 size="xl"
@@ -111,7 +112,7 @@ export default function Dashboard() {
                 }}
               >
                 <Plus className="size-4" />
-                {t('dashboard.log_meal')}
+                {t('dashboard.plan_meal')}
               </Button>
             )}
           </>
@@ -123,17 +124,14 @@ export default function Dashboard() {
       ) : goalsQuery.isPending || mealsLoading ? (
         <Skeleton className="h-52 w-full" />
       ) : (
-        <>
-          <TodayKpis goals={goalsData} week={week} today={today} />
-          <TodaySummary
-            goals={goalsData}
-            nutrition={todayNutrition}
-            date={today}
-            onSetGoals={() => {
-              setGoalsSheetOpen(true);
-            }}
-          />
-        </>
+        <TodaySummary
+          goals={goalsData}
+          nutrition={todayNutrition}
+          date={today}
+          onSetGoals={() => {
+            setGoalsSheetOpen(true);
+          }}
+        />
       )}
 
       <div className="gap-18px grid grid-cols-1 items-start xl:grid-cols-2">
@@ -180,6 +178,7 @@ export default function Dashboard() {
         open={mealFormOpen}
         mode="create"
         initialDate={today}
+        initialMealSlotId={suggestedSlot}
         onClose={() => {
           setMealFormOpen(false);
         }}

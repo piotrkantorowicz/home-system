@@ -1,31 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { isWaterBehind, proteinDelta, weightSummary } from './todayKpis';
+import { isWaterBehind, weightSummary } from './todayKpis';
 
-const day = (date: string, protein: number) => ({
-  date,
-  calories: 0,
-  protein,
-  carbs: 0,
-  fat: 0,
-  fiber: 0,
-});
 const entry = (date: string, weightKg: number) => ({
   id: date,
   date,
   weightKg,
   createdAt: `${date}T00:00:00Z`,
-});
-
-describe('proteinDelta', () => {
-  it('subtracts yesterday, across a month boundary', () => {
-    expect(proteinDelta([day('2026-11-30', 84), day('2026-12-01', 96)], '2026-12-01')).toBe(12);
-  });
-
-  it('is null when either day has nothing logged', () => {
-    expect(proteinDelta([day('2026-12-01', 96)], '2026-12-01')).toBeNull();
-    expect(proteinDelta([day('2026-11-30', 84)], '2026-12-01')).toBeNull();
-  });
 });
 
 describe('weightSummary', () => {
