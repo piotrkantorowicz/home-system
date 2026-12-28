@@ -16,7 +16,13 @@ import { api, checkResponse, errorStatus } from './client';
 import { investmentsQueryKeys } from './queryKeys';
 
 import type { HistoryRange } from '../lib/netWorth';
-import type { ContributionDirection, NetWorthScope, NewWallet, Wallet } from '../types';
+import type {
+  Contribution,
+  ContributionDirection,
+  NetWorthScope,
+  NewWallet,
+  Wallet,
+} from '../types';
 import type { QueryClient } from '@tanstack/react-query';
 
 export function walletsOptions(subject: string | undefined, householdId: string | undefined) {
@@ -188,28 +194,70 @@ function refreshAfterSave(client: QueryClient) {
 }
 
 export type SnapshotAction =
-  | { kind: 'record'; walletId: string; asOf: string; amount: string; note: string | null }
+  | {
+      /** `correct` is the edit of a saved balance: the same request, but nothing waits after it. */
+      kind: 'record' | 'correct';
+      walletId: string;
+      asOf: string;
+      amount: string;
+      note: string | null;
+    }
   | { kind: 'delete'; walletId: string; asOf: string };
 
 async function mutateSnapshot(action: SnapshotAction) {
   const params = { path: { id: action.walletId, asOf: action.asOf } };
   const result =
-    action.kind === 'record'
-      ? await api.PUT('/api/investments/wallets/{id}/snapshots/{asOf}', {
+    action.kind === 'delete'
+      ? await api.DELETE('/api/investments/wallets/{id}/snapshots/{asOf}', { params })
+      : await api.PUT('/api/investments/wallets/{id}/snapshots/{asOf}', {
           params,
           body: { amount: action.amount, note: action.note },
-        })
-      : await api.DELETE('/api/investments/wallets/{id}/snapshots/{asOf}', { params });
+        });
   checkResponse(result);
+  return result.data;
 }
 
 export function useSnapshotMutation() {
+  const auth = useAuth();
+  const { household } = useHousehold();
   const client = useQueryClient();
+  /**
+   * Shows a corrected balance in the history that is loaded already. Only what was saved: the change
+   * and the PLN value come with the refetch.
+   */
+  const showCorrected = (
+    walletId: string,
+    saved: { asOf: string; amount: string; note: string | null },
+  ) => {
+    const prefix = investmentsQueryKeys.snapshotsOf(
+      auth.user?.profile.sub,
+      household?.id,
+      walletId,
+    );
+    const patch = <T extends { asOf: string }>(rows: T[]) =>
+      rows.map((row) =>
+        row.asOf === saved.asOf ? { ...row, amount: saved.amount, note: saved.note } : row,
+      );
+    client.setQueriesData<{ items: { asOf: string }[] } | { asOf: string }[]>(
+      { queryKey: prefix },
+      (cached) => {
+        if (!cached) return undefined;
+        return Array.isArray(cached) ? patch(cached) : { ...cached, items: patch(cached.items) };
+      },
+    );
+  };
   return useMutation({
     mutationFn: mutateSnapshot,
     // The wallet's latest balance and the history both change.
     networkMode: 'always',
-    onSettled: () => refreshAfterSave(client),
+    onSuccess: (saved, action) => {
+      if (action.kind === 'correct' && saved) showCorrected(action.walletId, saved);
+    },
+    onSettled: (_, __, action) => {
+      const refreshed = refreshAfterSave(client);
+      // An edit is safe to send again, so its form does not stay locked while requests hang.
+      return action.kind === 'correct' ? undefined : refreshed;
+    },
   });
 }
 
@@ -299,16 +347,43 @@ function sendContribution(action: ContributionAction) {
 }
 
 async function mutateContribution(action: ContributionAction) {
-  checkResponse(await sendContribution(action));
+  const result = await sendContribution(action);
+  checkResponse(result);
+  return result.data;
 }
 
 export function useContributionMutation() {
+  const auth = useAuth();
+  const { household } = useHousehold();
   const client = useQueryClient();
+  /** Shows a corrected entry, with its new version, in the lists that are loaded already. */
+  const showCorrected = (walletId: string, saved: Contribution) => {
+    client.setQueriesData<{ items: Contribution[] }>(
+      {
+        queryKey: investmentsQueryKeys.contributionsOf(
+          auth.user?.profile.sub,
+          household?.id,
+          walletId,
+        ),
+      },
+      (cached) =>
+        cached
+          ? { ...cached, items: cached.items.map((c) => (c.id === saved.id ? saved : c)) }
+          : undefined,
+    );
+  };
   return useMutation({
     mutationFn: mutateContribution,
     // Invested and gain change in the net worth and its history too.
     networkMode: 'always',
-    onSettled: () => refreshAfterSave(client),
+    onSuccess: (saved, action) => {
+      // Without this, opening the entry again before the refetch would send the old version.
+      if (action.kind === 'update' && saved) showCorrected(action.walletId, saved);
+    },
+    onSettled: (_, __, action) => {
+      const refreshed = refreshAfterSave(client);
+      return action.kind === 'update' ? undefined : refreshed;
+    },
   });
 }
 

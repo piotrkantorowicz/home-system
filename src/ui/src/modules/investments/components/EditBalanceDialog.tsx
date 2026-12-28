@@ -62,7 +62,7 @@ export function EditBalanceDialog({
     if (normalized === null) return;
     mutation.mutate(
       {
-        kind: 'record',
+        kind: 'correct',
         walletId: wallet.id,
         asOf: balance.asOf,
         amount: normalized,

@@ -1207,4 +1207,111 @@ describe('WalletDetailPage correcting entries', () => {
 
     expect(await dialog.findByText(/This entry is no longer there/)).toBeInTheDocument();
   });
+
+  describe('while the refetch hangs', () => {
+    /** From the first save on, nothing that was asked for again ever answers. */
+    function hangAfterSave(status: number) {
+      let saved = false;
+      const hang = async () => {
+        if (saved) await delay('infinite');
+      };
+      const refuse = () => new HttpResponse(null, { status });
+      server.use(
+        http.get(`${BASE}/api/investments/wallets/w1`, async () => {
+          await hang();
+          return HttpResponse.json(wallet);
+        }),
+        http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => {
+          await hang();
+          return HttpResponse.json({ items: history, totalCount: 2, page: 1, pageSize: 20 });
+        }),
+        http.get(`${BASE}/api/investments/wallets/w1/contributions`, async () => {
+          await hang();
+          return HttpResponse.json({
+            items: [contribution(entry)],
+            totalCount: 1,
+            page: 1,
+            pageSize: 20,
+          });
+        }),
+        http.put(`${BASE}/api/investments/wallets/w1/snapshots/:asOf`, async ({ request }) => {
+          const body = (await request.json()) as { amount: string; note: string };
+          balancePuts.push({ asOf: '2026-09-01', body });
+          saved = true;
+          return status === 200
+            ? HttpResponse.json({ asOf: '2026-09-01', ...body, amount: '320.00', created: false })
+            : refuse();
+        }),
+        http.put(`${BASE}/api/investments/wallets/w1/contributions/c1`, async ({ request }) => {
+          const body = (await request.json()) as { version: number; amount: string };
+          contributionPuts.push(body);
+          saved = true;
+          return status === 200
+            ? HttpResponse.json({
+                ...contribution(entry),
+                amount: '75.00',
+                version: body.version + 1,
+              })
+            : refuse();
+        }),
+      );
+    }
+
+    it('closes the balance form on an accepted save and opens it again with what was saved', async () => {
+      hangAfterSave(200);
+      renderPage();
+      const dialog = await openNewestBalance();
+      await userEvent.clear(dialog.getByLabelText('Balance (PLN)'));
+      await userEvent.type(dialog.getByLabelText('Balance (PLN)'), '320');
+      await userEvent.clear(dialog.getByLabelText('Note (optional)'));
+      await userEvent.type(dialog.getByLabelText('Note (optional)'), 'fixed');
+
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+      await closed();
+      expect(await screen.findByText('Balance saved.')).toBeInTheDocument();
+      const again = await openNewestBalance();
+      expect(again.getByLabelText('Balance (PLN)')).toHaveValue('320.00');
+      expect(again.getByLabelText('Note (optional)')).toHaveValue('fixed');
+    });
+
+    it('closes the deposit form on an accepted save, and the next save uses its new version', async () => {
+      hangAfterSave(200);
+      renderPage();
+      const dialog = await open(/Edit Deposit of/);
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      await closed();
+
+      const again = await open(/Edit Deposit of/);
+      expect(again.getByLabelText('Amount (PLN)')).toHaveValue('75.00');
+      await userEvent.click(again.getByRole('button', { name: 'Save' }));
+
+      await closed();
+      expect(contributionPuts).toMatchObject([{ version: 7 }, { version: 8 }]);
+    });
+
+    it('says at once that a balance was refused, and can be closed', async () => {
+      hangAfterSave(422);
+      renderPage();
+      const dialog = await openNewestBalance();
+
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+      expect(await dialog.findByText(/The server refused this balance/)).toBeInTheDocument();
+      await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+      await closed();
+    });
+
+    it('says at once that a deposit was refused, and can be closed', async () => {
+      hangAfterSave(409);
+      renderPage();
+      const dialog = await open(/Edit Deposit of/);
+
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+      expect(await dialog.findByText(/This entry changed after you opened it/)).toBeInTheDocument();
+      await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+      await closed();
+    });
+  });
 });
