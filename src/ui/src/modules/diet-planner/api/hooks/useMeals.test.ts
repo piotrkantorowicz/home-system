@@ -9,7 +9,9 @@ import {
   useDeleteMeal,
   useMeals,
   useNutritionSummary,
+  useRecordSnack,
   useUpdateMeal,
+  useUpdateSnack,
 } from './useMeals';
 
 import { server } from '@/test/mocks/server';
@@ -284,6 +286,37 @@ describe('nutrition summary cache invalidation', () => {
 
     await waitFor(() => {
       expect(nutritionResult.current.data?.[0]?.calories).toBe(600);
+    });
+  });
+
+  it.each(['recorded', 'changed'])('a snack that is %s refreshes the summary', async (how) => {
+    const wrapper = createWrapper(createProductionClient());
+    const { result: summary } = renderHook(() => useNutritionSummary(range), { wrapper });
+    const { result: record } = renderHook(() => useRecordSnack(), { wrapper });
+    const { result: update } = renderHook(() => useUpdateSnack(), { wrapper });
+    await waitFor(() => {
+      expect(summary.current.data?.[0]?.calories).toBe(450);
+    });
+    server.use(
+      http.get(`${BASE}/api/v1/meals/nutrition-summary`, () => HttpResponse.json([])),
+      http.post(`${BASE}/api/v1/meals/snacks`, () => HttpResponse.json('snack-1', { status: 201 })),
+      http.put(`${BASE}/api/v1/meals/snacks/:id`, () => new HttpResponse(null, { status: 204 })),
+    );
+    const data = {
+      date: '2024-01-15',
+      mealSlotId: '55555555-5555-5555-5555-555555555555',
+      products: [{ productId: 'banana', amount: 1, unit: 'piece' }],
+      notes: null,
+      mealTime: null,
+    };
+
+    await act(async () => {
+      if (how === 'recorded') await record.current.mutateAsync({ ...data, personId: null });
+      else await update.current.mutateAsync({ id: 'snack-1', data });
+    });
+
+    await waitFor(() => {
+      expect(summary.current.data).toEqual([]);
     });
   });
 });

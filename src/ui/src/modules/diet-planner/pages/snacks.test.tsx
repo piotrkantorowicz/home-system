@@ -352,9 +352,9 @@ describe('what a snack offers', () => {
     expect(screen.queryByLabelText('Modified')).not.toBeInTheDocument();
   });
 
-  it('is nothing to a guest', async () => {
+  it.each(Object.entries(screens))('is nothing to a guest in %s', async (_, url) => {
     meals = [snack];
-    renderAt(screens['the day view'], 'Guest');
+    renderAt(url, 'Guest');
 
     expect(await screen.findByText('Banana (2 pcs)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument();
@@ -501,6 +501,27 @@ describe('the snack form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('stays open with Escape while it is being saved', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    server.use(
+      http.post(`${BASE}/api/v1/meals/snacks`, async () => {
+        await answer.promise;
+        return HttpResponse.json(snack.id, { status: 201 });
+      }),
+    );
+    renderAt('/today');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a snack' }));
+    const dialog = await screen.findByRole('dialog');
+    await pickBanana(dialog, texts.en, '1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add snack' }));
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.getByRole('dialog', { name: 'Add a snack' })).toBeInTheDocument();
+    answer.resolve(undefined);
+    expect(await screen.findByText('Snack added')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('names a product that is no longer available, and stays open', async () => {
