@@ -681,6 +681,7 @@ export default function Calendar() {
             key={movingMeal.id}
             meal={movingMeal}
             slots={slots}
+            fallbackFocus={dateHeadingRef}
             onClose={() => {
               setMovingMeal((current) => (current?.id === movingMeal.id ? null : current));
             }}

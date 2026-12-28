@@ -12,7 +12,6 @@ import {
   DialogTitle,
 } from '@shared/components/ui/Dialog';
 import { useToast } from '@shared/context/ToastContext';
-import { usePreferences } from '@shared/hooks/usePreferences';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { format, parseISO } from 'date-fns';
 import { useState } from 'react';
@@ -29,7 +28,6 @@ interface CopyMealDialogProps {
 export function CopyMealDialog({ meal, personId, onClose }: CopyMealDialogProps) {
   const { t } = useTranslation();
   const toast = useToast();
-  const { prefs } = usePreferences();
   const singleFlight = useSingleFlight();
   const copyMeals = useCopyMeals();
   const from = meal.date.slice(0, 10);
@@ -82,7 +80,6 @@ export function CopyMealDialog({ meal, personId, onClose }: CopyMealDialogProps)
         <Calendar
           mode="multiple"
           className="justify-self-center p-0"
-          weekStartsOn={prefs.weekStart === 'sunday' ? 0 : 1}
           defaultMonth={parseISO(shiftDay(from, 1))}
           disabled={parseISO(from)}
           selected={days.map((day) => parseISO(day))}

@@ -14,18 +14,20 @@ import { Label } from '@shared/components/ui/Label';
 import { Select } from '@shared/components/ui/Select';
 import { useToast } from '@shared/context/ToastContext';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
-import { useId, useState } from 'react';
+import { useId, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface MoveMealDialogProps {
   meal: MealEntryDto;
   /** The meal slots of the person whose meal it is. */
   slots: { id: string; name: string }[];
+  /** Gets the focus after a move, which takes the meal away from where its menu was opened. */
+  fallbackFocus: RefObject<HTMLElement | null>;
   onClose: () => void;
 }
 
 /** Moves a meal to another day or slot; everything else about it stays. */
-export function MoveMealDialog({ meal, slots, onClose }: MoveMealDialogProps) {
+export function MoveMealDialog({ meal, slots, fallbackFocus, onClose }: MoveMealDialogProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const id = useId();
@@ -67,7 +69,7 @@ export function MoveMealDialog({ meal, slots, onClose }: MoveMealDialogProps) {
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm" fallbackFocus={fallbackFocus}>
         <DialogHeader>
           <DialogTitle>{t('calendar.move_meal.title')}</DialogTitle>
           <DialogDescription>{meal.recipeName}</DialogDescription>

@@ -1,3 +1,4 @@
+import { canCopy } from '@modules/diet-planner/utils/copyMeals';
 import {
   Badge,
   Card,
@@ -285,8 +286,7 @@ function MealRow({
                       <Pencil />
                       {t('common.edit')}
                     </DropdownMenuItem>
-                    {/* Nobody can plan another person's private recipe, so it cannot be copied either. */}
-                    {!meal.recipeHidden && (
+                    {canCopy(meal) && (
                       <DropdownMenuItem onSelect={onCopy}>
                         <Copy />
                         {t('calendar.meal_actions.copy')}

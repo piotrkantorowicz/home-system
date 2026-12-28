@@ -1,11 +1,12 @@
 import { useCopyMeals, useMeals } from '@modules/diet-planner/api/hooks/useMeals';
-import { mealCopy, shiftDay } from '@modules/diet-planner/utils/copyMeals';
+import { canCopy, mealCopy, shiftDay } from '@modules/diet-planner/utils/copyMeals';
 import { sevenDays } from '@modules/diet-planner/utils/week';
 import { loadFailed, saveErrorKey } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Button, Card } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
+import { useIsMutating } from '@tanstack/react-query';
 import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -23,9 +24,13 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
   const { t } = useTranslation();
   const toast = useToast();
   const singleFlight = useSingleFlight();
-  const copyMeals = useCopyMeals();
+  const source = sevenDays(weekStart, -7);
+  const copyKey = ['copy-week', source.from, personId ?? 'me'];
+  const copyMeals = useCopyMeals(copyKey);
+  // Not `copyMeals.isPending`: another view or week and back gives a new component meanwhile.
+  const copying = useIsMutating({ mutationKey: copyKey }) > 0;
   const previous = useMeals({
-    ...sevenDays(weekStart, -7),
+    ...source,
     ...(personId === undefined ? {} : { personId }),
   });
 
@@ -35,9 +40,9 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
     );
   if (!previous.data || previous.isPlaceholderData) return null;
 
-  // Nobody can plan another person's private recipe.
-  const meals = previous.data.filter((meal) => !meal.recipeHidden);
-  const leftOut = previous.data.length - meals.length;
+  const meals = previous.data.filter(canCopy);
+  const hidden = previous.data.filter((meal) => meal.recipeHidden).length;
+  const deleted = previous.data.length - meals.length - hidden;
   if (meals.length === 0) return null;
 
   const copy = async () => {
@@ -58,17 +63,22 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
     <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
       <div className="min-w-0 text-sm">
         <p className="font-semibold">{t('calendar.copy_week.title')}</p>
-        {leftOut > 0 && (
-          <p className="text-text-2">{t('calendar.copy_week.left_out', { count: leftOut })}</p>
+        {hidden > 0 && (
+          <p className="text-text-2">{t('calendar.copy_week.left_out', { count: hidden })}</p>
+        )}
+        {deleted > 0 && (
+          <p className="text-text-2">
+            {t('calendar.copy_week.left_out_deleted', { count: deleted })}
+          </p>
         )}
       </div>
       <Button
         variant="outline"
         className="gap-2 aria-disabled:pointer-events-none aria-disabled:opacity-50 max-md:min-h-11"
         // Not `disabled`, which drops keyboard focus; a second press is ignored anyway.
-        aria-disabled={copyMeals.isPending}
+        aria-disabled={copying}
         onClick={() => {
-          void singleFlight(copy);
+          if (!copying) void singleFlight(copy);
         }}
       >
         <Copy className="size-4" />

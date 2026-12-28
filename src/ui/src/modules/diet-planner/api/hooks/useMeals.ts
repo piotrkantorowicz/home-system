@@ -111,11 +111,15 @@ export interface CopyMealsResult {
   error: unknown;
 }
 
-/** Plans several meals. One that fails does not stop the others, so the result tells both. */
-export function useCopyMeals() {
+/**
+ * Plans several meals. One that fails does not stop the others, so the result tells both.
+ * `mutationKey` lets a screen that was left and opened again see that its copy is still running.
+ */
+export function useCopyMeals(mutationKey?: readonly string[]) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    ...(mutationKey === undefined ? {} : { mutationKey }),
     networkMode: 'always',
     mutationFn: async (requests: CreateMealEntryRequest[]): Promise<CopyMealsResult> => {
       const failed: CreateMealEntryRequest[] = [];
@@ -164,11 +168,14 @@ export function useUpdateMeal() {
       if (!response.response.ok) throw httpError('Failed to update meal entry', response.response);
       return response.data as unknown as MealEntry;
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.nutritionSummary.all() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.all() });
-    },
+    // Pending until the plan is read again: a moved meal has left its old place before the dialog
+    // closes, so the focus does not go back to something that is about to disappear.
+    onSuccess: () =>
+      refreshAfterSave(queryClient, [
+        queryKeys.meals.all(),
+        queryKeys.nutritionSummary.all(),
+        queryKeys.shoppingList.all(),
+      ]),
   });
 }
 

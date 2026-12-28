@@ -10,6 +10,11 @@ export function shiftDay(date: string, days: number): string {
   return format(addDays(parseISO(date.slice(0, 10)), days), 'yyyy-MM-dd');
 }
 
+/** Nobody can plan another person's private recipe, or one that was deleted since. */
+export function canCopy(meal: MealEntryDto): boolean {
+  return !meal.recipeHidden && !meal.recipeDeleted;
+}
+
 /**
  * The same plan on another day: a new meal, not eaten yet. What was eaten instead stays with the
  * original. `personId` is whose plan it goes to; `undefined` = the caller.
