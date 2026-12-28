@@ -47,6 +47,8 @@ const FORMS = [
 const MESSAGES = [
   { lang: 'en', text: '1.234', message: /Not clear which amount this is/ },
   { lang: 'en', text: '10000000000', message: /The amount is too large/ },
+  { lang: 'en', text: '100 EUR', message: /This amount is in another currency. Enter it in PLN/ },
+  { lang: 'pl', text: '100 EUR', message: /Ta kwota jest w innej walucie. Podaj ją w PLN/ },
   { lang: 'pl', text: '1.234', message: /Nie wiadomo, o jaką kwotę chodzi/ },
   { lang: 'pl', text: '10000000000', message: /Kwota jest za duża/ },
 ];

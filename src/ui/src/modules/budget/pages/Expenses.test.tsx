@@ -607,6 +607,7 @@ describe('Add expense', () => {
   it.each([
     ['1.234', /Not clear which amount this is/],
     ['10 000 000 000', /The amount is too large/],
+    ['100 EUR', /This amount is in another currency. Enter it in PLN/],
   ])('shows no shares for %s and says why on save', async (text, message) => {
     const dialog = await openAddForm();
     await userEvent.type(within(dialog).getByLabelText('Amount (PLN)'), text);

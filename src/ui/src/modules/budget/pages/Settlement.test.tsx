@@ -327,6 +327,7 @@ describe('Settle up', () => {
     it.each([
       ['1.234', /Not clear which amount this is/],
       ['10000000000', /The amount is too large/],
+      ['100 EUR', /This amount is in another currency. Enter it in PLN/],
     ])('says what is wrong with %s', async (text, message) => {
       renderPage();
       await screen.findByText('Bea owes you');

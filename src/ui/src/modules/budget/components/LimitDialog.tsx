@@ -49,7 +49,7 @@ export function LimitDialog({
   const mutation = useLimitMutation();
   const [amount, setAmount] = useState(limit?.amount ?? '');
   const [touched, setTouched] = useState(false);
-  const normalized = normalizeLimit(amount);
+  const normalized = normalizeLimit(amount, currency);
   const invalid = touched && normalized === null;
   const done = (message: string) => ({
     onSuccess: () => {
@@ -95,7 +95,11 @@ export function LimitDialog({
             id="limit-amount"
             label={t('limit_amount', { currency })}
             hint={t('limit_hint')}
-            error={invalid ? t(amountErrorKey(amount, 'limit_invalid')) : undefined}
+            error={
+              invalid
+                ? t(amountErrorKey(amount, currency, 'limit_invalid'), { currency })
+                : undefined
+            }
           >
             <Input
               id="limit-amount"

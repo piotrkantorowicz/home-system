@@ -76,10 +76,13 @@ export function RecordRepaymentDialog({
   const [reviewing, setReviewing] = useState(startAtReview && !!prefill);
   const [touched, setTouched] = useState(false);
 
-  const normalized = normalizeAmount(amount);
+  const { currency } = settlement;
+  const normalized = normalizeAmount(amount, currency);
   const errors = {
     to: !to ? t('repayment_to_missing') : to === from ? t('repayment_same_person') : undefined,
-    amount: normalized ? undefined : t(amountErrorKey(amount, 'amount_invalid')),
+    amount: normalized
+      ? undefined
+      : t(amountErrorKey(amount, currency, 'amount_invalid'), { currency }),
     paidOn: isIsoDate(paidOn) ? undefined : t('date_invalid'),
   };
   const invalid = !!errors.to || !!errors.amount || !!errors.paidOn || !from || !to;

@@ -11,14 +11,15 @@ describe('normalizeAmount', () => {
     ['1\u00a0234,50', '1234.50'],
     ['1.234,50', '1234.50'],
     ['1,234.50', '1234.50'],
+    ['1 000.00 PLN', '1000.00'],
   ])('accepts %s as %s', (text, expected) => {
-    expect(normalizeAmount(text)).toBe(expected);
+    expect(normalizeAmount(text, 'PLN')).toBe(expected);
   });
 
-  it.each(['-1', '1.234', '1e3', '1,2,3', '12 34', '1 234 56', 'abc', '', '12345678901'])(
+  it.each(['-1', '1.234', '1e3', '1,2,3', '12 34', '1 234 56', 'abc', '1 EUR', '', '12345678901'])(
     'rejects %s',
     (text) => {
-      expect(normalizeAmount(text)).toBeNull();
+      expect(normalizeAmount(text, 'PLN')).toBeNull();
     },
   );
 });
