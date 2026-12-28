@@ -366,7 +366,7 @@
   "import_title": "Import bank statement",
   "import_subtitle": "Upload a CSV export, review the rows and record them as expenses.",
   "import_envelope_hint": "Used for every row unless you change it there. Duplicates are checked against this envelope.",
-  "import_row_envelope": "Envelope for {{description}}",
+  "import_row_envelope": "Envelope for {{description}}, {{audience}}",
   "import_file": "Statement file",
   "import_choose_file": "Choose file",
   "import_no_file": "No file chosen",

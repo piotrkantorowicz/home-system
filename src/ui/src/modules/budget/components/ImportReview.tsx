@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 
 import { useBudgetQuery } from '../api/queries';
 import { useEnvelopeAudience } from '../hooks/useEnvelopeAudience';
-import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
 import { importRows, isSelectable, matchesFilter, selectedTotal } from '../lib/imports';
 
 import { ImportBar } from './ImportBar';
@@ -66,10 +65,12 @@ export function ImportReview({
   const { t } = useTranslation('budget');
   const { dayShort, money } = useFormat();
   const currency = useBudgetQuery().data?.currency;
-  const label = useEnvelopeLabel();
   const audience = useEnvelopeAudience();
   const barRef = useRef<HTMLDivElement>(null);
-  const options = envelopes.map((a) => ({ id: a.id, label: label(a), audience: audience(a) }));
+  const envelopeGroups = [...Map.groupBy(envelopes, audience)].map(([seenBy, seen]) => ({
+    audience: seenBy,
+    envelopes: seen.map(({ id, name }) => ({ id, name })),
+  }));
   const payload = importRows(rows, parties, envelopes, defaultId);
   const active = filter === 'errors' && errors.size === 0 ? 'all' : filter;
   const count = (f: ImportFilter) => rows.filter((r) => matchesFilter(r, f, errors)).length;
@@ -161,7 +162,7 @@ export function ImportReview({
                     row={row}
                     amount={money(row.candidate.amount)}
                     errors={errors.get(row.candidate.sourceKey)}
-                    envelopes={options}
+                    envelopeGroups={envelopeGroups}
                     defaultId={defaultId}
                     onChange={changeRow}
                   />

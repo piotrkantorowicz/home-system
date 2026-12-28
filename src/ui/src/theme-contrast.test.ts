@@ -118,6 +118,82 @@ const EDGES: [string, string][] = [
   ['input', 'muted'],
 ];
 
+// Series fills stand side by side in stacked bars, legends and share bars, where colour is what tells
+// them apart. Distances are OKLab ΔE × 100, as seen with normal vision and with each kind of colour
+// blindness (Machado 2009, full severity).
+const VISION = {
+  normal: null,
+  protan: [
+    0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998,
+  ],
+  deutan: [
+    0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881,
+  ],
+  tritan: [
+    1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039,
+  ],
+} satisfies Record<string, number[] | null>;
+
+function oklab(color: Rgb, matrix: number[] | null): Rgb {
+  let [r, g, b] = color.map(linear) as Rgb;
+  if (matrix) {
+    const [a = 0, c = 0, d = 0, e = 0, f = 0, h = 0, i = 0, j = 0, k = 0] = matrix;
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    [r, g, b] = [
+      clamp(a * r + c * g + d * b),
+      clamp(e * r + f * g + h * b),
+      clamp(i * r + j * g + k * b),
+    ];
+  }
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+const distance = (a: Rgb, b: Rgb, matrix: number[] | null) => {
+  const [x, y] = [oklab(a, matrix), oklab(b, matrix)];
+  return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+};
+
+// [one, other, least distance with normal vision, least with colour blindness]. Any two of the three
+// series and "Other" can touch, because a month leaves out envelopes without spending. `highlight` is
+// checked as the third payer share only: today's bar stands beside `series-1`, a pair that is not
+// checked, because today does not rely on colour alone (a thicker border and a bold label). `series-4`
+// marks a day without a value, told by its height.
+const APART: [string, string, number, number][] = [
+  ['series-1', 'series-2', 15, 10],
+  ['series-1', 'series-3', 15, 10],
+  ['series-2', 'series-3', 15, 10],
+  ['series-1', 'muted-foreground/40', 12, 8],
+  ['series-2', 'muted-foreground/40', 12, 8],
+  ['series-3', 'muted-foreground/40', 12, 8],
+  ['series-2', 'highlight', 12, 8],
+  ['series-3', 'highlight', 12, 8],
+  // The share bar of net worth by kind puts IKE (`series-2`) and IKZE (`series-3`) beside these
+  // fills: any two can touch, because a kind without money is left out.
+  ...['series-2', 'series-3'].flatMap((series) =>
+    ['primary', 'carbs', 'fat', 'water', 'muted-foreground'].map(
+      (kind): [string, string, number, number] => [series, kind, 10, 6],
+    ),
+  ),
+];
+
+function tooClose(color: (name: string) => string) {
+  return APART.flatMap(([one, other, normal, blind]) =>
+    Object.entries(VISION).flatMap(([vision, matrix]) => {
+      const found = distance(surface(color, one), surface(color, other), matrix);
+      return found < (matrix ? blind : normal)
+        ? [`${one} and ${other} (${vision}): ${found.toFixed(1)}`]
+        : [];
+    }),
+  );
+}
+
 // Macro tokens are fills only: in light they are under 4.5:1 as text on a card.
 // Inline `var(--color-…)` is banned too: a style prop can put the colour on text (as Banner did).
 const MACRO_TEXT =
@@ -141,6 +217,13 @@ function failures(color: (name: string) => string, pairs: [string, string][], mi
 }
 
 describe('theme contrast (WCAG AA)', () => {
+  it('reads the same series colours from @theme as from :root', () => {
+    for (const n of [1, 2, 3, 4]) {
+      const name = `--color-series-${String(n)}`;
+      expect(block('@theme')[name]).toBe(block(':root')[name]);
+    }
+  });
+
   it('measures black on white as 21:1', () => {
     expect(contrast(rgb('#000000'), rgb('#ffffff'))).toBeCloseTo(21);
   });
@@ -156,6 +239,12 @@ describe('theme contrast (WCAG AA)', () => {
     for (const palette of PALETTES)
       it(`passes every text pairing in ${theme} × ${palette}`, () => {
         expect(failures(tokens(theme, palette), PAIRS, 4.5)).toEqual([]);
+      });
+
+  for (const theme of THEMES)
+    for (const palette of PALETTES)
+      it(`keeps the series colours apart in ${theme} × ${palette}`, () => {
+        expect(tooClose(tokens(theme, palette))).toEqual([]);
       });
 
   for (const theme of THEMES)
