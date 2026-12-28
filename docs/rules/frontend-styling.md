@@ -42,6 +42,10 @@ surface pairs at 4.5:1 in every theme and palette, control edges at 3:1, and fai
 - A new text colour on a new surface gets its pair in `PAIRS`.
 - The frame of a field and the track of a switch that is off use `input`, which `EDGES` checks at
   3:1. `border` and `border-strong` are for cards, dividers and placeholders, and stay light.
+- `series-1` to `series-3` must also be told apart, with normal and colour-blind vision: from each
+  other and from the grey of "Other" (`muted-foreground/40`), and `series-2` and `series-3` from
+  `highlight` and from the other fills of net worth by kind. `APART` in the same test holds the pairs and the distances. A palette separates them
+  mainly by lightness; `highlight-ink` on `series-2` and `series-3` limits how dark they can be.
 - A translucent fill is blended over what is behind it before it is measured. The test blends
   `water/45` over `card`.
 

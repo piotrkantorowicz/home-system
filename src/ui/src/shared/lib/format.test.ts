@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  formatCompact,
   amountInput,
   energyParts,
   formatDate,
@@ -173,7 +174,7 @@ describe('dates', () => {
     ['a weekday', formatWeekday, 'Thu', 'czw.'],
     ['a month', formatMonth, 'September 2026', 'wrzesień 2026'],
     ['a month name', formatMonthName, 'September', 'wrzesień'],
-    ['a short month and year', formatMonthYearShort, 'Sep 26', 'wrz 26'],
+    ['a short month and year', formatMonthYearShort, 'Sep 2026', 'wrz 2026'],
   ])('writes %s in both languages', (_what, format, en, pl) => {
     expect(format('2026-09-03', 'en')).toBe(en);
     expect(format('2026-09-03', 'pl')).toBe(pl);
@@ -285,5 +286,22 @@ describe('waterParts', () => {
   it('keeps an amount in ml that would round to zero', () => {
     expect(waterParts(30, { ...prefs, volumeUnit: 'L' })).toEqual({ amount: '30', unit: 'ml' });
     expect(waterParts(0, { ...prefs, volumeUnit: 'L' })).toEqual({ amount: '0,0', unit: 'L' });
+  });
+});
+
+describe('formatCompact', () => {
+  it.each([
+    [0, '0', '0'],
+    [9999, '9,999', '9\u202f999'],
+    [12_345, '12.3K', '12,3\u00a0tys.'],
+    [999_950, '1M', '1\u00a0mln'],
+    [1_234_567, '1.2M', '1,2\u00a0mln'],
+    [-1_234_567, '−1.2M', '−1,2\u00a0mln'],
+  ])('writes %d briefly in both languages', (value, en, pl) => {
+    // Newer ICU writes the English suffixes in lower case.
+    expect(formatCompact(value, { lang: 'en', thinSpaceThousands: false }).toUpperCase()).toBe(
+      en.toUpperCase(),
+    );
+    expect(formatCompact(value, { lang: 'pl', thinSpaceThousands: false })).toBe(pl);
   });
 });

@@ -78,9 +78,9 @@
   --color-highlight: #e4f58a;
   --color-highlight-strong: #c9e264;
   --color-highlight-ink: #1e2321;
-  --color-series-1: #cdefe3;
-  --color-series-2: #9ccfbf;
-  --color-series-3: #b7c99a;
+  --color-series-1: #cfffe5;
+  --color-series-2: #83c481;
+  --color-series-3: #978960;
   --color-series-4: #eaf2ee;
   --color-tint: #d9f3ea;
 
@@ -223,9 +223,9 @@
   --color-highlight: #e4f58a;
   --color-highlight-strong: #c9e264;
   --color-highlight-ink: #1e2321;
-  --color-series-1: #cdefe3;
-  --color-series-2: #9ccfbf;
-  --color-series-3: #b7c99a;
+  --color-series-1: #cfffe5;
+  --color-series-2: #83c481;
+  --color-series-3: #978960;
   --color-series-4: #eaf2ee;
   --color-tint: #d9f3ea;
 
@@ -281,9 +281,9 @@
   --color-highlight: #d4f25a;
   --color-highlight-strong: #a9c93e;
   --color-highlight-ink: #10130f;
-  --color-series-1: #5cc4a6;
-  --color-series-2: #2f8f78;
-  --color-series-3: #8fa86a;
+  --color-series-1: #cdf5e7;
+  --color-series-2: #49d8b7;
+  --color-series-3: #7e8725;
   --color-series-4: #26302d;
   --color-tint: #1c2e28;
 
@@ -305,9 +305,9 @@
   --color-highlight: #dcd6ff;
   --color-highlight-strong: #bdb2ff;
   --color-highlight-ink: #1f1b3a;
-  --color-series-1: #cfe6ff;
-  --color-series-2: #9dc4f0;
-  --color-series-3: #c7bfea;
+  --color-series-1: #dff0fd;
+  --color-series-2: #72b6f6;
+  --color-series-3: #a67c97;
   --color-series-4: #eef1fa;
   --color-tint: #e3eeff;
 }
@@ -323,9 +323,9 @@
   --color-highlight: #a99bff;
   --color-highlight-strong: #7f6ef0;
   --color-highlight-ink: #0f0c22;
-  --color-series-1: #5c9de8;
-  --color-series-2: #507fc0;
-  --color-series-3: #8f84d6;
+  --color-series-1: #a6fcff;
+  --color-series-2: #cdc1f2;
+  --color-series-3: #7878ba;
   --color-series-4: #232838;
   --color-tint: #1e2540;
 }
@@ -336,9 +336,9 @@
   --color-highlight: #ffd9c2;
   --color-highlight-strong: #fbb894;
   --color-highlight-ink: #3a1f12;
-  --color-series-1: #f4e9d0;
-  --color-series-2: #e2cda2;
-  --color-series-3: #e9c2b0;
+  --color-series-1: #fcf4cf;
+  --color-series-2: #e1be5b;
+  --color-series-3: #be7f83;
   --color-series-4: #f6f1e8;
   --color-tint: #fbeedc;
 }
@@ -354,9 +354,9 @@
   --color-highlight: #ffaf85;
   --color-highlight-strong: #e98b5c;
   --color-highlight-ink: #2a1408;
-  --color-series-1: #d9b97a;
-  --color-series-2: #a88a4e;
-  --color-series-3: #c98f78;
+  --color-series-1: #efd8c9;
+  --color-series-2: #a7a130;
+  --color-series-3: #b87065;
   --color-series-4: #2e2822;
   --color-tint: #2d241c;
 }
@@ -367,9 +367,9 @@
   --color-highlight: #bdebf0;
   --color-highlight-strong: #8ed8e2;
   --color-highlight-ink: #0e2a2e;
-  --color-series-1: #cfede7;
-  --color-series-2: #8fd3c7;
-  --color-series-3: #a9c8da;
+  --color-series-1: #e6f8f5;
+  --color-series-2: #78a98e;
+  --color-series-3: #71bcfe;
   --color-series-4: #eaf4f5;
   --color-tint: #ddf3f5;
 }
@@ -385,9 +385,9 @@
   --color-highlight: #6fd3e0;
   --color-highlight-strong: #3fb2c2;
   --color-highlight-ink: #06191c;
-  --color-series-1: #4dbfae;
-  --color-series-2: #338f84;
-  --color-series-3: #6c98b3;
+  --color-series-1: #afebe3;
+  --color-series-2: #7eb888;
+  --color-series-3: #4583cd;
   --color-series-4: #1f2c2f;
   --color-tint: #172c30;
 }
@@ -484,7 +484,7 @@
 
 /* A control the keyboard reaches must not end up under such a bar, the tab bar included. */
 main:has(.above-tab-bar) {
-  scroll-padding-bottom: 7rem;
+  scroll-padding-bottom: 8rem;
 
   @media (width < 48rem) {
     scroll-padding-bottom: 14rem;

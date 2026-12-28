@@ -96,6 +96,21 @@ export function formatSigned(
   return `${value > 0 ? '+' : MINUS}${amount}`;
 }
 
+/**
+ * A whole figure for where there is little room: written out below ten thousand, then shortened as
+ * the language does it: 1234567 → "1.2m" (pl: "1,2 mln"). The case of the
+ * English suffix is the engine's: older ICU writes "1.2M".
+ */
+export function formatCompact(value: number | null | undefined, prefs: FormatPrefs): string {
+  if (!finite(value)) return NO_VALUE;
+  if (Math.abs(Math.round(value)) < 10_000) return grouped(Math.round(value), prefs, 0, 0);
+  const short = new Intl.NumberFormat(localeFor(prefs.lang), {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(Math.abs(value));
+  return `${value < 0 ? MINUS : ''}${short}`;
+}
+
 /** The two halves of `formatEnergy`, for a figure with its unit in smaller type. */
 export function energyParts(
   kcal: number | null | undefined,
@@ -420,9 +435,9 @@ export function formatMonthName(
   return writeDate(month, lang, { month: style });
 }
 
-/** "Oct 26" / "paź 26", for an axis over more than a year. */
+/** "Oct 2026" / "paź 2026", for an axis over more than a year. */
 export function formatMonthYearShort(month: DateInput, lang: Lang): string {
-  return writeDate(month, lang, { month: 'short', year: '2-digit' });
+  return writeDate(month, lang, { month: 'short', year: 'numeric' });
 }
 
 /** "28 Sep – 4 Oct". */

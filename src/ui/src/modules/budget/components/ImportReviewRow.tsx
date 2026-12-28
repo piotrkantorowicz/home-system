@@ -18,10 +18,10 @@ const statusVariant = {
   VoidedEarlier: 'neutral',
 } as const;
 
-export interface EnvelopeOption {
-  id: string;
-  label: string;
+/** The envelopes that the same people see. */
+export interface EnvelopeGroup {
   audience: string;
+  envelopes: { id: string; name: string }[];
 }
 
 export interface ImportReviewRowProps {
@@ -29,19 +29,22 @@ export interface ImportReviewRowProps {
   /** As written. The dates are written here instead, so that only a changed row formats them. */
   amount: string;
   errors: string[] | undefined;
-  envelopes: EnvelopeOption[];
+  envelopeGroups: EnvelopeGroup[];
   defaultId: string;
   onChange: (sourceKey: string, change: Partial<ReviewRow>) => void;
 }
 
-function Row({ row, amount, errors, envelopes, defaultId, onChange }: ImportReviewRowProps) {
+function Row({ row, amount, errors, envelopeGroups, defaultId, onChange }: ImportReviewRowProps) {
   const { t, i18n } = useTranslation('budget');
   const tickId = useId();
   const { candidate } = row;
   const key = candidate.sourceKey;
   const selectable = isSelectable(candidate);
   const status = candidate.status as keyof typeof statusVariant;
-  const envelope = envelopes.find((e) => e.id === (row.accountId ?? defaultId));
+  const envelopeId = row.accountId ?? defaultId;
+  const audience = envelopeGroups.find((g) =>
+    g.envelopes.some((e) => e.id === envelopeId),
+  )?.audience;
   const day = (value: string) => formatDayShort(value, i18n.language);
   const match = candidate.status === 'PossibleDuplicate' ? candidate.matches[0] : undefined;
   const more = candidate.matches.length - 1;
@@ -111,31 +114,38 @@ function Row({ row, amount, errors, envelopes, defaultId, onChange }: ImportRevi
               </option>
             ))}
           </Select>
-          {envelopes.length > 1 && (
-            // Who sees the envelope is written inside the closed list: a long name cuts that off.
+          {envelopeGroups.reduce((n, g) => n + g.envelopes.length, 0) > 1 && (
+            // The closed list shows the name alone; who sees the envelope is written below it.
             <div className="relative min-w-0 [grid-area:envelope]">
               <Select
-                aria-label={t('import_row_envelope', { description: candidate.description })}
+                aria-label={t('import_row_envelope', {
+                  description: candidate.description,
+                  audience,
+                })}
                 className="peer min-h-11 pb-3.5"
                 disabled={!selectable}
-                value={row.accountId ?? defaultId}
+                value={envelopeId}
                 onChange={(event) => {
                   const id = event.target.value;
                   onChange(key, { accountId: id === defaultId ? undefined : id });
                 }}
               >
-                {envelopes.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.label}
-                  </option>
+                {envelopeGroups.map((group) => (
+                  <optgroup key={group.audience} label={group.audience}>
+                    {group.envelopes.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </Select>
-              {/* The list's own value says this to a screen reader. */}
+              {/* The list's name says this to a screen reader. */}
               <p
                 aria-hidden="true"
                 className="text-text-2 text-label pointer-events-none absolute inset-x-3 bottom-0.5 truncate peer-disabled:opacity-50"
               >
-                {envelope?.audience}
+                {audience}
               </p>
             </div>
           )}

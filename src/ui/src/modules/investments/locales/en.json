@@ -135,6 +135,7 @@
   "incomplete_warning": "Not included in the total or the gain for lack of an NBP exchange rate: {{wallets}}. The total is incomplete.",
   "incomplete_short": "incomplete",
   "history_chart": "Net worth over time",
+  "history_scale_note": "The scale does not start at zero.",
   "by_kind": "By kind",
   "net_worth_load_error": "Couldn't load net worth.",
   "net_worth_history_load_error": "Couldn't load net worth history.",
