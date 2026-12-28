@@ -56,7 +56,9 @@ Visibility is separate from ownership:
 - `Shared` — visible to every current Owner/Adult of the household.
 - `Private` — visible only to the owner, and to Owner/Adult members when the owner is a current managed member.
 
-Owner, kind, and currency are immutable after creation. The owner (or an adult managing a managed owner) may change visibility; privacy is the owner's decision. Changing visibility does not rewrite history; it changes who can read it from the next request.
+Owner and currency are immutable after creation. Name, institution and kind can be corrected by anyone who may write the wallet; a corrected kind regroups its whole history. The owner (or an adult managing a managed owner) may change visibility; privacy is the owner's decision. Changing visibility does not rewrite history; it changes who can read it from the next request.
+
+A wallet with no balance, deposit or withdrawal can be deleted for good, which is how a wrong currency is corrected. The same people may delete it as may change its visibility: the owner, or an adult when the owner is a managed member. Anything recorded keeps the wallet; archive it instead.
 
 A child creates only private wallets and cannot change a wallet to `Shared`. A wallet that a child shared before stays shared until the child, or an adult managing them, makes it private.
 
@@ -72,6 +74,7 @@ Follows the Budget-specific exception recorded in the Household design: shared f
 | Another independent person's private wallet | No access | No access | No access |
 | Create wallet | For self or a managed member | For self only, `Private` only | Not allowed |
 | Change a wallet to `Shared` | Own or a managed member's | Not allowed | Not allowed |
+| Delete an empty wallet | Own or a managed member's | Own | Not allowed |
 
 Owner role does not unlock another adult's private wallet. Unknown role strings deny access.
 
@@ -128,7 +131,7 @@ Standard Style-1 module: `Investments.Domain`, `.Application`, `.Contracts`, `.I
 | `BalanceSnapshot` / `balance_snapshots` | Wallet, household (denormalized, composite FK), `AsOf`, amount, note, recorder + name snapshot, recorded/updated timestamps. Unique `(wallet_id, as_of)`. |
 | `FxRate` / `fx_rates` | Currency, effective date, mid rate, NBP table number. Unique `(currency, effective_date)`. Reference data, not household-scoped. |
 
-Snapshots are a separate aggregate so a wallet never loads its history. Typed IDs, `Guid.CreateVersion7()`, private setters, named methods (`Rename`, `ChangeVisibility`, `Archive`, `Restore`, `BalanceSnapshot.Correct`), `TimeProvider`, `ct` everywhere.
+Snapshots are a separate aggregate so a wallet never loads its history. Typed IDs, `Guid.CreateVersion7()`, private setters, named methods (`Rename`, `CorrectDetails`, `ChangeVisibility`, `Archive`, `Restore`, `BalanceSnapshot.Correct`, `Contribution.Correct`), `TimeProvider`, `ct` everywhere.
 
 Database constraints: non-negative amounts, unique keys above, enum check constraints, composite FK `(wallet_id, household_id)` so a snapshot can never point at another household's wallet.
 
@@ -139,7 +142,8 @@ Indexes: wallets by `(household_id, owner_person_id)`; snapshots by `(wallet_id,
 - Snapshot write is an **upsert keyed by `(wallet, AsOf)`**: same date replaces the amount, and the note only when one is sent (an omitted note is kept, `""` clears it), updates `UpdatedAt`. This makes retries idempotent without a request-ID table.
 - Snapshots on archived wallets: corrections and deletes allowed, new dates rejected (matches Budget's archive semantics).
 - Check-in batch: one transaction; every entry validated (visibility, archive state, precision, date) before any write. Any invalid entry → 422 listing the failing entries by the wallet IDs the caller sent; nothing is saved.
-- Wallet edits use the `xmin` token; stale edit → typed 409.
+- Wallet and contribution edits use the `xmin` token; stale edit → typed 409.
+- Deleting a wallet and recording in it can race. The foreign key decides, and the loser gets a 409: no orphan rows.
 
 ### Reads
 
@@ -159,7 +163,8 @@ All routes require authentication; handlers enforce access. Typed results, opera
 |---|---|
 | `GET /wallets?includeArchived=` | Visible wallets with latest snapshot, its PLN value, staleness, permitted actions. |
 | `POST /wallets` | Create. Body: name, institution, kind, currency, ownerPersonId (self or managed member), visibility. |
-| `PUT /wallets/{id}` | Rename and/or change visibility; expected concurrency token. A name that the caller already sees on another one, archived included, is a 422 (`investments.duplicate_wallet_name`); case and outer spaces do not count. A clash with a hidden one is allowed, so it does not leak. |
+| `PUT /wallets/{id}` | Rename, change visibility and/or correct institution and kind (left out = unchanged); expected concurrency token. A name that the caller already sees on another one, archived included, is a 422 (`investments.duplicate_wallet_name`); case and outer spaces do not count. A clash with a hidden one is allowed, so it does not leak. |
+| `DELETE /wallets/{id}` | Delete an empty wallet. 403 without the right, 422 (`investments.wallet_not_empty`) with anything recorded. |
 | `POST /wallets/{id}/archive`, `POST /wallets/{id}/restore` | Archive/restore. |
 | `GET /wallets/{id}` | Detail incl. latest balance and conversion. |
 | `GET /wallets/{id}/snapshots` | Paged history, newest first, each with PLN value and rate used. |
@@ -167,6 +172,7 @@ All routes require authentication; handlers enforce access. Typed results, opera
 | `DELETE /wallets/{id}/snapshots/{asOf}` | Remove one snapshot. |
 | `GET /wallets/{id}/contributions` | Paged deposits and withdrawals, newest first (§14). |
 | `POST /wallets/{id}/contributions` | Record one: `{ clientRequestId, date, direction: Deposit\|Withdrawal, amount, note? }`. The same id with the same data returns the saved entry (200); with different data 409 (§14). |
+| `PUT /wallets/{id}/contributions/{contributionId}` | Correct one: `{ date, direction, amount, note?, version }`. An omitted note is kept, `""` clears it. |
 | `DELETE /wallets/{id}/contributions/{contributionId}` | Remove one. |
 | `PUT /snapshots` | Check-in batch: `{ asOf, entries: [{ walletId, amount, note? }] }`. All or nothing. |
 | `GET /net-worth?asOf=&scope=household\|mine` | Total PLN, breakdown by kind, by owner, by wallet; `incomplete` flag; rates used; invested and gain per wallet and in total (§14). |
@@ -181,16 +187,16 @@ Module `src/ui/src/modules/investments/`, registered in the module registry with
 - **Dashboard** (mockup “Dashboard A”, approved). Household/Mine scope toggle; net worth total; a 6M / 1Y / All range toggle (`?range=`, 1Y by default) over the line chart; change since the start of the chosen range (amount and percent), hidden when 6M or 1Y starts before the first balance; breakdown by kind (stacked bar + legend); wallets table grouped by kind, showing owner, private chip, native and PLN values, change since the previous balance (blank without one), last balance date. Primary action “Update balances” → check-in.
 - **Stale flag:** wallet whose latest snapshot is older than 45 days shows “Updated N days ago” in warning style. Constant in code; not configurable.
 - **Incomplete flag:** when `incomplete` is true, the total shows a warning naming the wallets without a rate.
-- **Wallet detail:** native-currency balance first, PLN second with the NBP rate and table number; inline “Record balance” form (date, amount, note; same date replaces); history table with change vs previous and PLN at that date's rate; Edit / Archive.
+- **Wallet detail:** native-currency balance first, PLN second with the NBP rate and table number; inline “Record balance” form (date, amount, note; same date replaces); history table with change vs previous and PLN at that date's rate; Edit / Archive, and Delete while the wallet is empty. Each balance has an edit action (amount and note, filled in; the date is fixed), and each deposit or withdrawal one for date, direction, amount and note.
 - **Monthly check-in** (approved for phase 1): one date for the batch; one row per active visible wallet with the last balance before the chosen date; a balance already saved for that date is named before it is replaced, and Save waits until that is known; an optional note (untouched keeps the saved one, emptied clears it); empty input means “skip”; live change per row; Save button labelled with the count; single batch request.
-- **Add/edit wallet:** form with name, institution, kind, currency, owner (self or managed members), visibility. Owner, kind, and currency read-only after creation.
+- **Add/edit wallet:** form with name, institution, kind, currency, owner (self or managed members), visibility. Owner and currency read-only after creation.
 - Empty state: no wallets → explains what a wallet is and offers “Add wallet”.
 
 ## 9. Testing
 
 Per `docs/rules/backend-testing-standards.md` and `docs/rules/frontend-testing.md`.
 
-- **Unit (domain/application):** wallet creation rules (owner allowed for actor, kind/currency immutability); visibility change permissions; snapshot validation (precision, non-negative, no future date, archived wallet); net-worth calculation (latest snapshot ≤ D, rate fallback to prior business day, missing rate → incomplete, archived wallets excluded); month-end series boundaries.
+- **Unit (domain/application):** wallet creation rules (owner allowed for actor, currency immutability); visibility change permissions; snapshot validation (precision, non-negative, no future date, archived wallet); net-worth calculation (latest snapshot ≤ D, rate fallback to prior business day, missing rate → incomplete, archived wallets excluded); month-end series boundaries.
 - **Integration (Testcontainers):** full permission matrix per role; private wallet absent from list, detail (404), net worth, history, and check-in; snapshot upsert idempotency; check-in atomicity (one invalid entry → nothing saved); composite FK rejects cross-household snapshot; concurrency 409; FX backfill and missing-rate behaviour with a fake `INbpClient`.
 - **Vitest:** PL/EN decimal input normalization; stale chip threshold; check-in row change computation and Save button count; incomplete warning rendering.
 - **E2E (Playwright):** create wallet → record balance → check-in two wallets → dashboard total and history reflect them. Second user does not see the first user's private wallet.
@@ -239,13 +245,14 @@ Delivered through the epic lane `epic/571-investments-phase-1-net-worth`. This d
 | 2026-10-10 | Every wallet has a legal owner; visibility Shared/Private is separate and owner-changeable. No workspace/initialize step; reporting currency PLN fixed. |
 | 2026-10-10 | UI: Dashboard A (timeline first); monthly check-in included in phase 1. |
 | 2026-11-02 | Invested capital (§14): a per-wallet deposit/withdrawal ledger pulled forward from phase 2, ahead of full transactions (epic #793). |
+| 2026-12-28 | Corrections (#995): balances, deposits and withdrawals are edited in place, also in archived wallets; institution and kind of a wallet can be corrected, owner and currency cannot; an empty wallet can be deleted by those who may change its visibility. |
 
 ## 14. Invested capital
 
 Balances alone cannot tell growth from top-ups. A **contribution** records money put into (`Deposit`) or taken out of (`Withdrawal`) a wallet; their net sum on or before a date is the wallet's **invested capital**, and balance − invested is its **gain**.
 
-- `Contribution` is its own aggregate (table `contributions`): wallet, household (composite FK as for snapshots), date, direction, amount in the wallet's currency (> 0, two decimals), optional note ≤ 200, recorded-by snapshot. Several per date are allowed, so the amount and date cannot tell a retry from a second entry: every submission carries a required `clientRequestId`, unique per household and person. A retry returns the saved entry even once the wallet is archived; an entry deleted since then is recorded again. Entries older than the id have none. Entries are immutable — correct by delete and re-add.
-- Date rules match snapshots: not in the future, not before 2002-01-02. An archived wallet takes no new entries; deleting stays allowed. Access is the snapshot permission matrix; invisible wallets are 404.
+- `Contribution` is its own aggregate (table `contributions`): wallet, household (composite FK as for snapshots), date, direction, amount in the wallet's currency (> 0, two decimals), optional note ≤ 200, recorded-by snapshot. Several per date are allowed, so the amount and date cannot tell a retry from a second entry: every submission carries a required `clientRequestId`, unique per household and person. A retry returns the saved entry even once the wallet is archived; an entry deleted since then is recorded again. Entries older than the id have none. An entry can be corrected (date, direction, amount, note), also in an archived wallet, under the same rules as a new one. It remembers what was first submitted, so a late retry returns the corrected entry and never records a second one.
+- Date rules match snapshots: not in the future, not before 2002-01-02. An archived wallet takes no new entries; correcting and deleting stay allowed. Access is the snapshot permission matrix; invisible wallets are 404.
 - Net worth (#795): invested and gain per wallet and in total. Net contributions are converted to PLN at the reference date's NBP rate — the same rate as the balance — so gain is measured in the wallet's currency and excludes currency moves. A wallet with no contributions has `invested: null` and is left out of the gain instead of counting its whole balance as profit. 
 - A balance is the end of its day. A deposit or withdrawal dated the same day is inside it; a later one (up to the reference date) makes the balance outdated (`balanceOutdated: true`): the wallet has no `gainPln`, and the UI asks for a new balance instead of showing a false gain or loss.
 - Total invested and gain cover the same wallets: those with contributions, a balance that is not outdated, and a rate. The dashboard names the wallets left out. The history's invested line is not filtered by outdated balances.
