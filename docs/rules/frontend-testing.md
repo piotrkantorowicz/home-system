@@ -32,7 +32,7 @@ MSW handlers match the **absolute** API URL (`http://localhost:5050/api/v1/…`)
 `openapi-fetch` clients are created with a base URL. A test that needs a different response
 calls `server.use(http.get(...))` inline — it is reset after each test.
 
-A request that no handler answers fails like a server that is down, and MSW prints its method and URL with
+A request that no handler matches fails like a server that is down, and MSW prints its method and URL with
 `console.error`. Add a handler for it, and return an error from it when the test means the request to fail. A full run
 prints no such message. Some requests still go out for real: URLs that look like a file (`.json`, `.png`, `/node_modules/`),
 `fonts.googleapis.com` and `@vite` paths, and requests whose handler returns `passthrough()`. A handler that returns nothing

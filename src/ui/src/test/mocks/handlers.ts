@@ -239,7 +239,7 @@ export const profileHandlers = [
     });
   }),
 
-  // No prediction yet.
+  // No figures on purpose, although the profile above is complete: a test that needs them serves them.
   http.get(`${BASE}/api/v1/profile/prediction`, () => new HttpResponse(null, { status: 404 })),
 
   http.post(`${BASE}/api/v1/profile`, () => {
