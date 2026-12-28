@@ -484,7 +484,7 @@
 
 /* A control the keyboard reaches must not end up under such a bar, the tab bar included. */
 main:has(.above-tab-bar) {
-  scroll-padding-bottom: 7rem;
+  scroll-padding-bottom: 8rem;
 
   @media (width < 48rem) {
     scroll-padding-bottom: 14rem;
