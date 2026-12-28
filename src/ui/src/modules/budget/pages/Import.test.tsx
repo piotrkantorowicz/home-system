@@ -552,4 +552,345 @@ describe('Import statement', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/not a statement we can read/);
   });
+
+  it('names the row limit before anything is uploaded', async () => {
+    renderAt('/budget/import');
+
+    expect(await screen.findByLabelText('Statement file')).toHaveAccessibleDescription(
+      /up to 2 MiB and 1\s000 rows/,
+    );
+  });
+
+  async function previewRefused(body: Record<string, unknown>) {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({ status: 422, ...body }, { status: 422 }),
+      ),
+    );
+    renderAt('/budget/import');
+    await screen.findByRole('option', { name: 'Everyday · shared' });
+    await userEvent.upload(
+      screen.getByLabelText('Statement file'),
+      new File(['x'], 'long.csv', { type: 'text/csv' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    return screen.findByRole('alert');
+  }
+
+  it('says how many rows a too long file has, and the limit', async () => {
+    const alert = await previewRefused({
+      code: 'budget.statement_too_many_rows',
+      rowCount: 1001,
+      maxRows: 1000,
+    });
+
+    expect(alert).toHaveTextContent(
+      /This file has 1\s001 rows\. One file can have at most 1\s000\. Export a shorter date range\./,
+    );
+    expect(alert).not.toHaveTextContent(/not a statement we can read/);
+  });
+
+  it('drops the refusal once another file is chosen', async () => {
+    await previewRefused({
+      code: 'budget.statement_too_many_rows',
+      rowCount: 1001,
+      maxRows: 1000,
+    });
+
+    await userEvent.upload(
+      screen.getByLabelText('Statement file'),
+      new File(['y'], 'short.csv', { type: 'text/csv' }),
+    );
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says why lines could not be read, grouped by reason', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          issues: [
+            { lineNumber: 4, code: 'InvalidDate' },
+            { lineNumber: 5, code: 'InvalidDate' },
+            { lineNumber: 6, code: 'InvalidDate' },
+            { lineNumber: 9, code: 'InvalidDate' },
+            { lineNumber: 7, code: 'InvalidAmount' },
+            { lineNumber: 8, code: 'MissingColumn' },
+            { lineNumber: 11, code: 'ExcessPrecision' },
+          ],
+        }),
+      ),
+    );
+    const review = await previewStatement();
+
+    expect(
+      within(review).getByText('7 rows could not be read and are not shown.'),
+    ).toBeInTheDocument();
+    for (const text of [
+      'The date cannot be read: lines 4–6, 9',
+      'The amount cannot be read: line 7',
+      'A column is missing: line 8',
+      'The amount has more than two decimal places: line 11',
+    ])
+      expect(within(review).getByText(text)).toBeInTheDocument();
+  });
+
+  it('folds away a long run of unreadable lines', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          issues: Array.from({ length: 30 }, (_, i) => ({
+            lineNumber: 2 * i + 1,
+            code: 'InvalidDate',
+          })),
+        }),
+      ),
+    );
+    const review = await previewStatement();
+
+    const summary = within(review).getByText('The date cannot be read: 30 lines');
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+    expect(within(review).getByText(/^1, 3, 5, .*59$/)).toBeInTheDocument();
+  });
+
+  const bar = (review: HTMLElement) => within(review).getByRole('group', { name: 'Selected rows' });
+
+  it('counts and adds up the selected rows beside the only Import button', async () => {
+    const review = await previewStatement();
+
+    expect(bar(review)).toHaveTextContent('1 row selected');
+    expect(bar(review)).toHaveTextContent('12.50 PLN');
+    await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
+
+    expect(bar(review)).toHaveTextContent('2 rows selected');
+    expect(bar(review)).toHaveTextContent('25.00 PLN');
+    // Announced once the ticking pauses, from a region of its own.
+    await waitFor(
+      () => {
+        expect(within(bar(review)).getByRole('status')).toHaveTextContent('2 rows selected');
+      },
+      { timeout: 2000 },
+    );
+    expect(screen.getAllByRole('button', { name: /^Import \d/ })).toEqual([
+      within(bar(review)).getByRole('button', { name: 'Import 2 expenses' }),
+    ]);
+  });
+
+  const shownRows = (review: HTMLElement) =>
+    within(review)
+      .queryAllByRole('checkbox')
+      .map((c) => c.getAttribute('aria-label'));
+
+  it('filters the rows to new ones or duplicates, and says what stays selected out of sight', async () => {
+    const review = await previewStatement();
+
+    await userEvent.click(within(review).getByRole('radio', { name: 'Duplicates (2)' }));
+    expect(shownRows(review)).toEqual(['Import Bakery', 'Import Fuel']);
+    expect(bar(review)).toHaveTextContent('1 row selected');
+    expect(bar(review)).toHaveTextContent('1 of them is hidden by the filter');
+
+    await userEvent.click(within(review).getByRole('radio', { name: 'New (1)' }));
+    expect(shownRows(review)).toEqual(['Import Pharmacy']);
+    expect(bar(review)).not.toHaveTextContent('hidden by the filter');
+
+    await userEvent.click(within(review).getByRole('radio', { name: 'All (3)' }));
+    expect(shownRows(review)).toHaveLength(3);
+  });
+
+  const withVoided = () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          candidates: [...preview.candidates, candidate('d', 'Cinema', 'VoidedEarlier')],
+        }),
+      ),
+    );
+  };
+
+  it.each([
+    { filter: 'All (4)', ticked: ['Pharmacy'] },
+    { filter: 'New (1)', ticked: ['Pharmacy'] },
+    { filter: 'Duplicates (3)', ticked: ['Bakery', 'Cinema'] },
+  ])('selects what "$filter" is there to select, and unselects all it shows', async (c) => {
+    withVoided();
+    const review = await previewStatement();
+    const ticked = () =>
+      within(review)
+        .queryAllByRole<HTMLInputElement>('checkbox')
+        .filter((box) => box.checked)
+        .map((box) => box.getAttribute('aria-label')?.replace('Import ', ''));
+    await userEvent.click(within(review).getByRole('radio', { name: c.filter }));
+    const all = within(review).getByRole('button', { name: 'Select all shown' });
+    const none = within(review).getByRole('button', { name: 'Unselect all shown' });
+
+    await userEvent.click(none);
+    if (c.ticked.includes('Pharmacy')) expect(ticked()).toEqual([]);
+    expect(all).toHaveAttribute('aria-disabled', String(c.ticked.length === 0));
+    await userEvent.click(all);
+
+    expect(ticked()).toEqual(c.ticked);
+    // Nothing is left for it to tick, whatever else is unticked.
+    expect(all).toHaveAttribute('aria-disabled', 'true');
+    expect(none).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it('leaves a duplicate the person ticked alone when selecting all, and clears it on unselect', async () => {
+    const review = await previewStatement();
+    const box = (name: string) => within(review).getByRole('checkbox', { name: `Import ${name}` });
+    await userEvent.click(box('Bakery'));
+    await userEvent.click(box('Pharmacy'));
+
+    await userEvent.click(within(review).getByRole('button', { name: 'Select all shown' }));
+    expect(box('Pharmacy')).toBeChecked();
+    expect(box('Bakery')).toBeChecked();
+
+    await userEvent.click(within(review).getByRole('button', { name: 'Unselect all shown' }));
+    expect(box('Pharmacy')).not.toBeChecked();
+    expect(box('Bakery')).not.toBeChecked();
+  });
+
+  it('selects only new rows under "Rejected", a refused duplicate left as it was', async () => {
+    importResponse = () =>
+      HttpResponse.json(
+        {
+          status: 400,
+          errors: { 'Rows[0].Amount': ['Refused.'], 'Rows[1].Amount': ['Refused.'] },
+        },
+        { status: 400 },
+      );
+    const review = await previewStatement();
+    const box = (name: string) => within(review).getByRole('checkbox', { name: `Import ${name}` });
+    await userEvent.click(box('Bakery'));
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+    expect(await within(review).findByRole('radio', { name: 'Rejected (2)' })).toBeChecked();
+    await userEvent.click(within(review).getByRole('button', { name: 'Unselect all shown' }));
+
+    await userEvent.click(within(review).getByRole('button', { name: 'Select all shown' }));
+
+    expect(box('Pharmacy')).toBeChecked();
+    expect(box('Bakery')).not.toBeChecked();
+  });
+
+  const warnsOnLeave = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('warns before the page is left once rows were changed together, until they are imported', async () => {
+    const review = await previewStatement();
+    expect(warnsOnLeave()).toBe(false);
+
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Category for the selected rows' }),
+      'Leisure',
+    );
+    await userEvent.click(within(review).getByRole('button', { name: 'Apply to 1 row' }));
+    expect(warnsOnLeave()).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Preview again' }));
+    await waitFor(() => {
+      expect(previewForms).toHaveLength(2);
+    });
+    expect(warnsOnLeave()).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import 1 expense' }));
+    await screen.findByText('2 expenses imported');
+    expect(warnsOnLeave()).toBe(false);
+  });
+
+  it('lets the keyboard jump from the top of the rows to the bar', async () => {
+    const review = await previewStatement();
+
+    await userEvent.click(
+      within(review).getByRole('button', { name: 'Skip to the Import button' }),
+    );
+    expect(bar(review)).toHaveFocus();
+    await userEvent.tab();
+
+    expect(within(review).getByRole('button', { name: 'Import 1 expense' })).toHaveFocus();
+  });
+
+  it('brings the review into view once it has loaded, each time', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const review = await previewStatement();
+
+    expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
+    expect(within(review).getByText(/mbank statement/)).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Preview again' }));
+    await waitFor(() => {
+      expect(scrolled).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('keeps the focus on a button that has just done all it could', async () => {
+    const review = await previewStatement();
+    const all = within(review).getByRole('button', { name: 'Select all shown' });
+    await userEvent.click(within(review).getByRole('button', { name: 'Unselect all shown' }));
+
+    await userEvent.click(all);
+
+    expect(all).toHaveAttribute('aria-disabled', 'true');
+    expect(all).toHaveFocus();
+  });
+
+  it('changes the category of the selected shown rows as a choice of the person', async () => {
+    const review = await previewStatement();
+    await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
+    await userEvent.click(within(review).getByRole('radio', { name: 'Duplicates (2)' }));
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Category for the selected rows' }),
+      'Leisure',
+    );
+    await userEvent.click(within(review).getByRole('button', { name: 'Apply to 1 row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+
+    await screen.findByText('2 expenses imported');
+    const [pharmacy, bakery] = importBodies[0]?.rows ?? [];
+    // Hidden by the filter, so left as it was.
+    expect(pharmacy).toMatchObject({ category: 'Health' });
+    expect(bakery).toMatchObject({ category: 'Leisure', merchantKey: 'BAKERY' });
+  });
+
+  it('shows the rejected rows although the filter had hidden them', async () => {
+    importResponse = () =>
+      HttpResponse.json(
+        { status: 422, detail: 'Rows[1]: Participants must be current owners or adults.' },
+        { status: 422 },
+      );
+    const review = await previewStatement();
+    await userEvent.click(within(review).getByRole('checkbox', { name: 'Import Bakery' }));
+    await userEvent.click(within(review).getByRole('radio', { name: 'New (1)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+
+    expect(await within(review).findByRole('radio', { name: 'Rejected (1)' })).toBeChecked();
+    expect(shownRows(review)).toEqual(['Import Bakery']);
+    expect(
+      within(review).getByText('Participants must be current owners or adults.'),
+    ).toBeInTheDocument();
+    // The refusal is brought to the person, who pressed Import at the bottom of a long page.
+    expect(
+      within(review)
+        .getByText(/Some rows were rejected/)
+        .closest('[tabindex]'),
+    ).toHaveFocus();
+  });
+
+  it('keeps who sees the envelope readable beside the closed lists', async () => {
+    const review = await previewStatement('Mine · only you');
+
+    const form = screen.getByRole('form', { name: 'Import bank statement' });
+    expect(within(form).getByText('only you')).toBeInTheDocument();
+    await userEvent.selectOptions(
+      within(review).getByRole('combobox', { name: 'Envelope for Pharmacy' }),
+      'Everyday · shared',
+    );
+    const pharmacy = within(review).getAllByRole('listitem')[0];
+    if (!pharmacy) throw new Error('row missing');
+    expect(within(pharmacy).getByText('shared')).toBeInTheDocument();
+  });
 });

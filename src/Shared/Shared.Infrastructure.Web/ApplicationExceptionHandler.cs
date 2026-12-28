@@ -16,6 +16,7 @@ using Shared.Abstractions.Cqrs;
 /// anything else → 500 with no exception detail.
 /// A domain, forbidden or not-found exception that carries a <c>Code</c> adds it as the <c>code</c> extension.
 /// A not-found exception with a code and an id also adds the id, as <c>resourceId</c>.
+/// A domain exception can carry values for the client's own text, each sent as an extension of its own.
 /// Endpoints and handlers never build problem details themselves.
 /// </summary>
 /// <remarks>
@@ -45,6 +46,12 @@ public sealed class ApplicationExceptionHandler(IProblemDetailsService problemDe
         }
 
         var problem = Map(exception);
+        if (exception is DomainException { Extensions: var values })
+        {
+            foreach (var (name, value) in values)
+                problem.Extensions[name] = value;
+        }
+
         if (CodeOf(exception) is { } code)
             problem.Extensions["code"] = code;
         if (exception is NotFoundException { Code: not null, ResourceId: { } resourceId })
