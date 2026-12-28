@@ -57,13 +57,15 @@ issue_json() {  # node id of the issue + the id of its item on this board (if an
 }
 
 set_status() {  # set_status <item-id> <status-name> <issue-number>
-  local option; option=$(status_option_id "$2")
+  local option out; option=$(status_option_id "$2")
   [[ -n "$option" ]] || { echo "board: no Status option named '$2'. Have: $(status_names | paste -sd, -)" >&2; exit 1; }
-  gql -F project="$project_id" -F item="$1" -F field="$status_field_id" -F option="$option" -f query='
+  # -f, not -F: gh sends a value made only of digits as a number with -F, and an option id can be one.
+  out=$(gql -F project="$project_id" -F item="$1" -F field="$status_field_id" -f option="$option" -f query='
     mutation($project:ID!,$item:ID!,$field:ID!,$option:String!){
       updateProjectV2ItemFieldValue(input:{projectId:$project,itemId:$item,fieldId:$field,
-        value:{singleSelectOptionId:$option}}){ projectV2Item{ id } } }' >/dev/null \
-    && echo "board: #$3 → $2"
+        value:{singleSelectOptionId:$option}}){ projectV2Item{ id } } }') \
+    || { echo "board: could not move #$3 to $2: $(head -c 300 <<< "$out")" >&2; exit 1; }
+  echo "board: #$3 → $2"
 }
 
 case "${1:-}" in
