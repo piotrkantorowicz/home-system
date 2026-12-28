@@ -239,6 +239,9 @@ export const profileHandlers = [
     });
   }),
 
+  // No prediction yet.
+  http.get(`${BASE}/api/v1/profile/prediction`, () => new HttpResponse(null, { status: 404 })),
+
   http.post(`${BASE}/api/v1/profile`, () => {
     return new HttpResponse(null, { status: 201 });
   }),
@@ -322,6 +325,10 @@ export const hydrationHandlers = [
 ];
 
 export const recipeHandlers = [
+  http.get(`${BASE}/api/v1/recipes`, () => {
+    return HttpResponse.json({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 });
+  }),
+
   http.get(`${BASE}/api/v1/recipes/:id`, ({ params }) => {
     if (params.id === '11111111-1111-1111-1111-111111111111') {
       return HttpResponse.json({

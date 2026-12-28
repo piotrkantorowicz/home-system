@@ -44,6 +44,7 @@ beforeEach(() => {
         : HttpResponse.json({ id: 'h1', name: 'Our home', myRole: 'Adult', members: [] });
     }),
     http.get(`${BASE}/api/households/invitations/mine`, () => HttpResponse.json([])),
+    http.get(`${BASE}/api/persons/me/takeover-requests`, () => HttpResponse.json([])),
     // Both "no budget yet" and "not in a household" answer 404.
     http.get(`${BASE}/api/budget`, () => new HttpResponse(null, { status: 404 })),
   );

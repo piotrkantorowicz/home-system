@@ -33,8 +33,10 @@ MSW handlers match the **absolute** API URL (`http://localhost:5050/api/v1/…`)
 calls `server.use(http.get(...))` inline — it is reset after each test.
 
 A request that no handler answers fails like a server that is down, and MSW prints its method and URL with
-`console.error`. Add a handler for it. Two kinds still go out for real: URLs that look like a file (`.json`, `.png`,
-`/node_modules/`), and requests whose handler returns nothing or `passthrough()`.
+`console.error`. Add a handler for it, and return an error from it when the test means the request to fail. A full run
+prints no such message. Some requests still go out for real: URLs that look like a file (`.json`, `.png`, `/node_modules/`),
+`fonts.googleapis.com` and `@vite` paths, and requests whose handler returns `passthrough()`. A handler that returns nothing
+passes the request on to the next one that matches, so it goes out only when none of them answers.
 
 ## Where tests live
 

@@ -16,6 +16,9 @@ function renderBell(total: number) {
     http.get('http://localhost:5050/api/notifications/unread-count', () =>
       HttpResponse.json({ total }),
     ),
+    http.get('http://localhost:5050/api/notifications', () =>
+      HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 10 }),
+    ),
   );
   const Wrapper = createWrapper();
   render(
