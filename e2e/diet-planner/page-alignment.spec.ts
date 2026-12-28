@@ -20,6 +20,9 @@ const STATIC_ROUTES: AlignedRoute[] = [
   '/diet-planner/hydration',
   '/diet-planner/nutrition',
   '/budget',
+  '/budget/expenses',
+  '/budget/envelopes',
+  '/budget/settlement',
   '/settings/app',
 ].map((path) => ({ path }));
 
@@ -84,7 +87,6 @@ async function titleOrigin(page: Page, { path, ready }: AlignedRoute): Promise<s
       timeout: 15_000,
     });
   }
-  // A fresh worker may still see Budget's setup gate (h2); it renders inside the same container.
   const heading = main.getByRole('heading').first();
   await expect(heading).toBeVisible();
   const geometry = await heading.evaluate((el) => {

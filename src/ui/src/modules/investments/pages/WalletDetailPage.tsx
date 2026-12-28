@@ -59,6 +59,7 @@ function WalletDetail({ id, onEdit }: WalletDetailProps) {
   if (query.isPending)
     return (
       <PageContainer width="narrow">
+        <PageHeader title={t('wallet')} breadcrumb={breadcrumb} />
         <p role="status">{t('loading')}</p>
       </PageContainer>
     );

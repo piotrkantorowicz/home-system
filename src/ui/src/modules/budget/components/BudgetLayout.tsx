@@ -26,7 +26,7 @@ const TITLES: Record<string, string> = {
 };
 
 interface BudgetPageHeaderProps {
-  /** Leaves out the month switch: a click on it is lost when the page takes over. */
+  /** Leaves out the month switch: it has no use without a budget, and while loading a click on it is lost. */
   titleOnly?: boolean;
 }
 
@@ -105,15 +105,24 @@ function useBudgetGateState() {
       </>
     );
   if (query.data === null)
-    return level === 'adult' ? (
-      <section aria-labelledby="setup-title" className="space-y-4">
-        <h2 id="setup-title" className="text-xl font-semibold">
-          {t('setup_title')}
-        </h2>
-        <BudgetSetup />
-      </section>
-    ) : (
-      <EmptyState icon={Wallet} title={t('ask_adult_title')} description={t('ask_adult_body')} />
+    return (
+      <>
+        <BudgetPageHeader titleOnly />
+        {level === 'adult' ? (
+          <section aria-labelledby="setup-title" className="space-y-4">
+            <h2 id="setup-title" className="text-xl font-semibold">
+              {t('setup_title')}
+            </h2>
+            <BudgetSetup />
+          </section>
+        ) : (
+          <EmptyState
+            icon={Wallet}
+            title={t('ask_adult_title')}
+            description={t('ask_adult_body')}
+          />
+        )}
+      </>
     );
 
   return null;
