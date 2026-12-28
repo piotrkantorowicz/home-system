@@ -37,7 +37,7 @@ internal static class WalletCommandExtensions
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new ConflictException("This wallet was changed by someone else. Reload and try again.");
+            throw new ConflictException("This was changed by someone else. Reload and try again.");
         }
         catch (DbUpdateException ex) when (ex.InnerException is DbException { SqlState: UniqueViolation })
         {

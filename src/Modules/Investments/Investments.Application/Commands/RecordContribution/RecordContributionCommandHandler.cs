@@ -1,7 +1,6 @@
 namespace Investments.Application.Commands.RecordContribution;
 
 using Investments.Application.Common;
-using Investments.Application.Queries.ListContributions;
 using Investments.Domain.Abstractions;
 using Investments.Domain.Aggregates;
 using Investments.Domain.ValueObjects;
@@ -29,7 +28,7 @@ internal sealed class RecordContributionCommandHandler(
         if (previous is not null)
         {
             return previous.MatchesRequest(wallet.Id, command.Date, direction, amount, command.Note)
-                ? new RecordContributionResult(ToDto(previous), Created: false)
+                ? new RecordContributionResult(previous.ToDto(previous.RecordedByName), Created: false)
                 : throw new ConflictException("This request ID was already used for a different deposit or withdrawal.");
         }
 
@@ -40,12 +39,6 @@ internal sealed class RecordContributionCommandHandler(
         await contributions.AddAsync(contribution, ct);
         await unitOfWork.CommitAsync(ct);
 
-        return new RecordContributionResult(ToDto(contribution), Created: true);
+        return new RecordContributionResult(contribution.ToDto(contribution.RecordedByName), Created: true);
     }
-
-    private static ContributionDto ToDto(Contribution contribution)
-        => new(
-            contribution.Id.Value, contribution.Date, contribution.Direction.ToString(),
-            WalletReadExtensions.Format(contribution.Amount),
-            contribution.Note, contribution.RecordedByName, contribution.RecordedAt);
 }

@@ -10,6 +10,7 @@ using Investments.Application.Commands.RecordCheckIn;
 using Investments.Application.Commands.RecordContribution;
 using Investments.Application.Commands.RecordSnapshot;
 using Investments.Application.Commands.RestoreWallet;
+using Investments.Application.Commands.UpdateContribution;
 using Investments.Application.Commands.UpdateWallet;
 using Investments.Application.Queries.GetNetWorth;
 using Investments.Application.Queries.GetNetWorthHistory;
@@ -68,6 +69,9 @@ internal static class InvestmentsEndpoints
         group.MapPost("/wallets/{id:guid}/contributions", RecordContribution)
             .WithName("RecordInvestmentContribution")
             .WithSummary("Record money put into (Deposit) or taken out of (Withdrawal) a wallet");
+        group.MapPut("/wallets/{id:guid}/contributions/{contributionId:guid}", UpdateContribution)
+            .WithName("UpdateInvestmentContribution")
+            .WithSummary("Correct a deposit or withdrawal with the expected version; also on an archived wallet");
         group.MapDelete("/wallets/{id:guid}/contributions/{contributionId:guid}", DeleteContribution)
             .WithName("DeleteInvestmentContribution")
             .WithSummary("Remove a deposit or withdrawal");
@@ -165,6 +169,13 @@ internal static class InvestmentsEndpoints
             : TypedResults.Ok(contribution);
     }
 
+    private static async Task<Ok<ContributionDto>> UpdateContribution(
+        Guid id, Guid contributionId, UpdateContributionRequest request, ClaimsPrincipal user, ICommandDispatcher dispatcher,
+        CancellationToken ct)
+        => TypedResults.Ok(await dispatcher.SendAsync<UpdateContributionCommand, ContributionDto>(
+            new UpdateContributionCommand(
+                Sub(user), id, contributionId, request.Date, request.Direction, request.Amount, request.Note, request.Version), ct));
+
     private static async Task<NoContent> DeleteContribution(
         Guid id, Guid contributionId, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
     {
@@ -233,6 +244,15 @@ internal sealed record RecordSnapshotRequest(string Amount, string? Note);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record RecordContributionRequest(
     Guid ClientRequestId, DateOnly Date, string Direction, string Amount, string? Note);
+
+/// <summary>Body of <c>PUT /api/investments/wallets/{id}/contributions/{contributionId}</c>.</summary>
+/// <param name="Date">When the money moved, <c>YYYY-MM-DD</c>; not in the future.</param>
+/// <param name="Direction"><c>Deposit</c> or <c>Withdrawal</c>.</param>
+/// <param name="Amount">Decimal string, greater than zero, at most two decimals, e.g. <c>"500.00"</c>.</param>
+/// <param name="Note">Note, at most 200 characters; omit it to keep the saved one, send an empty string to clear it.</param>
+/// <param name="Version">The version the client last saw.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed record UpdateContributionRequest(DateOnly Date, string Direction, string Amount, string? Note, uint Version);
 
 /// <summary>Body of <c>PUT /api/investments/snapshots</c> (monthly check-in).</summary>
 /// <param name="AsOf">The date for every entry, <c>YYYY-MM-DD</c>.</param>
