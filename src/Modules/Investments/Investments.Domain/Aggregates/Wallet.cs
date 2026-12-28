@@ -5,8 +5,8 @@ using Investments.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
 
 /// <summary>
-/// One account at one institution, in one person's name. Owner, kind and currency are fixed at
-/// creation; name and visibility can change. Balances live in a separate aggregate.
+/// One account at one institution, in one person's name. Owner and currency are fixed at creation;
+/// name, visibility, institution and kind can change. Balances live in a separate aggregate.
 /// </summary>
 public sealed class Wallet : AggregateRoot<WalletId>
 {
@@ -64,6 +64,15 @@ public sealed class Wallet : AggregateRoot<WalletId>
     /// <param name="name">New display name; trimmed, 1–80 characters.</param>
     /// <exception cref="InvestmentsDomainException">The name is blank or too long.</exception>
     public void Rename(string name) => Name = NormalizeName(name);
+
+    /// <summary>Corrects where the account is held and what kind it is. Balances are not touched.</summary>
+    /// <param name="institution">Where the account is held.</param>
+    /// <param name="kind">What kind of account it is.</param>
+    public void CorrectDetails(WalletInstitution institution, WalletKind kind)
+    {
+        Institution = institution;
+        Kind = kind;
+    }
 
     /// <summary>Changes who can see the wallet. History is not rewritten.</summary>
     /// <param name="visibility">The new visibility.</param>

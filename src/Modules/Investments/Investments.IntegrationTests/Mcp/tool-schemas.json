@@ -565,7 +565,7 @@
   {
     "name": "update_wallet",
     "title": null,
-    "description": "Renames a wallet and/or changes its visibility; owner, kind and currency cannot change. Send both fields and the version from get_wallet. A version conflict means it changed since: call get_wallet and decide again.",
+    "description": "Renames a wallet and/or changes its visibility; this tool leaves owner, institution, kind and currency as they are. Send both fields and the version from get_wallet. A version conflict means it changed since: call get_wallet and decide again.",
     "inputSchema": {
       "type": "object",
       "properties": {

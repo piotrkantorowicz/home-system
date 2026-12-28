@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { delay, http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { investmentsModule } from '../index';
@@ -53,6 +53,7 @@ const xtb: Wallet = {
   version: 3,
   createdAt: '2026-09-01T10:00:00Z',
   canChangeVisibility: true,
+  canDelete: false,
   latestBalance: '300.00',
   latestAsOf: '2026-09-01',
   latestBalancePln: '300.00',
@@ -84,7 +85,7 @@ interface Contribution {
 let contributions: Contribution[];
 
 function contribution(c: Contribution) {
-  return { ...c, recordedByName: 'Alex', recordedAt: '2026-09-01T10:00:00Z' };
+  return { ...c, recordedByName: 'Alex', recordedAt: '2026-09-01T10:00:00Z', version: 7 };
 }
 
 /** Net deposits as the server sums them: `null` when none. */
@@ -617,7 +618,7 @@ describe('WalletDetailPage archived', () => {
 
     expect(
       await screen.findByText(
-        /You can still rename it, change who sees it, correct or delete saved balances/,
+        /You can still change its name, institution and kind, change who sees it, and correct or delete saved balances, deposits and withdrawals/,
       ),
     ).toBeInTheDocument();
   });
@@ -626,7 +627,9 @@ describe('WalletDetailPage archived', () => {
     wallet = { ...archived, canChangeVisibility: false };
     renderPage();
 
-    expect(await screen.findByText(/You can still rename it, correct/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/You can still change its name, institution and kind, and correct/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/who sees it/)).not.toBeInTheDocument();
   });
 
@@ -1016,5 +1019,356 @@ describe('WalletDetailPage archived', () => {
     } finally {
       await act(() => i18next.changeLanguage('en'));
     }
+  });
+});
+
+describe('WalletDetailPage correcting entries', () => {
+  const entry: Contribution = {
+    id: 'c1',
+    date: '2026-08-20',
+    direction: 'Deposit',
+    amount: '500.00',
+    note: 'top-up',
+  };
+  let balancePuts: { asOf: string; body: unknown }[];
+  let contributionPuts: unknown[];
+  let contributionAnswer: number;
+
+  beforeEach(() => {
+    contributions = [entry];
+    balancePuts = [];
+    contributionPuts = [];
+    contributionAnswer = 200;
+    server.use(
+      http.put(
+        `${BASE}/api/investments/wallets/w1/snapshots/:asOf`,
+        async ({ params, request }) => {
+          balancePuts.push({ asOf: String(params.asOf), body: await request.json() });
+          return HttpResponse.json({
+            asOf: params.asOf,
+            amount: '1.00',
+            note: null,
+            created: false,
+          });
+        },
+      ),
+      http.put(`${BASE}/api/investments/wallets/w1/contributions/c1`, async ({ request }) => {
+        contributionPuts.push(await request.json());
+        return contributionAnswer === 200
+          ? HttpResponse.json(contribution(entry))
+          : new HttpResponse(null, { status: contributionAnswer });
+      }),
+    );
+  });
+
+  async function open(name: RegExp) {
+    await userEvent.click(await screen.findByRole('button', { name }));
+    return within(await screen.findByRole('dialog'));
+  }
+
+  /** The edit button of the newest balance. */
+  async function newestBalance() {
+    const [first] = await screen.findAllByRole('button', { name: /Edit balance for/ });
+    if (!first) throw new Error('no balance to edit');
+    return first;
+  }
+
+  async function openNewestBalance() {
+    await userEvent.click(await newestBalance());
+    return within(await screen.findByRole('dialog'));
+  }
+
+  async function closed() {
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  }
+
+  it('edits a balance from the history with its amount and note filled in', async () => {
+    renderPage();
+    const trigger = await newestBalance();
+    await userEvent.click(trigger);
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByLabelText('Balance (PLN)')).toHaveValue('300.00');
+    expect(dialog.getByLabelText('Note (optional)')).toHaveValue('dip');
+
+    await userEvent.clear(dialog.getByLabelText('Balance (PLN)'));
+    await userEvent.type(dialog.getByLabelText('Balance (PLN)'), '320,5');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await closed();
+    // The note goes with every save: an upsert of a balance deleted meanwhile must not lose it.
+    expect(balancePuts).toEqual([{ asOf: '2026-09-01', body: { amount: '320.5', note: 'dip' } }]);
+    expect(await screen.findByText('Balance saved.')).toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('clears an emptied note of a balance', async () => {
+    renderPage();
+    const dialog = await openNewestBalance();
+
+    await userEvent.clear(dialog.getByLabelText('Note (optional)'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await closed();
+    expect(balancePuts).toEqual([{ asOf: '2026-09-01', body: { amount: '300.00', note: '' } }]);
+  });
+
+  it('fills in and sends amounts the Polish way', async () => {
+    await act(() => i18next.changeLanguage('pl'));
+    try {
+      renderPage();
+      const [edit] = await screen.findAllByRole('button', { name: /Edytuj saldo z / });
+      if (!edit) throw new Error('no balance to edit');
+      await userEvent.click(edit);
+      const dialog = within(await screen.findByRole('dialog'));
+      expect(dialog.getByLabelText('Saldo (PLN)')).toHaveValue('300,00');
+
+      await userEvent.click(dialog.getByRole('button', { name: 'Zapisz' }));
+
+      await closed();
+      expect(balancePuts).toEqual([
+        { asOf: '2026-09-01', body: { amount: '300.00', note: 'dip' } },
+      ]);
+      expect(screen.getByRole('button', { name: /Edytuj: Wpłata z / })).toBeInTheDocument();
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
+  });
+
+  it('keeps the balance form open with its error when the save fails', async () => {
+    server.use(
+      http.put(
+        `${BASE}/api/investments/wallets/w1/snapshots/:asOf`,
+        () => new HttpResponse(null, { status: 422 }),
+      ),
+    );
+    renderPage();
+    const dialog = await openNewestBalance();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(await dialog.findByText(/The server refused this balance/)).toBeInTheDocument();
+    expect(dialog.getByLabelText('Balance (PLN)')).toHaveValue('300.00');
+  });
+
+  it('edits date, direction, amount and note of a deposit, also in an archived wallet', async () => {
+    wallet = { ...xtb, isArchived: true };
+    renderPage();
+    const dialog = await open(/Edit Deposit of/);
+    expect(dialog.getByLabelText('Date')).toHaveValue('2026-08-20');
+    expect(dialog.getByLabelText('Type')).toHaveValue('Deposit');
+    expect(dialog.getByLabelText('Amount (PLN)')).toHaveValue('500.00');
+    expect(dialog.getByLabelText('Note (optional)')).toHaveValue('top-up');
+
+    fireEvent.change(dialog.getByLabelText('Date'), { target: { value: '2026-08-10' } });
+    await userEvent.selectOptions(dialog.getByLabelText('Type'), 'Withdrawal');
+    await userEvent.clear(dialog.getByLabelText('Amount (PLN)'));
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '75');
+    await userEvent.clear(dialog.getByLabelText('Note (optional)'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await closed();
+    expect(contributionPuts).toEqual([
+      { date: '2026-08-10', direction: 'Withdrawal', amount: '75', note: '', version: 7 },
+    ]);
+  });
+
+  it('refuses a zero deposit before sending it', async () => {
+    renderPage();
+    const dialog = await open(/Edit Deposit of/);
+
+    await userEvent.clear(dialog.getByLabelText('Amount (PLN)'));
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '0');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(await dialog.findByText(/greater than zero/)).toBeInTheDocument();
+    expect(contributionPuts).toEqual([]);
+  });
+
+  it('keeps what was typed, and does not save again, after a deposit changed elsewhere', async () => {
+    contributionAnswer = 409;
+    renderPage();
+    const dialog = await open(/Edit Deposit of/);
+    await userEvent.clear(dialog.getByLabelText('Amount (PLN)'));
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '75');
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(await dialog.findByText(/This entry changed after you opened it/)).toBeInTheDocument();
+    expect(dialog.getByLabelText('Amount (PLN)')).toHaveValue('75');
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('says that nothing was saved when the deposit is gone', async () => {
+    contributionAnswer = 404;
+    renderPage();
+    const dialog = await open(/Edit Deposit of/);
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(await dialog.findByText(/This entry is no longer there/)).toBeInTheDocument();
+  });
+
+  describe('while the refetch hangs', () => {
+    /** From the first save on, nothing that was asked for again ever answers. */
+    function hangAfterSave(status: number) {
+      let saved = false;
+      const hang = async () => {
+        if (saved) await delay('infinite');
+      };
+      const refuse = () => new HttpResponse(null, { status });
+      server.use(
+        http.get(`${BASE}/api/investments/wallets/w1`, async () => {
+          await hang();
+          return HttpResponse.json(wallet);
+        }),
+        http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => {
+          await hang();
+          return HttpResponse.json({ items: history, totalCount: 2, page: 1, pageSize: 20 });
+        }),
+        http.get(`${BASE}/api/investments/wallets/w1/contributions`, async () => {
+          await hang();
+          return HttpResponse.json({
+            items: [contribution(entry)],
+            totalCount: 1,
+            page: 1,
+            pageSize: 20,
+          });
+        }),
+        http.put(`${BASE}/api/investments/wallets/w1/snapshots/:asOf`, async ({ request }) => {
+          const body = (await request.json()) as { amount: string; note: string };
+          balancePuts.push({ asOf: '2026-09-01', body });
+          saved = true;
+          return status === 200
+            ? HttpResponse.json({ asOf: '2026-09-01', ...body, amount: '320.00', created: false })
+            : refuse();
+        }),
+        http.put(`${BASE}/api/investments/wallets/w1/contributions/c1`, async ({ request }) => {
+          const body = (await request.json()) as { version: number; amount: string };
+          contributionPuts.push(body);
+          saved = true;
+          return status === 200
+            ? HttpResponse.json({
+                ...contribution(entry),
+                amount: '75.00',
+                version: body.version + 1,
+              })
+            : refuse();
+        }),
+      );
+    }
+
+    it('closes the balance form on an accepted save and opens it again with what was saved', async () => {
+      hangAfterSave(200);
+      renderPage();
+      const dialog = await openNewestBalance();
+      await userEvent.clear(dialog.getByLabelText('Balance (PLN)'));
+      await userEvent.type(dialog.getByLabelText('Balance (PLN)'), '320');
+      await userEvent.clear(dialog.getByLabelText('Note (optional)'));
+      await userEvent.type(dialog.getByLabelText('Note (optional)'), 'fixed');
+
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+      await closed();
+      expect(await screen.findByText('Balance saved.')).toBeInTheDocument();
+      const again = await openNewestBalance();
+      expect(again.getByLabelText('Balance (PLN)')).toHaveValue('320.00');
+      expect(again.getByLabelText('Note (optional)')).toHaveValue('fixed');
+    });
+
+    it('closes the deposit form on an accepted save, and the next save uses its new version', async () => {
+      hangAfterSave(200);
+      renderPage();
+      const dialog = await open(/Edit Deposit of/);
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      await closed();
+
+      const again = await open(/Edit Deposit of/);
+      expect(again.getByLabelText('Amount (PLN)')).toHaveValue('75.00');
+      await userEvent.click(again.getByRole('button', { name: 'Save' }));
+
+      await closed();
+      expect(contributionPuts).toMatchObject([{ version: 7 }, { version: 8 }]);
+    });
+
+    it('says at once that a balance was refused, and can be closed', async () => {
+      hangAfterSave(422);
+      renderPage();
+      const dialog = await openNewestBalance();
+
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+      expect(await dialog.findByText(/The server refused this balance/)).toBeInTheDocument();
+      await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+      await closed();
+    });
+
+    it('says at once that a deposit was refused, and can be closed', async () => {
+      hangAfterSave(409);
+      renderPage();
+      const dialog = await open(/Edit Deposit of/);
+
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+      expect(await dialog.findByText(/This entry changed after you opened it/)).toBeInTheDocument();
+      await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+      await closed();
+    });
+  });
+});
+
+describe('WalletDetailPage moving between wallets', () => {
+  const other: Wallet = { ...xtb, id: 'w2', name: 'Saxo' };
+
+  beforeEach(() => {
+    contributions = [
+      { id: 'c1', date: '2026-08-20', direction: 'Deposit', amount: '500.00', note: null },
+    ];
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w2`, () => HttpResponse.json(other)),
+      http.get(`${BASE}/api/investments/wallets/w2/snapshots`, () =>
+        HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 20 }),
+      ),
+      http.get(`${BASE}/api/investments/wallets/w2/contributions`, () =>
+        HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 20 }),
+      ),
+    );
+  });
+
+  it.each([
+    ['balance', /Edit balance for/],
+    ['deposit', /Edit Deposit of/],
+  ])('leaves an open %s edit behind with its wallet', async (_, edit) => {
+    const Wrapper = createWrapper(client);
+    render(
+      <Wrapper>
+        <HouseholdStateContext value={{ ...household }}>
+          <ToastProvider>
+            <MemoryRouter initialEntries={['/investments/wallets/w2']}>
+              <Link to="/investments/wallets/w1">First wallet</Link>
+              <Link to="/investments/wallets/w2">Other wallet</Link>
+              <Routes>
+                <Route path="/investments/wallets/:id" element={<WalletDetailPage />} />
+              </Routes>
+            </MemoryRouter>
+          </ToastProvider>
+        </HouseholdStateContext>
+      </Wrapper>,
+    );
+    // The other wallet is read first, so that going back to it replaces nothing on the page.
+    await screen.findByRole('heading', { level: 1, name: 'Saxo' });
+    await screen.findByText('No balances recorded yet.');
+    await userEvent.click(screen.getByText('First wallet'));
+    const [button] = await screen.findAllByRole('button', { name: edit });
+    if (!button) throw new Error('nothing to edit');
+    await userEvent.click(button);
+    await screen.findByRole('dialog');
+
+    // As the browser's history does: the modal dialog does not stop it.
+    fireEvent.click(screen.getByText('Other wallet'));
+
+    await screen.findByRole('heading', { level: 1, name: 'Saxo', hidden: true });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

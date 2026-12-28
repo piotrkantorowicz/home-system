@@ -31,7 +31,7 @@ import {
 import { WalletReloadNotice } from './WalletReloadNotice';
 
 import type { ReloadState, UnsavedValues } from './WalletReloadNotice';
-import type { Wallet, WalletVisibility } from '../types';
+import type { NewWallet, Wallet, WalletInstitution, WalletKind, WalletVisibility } from '../types';
 
 export interface WalletFormDialogProps {
   /** Present when editing; absent when creating. */
@@ -40,6 +40,9 @@ export interface WalletFormDialogProps {
 }
 
 const NAME_MAX = 80;
+
+/** What an edit sends, besides the version. */
+type SentValues = Pick<NewWallet, 'name' | 'institution' | 'kind' | 'visibility'>;
 
 /** When what opened the form is gone with the wallet, the focus has nowhere to go back to. */
 function focusHeadingIfFocusIsLost() {
@@ -50,7 +53,7 @@ function focusHeadingIfFocusIsLost() {
   heading.focus();
 }
 
-/** Add or edit a wallet. Owner, institution, kind and currency are fixed once the wallet exists. */
+/** Add or edit a wallet. Owner and currency are fixed once the wallet exists. */
 export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
@@ -128,8 +131,13 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
       const name = typedName && typedName !== before.name ? typedName : previous.name;
       const choice: WalletVisibility | undefined =
         typed.visibility !== before.visibility ? typed.visibility : previous.visibility;
+      const institution: WalletInstitution | undefined =
+        typed.institution !== before.institution ? typed.institution : previous.institution;
+      const kind: WalletKind | undefined = typed.kind !== before.kind ? typed.kind : previous.kind;
       return {
         ...(name && name !== current?.name ? { name } : {}),
+        ...(institution && institution !== current?.institution ? { institution } : {}),
+        ...(kind && kind !== current?.kind ? { kind } : {}),
         ...(choice && choice !== current?.visibility ? { visibility: choice } : {}),
       };
     });
@@ -139,7 +147,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
   const showCurrent = (
     before: Wallet,
     cause: ReloadState['cause'],
-    sent: { name: string; visibility: WalletVisibility },
+    sent: SentValues,
     retry = false,
   ) => {
     setReload({ state: 'loading', cause, retry });
@@ -152,7 +160,11 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
         setReload({
           state: 'shown',
           cause,
-          alreadySaved: current.name === sent.name && current.visibility === sent.visibility,
+          alreadySaved:
+            current.name === sent.name &&
+            current.institution === sent.institution &&
+            current.kind === sent.kind &&
+            current.visibility === sent.visibility,
           archived: current.isArchived && !before.isArchived,
           visibilityLost: before.canChangeVisibility && !current.canChangeVisibility,
         });
@@ -184,10 +196,12 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
     }
     const sent = {
       name: data.name,
+      institution: data.institution,
+      kind: data.kind,
       visibility: visibilityLocked ? (shown.visibility as WalletVisibility) : data.visibility,
     };
     void mutation
-      .mutateAsync({ kind: 'update', id: shown.id, ...sent, version: Number(shown.version) })
+      .mutateAsync({ kind: 'update', id: shown.id, values: sent, version: Number(shown.version) })
       .then(
         () => {
           toast.success(t('wallet_saved'));
@@ -245,7 +259,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="wallet-institution" label={t('institution')}>
-              <Select id="wallet-institution" {...fixed('institution')}>
+              <Select id="wallet-institution" {...register('institution')}>
                 {WALLET_INSTITUTIONS.map((value) => (
                   <option key={value} value={value}>
                     {t(`institution_${value}`)}
@@ -254,7 +268,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
               </Select>
             </Field>
             <Field id="wallet-kind" label={t('kind')}>
-              <Select id="wallet-kind" {...fixed('kind')}>
+              <Select id="wallet-kind" {...register('kind')}>
                 {WALLET_KINDS.map((value) => (
                   <option key={value} value={value}>
                     {t(`kind_${value}`)}
@@ -313,7 +327,7 @@ export function WalletFormDialog({ wallet, onClose }: WalletFormDialogProps) {
               unsaved={unsaved}
               onRetry={() => {
                 if (shown && mutation.variables?.kind === 'update')
-                  showCurrent(shown, reload.cause, mutation.variables, true);
+                  showCurrent(shown, reload.cause, mutation.variables.values, true);
               }}
             />
           )}

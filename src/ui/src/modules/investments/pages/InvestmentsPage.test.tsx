@@ -58,6 +58,7 @@ const xtb: Wallet = {
   version: 7,
   createdAt: '2026-10-02T10:00:00Z',
   canChangeVisibility: true,
+  canDelete: false,
   latestBalance: '12450.10',
   latestAsOf: '2026-09-30',
   latestBalancePln: '12450.10',
@@ -93,6 +94,7 @@ const beaShared: Wallet = {
   ownerPersonId: 'bea',
   ownerName: 'Bea',
   canChangeVisibility: false,
+  canDelete: false,
 };
 const oldDeposit: Wallet = { ...xtb, id: 'w5', name: 'Old deposit', isArchived: true };
 
@@ -599,7 +601,7 @@ describe('InvestmentsPage', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('xtb main');
   });
 
-  it('edits name and visibility with the version; owner, institution, kind and currency are read-only', async () => {
+  it('edits name and visibility with the version; owner and currency are read-only', async () => {
     const update = vi.fn();
     server.use(
       http.put(`${BASE}/api/investments/wallets/w2`, async ({ request }) => {
@@ -610,7 +612,7 @@ describe('InvestmentsPage', () => {
     renderPage();
 
     const dialog = await openEdit('Retirement');
-    for (const label of ['Owner', 'Institution', 'Kind', 'Currency'])
+    for (const label of ['Owner', 'Currency'])
       expect(within(dialog).getByLabelText(label)).toBeDisabled();
     expect(within(dialog).getByLabelText('Kind')).toHaveValue('IKE');
     const name = within(dialog).getByLabelText('Name');
@@ -620,7 +622,13 @@ describe('InvestmentsPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(update).toHaveBeenCalledWith({ name: 'IKE', visibility: 'Private', version: 7 });
+      expect(update).toHaveBeenCalledWith({
+        name: 'IKE',
+        institution: ike.institution,
+        kind: 'IKE',
+        visibility: 'Private',
+        version: 7,
+      });
     });
   });
 
@@ -641,6 +649,8 @@ describe('InvestmentsPage', () => {
     await waitFor(() => {
       expect(update).toHaveBeenCalledWith({
         name: 'Joint deposit',
+        institution: beaShared.institution,
+        kind: beaShared.kind,
         visibility: 'Shared',
         version: 7,
       });

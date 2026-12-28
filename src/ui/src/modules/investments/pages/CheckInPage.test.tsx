@@ -63,6 +63,7 @@ const xtb: Wallet = {
   version: 1,
   createdAt: '2026-01-01T10:00:00Z',
   canChangeVisibility: true,
+  canDelete: false,
   latestBalance: '1000.00',
   latestAsOf: '2026-09-30',
   latestBalancePln: '1000.00',

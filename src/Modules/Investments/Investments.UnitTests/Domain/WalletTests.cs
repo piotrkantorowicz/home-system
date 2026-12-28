@@ -55,6 +55,22 @@ public sealed class WalletTests
         wallet.Currency.ShouldBe(WalletCurrency.EUR);
     }
 
+    /// <summary>Institution and kind can be corrected; owner and currency stay.</summary>
+    [Fact]
+    public void CorrectDetails_ChangesInstitutionAndKindOnly()
+    {
+        var wallet = NewWallet();
+        var owner = wallet.OwnerPersonId;
+
+        wallet.CorrectDetails(WalletInstitution.MBank, WalletKind.Savings);
+
+        wallet.Institution.ShouldBe(WalletInstitution.MBank);
+        wallet.Kind.ShouldBe(WalletKind.Savings);
+        wallet.Name.ShouldBe("XTB main");
+        wallet.OwnerPersonId.ShouldBe(owner);
+        wallet.Currency.ShouldBe(WalletCurrency.EUR);
+    }
+
     /// <summary>Archive and restore are idempotent toggles.</summary>
     [Fact]
     public void ArchiveRestore_Toggle()
