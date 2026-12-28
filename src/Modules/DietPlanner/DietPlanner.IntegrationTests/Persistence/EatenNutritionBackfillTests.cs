@@ -43,7 +43,8 @@ public sealed class EatenNutritionBackfillTests
         Guid productsOnly = await OldVersionMealAsync(db, slot, recipe, "Modified", 4m, null, (oil, 3m, "piece"));
         Guid planned = await OldVersionMealAsync(db, slot, recipe, "Planned", 1m);
 
-        await migrator.MigrateAsync(migrations[target], Ct);
+        // The app needs the newest schema; the figures are filled in later, by its own start.
+        await db.Database.MigrateAsync(Ct);
         var factory = new DietPlannerWebApplicationFactory(postgres.GetConnectionString(), Subject);
         var client = factory.CreateClient();
         var calculated = await ReadAsync(client);
