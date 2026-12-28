@@ -100,12 +100,13 @@ export function orderEnvelopes<T extends OrderableEnvelope>(envelopes: T[], lang
 }
 
 export interface LimitedEnvelope {
+  accountId: string;
   isArchived: boolean;
   limit: string | null;
 }
 
-/** A month with no limit on any active envelope, after one that had some. `"0.00"` is a limit. */
+/** An active envelope has no limit but had one the month before. `"0.00"` is a limit. */
 export function canCopyLimits(envelopes: LimitedEnvelope[], previous: LimitedEnvelope[]) {
-  const hasLimit = (e: LimitedEnvelope) => !e.isArchived && e.limit !== null;
-  return !envelopes.some(hasLimit) && previous.some(hasLimit);
+  const limitedBefore = new Set(previous.filter((e) => e.limit !== null).map((e) => e.accountId));
+  return envelopes.some((e) => !e.isArchived && e.limit === null && limitedBefore.has(e.accountId));
 }
