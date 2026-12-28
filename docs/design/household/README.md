@@ -85,6 +85,11 @@ At least one `Owner` must exist in a household at all times.
    "managed member → real login account" a one-field pointer swap with zero
    history migration. The DietPlanner backfill maps `sub → PersonId` on personal
    tables.
+
+   **One exception: preferences key on the `sub`** (language, theme, palette, units, week start, thousands separator).
+   They are settings of a login, not data about a person: they must exist before there is a person or a household, a
+   managed member has none, and they follow the login when it takes over a managed profile (§5, *Preferences*). The
+   rule stays for all other personal data.
 6. **Persistence style 1 (DDD + EF Core).** Real invariants (last-owner rule,
    single active membership, invitation state machine, unique linkage), reads
    beyond key-by-userid, and it is foundational — retrofitting invariants later
@@ -215,6 +220,22 @@ unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
 - Removing the member or deleting the household drops the email: the profile is given up,
   so no later sign-in may take it over. A managed person without a household never counts as having an
   address: not for a first sign-in, not for an invitation, and not when somebody else needs it.
+
+### Preferences
+
+`user_preferences` holds how one account wants the app to look and count, keyed by the Authentik `sub` (decision 5).
+
+- `GET /api/persons/me/preferences` returns every field, `null` where the account has not chosen. `PATCH` saves the fields
+  that are sent and returns all of them; with `fillOnly` it writes only the fields that are not chosen yet. The account is
+  the one in the token.
+- An unknown value is refused with the name of its field. A stored value that the app no longer offers reads as `null`.
+- Two devices that change different settings both keep theirs; for the same setting the last save wins.
+- The browser keeps a copy, so the app looks right before the answer arrives and works without a connection. A change that
+  could not be sent wins over the account until it is sent.
+- A language taken from the browser is not saved. It is saved once the person picks one.
+- The first device that opens the app with settings of its own sets the account's. Another one takes the account's and shows
+  once what differs, with a button that saves its own instead. A different account on the same browser inherits nothing.
+- Leaving or deleting a household changes nothing here.
 
 ### Host wiring
 

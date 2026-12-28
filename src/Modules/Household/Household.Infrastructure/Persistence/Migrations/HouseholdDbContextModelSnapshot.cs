@@ -173,6 +173,61 @@ namespace Household.Infrastructure.Persistence.Migrations
                     b.ToTable("persons", (string)null);
                 });
 
+            modelBuilder.Entity("Household.Domain.Aggregates.UserPreferences", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("auth_subject");
+
+                    b.Property<string>("EnergyUnit")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("energy_unit");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Palette")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("palette");
+
+                    b.Property<string>("Theme")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("theme");
+
+                    b.Property<bool?>("ThinSpaceThousands")
+                        .HasColumnType("boolean")
+                        .HasColumnName("thin_space_thousands");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("VolumeUnit")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("volume_unit");
+
+                    b.Property<string>("WeekStart")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("week_start");
+
+                    b.Property<string>("WeightUnit")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("weight_unit");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("user_preferences", (string)null);
+                });
+
             modelBuilder.Entity("Household.Domain.Entities.HouseholdMember", b =>
                 {
                     b.Property<Guid>("Id")

@@ -37,6 +37,7 @@ public static class HouseholdModule
     {
         app.MapHouseholdEndpointsGroup();
         app.MapPersonEndpoints();
+        app.MapPreferencesEndpoints();
         return app;
     }
 }
