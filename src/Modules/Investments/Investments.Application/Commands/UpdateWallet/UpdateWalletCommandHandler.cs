@@ -32,6 +32,9 @@ internal sealed class UpdateWalletCommandHandler(
         var previousName = wallet.Name;
         wallet.Rename(command.Name);
         wallet.ChangeVisibility(visibility);
+        wallet.CorrectDetails(
+            command.Institution is null ? wallet.Institution : EnumValue.Parse<WalletInstitution>(command.Institution),
+            command.Kind is null ? wallet.Kind : EnumValue.Parse<WalletKind>(command.Kind));
 
         // A wallet that shared its name before this rule existed can still change its visibility.
         if (wallet.Name != previousName)

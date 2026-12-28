@@ -44,7 +44,7 @@ internal static class InvestmentsEndpoints
             .WithSummary("Get one visible wallet");
         group.MapPut("/wallets/{id:guid}", UpdateWallet)
             .WithName("UpdateInvestmentWallet")
-            .WithSummary("Rename and/or change visibility with the expected version; owner, kind and currency cannot change");
+            .WithSummary("Rename, change visibility and/or correct institution and kind with the expected version; owner and currency cannot change");
         group.MapPost("/wallets/{id:guid}/archive", ArchiveWallet)
             .WithName("ArchiveInvestmentWallet")
             .WithSummary("Hide a wallet from active lists and totals; history stays");
@@ -112,7 +112,8 @@ internal static class InvestmentsEndpoints
     private static async Task<Ok<WalletDto>> UpdateWallet(
         Guid id, UpdateWalletRequest request, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
         => TypedResults.Ok(await dispatcher.SendAsync<UpdateWalletCommand, WalletDto>(
-            new UpdateWalletCommand(Sub(user), id, request.Name, request.Visibility, request.Version), ct));
+            new UpdateWalletCommand(
+                Sub(user), id, request.Name, request.Visibility, request.Version, request.Institution, request.Kind), ct));
 
     private static async Task<Ok<WalletDto>> ArchiveWallet(
         Guid id, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
@@ -207,12 +208,15 @@ internal static class InvestmentsEndpoints
 internal sealed record CreateWalletRequest(
     string Name, string Institution, string Kind, string Currency, string Visibility, Guid? OwnerPersonId);
 
-/// <summary>Body of <c>PUT /api/investments/wallets/{id}</c>; owner, kind and currency cannot be sent.</summary>
+/// <summary>Body of <c>PUT /api/investments/wallets/{id}</c>; owner and currency cannot be sent.</summary>
 /// <param name="Name">New display name.</param>
 /// <param name="Visibility"><c>Shared</c> or <c>Private</c>.</param>
 /// <param name="Version">The version the client last saw.</param>
+/// <param name="Institution">As on creation; omit it to keep the saved one.</param>
+/// <param name="Kind">As on creation; omit it to keep the saved one.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-internal sealed record UpdateWalletRequest(string Name, string Visibility, uint Version);
+internal sealed record UpdateWalletRequest(
+    string Name, string Visibility, uint Version, string? Institution = null, string? Kind = null);
 
 /// <summary>Body of <c>PUT /api/investments/wallets/{id}/snapshots/{asOf}</c>.</summary>
 /// <param name="Amount">Decimal string, not negative, at most two decimals, e.g. <c>"12450.10"</c>.</param>

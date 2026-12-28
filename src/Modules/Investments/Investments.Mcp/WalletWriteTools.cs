@@ -36,7 +36,7 @@ internal sealed class WalletWriteTools
             new CreateWalletCommand(user.AuthSubject(), name, institution, kind, currency, visibility, ownerPersonId), ct));
 
     [McpServerTool(Name = "update_wallet", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Renames a wallet and/or changes its visibility; owner, kind and currency cannot change. Send both fields and the version from get_wallet. A version conflict means it changed since: call get_wallet and decide again.")]
+    [Description("Renames a wallet and/or changes its visibility; this tool leaves owner, institution, kind and currency as they are. Send both fields and the version from get_wallet. A version conflict means it changed since: call get_wallet and decide again.")]
     public static Task<WalletDto> UpdateWallet(
         McpToolUser user,
         ICommandDispatcher commands,

@@ -1,5 +1,6 @@
 namespace Investments.IntegrationTests.Mcp;
 
+using System.Net.Http.Json;
 using System.Text.Json;
 using global::Investments.Application.Queries.GetWallet;
 using global::Investments.Mcp;
@@ -68,6 +69,29 @@ public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<Investments
         var restored = await InvestmentsMcpHost.CallAsync(client, "restore_wallet", new() { ["walletId"] = id });
         InvestmentsMcpHost.Normalize<WalletDto>(restored).ShouldBe(await RestWalletAsync(h.Owner, id));
         Wallet(restored).IsArchived.ShouldBeFalse();
+    }
+
+    /// <summary>The tool has no institution or kind, so renaming through it leaves a corrected wallet as it was.</summary>
+    [Fact]
+    public async Task UpdateWallet_KeepsACorrectedInstitutionAndKind()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Broker");
+        var corrected = await h.Owner.PutAsJsonAsync($"/api/investments/wallets/{wallet.Id}",
+            new { name = "Broker", visibility = "Shared", institution = "Saxo", kind = "IKZE", version = wallet.Version }, Ct);
+        corrected.EnsureSuccessStatusCode();
+
+        await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
+        var version = Wallet(await InvestmentsMcpHost.CallAsync(client, "get_wallet", new() { ["walletId"] = wallet.Id })).Version;
+        var renamed = Wallet(await InvestmentsMcpHost.CallAsync(client, "update_wallet", new()
+        {
+            ["walletId"] = wallet.Id,
+            ["name"] = "Retirement",
+            ["visibility"] = "Shared",
+            ["version"] = version,
+        }));
+
+        (renamed.Name, renamed.Institution, renamed.Kind).ShouldBe(("Retirement", "Saxo", "IKZE"));
     }
 
     /// <summary>An update with a version the wallet has moved past is refused with a reload hint and changes nothing.</summary>
