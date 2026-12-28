@@ -126,3 +126,27 @@ export function rowErrors(problem: unknown, sent: ImportRowInput[]): Map<string,
   }
   return result;
 }
+
+/** Line numbers in order, a run of neighbours written as a range: `4–6, 9`. */
+export function lineRanges(lines: readonly number[]): string {
+  const ranges: [number, number][] = [];
+  for (const line of [...lines].sort((a, b) => a - b)) {
+    const last = ranges.at(-1);
+    if (last && line === last[1] + 1) last[1] = line;
+    else ranges.push([line, line]);
+  }
+  return ranges
+    .map(([from, to]) => (from === to ? String(from) : `${String(from)}–${String(to)}`))
+    .join(', ');
+}
+
+/** The row count and limit of a statement refused for its length; `null` for any other refusal. */
+export function rowLimit(problem: unknown): { total: number; max: number } | null {
+  if (typeof problem !== 'object' || problem === null) return null;
+  if (!('code' in problem) || problem.code !== 'budget.statement_too_many_rows') return null;
+  if (!('rowCount' in problem) || !('maxRows' in problem)) return null;
+  const { rowCount, maxRows } = problem;
+  return typeof rowCount === 'number' && typeof maxRows === 'number'
+    ? { total: rowCount, max: maxRows }
+    : null;
+}

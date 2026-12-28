@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { importRows, reviewRows, rowErrors } from './imports';
+import { importRows, lineRanges, reviewRows, rowErrors } from './imports';
 
 import type { StatementCandidate } from '../types';
 
@@ -119,5 +119,11 @@ describe('rowErrors', () => {
   it('ignores anything that does not name a row', () => {
     expect(rowErrors({ detail: 'This envelope is archived.' }, sent).size).toBe(0);
     expect(rowErrors(undefined, sent).size).toBe(0);
+  });
+});
+
+describe('lineRanges', () => {
+  it('writes consecutive lines as a range', () => {
+    expect(lineRanges([9, 4, 5, 6, 11, 12])).toBe('4–6, 9, 11–12');
   });
 });

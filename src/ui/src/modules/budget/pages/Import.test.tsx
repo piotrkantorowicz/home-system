@@ -552,4 +552,106 @@ describe('Import statement', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/not a statement we can read/);
   });
+
+  it('names the row limit before anything is uploaded', async () => {
+    renderAt('/budget/import');
+
+    expect(await screen.findByLabelText('Statement file')).toHaveAccessibleDescription(
+      /up to 2 MiB and 1\s000 rows/,
+    );
+  });
+
+  async function previewRefused(body: Record<string, unknown>) {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({ status: 422, ...body }, { status: 422 }),
+      ),
+    );
+    renderAt('/budget/import');
+    await screen.findByRole('option', { name: 'Everyday · shared' });
+    await userEvent.upload(
+      screen.getByLabelText('Statement file'),
+      new File(['x'], 'long.csv', { type: 'text/csv' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    return screen.findByRole('alert');
+  }
+
+  it('says how many rows a too long file has, and the limit', async () => {
+    const alert = await previewRefused({
+      code: 'budget.statement_too_many_rows',
+      rowCount: 1001,
+      maxRows: 1000,
+    });
+
+    expect(alert).toHaveTextContent(
+      /This file has 1\s001 rows\. One file can have at most 1\s000\. Export a shorter date range\./,
+    );
+    expect(alert).not.toHaveTextContent(/not a statement we can read/);
+  });
+
+  it('drops the refusal once another file is chosen', async () => {
+    await previewRefused({
+      code: 'budget.statement_too_many_rows',
+      rowCount: 1001,
+      maxRows: 1000,
+    });
+
+    await userEvent.upload(
+      screen.getByLabelText('Statement file'),
+      new File(['y'], 'short.csv', { type: 'text/csv' }),
+    );
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says why lines could not be read, grouped by reason', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          issues: [
+            { lineNumber: 4, code: 'InvalidDate' },
+            { lineNumber: 5, code: 'InvalidDate' },
+            { lineNumber: 6, code: 'InvalidDate' },
+            { lineNumber: 9, code: 'InvalidDate' },
+            { lineNumber: 7, code: 'InvalidAmount' },
+            { lineNumber: 8, code: 'MissingColumn' },
+            { lineNumber: 11, code: 'ExcessPrecision' },
+          ],
+        }),
+      ),
+    );
+    const review = await previewStatement();
+
+    expect(
+      within(review).getByText('7 rows could not be read and are not shown.'),
+    ).toBeInTheDocument();
+    for (const text of [
+      'The date cannot be read: lines 4–6, 9',
+      'The amount cannot be read: line 7',
+      'A column is missing: line 8',
+      'The amount has more than two decimal places: line 11',
+    ])
+      expect(within(review).getByText(text)).toBeInTheDocument();
+  });
+
+  it('folds away a long run of unreadable lines', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          issues: Array.from({ length: 30 }, (_, i) => ({
+            lineNumber: 2 * i + 1,
+            code: 'InvalidDate',
+          })),
+        }),
+      ),
+    );
+    const review = await previewStatement();
+
+    const summary = within(review).getByText('The date cannot be read: 30 lines');
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+    expect(within(review).getByText(/^1, 3, 5, .*59$/)).toBeInTheDocument();
+  });
 });

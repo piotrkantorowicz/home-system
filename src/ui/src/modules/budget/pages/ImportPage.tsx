@@ -19,11 +19,12 @@ import { Link } from 'react-router-dom';
 
 import { errorProblem, errorStatus } from '../api/client';
 import { useAccountsQuery, useImportMutation, useStatementPreviewMutation } from '../api/queries';
+import { ImportIssues } from '../components/ImportIssues';
 import { ImportReviewList } from '../components/ImportReviewList';
 import { NoEnvelopes } from '../components/NoEnvelopes';
 import { StatementFileInput } from '../components/StatementFileInput';
 import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
-import { importRows, isSelectable, reviewRows, rowErrors } from '../lib/imports';
+import { importRows, isSelectable, reviewRows, rowErrors, rowLimit } from '../lib/imports';
 import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
 
 import type { ImportParties, ReviewRow } from '../lib/imports';
@@ -40,14 +41,23 @@ interface ListLink {
   label: string;
 }
 
-type Failure = 'preview' | 'unreadable' | 'conflict' | 'rows' | 'import' | 'forbidden' | null;
+type Failure =
+  | 'preview'
+  | 'unreadable'
+  | 'conflict'
+  | 'rows'
+  | 'import'
+  | 'forbidden'
+  | { total: number; max: number }
+  | null;
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_ROWS = 1000;
 
 export default function ImportPage() {
   const { t } = useTranslation('budget');
   const { t: tCommon } = useTranslation();
-  const { dayShort, money } = useFormat();
+  const { dayShort, money, number } = useFormat();
   const { members, myPersonId } = useHousehold();
   const accounts = useAccountsQuery();
   const preview = useStatementPreviewMutation();
@@ -106,6 +116,13 @@ export default function ImportPage() {
   };
   const tooLarge = file !== null && file.size > MAX_FILE_BYTES;
 
+  /** Another file or envelope: what was said about the last one no longer holds. */
+  const startOver = () => {
+    setStep({ kind: 'upload' });
+    setFailure(null);
+    setErrors(new Map());
+  };
+
   const handlePreview = (previous: ReviewRow[] = []) => {
     if (!file || !chosenAccount || tooLarge) return;
     setFailure(null);
@@ -118,7 +135,8 @@ export default function ImportPage() {
         },
         onError: (error) => {
           if (isForbidden(error)) setFailure('forbidden');
-          else setFailure(errorStatus(error) === 422 ? 'unreadable' : 'preview');
+          else if (errorStatus(error) !== 422) setFailure('preview');
+          else setFailure(rowLimit(errorProblem(error)) ?? 'unreadable');
         },
       },
     );
@@ -208,7 +226,7 @@ export default function ImportPage() {
               variant="outline"
               onClick={() => {
                 setFile(null);
-                setStep({ kind: 'upload' });
+                startOver();
               }}
             >
               {t('import_another')}
@@ -232,7 +250,7 @@ export default function ImportPage() {
                 value={chosenAccount?.id ?? ''}
                 onChange={(event) => {
                   setAccountId(event.target.value);
-                  setStep({ kind: 'upload' });
+                  startOver();
                 }}
               >
                 {envelopes.map((a) => (
@@ -245,7 +263,7 @@ export default function ImportPage() {
             <Field
               id="import-file"
               label={t('import_file')}
-              hint={t('import_file_hint')}
+              hint={t('import_file_hint', { rows: number(MAX_ROWS) })}
               error={tooLarge ? t('import_file_too_large') : undefined}
               // A long file name is cut off instead of widening the form.
               className="min-w-0"
@@ -256,7 +274,7 @@ export default function ImportPage() {
                 invalid={tooLarge}
                 onSelect={(chosen) => {
                   setFile(chosen);
-                  setStep({ kind: 'upload' });
+                  startOver();
                 }}
               />
             </Field>
@@ -309,6 +327,15 @@ export default function ImportPage() {
           )}
           {failure === 'preview' && <Banner variant="error">{t('import_preview_error')}</Banner>}
           {failure === 'unreadable' && <Banner variant="error">{t('import_unreadable')}</Banner>}
+          {failure !== null && typeof failure === 'object' && (
+            <Banner variant="error">
+              {t('import_too_many_rows', {
+                count: failure.total,
+                total: number(failure.total),
+                max: number(failure.max),
+              })}
+            </Banner>
+          )}
 
           {step.kind === 'review' && (
             <Review
@@ -387,14 +414,7 @@ function Review({
       )}
       {failure === 'rows' && <Banner variant="error">{t('import_rows_rejected')}</Banner>}
       {failure === 'import' && <Banner variant="error">{t('import_error')}</Banner>}
-      {preview.issues.length > 0 && (
-        <Banner variant="warning">
-          {t('import_issues', {
-            lines: preview.issues.map((i) => String(i.lineNumber)).join(', '),
-            count: preview.issues.length,
-          })}
-        </Banner>
-      )}
+      {preview.issues.length > 0 && <ImportIssues issues={preview.issues} />}
 
       {rows.length === 0 ? (
         <p>{t('import_no_candidates')}</p>
