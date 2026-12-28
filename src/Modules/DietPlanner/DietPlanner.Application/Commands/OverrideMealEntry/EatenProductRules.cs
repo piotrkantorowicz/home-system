@@ -6,6 +6,7 @@ using Shared.Abstractions.Cqrs;
 /// <summary>Rules for the lines of products eaten, shared by a meal override and a snack.</summary>
 internal static class EatenProductRules
 {
+    /// <summary>Reports every line without a product, a positive amount within the limit, or a known unit.</summary>
     /// <param name="products">The lines.</param>
     /// <param name="field">Name of the list in the command; the errors are reported below it.</param>
     public static IEnumerable<ValidationError> Validate(IReadOnlyList<ActualProductInput> products, string field)

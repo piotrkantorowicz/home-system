@@ -8,6 +8,7 @@ using DietPlanner.Domain.ValueObjects;
 /// <summary>Turns entered product lines into domain values, and checks that the caller may use the products.</summary>
 internal static class EatenProductReader
 {
+    /// <summary>Converts the lines in their order, and refuses a product that is gone or that the caller cannot see.</summary>
     /// <param name="repository">Loads the products.</param>
     /// <param name="library">What the caller can see.</param>
     /// <param name="lines">The lines as entered.</param>
