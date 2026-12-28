@@ -176,13 +176,24 @@ MCP and the assistant (BI8) call the same two handlers. The tool takes the file 
 | Selected rows per import | 1,000 | Matches the file limit; one Budget transaction |
 | Header search | First 60 lines | The mBank preamble alone is ~37 lines |
 
-Breaking a limit is rejected with the limit named, and nothing is partially parsed or imported. The file-size limit is checked on the request (400). The row limit is only known while parsing, so the parser reports it as a 422 business-rule violation, the same as an unrecognised format.
+Breaking a limit is rejected with the limit named, and nothing is partially parsed or imported. The file-size limit is checked on the request (400). The row limit is only known while parsing, so the parser reports it as a 422 business-rule violation. Its `code` is `budget.statement_too_many_rows`, with `rowCount` (the data rows in the file, counted to the same end of data as §2.2) and `maxRows`, so a client can tell it from an unrecognised format. The import screen names the limit under the file field, before anything is uploaded.
 
-## 9. Access
+## 9. Review screen
+
+A statement can hold 1,000 rows, so the review must be usable without scrolling to its end.
+
+- A bar stays at the foot of the screen with the number of selected rows, their sum and the only Import button. The sum is added in minor units. The bar counts every selected row and says how many of them the filter hides.
+- Rows can be filtered to all, new or duplicates. `Duplicates` is every status other than `New`, so no row is under neither. After a refused import a `Rejected` filter is offered and chosen, so that a filter never hides a refused row.
+- Select and unselect act on the shown rows that can be selected, `PossibleDuplicate` and `VoidedEarlier` included: ticking a possible duplicate is the "Keep both" of §4.3. A category can be set for the selected rows that are shown; it counts as chosen by the person (§5.1).
+- Each envelope list, closed, also writes who sees the envelope beside it, because a long name cuts that off.
+- Unreadable lines are grouped by their reason code (§2.2), neighbouring line numbers as a range.
+- The filter is not kept in the URL: the review itself is not.
+
+## 10. Access
 
 Importing into an envelope requires the same permission as recording an expense in it (parent §5). Owner/Adult can import into shared envelopes. Anyone with write access to a personal envelope can import into it, which includes a Child for their own envelope. A Guest has no access. An envelope the caller cannot see returns 404.
 
-## 10. Decisions
+## 11. Decisions
 
 | # | Decision | Status |
 |---|---|---|

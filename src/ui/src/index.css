@@ -443,6 +443,26 @@
   }
 }
 
+/* A bar stuck to the foot of the page's scroller. On a phone the floating tab bar covers it: the offset
+   clears that bar and its raised button, in rem because they grow with the text. It is measured from
+   inside the scroller's own bottom padding, `pb-28`. */
+@utility above-tab-bar {
+  bottom: 0;
+
+  @media (width < 48rem) {
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 5rem - --spacing(28));
+  }
+}
+
+/* A control the keyboard reaches must not end up under such a bar, the tab bar included. */
+main:has(.above-tab-bar) {
+  scroll-padding-bottom: 5.5rem;
+
+  @media (width < 48rem) {
+    scroll-padding-bottom: 13rem;
+  }
+}
+
 /* Forced colours (Windows high contrast) remove every box-shadow, `ring-*` included. Not in a layer,
    so that `outline-none` cannot turn this outline off. */
 @media (forced-colors: active) {

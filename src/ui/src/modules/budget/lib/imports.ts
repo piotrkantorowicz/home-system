@@ -1,5 +1,7 @@
 import { EXPENSE_CATEGORIES } from '../types';
 
+import { sumMinor } from './limits';
+
 import type { Account, ExpenseCategory, ImportRowInput, StatementCandidate } from '../types';
 
 /** One candidate as the user reviews it. */
@@ -125,6 +127,26 @@ export function rowErrors(problem: unknown, sent: ImportRowInput[]): Map<string,
     if (match) add(Number(match[1]), match[2] ?? '');
   }
   return result;
+}
+
+export const IMPORT_FILTERS = ['all', 'new', 'duplicates', 'errors'] as const;
+export type ImportFilter = (typeof IMPORT_FILTERS)[number];
+
+/** `duplicates` is every row that is not new, so each row is under one of the two. */
+export function matchesFilter(
+  row: ReviewRow,
+  filter: ImportFilter,
+  errors: Map<string, string[]>,
+): boolean {
+  if (filter === 'errors') return errors.has(row.candidate.sourceKey);
+  if (filter === 'all') return true;
+  return (row.candidate.status === 'New') === (filter === 'new');
+}
+
+/** The amounts added up in minor units, as an API decimal string. */
+export function selectedTotal(rows: readonly Pick<ImportRowInput, 'amount'>[]): string {
+  const total = sumMinor(rows.map((r) => r.amount));
+  return `${String(total / 100n)}.${String(total % 100n).padStart(2, '0')}`;
 }
 
 /** Line numbers in order, a run of neighbours written as a range: `4–6, 9`. */

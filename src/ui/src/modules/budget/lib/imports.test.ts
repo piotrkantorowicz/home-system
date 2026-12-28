@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { importRows, lineRanges, reviewRows, rowErrors } from './imports';
+import {
+  importRows,
+  lineRanges,
+  matchesFilter,
+  reviewRows,
+  rowErrors,
+  selectedTotal,
+} from './imports';
 
 import type { StatementCandidate } from '../types';
 
@@ -119,6 +126,27 @@ describe('rowErrors', () => {
   it('ignores anything that does not name a row', () => {
     expect(rowErrors({ detail: 'This envelope is archived.' }, sent).size).toBe(0);
     expect(rowErrors(undefined, sent).size).toBe(0);
+  });
+});
+
+describe('selectedTotal', () => {
+  it('adds the amounts in minor units', () => {
+    const rows = [{ amount: '0.10' }, { amount: '0.20' }, { amount: '90071992547409.93' }];
+
+    expect(selectedTotal(rows)).toBe('90071992547410.23');
+  });
+});
+
+describe('matchesFilter', () => {
+  it('puts every row that is not new with the duplicates', () => {
+    const rows = reviewRows(
+      ['New', 'PossibleDuplicate', 'AlreadyImported', 'VoidedEarlier'].map((s) => candidate(s, s)),
+    );
+    const shown = (filter: 'new' | 'duplicates') =>
+      rows.filter((r) => matchesFilter(r, filter, new Map())).map((r) => r.candidate.sourceKey);
+
+    expect(shown('new')).toEqual(['New']);
+    expect(shown('duplicates')).toEqual(['PossibleDuplicate', 'AlreadyImported', 'VoidedEarlier']);
   });
 });
 

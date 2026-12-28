@@ -86,4 +86,77 @@ test.describe('Budget statement import', () => {
     }
     await expect(review.getByRole('button', { name: 'Import 0 expenses' })).toBeDisabled();
   });
+
+  test('a long statement is reviewed and imported from the bar, and a too long one says why', async ({
+    page,
+  }) => {
+    const run = Date.now().toString(36).toUpperCase();
+    const cents = String(10 + (Date.now() % 89));
+    // A wide base: amounts of an earlier run within two days would turn every row into a duplicate.
+    const base = 10_000 + (Date.now() % 900_000);
+    const statement = (count: number) => ({
+      name: 'mbank.csv',
+      mimeType: 'text/csv',
+      buffer: mbankStatement(
+        run,
+        Array.from({ length: count }, (_, i) => ({
+          merchant: `E2E ROW ${String(i)}`,
+          amount: `${String(base + i)}.${cents}`,
+        })),
+      ),
+    });
+    const envelope = `E2E long ${run}`;
+
+    await page.goto('/budget');
+    await ensureBudget(page);
+    await createEnvelope(page, envelope, 'Household');
+
+    await page.goto('/budget/import');
+    const form = page.getByRole('form', { name: 'Import bank statement' });
+    await form.getByLabel('Envelope').selectOption({ label: `${envelope} · shared` });
+    await form.getByLabel('Paid from').selectOption('HouseholdFunds');
+
+    await form.getByLabel('Statement file').setInputFiles(statement(1001));
+    await form.getByRole('button', { name: 'Preview' }).click();
+    await expect(page.getByRole('alert')).toContainText(/This file has 1\s001 rows/);
+
+    await form.getByLabel('Statement file').setInputFiles(statement(40));
+    await form.getByRole('button', { name: 'Preview' }).click();
+    const review = page.getByRole('region', { name: 'Statement rows' });
+    const bar = review.getByRole('group', { name: 'Selected rows' });
+    // In view at the top of the page, with forty rows below.
+    await expect(bar).toBeInViewport();
+
+    await review.getByRole('button', { name: 'Unselect all shown' }).click();
+    await expect(bar).toContainText('0 rows selected');
+    await review.getByRole('button', { name: 'Select all shown' }).click();
+    await review
+      .getByRole('combobox', { name: 'Category for the selected rows' })
+      .selectOption('Health');
+    await review.getByRole('button', { name: 'Apply to 40 rows' }).click();
+    await expect(review.getByRole('combobox', { name: /Category for E2E ROW 39 / })).toHaveValue(
+      'Health',
+    );
+
+    await review.getByRole('radio', { name: 'Duplicates (0)' }).click();
+    await expect(bar).toContainText('40 of them are hidden by the filter');
+
+    // The last control the keyboard reaches is not left under the bar.
+    await review.getByRole('radio', { name: 'All (40)' }).click();
+    const last = review.getByRole('textbox', { name: /Description for E2E ROW 39 / });
+    // Reached with the keyboard from the control before it, so that the page scrolls as it would.
+    await review.getByRole('checkbox', { name: /Import E2E ROW 39 / }).focus();
+    await page.keyboard.press('Tab');
+    await expect(last).toBeFocused();
+    // In view is not enough: a box under the bar is "in the viewport" too.
+    await expect
+      .poll(async () => {
+        const [field, foot] = await Promise.all([last.boundingBox(), bar.boundingBox()]);
+        return field && foot ? foot.y - (field.y + field.height) : -1;
+      })
+      .toBeGreaterThanOrEqual(0);
+
+    await bar.getByRole('button', { name: 'Import 40 expenses' }).click();
+    await expect(page.getByText('40 expenses imported')).toBeVisible();
+  });
 });
