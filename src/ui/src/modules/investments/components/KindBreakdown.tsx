@@ -50,14 +50,14 @@ export function KindBreakdown({ byKind, total }: KindBreakdownProps) {
           />
         ))}
       </div>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid gap-2 lg:grid-cols-2">
         {parts.map((p) => (
           <li key={p.kind} className="flex items-center gap-2 text-sm">
             <span
               aria-hidden="true"
               className={cn('size-3 rounded-sm', KIND_COLOR[p.kind] ?? 'bg-muted-foreground')}
             />
-            <span className="flex-1">{t(`kind_${p.kind}`)}</span>
+            <span className="min-w-0 flex-1">{t(`kind_${p.kind}`)}</span>
             <span className="tnum">{money(p.total, { currency: 'PLN' })}</span>
             <span className="text-muted-foreground tnum w-12 text-right">
               {Math.round(p.percent)}%

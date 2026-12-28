@@ -1,4 +1,4 @@
-import { Banner, StatusPill } from '@shared/components/ui';
+import { Banner, MoneyText, StatusPill } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -39,16 +39,20 @@ export function NetWorthSummary({ netWorth, history, range }: NetWorthSummaryPro
       <p className="text-muted-foreground text-meta">
         {netWorth.scope === 'mine' ? t('my_net_worth') : t('household_net_worth')}
       </p>
-      <p data-testid="net-worth-total" className="text-display tnum font-bold">
-        {money(netWorth.total, { currency: 'PLN' })}
+      <p data-testid="net-worth-total">
+        <MoneyText
+          amount={netWorth.total}
+          currency="PLN"
+          className="text-title sm:text-display block font-bold"
+        />
       </p>
       {/* Held open while there is no chip, so the range toggle below doesn't move. */}
-      <div className="h-6">
+      <div className="min-h-6">
         {change && (
           <StatusPill
             variant={delta > 0 ? 'good' : delta < 0 ? 'over' : 'neutral'}
             {...(delta === 0 ? {} : { icon: delta > 0 ? ArrowUpRight : ArrowDownRight })}
-            className="tnum"
+            className="tnum h-auto min-h-6"
           >
             {`${delta > 0 ? '+' : ''}${money(change.amount, { currency: 'PLN' })}`}
             {change.percent !== null && ` (${percent(change.percent)}%)`}

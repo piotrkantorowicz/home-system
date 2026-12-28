@@ -62,15 +62,18 @@ export function WalletRow({
     <li className="bg-card flex items-center gap-3 rounded-lg border p-3">
       <div className="min-w-0 flex-1">
         <div className="text-body flex flex-wrap items-center gap-2 font-semibold break-words">
-          <Link to={`/investments/wallets/${wallet.id}`} className="hover:underline">
+          <Link
+            to={`/investments/wallets/${wallet.id}`}
+            className="min-w-0 wrap-anywhere hover:underline"
+          >
             {wallet.name}
           </Link>
           {wallet.visibility === 'Private' && <Badge variant="secondary">{t('private')}</Badge>}
         </div>
         <p className="text-muted-foreground text-meta">{meta.join(' · ')}</p>
       </div>
-      {/* The change sits under the balance on phones, where a column would squeeze the name. */}
-      <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+      {/* The change sits under the balance below desktop, where a column would squeeze the name. */}
+      <div className="flex flex-col items-end gap-1 lg:flex-row lg:items-center lg:gap-3">
         <div className="text-right">
           <p className="tnum font-semibold">
             {wallet.latestBalance === null
@@ -79,7 +82,7 @@ export function WalletRow({
           </p>
           {wallet.currency !== 'PLN' && wallet.latestBalancePln !== null && (
             <p className="text-text-2 text-meta tnum">
-              ≈ {money(wallet.latestBalancePln, { currency: 'PLN' })}
+              ≈&nbsp;{money(wallet.latestBalancePln, { currency: 'PLN' })}
             </p>
           )}
           {gainPln !== null && (
@@ -106,16 +109,25 @@ export function WalletRow({
             </p>
           )}
         </div>
-        {/* From `sm` up it is a column, kept when blank so the balances stay aligned. */}
-        <div className={cn('sm:flex sm:w-20 sm:justify-end', change === null ? 'hidden' : 'flex')}>
+        {/* From `lg` up it is a column, kept when blank so the balances stay aligned. */}
+        <div
+          className={cn(
+            'flex-col items-end gap-0.5 lg:flex lg:w-28',
+            change === null ? 'hidden' : 'flex',
+          )}
+        >
           {change !== null && (
-            <StatusPill
-              variant={change > 0 ? 'good' : change < 0 ? 'over' : 'neutral'}
-              className="tnum"
-            >
-              <span className="sr-only">{t('change_previous')} </span>
-              {`${percent(change)}%`}
-            </StatusPill>
+            <>
+              <StatusPill
+                variant={change > 0 ? 'good' : change < 0 ? 'over' : 'neutral'}
+                className="tnum"
+              >
+                {`${percent(change)}%`}
+              </StatusPill>
+              <span className="text-muted-foreground text-label max-w-28 text-right">
+                {t('vs_previous_balance')}
+              </span>
+            </>
           )}
         </div>
       </div>
