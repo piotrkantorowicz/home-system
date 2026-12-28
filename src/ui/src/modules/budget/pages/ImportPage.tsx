@@ -22,6 +22,7 @@ import { useAccountsQuery, useImportMutation, useStatementPreviewMutation } from
 import { ImportReviewList } from '../components/ImportReviewList';
 import { NoEnvelopes } from '../components/NoEnvelopes';
 import { StatementFileInput } from '../components/StatementFileInput';
+import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
 import { importRows, isSelectable, reviewRows, rowErrors } from '../lib/imports';
 import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
 
@@ -52,6 +53,7 @@ export default function ImportPage() {
   const preview = useStatementPreviewMutation();
   const importMutation = useImportMutation();
   const requestId = useRequestId();
+  const envelopeLabel = useEnvelopeLabel();
 
   const envelopes = (accounts.data ?? []).filter((a) => !a.isArchived);
   const adults = members.filter((m) => m.role === 'Owner' || m.role === 'Adult');
@@ -235,7 +237,7 @@ export default function ImportPage() {
               >
                 {envelopes.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name}
+                    {envelopeLabel(a)}
                   </option>
                 ))}
               </Select>
