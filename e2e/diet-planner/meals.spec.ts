@@ -1,4 +1,4 @@
-import { format, startOfWeek } from 'date-fns';
+import { addDays, format, startOfWeek } from 'date-fns';
 
 import { test, expect } from './fixtures';
 import { CalendarPage, ImportPage } from './pages';
@@ -237,6 +237,57 @@ test.describe('Calendar CRUD & Navigation', () => {
       );
     } finally {
       await api.dispose();
+    }
+  });
+
+  test('a meal can be repeated for 7 days, moved, and its week copied to the next', async ({
+    page,
+  }) => {
+    // Weeks far ahead, which no other test plans.
+    const monday = addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), 20 * 7);
+    const day = (offset: number) => format(addDays(monday, offset), 'yyyy-MM-dd');
+    const openWeek = async (offset: number) => {
+      await page.goto(`/diet-planner/calendar?view=week&date=${day(offset)}`);
+      await expect(calendar.weekGrid).toBeVisible();
+    };
+    const clearAll = async () => {
+      for (let offset = 0; offset < 21; offset++) await clearMealsInSlot(page, day(offset));
+    };
+    const calendar = new CalendarPage(page);
+    await calendar.goto();
+    await clearAll();
+    try {
+      await openWeek(0);
+      await calendar.clickAddMeal('Mon', 'Breakfast');
+      await calendar.fillMealForm(recipeName);
+      await calendar.submitMealForm();
+      await calendar.openMealAction('Mon', 'Breakfast', recipeName, 'Mark done');
+
+      await calendar.copyToNext7Days('Mon', 'Breakfast', recipeName);
+      for (const weekday of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+        await expect(
+          calendar.cell(weekday, 'Breakfast').getByRole('button', { name: recipeName }),
+        ).toBeVisible();
+      }
+      // The copy is planned, although the original was eaten.
+      await calendar.cell('Tue', 'Breakfast').getByRole('button', { name: recipeName }).click();
+      await expect(page.getByRole('menuitem', { name: 'Mark done' })).toBeVisible();
+      await page.keyboard.press('Escape');
+
+      await openWeek(7);
+      await calendar.moveToSlot('Mon', 'Breakfast', recipeName, 'Dinner');
+      await expect(
+        calendar.cell('Mon', 'Dinner').getByRole('button', { name: recipeName }),
+      ).toBeVisible();
+
+      await openWeek(14);
+      await calendar.copyWeekBefore().click();
+      await expect(
+        calendar.cell('Mon', 'Dinner').getByRole('button', { name: recipeName }),
+      ).toBeVisible();
+      await expect(calendar.copyWeekBefore()).toBeHidden();
+    } finally {
+      await clearAll();
     }
   });
 });

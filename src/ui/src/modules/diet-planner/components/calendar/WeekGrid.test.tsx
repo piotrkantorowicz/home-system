@@ -73,6 +73,8 @@ function renderGrid(meals: MealEntryDto[], target: number | null, firstOffset = 
       onResetMeal={vi.fn()}
       onOverrideMeal={vi.fn()}
       onDeleteMeal={vi.fn()}
+      onCopyMeal={vi.fn()}
+      onMoveMeal={vi.fn()}
       onBulkComplete={vi.fn()}
     />,
     { wrapper: createPhotoWrapper() },

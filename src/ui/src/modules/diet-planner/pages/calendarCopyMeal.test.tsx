@@ -1,0 +1,408 @@
+/**
+ * What the Calendar page sends when a meal is copied, repeated for a week or moved.
+ */
+import { ToastProvider } from '@shared/context/ToastContext';
+import { initI18n } from '@shared/lib/i18n';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+
+import { HouseholdWrapper } from '../../../test/utils/householdWrapper';
+import { createWrapper } from '../../../test/utils/queryWrapper';
+import { dietPlannerModule } from '../index';
+
+import Calendar from './Calendar';
+
+import { server } from '@/test/mocks/server';
+
+const BASE = 'http://localhost:5050';
+const BREAKFAST = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+const LUNCH = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
+vi.mock('@shared/api/tokenInterceptor', () => ({
+  getValidToken: vi.fn().mockResolvedValue(null),
+  tryRenewToken: vi.fn().mockResolvedValue(null),
+  redirectToLogin: vi.fn(),
+}));
+
+const oatmeal = {
+  id: 'meal-1',
+  personId: 'me',
+  personName: null,
+  // A Wednesday; its week starts on Monday the 13th.
+  date: '2020-01-15',
+  mealSlotId: BREAKFAST,
+  mealSlotName: 'Breakfast',
+  mealSlotDefaultTime: '07:00:00',
+  mealSlotSortOrder: 0,
+  recipeId: 'recipe-1',
+  recipeName: 'Oatmeal',
+  recipeHidden: false,
+  recipeDeleted: false,
+  recipeImage: null,
+  actualRecipe: null,
+  actualProducts: [],
+  servings: 1.5,
+  notes: 'with nuts',
+  mealTime: '08:15:00',
+  sequenceOrder: 2,
+  status: 'Done',
+  calories: 400,
+  plannedCalories: 400,
+  protein: 1,
+  carbs: 1,
+  fat: 1,
+  fiber: 1,
+};
+
+interface Body {
+  date: string;
+}
+let created: Body[];
+let refused: Set<string>;
+
+beforeAll(() => {
+  initI18n([dietPlannerModule]);
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  });
+});
+
+function serveMeals(meals: (typeof oatmeal)[]) {
+  created = [];
+  refused = new Set();
+  server.use(
+    http.get(`${BASE}/api/v1/meal-schedule`, () =>
+      HttpResponse.json({
+        id: 's',
+        slots: [
+          { id: BREAKFAST, name: 'Breakfast', defaultTime: '07:00:00', sortOrder: 0 },
+          { id: LUNCH, name: 'Lunch', defaultTime: '13:00:00', sortOrder: 1 },
+        ],
+      }),
+    ),
+    http.get(`${BASE}/api/v1/meals`, ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const from = query.get('From') ?? '';
+      const to = query.get('To') ?? '9999';
+      const all = [
+        ...meals,
+        ...created.map((body, i) => ({ ...oatmeal, ...body, id: `c${String(i)}` })),
+      ];
+      return HttpResponse.json(all.filter((meal) => meal.date >= from && meal.date <= to));
+    }),
+    http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+      const body = (await request.json()) as Body;
+      if (refused.has(body.date)) return HttpResponse.json({}, { status: 500 });
+      created.push(body);
+      return HttpResponse.json('new', { status: 201 });
+    }),
+  );
+}
+
+function renderCalendar(url: string) {
+  const router = createMemoryRouter([{ path: '/calendar', element: <Calendar /> }], {
+    initialEntries: [url],
+  });
+  const Wrapper = createWrapper();
+  render(
+    <Wrapper>
+      <HouseholdWrapper>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </HouseholdWrapper>
+    </Wrapper>,
+  );
+}
+
+async function openAction(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: /Oatmeal/ }));
+  await userEvent.click(await screen.findByRole('menuitem', { name }));
+  return within(await screen.findByRole('dialog'));
+}
+
+const dates = () => created.map((body) => body.date);
+
+describe('copying a meal', () => {
+  it('plans it for the next 7 days in one action', async () => {
+    serveMeals([oatmeal]);
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Copy to days…');
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Next 7 days' }));
+    expect(dialog.getByText('7 days selected')).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    // Seven saves in a row can take longer than the default second on a busy machine.
+    expect(
+      await screen.findByText('Meal copied to 7 days', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(dates()).toEqual([16, 17, 18, 19, 20, 21, 22].map((day) => `2020-01-${String(day)}`));
+    // Nothing of what was eaten goes along: the server plans every new meal as not eaten.
+    expect(created[0]).toEqual({
+      date: '2020-01-16',
+      mealSlotId: BREAKFAST,
+      recipeId: 'recipe-1',
+      servings: 1.5,
+      notes: 'with nuts',
+      mealTime: '08:15:00',
+      sequenceOrder: null,
+      personId: null,
+    });
+  });
+
+  it('copies to single days picked in the calendar', async () => {
+    serveMeals([oatmeal]);
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Copy to days…');
+    expect(dialog.getByRole('button', { name: 'Copy' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: /15 January/ })).toBeDisabled();
+
+    await userEvent.click(dialog.getByRole('button', { name: /24 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: /17 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    await waitFor(() => {
+      expect(dates()).toEqual(['2020-01-17', '2020-01-24']);
+    });
+  });
+
+  it('keeps only the failed days selected, so that a second try plans none twice', async () => {
+    serveMeals([oatmeal]);
+    refused.add('2020-01-18');
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Copy to days…');
+    await userEvent.click(dialog.getByRole('button', { name: 'Next 7 days' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    expect(await screen.findByText(/Copied to 6 of 7 days/)).toBeInTheDocument();
+    expect(dialog.getByText('1 day selected')).toBeInTheDocument();
+    refused.clear();
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    expect(await screen.findByText('Meal copied to 1 day')).toBeInTheDocument();
+    expect(dates()).toHaveLength(7);
+    expect(dates().at(-1)).toBe('2020-01-18');
+  });
+
+  it('stays open while it copies, so that no day is planned twice', async () => {
+    serveMeals([oatmeal]);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+        await held;
+        created.push((await request.json()) as Body);
+        return HttpResponse.json('new', { status: 201 });
+      }),
+    );
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Copy to days…');
+    await userEvent.click(dialog.getByRole('button', { name: 'Next 7 days' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    answer();
+
+    // Seven saves in a row can take longer than the default second on a busy machine.
+    expect(
+      await screen.findByText('Meal copied to 7 days', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(dates()).toHaveLength(7);
+  });
+
+  it('shows a copy that was saved although its answer was lost', async () => {
+    serveMeals([oatmeal]);
+    server.use(
+      http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+        created.push((await request.json()) as Body);
+        return HttpResponse.error();
+      }),
+    );
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Copy to days…');
+    await userEvent.click(dialog.getByRole('button', { name: /17 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /Oatmeal/, hidden: true })).toHaveLength(2);
+    });
+    expect(dialog.getByText('1 day selected')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['week', /Oatmeal/],
+    ['day', 'Actions for Oatmeal'],
+  ])('does not offer it for a deleted recipe (%s)', async (view, name) => {
+    serveMeals([{ ...oatmeal, recipeDeleted: true }]);
+    renderCalendar(`/calendar?view=${view}&date=2020-01-15`);
+    await userEvent.click(await screen.findByRole('button', { name }));
+
+    expect(await screen.findByRole('menuitem', { name: 'Move to…' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Copy to days…' })).not.toBeInTheDocument();
+  });
+
+  it("does not offer it for another person's private recipe", async () => {
+    serveMeals([{ ...oatmeal, recipeHidden: true }]);
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    await userEvent.click(await screen.findByRole('button', { name: /Private recipe/ }));
+
+    expect(await screen.findByRole('menuitem', { name: 'Move to…' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Copy to days…' })).not.toBeInTheDocument();
+  });
+});
+
+describe('copying the week before', () => {
+  it('fills an empty week, and leaves private recipes of others and deleted ones out', async () => {
+    serveMeals([
+      oatmeal,
+      { ...oatmeal, id: 'meal-2', date: '2020-01-19', mealSlotId: LUNCH },
+      { ...oatmeal, id: 'meal-3', recipeHidden: true },
+      { ...oatmeal, id: 'meal-4', recipeDeleted: true },
+    ]);
+    renderCalendar('/calendar?view=week&date=2020-01-22');
+
+    expect(
+      await screen.findByText('1 meal with a private recipe is left out.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 meal with a deleted recipe is left out.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Copy the week before (2 meals)' }));
+
+    expect(await screen.findByText('2 meals copied')).toBeInTheDocument();
+    expect(created).toMatchObject([
+      { date: '2020-01-22', mealSlotId: BREAKFAST, sequenceOrder: 2 },
+      { date: '2020-01-26', mealSlotId: LUNCH },
+    ]);
+    expect(screen.queryByRole('button', { name: /week before/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Week of/ })).toHaveFocus();
+  });
+
+  it('is copied once, also when the view changes while it copies', async () => {
+    serveMeals([oatmeal]);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+        const body = (await request.json()) as Body;
+        await held;
+        created.push(body);
+        return HttpResponse.json('new', { status: 201 });
+      }),
+    );
+    renderCalendar('/calendar?view=week&date=2020-01-22');
+    const name = 'Copy the week before (1 meal)';
+    await userEvent.click(await screen.findByRole('button', { name }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Day' }));
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Week' }));
+
+    const again = await screen.findByRole('button', { name });
+    expect(again).toHaveAttribute('aria-disabled', 'true');
+    // Not `userEvent`, which respects `pointer-events: none`; a key press does not.
+    again.click();
+    answer();
+
+    expect(await screen.findByText('1 meal copied')).toBeInTheDocument();
+    expect(dates()).toEqual(['2020-01-22']);
+  });
+
+  it('is not offered in a week that has a meal', async () => {
+    serveMeals([oatmeal, { ...oatmeal, id: 'meal-2', date: '2020-01-22' }]);
+    renderCalendar('/calendar?view=week&date=2020-01-22');
+
+    expect(await screen.findByRole('button', { name: /Oatmeal/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /week before/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('moving a meal', () => {
+  async function moved(change: (dialog: Awaited<ReturnType<typeof openAction>>) => Promise<void>) {
+    let sent: unknown;
+    serveMeals([oatmeal]);
+    server.use(
+      http.put(`${BASE}/api/v1/meals/:id`, async ({ request }) => {
+        sent = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Move to…');
+    expect(dialog.getByRole('button', { name: 'Move' })).toBeDisabled();
+    await change(dialog);
+    await userEvent.click(dialog.getByRole('button', { name: 'Move' }));
+    expect(await screen.findByText('Meal moved')).toBeInTheDocument();
+    return sent;
+  }
+
+  it('to another slot drops the time of the old one', async () => {
+    const sent = await moved(async (dialog) => {
+      await userEvent.selectOptions(dialog.getByLabelText('Meal Type'), 'Lunch');
+    });
+
+    expect(sent).toEqual({
+      date: '2020-01-15',
+      mealSlotId: LUNCH,
+      recipeId: 'recipe-1',
+      servings: 1.5,
+      notes: 'with nuts',
+      mealTime: null,
+      sequenceOrder: null,
+    });
+  });
+
+  it('leaves the focus on the date heading, as the meal is gone from its old place', async () => {
+    const meal = { ...oatmeal };
+    serveMeals([meal]);
+    server.use(
+      http.put(`${BASE}/api/v1/meals/:id`, async ({ request }) => {
+        meal.date = ((await request.json()) as Body).date;
+        // From now on the plan loads slowly: the dialog must not close before it.
+        server.use(
+          http.get(`${BASE}/api/v1/meals`, async () => {
+            await delay(150);
+            return HttpResponse.json([meal]);
+          }),
+        );
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Move to…');
+    await userEvent.click(dialog.getByRole('button', { name: /15 Jan 2020/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /17 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Move' }));
+
+    expect(await screen.findByText('Meal moved')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Week of/ })).toHaveFocus();
+    });
+  });
+
+  it('to another day keeps its slot and time', async () => {
+    const sent = await moved(async (dialog) => {
+      await userEvent.click(dialog.getByRole('button', { name: /15 Jan 2020/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /17 January/ }));
+    });
+
+    expect(sent).toMatchObject({
+      date: '2020-01-17',
+      mealSlotId: BREAKFAST,
+      mealTime: '08:15:00',
+    });
+  });
+});

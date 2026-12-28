@@ -48,6 +48,8 @@ function setup(over: Partial<DayMealListProps> = {}, m = meal()) {
     onAddMeal: vi.fn(),
     onEditMeal: vi.fn(),
     onDeleteMeal: vi.fn(),
+    onCopyMeal: vi.fn(),
+    onMoveMeal: vi.fn(),
     onCompleteMeal: vi.fn(),
     onResetMeal: vi.fn(),
     onOverrideMeal: vi.fn(),
