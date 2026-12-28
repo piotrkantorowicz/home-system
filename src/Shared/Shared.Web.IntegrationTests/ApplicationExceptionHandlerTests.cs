@@ -67,6 +67,20 @@ public sealed class ApplicationExceptionHandlerTests
         body.RootElement.GetProperty("rowCount").GetInt32().ShouldBe(1001);
     }
 
+    /// <summary>A value cannot take the name of a member the problem body already has, however it is cased.</summary>
+    [Theory]
+    [InlineData("type")]
+    [InlineData("title")]
+    [InlineData("status")]
+    [InlineData("Detail")]
+    [InlineData("instance")]
+    [InlineData("errors")]
+    [InlineData("CODE")]
+    [InlineData("traceid")]
+    public void DomainException_WhenExtensionTakesAReservedName_Throws(string name)
+        => Should.Throw<ArgumentException>(
+            () => new DomainException("The file is too long.") { Extensions = new Dictionary<string, object> { [name] = 1 } });
+
     /// <summary>400 groups the validation errors by property under <c>errors</c>, like <c>ValidationProblemDetails</c>.</summary>
     [Fact]
     public async Task TryHandle_WhenCommandValidationException_Writes400WithErrorsGroupedByProperty()
