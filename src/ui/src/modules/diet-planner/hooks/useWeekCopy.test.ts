@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 
+import { createWrapper } from '../../../test/utils/queryWrapper';
+
 import { useWeekCopy } from './useWeekCopy';
 
 import type { WeekCopyMeal } from '../utils/copyMeals';
@@ -21,7 +23,7 @@ const soup: WeekCopyMeal = {
 };
 
 const open = (week = '2026-05-04', personId?: string) =>
-  renderHook(() => useWeekCopy(week, personId));
+  renderHook(() => useWeekCopy(week, personId), { wrapper: createWrapper() });
 const meals = (hook: ReturnType<typeof open>) => hook.result.current[0];
 const keep = (hook: ReturnType<typeof open>, next: WeekCopyMeal[]) => {
   act(() => {

@@ -4,6 +4,7 @@ import {
   isPlanned,
   mealCopy,
   shiftDay,
+  weekCopyKey,
   type WeekCopyMeal,
 } from '@modules/diet-planner/utils/copyMeals';
 import { sevenDays } from '@modules/diet-planner/utils/week';
@@ -24,8 +25,8 @@ interface CopyPreviousWeekProps {
   /** Whose plan is shown; `undefined` = the caller's. */
   personId: string | undefined;
   /**
-   * Gets every meal of a copy once it has finished, also when every answer was lost. Gets none when
-   * a copy starts: what is known about the one before is then out of date.
+   * Gets every meal of a copy twice: as missing when it starts, in case the page is closed before it
+   * ends, and with what is known once it has finished, also when every answer was lost.
    */
   onCopied: (meals: WeekCopyMeal[]) => void;
 }
@@ -37,7 +38,7 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
   const singleFlight = useSingleFlight();
   const requestIds = useRequestIds();
   const source = sevenDays(weekStart, -7);
-  const copyKey = ['copy-week', source.from, personId ?? 'me'];
+  const copyKey = weekCopyKey(sevenDays(weekStart).from, personId);
   const copyMeals = useCopyMeals(copyKey);
   // Not `copyMeals.isPending`: another view or week and back gives a new component meanwhile.
   const copying = useIsMutating({ mutationKey: copyKey }) > 0;
@@ -66,7 +67,20 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
       const signature = JSON.stringify([meal.id, request]);
       return { meal, body: { ...request, clientRequestId: requestIds.idFor(signature) } };
     });
-    onCopied([]);
+    const report = (isCopied: (body: (typeof copies)[number]['body']) => boolean) => {
+      onCopied(
+        copies.map(({ meal, body }) => ({
+          id: meal.id,
+          date: body.date,
+          mealSlotId: meal.mealSlotId,
+          slotName: meal.mealSlotName,
+          recipeId: meal.recipeId,
+          recipeName: meal.recipeName,
+          copied: isCopied(body),
+        })),
+      );
+    };
+    report(() => false);
     const { copied, failed, error } = await copyMeals.mutateAsync(copies.map(({ body }) => body));
     // Until then every meal is sent again, also those that were copied.
     if (failed.length === 0) requestIds.reset();
@@ -77,17 +91,7 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
           ? t(saveErrorKey(error, 'calendar.copy_week.error'))
           : t('calendar.copy_week.partial', { copied, total: meals.length }),
       );
-    onCopied(
-      copies.map(({ meal, body }) => ({
-        id: meal.id,
-        date: body.date,
-        mealSlotId: meal.mealSlotId,
-        slotName: meal.mealSlotName,
-        recipeId: meal.recipeId,
-        recipeName: meal.recipeName,
-        copied: !failed.includes(body),
-      })),
-    );
+    report((body) => !failed.includes(body));
   };
 
   return (

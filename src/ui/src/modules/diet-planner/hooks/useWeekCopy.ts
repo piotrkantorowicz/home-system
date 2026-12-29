@@ -1,7 +1,8 @@
+import { useIsMutating } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { useAuth } from 'react-oidc-context';
 
-import type { WeekCopyMeal } from '../utils/copyMeals';
+import { weekCopyKey, type WeekCopyMeal } from '../utils/copyMeals';
 
 const PREFIX = 'home-system-week-copy:';
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -92,7 +93,8 @@ function save(key: string, meals: WeekCopyMeal[]) {
 
 /**
  * The meals of a week copy that missed some, kept on this device per user, week and person until
- * none is missing. Not component state: a copy can end after its page was left.
+ * none is missing. Not component state: a copy can end after its page was left, or be cut off by a
+ * reload. None while a copy into that week runs: which meals it misses is not known yet.
  */
 export function useWeekCopy(
   weekFrom: string,
@@ -102,8 +104,10 @@ export function useWeekCopy(
   const key = `${PREFIX}${subject}:${weekFrom}:${personId ?? 'me'}`;
   const kept = parse(useSyncExternalStore(subscribe, () => readRaw(key)));
 
+  const copying = useIsMutating({ mutationKey: weekCopyKey(weekFrom, personId) }) > 0;
+
   return [
-    kept?.meals ?? [],
+    copying ? [] : (kept?.meals ?? []),
     (meals) => {
       save(key, meals);
     },
