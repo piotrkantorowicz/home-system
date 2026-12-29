@@ -179,7 +179,7 @@ export default function CheckInPage() {
         )}
         <ul className="space-y-2">
           {rows.map((row) => {
-            const { wallet, normalized, invalid, existing, previous, known, retry } = row;
+            const { wallet, normalized, invalid, existing, previous, known, checked, retry } = row;
             const format = (amount: string) => money(amount, { currency: wallet.currency });
             return (
               <CheckInRow
@@ -220,8 +220,9 @@ export default function CheckInPage() {
                 onRetry={retry}
                 note={notes[wallet.id] ?? existing?.note ?? ''}
                 // A saved note that is not shown must not be typed over: without a date, or before the
-                // balances of the date are known. A note already typed stays open while they are read again.
-                noteReadOnly={asOf === '' || (!known && notes[wallet.id] === undefined)}
+                // balances of the date are read; older ones may lack it. A note already typed stays open.
+                noteReadOnly={asOf === '' || (!checked && notes[wallet.id] === undefined)}
+                noteLoading={!checked && !dateInvalid && !retry}
                 formatDelta={(d) => `${d.startsWith('-') ? '' : '+'}${format(d)}`}
                 onChange={(value) => {
                   setAmounts((current) => ({ ...current, [wallet.id]: value }));
@@ -278,6 +279,7 @@ interface CheckInRowProps {
   replaces?: string | undefined;
   note: string;
   noteReadOnly: boolean;
+  noteLoading: boolean;
   /** Set when the balances for the chosen date could not be loaded. */
   onRetry?: (() => void) | undefined;
   formatDelta: (delta: string) => string;
@@ -295,6 +297,7 @@ function CheckInRow({
   replaces,
   note,
   noteReadOnly,
+  noteLoading,
   onRetry,
   formatDelta,
   onChange,
@@ -355,7 +358,7 @@ function CheckInRow({
         <Input
           className="sm:col-span-2"
           aria-label={t('note_for', { name: wallet.name })}
-          placeholder={t('note_optional')}
+          placeholder={t(noteLoading ? 'loading' : 'note_optional')}
           maxLength={NOTE_MAX}
           value={note}
           readOnly={noteReadOnly}

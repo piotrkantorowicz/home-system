@@ -410,6 +410,57 @@ describe('CheckInPage', () => {
     },
   );
 
+  it('takes no note on balances kept from an earlier visit until they are read again', async () => {
+    serveHistory(vi.fn());
+    const url = `${BASE}/api/investments/wallets/w1/snapshots`;
+    const none = { items: [], totalCount: 0, page: 1, pageSize: 2 };
+    server.use(http.get(url, () => HttpResponse.json(none)));
+    const { unmount } = renderPage();
+    await userEvent.type(await chooseDate('2026-09-15'), '850');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save 1 balance' })).toBeEnabled();
+    });
+    unmount();
+
+    // A partner saves a balance with a note before the next visit.
+    const answer = Promise.withResolvers<undefined>();
+    server.use(
+      http.get(url, async () => {
+        await answer.promise;
+        return HttpResponse.json({ items: snapshots, totalCount: 2, page: 1, pageSize: 2 });
+      }),
+    );
+    renderPage();
+    await userEvent.type(await chooseDate('2026-09-15'), '850');
+    const note = screen.getByLabelText('Note for XTB IKE');
+    await userEvent.type(note, 'fee');
+    answer.resolve(undefined);
+
+    await waitFor(() => {
+      expect(note).toHaveValue('bonus');
+    });
+  });
+
+  it('says in the note field that it is loading', async () => {
+    let fail = false;
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () =>
+        fail ? new HttpResponse(null, { status: 500 }) : delay('infinite'),
+      ),
+    );
+    renderPage();
+    await userEvent.type(await chooseDate('2026-09-15'), '850');
+    const note = screen.getByLabelText('Note for XTB IKE');
+    expect(note).toHaveAttribute('placeholder', 'Loading…');
+
+    // The row says what went wrong then.
+    fail = true;
+    await client.cancelQueries();
+    await client.refetchQueries();
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(note).toHaveAttribute('placeholder', 'Note (optional)');
+  });
+
   it('takes a note at once for a wallet that needs no loading', async () => {
     server.use(
       http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => delay('infinite')),
