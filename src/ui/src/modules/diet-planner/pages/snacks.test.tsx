@@ -122,6 +122,7 @@ const texts = {
     menu: 'Actions for Banana (2 pcs)',
     banana: 'Banana (2 pcs)',
     row: 'Breakfast · snack',
+    word: 'Snack',
     added: 'Snack added',
     removed: 'Snack removed',
     eaten: '0 of 1 eaten',
@@ -138,6 +139,7 @@ const texts = {
     menu: 'Akcje dla: Banana (2 szt.)',
     banana: 'Banana (2 szt.)',
     row: 'Breakfast · przekąska',
+    word: 'Przekąska',
     added: 'Przekąska dodana',
     removed: 'Przekąska usunięta',
     eaten: 'zjedzono 0 z 1',
@@ -321,6 +323,14 @@ describe.each(['en', 'pl'] as const)('a snack (%s)', (language) => {
 
     expect(await screen.findByText(text.row)).toBeInTheDocument();
     expect(screen.getByText(text.eaten)).toBeInTheDocument();
+  });
+
+  it('shows only the word on Today when its slot is named so in either language', async () => {
+    const names = ['Snack', 'Przekąska', ' PRZEKĄSKA '];
+    meals = names.map((mealSlotName, i) => ({ ...snack, id: `snack-${String(i)}`, mealSlotName }));
+    renderAt('/today');
+
+    expect(await screen.findAllByText(text.word)).toHaveLength(names.length);
   });
 });
 
