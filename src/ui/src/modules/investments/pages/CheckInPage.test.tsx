@@ -454,6 +454,127 @@ describe('CheckInPage', () => {
     expect(date).toHaveAccessibleDescription(screen.getByRole('alert').textContent);
   });
 
+  it('keeps the notes when the text of the date changes but the date does not', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+    const note = screen.getByLabelText('Note for XTB IKE');
+    await userEvent.type(note, 'after the fee');
+    const date = screen.getByLabelText('Date');
+
+    await userEvent.type(date, ' ');
+
+    expect((date as HTMLInputElement).value.endsWith(' ')).toBe(true);
+    expect(note).toHaveValue('after the fee');
+  });
+
+  it.each([
+    ['its last character', (text: string) => text.slice(-1)],
+    ['its year', (text: string) => text.slice(-4)],
+    ['all of it', (text: string) => text],
+  ])('keeps the notes when the same date is typed again after deleting %s', async (_, part) => {
+    serveHistory(vi.fn());
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), 'after the fee');
+    const date = screen.getByLabelText<HTMLInputElement>('Date');
+    const text = date.value;
+    const deleted = part(text);
+
+    await userEvent.type(date, '{Backspace}'.repeat(deleted.length));
+    expect(date).toHaveValue(text.slice(0, text.length - deleted.length));
+    await userEvent.type(date, deleted);
+
+    expect(date).toHaveValue(text);
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('after the fee');
+  });
+
+  it('brings the notes up again after another whole date on the way to the same one', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    await chooseDate('22 Dec 2025');
+    await userEvent.type(screen.getByLabelText('XTB IKE'), '850');
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), 'after the fee');
+
+    // One digit of the day deleted leaves a real date.
+    await chooseDate('2 Dec 2025');
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('');
+    await chooseDate('22 Dec 2025');
+
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('after the fee');
+  });
+
+  it('shows and sends no note of another date', async () => {
+    const sent = vi.fn();
+    serveHistory(sent);
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), 'after the fee');
+    const date = screen.getByLabelText('Date');
+
+    await userEvent.clear(date);
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('after the fee');
+    await userEvent.type(date, '2026-09-10');
+
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('');
+    const save = screen.getByRole('button', { name: /^Save/ });
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledWith({
+        asOf: '2026-09-10',
+        entries: [{ walletId: 'w1', amount: '850', note: null }],
+      });
+    });
+  });
+
+  it('takes no note while there is no date, so an unseen saved one is not replaced', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    const amount = await chooseDate('2026-09-15');
+    await screen.findByText(/This replaces/);
+    await userEvent.type(amount, '850');
+
+    await userEvent.clear(screen.getByLabelText('Date'));
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), 'x');
+    await chooseDate('2026-09-15');
+
+    await screen.findByText(/This replaces/);
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('bonus');
+  });
+
+  it('asks before leaving with only a note of a date that is no longer chosen', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    const amount = await chooseDate('2026-09-15');
+    await userEvent.type(amount, '850');
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), ' and more');
+
+    await chooseDate('2026-09-10');
+    await userEvent.clear(amount);
+
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('hides the date error again while wrong text is typed further', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    await screen.findByLabelText('XTB IKE');
+    const date = screen.getByLabelText('Date');
+    await userEvent.clear(date);
+    await userEvent.type(date, '31.02');
+    await userEvent.tab();
+    expect(date).toHaveAttribute('aria-invalid', 'true');
+
+    await userEvent.type(date, '.');
+
+    expect(date).toHaveAttribute('aria-invalid', 'false');
+  });
+
   it.each(['2026-08-31', '2026-08-01'])(
     'says there is no earlier balance, not none at all, on %s',
     async (date) => {

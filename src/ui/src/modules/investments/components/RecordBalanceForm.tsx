@@ -117,6 +117,7 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
         <Field id="balance-date" label={t('date')} error={dateError ?? undefined}>
           <DateInput
             id="balance-date"
+            calendarFor={`${t('date')}, ${t('record_balance')}`}
             min={EARLIEST_AS_OF}
             max={today}
             value={asOf}

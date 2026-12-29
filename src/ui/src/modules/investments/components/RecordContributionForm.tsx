@@ -102,6 +102,7 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
         <Field id="contribution-date" label={t('date')} error={dateError ?? undefined}>
           <DateInput
             id="contribution-date"
+            calendarFor={`${t('date')}, ${t('record_contribution')}`}
             min={EARLIEST_AS_OF}
             max={today}
             value={date}

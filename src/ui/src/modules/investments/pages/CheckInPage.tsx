@@ -47,11 +47,16 @@ export default function CheckInPage() {
   // A date that is half typed is not one yet. The error waits for the end of it.
   const [typingDate, setTypingDate] = useState(false);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
-  // Only notes the user touched; the others are sent as null, which keeps the saved one.
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  // The last whole date: its notes stay in view while the date is typed again.
+  const [noteDate, setNoteDate] = useState(today);
+  // By date, as a note belongs to one date's balance, and then by wallet. Only notes the user
+  // touched; the others are sent as null, which keeps the saved one.
+  const [notesByDate, setNotesByDate] = useState<Record<string, Record<string, string>>>({});
+  const notes = notesByDate[noteDate] ?? {};
   useUnsavedInput(
-    [...Object.values(amounts), ...Object.values(notes)].some((text) => text.trim() !== '') &&
-      !mutation.isPending,
+    [amounts, ...Object.values(notesByDate)]
+      .flatMap((texts) => Object.values(texts))
+      .some((text) => text.trim() !== '') && !mutation.isPending,
   );
 
   const active = (wallets.data ?? []).filter((w) => !w.isArchived);
@@ -149,11 +154,14 @@ export default function CheckInPage() {
             value={asOf}
             aria-invalid={showDateError}
             className="w-44"
+            // Also heard for text that leaves the date the same, where `onChange` is not called.
+            onInput={() => {
+              setTypingDate(true);
+            }}
             onChange={(day) => {
               setAsOf(day);
               setTypingDate(true);
-              // A note belongs to one date's balance.
-              setNotes({});
+              if (day !== '') setNoteDate(day);
             }}
             onBlur={() => {
               setTypingDate(false);
@@ -211,12 +219,17 @@ export default function CheckInPage() {
                 }
                 onRetry={retry}
                 note={notes[wallet.id] ?? existing?.note ?? ''}
+                // Without a date a saved note is not shown, so it must not be typed over.
+                noteReadOnly={asOf === ''}
                 formatDelta={(d) => `${d.startsWith('-') ? '' : '+'}${format(d)}`}
                 onChange={(value) => {
                   setAmounts((current) => ({ ...current, [wallet.id]: value }));
                 }}
                 onNoteChange={(value) => {
-                  setNotes((current) => ({ ...current, [wallet.id]: value }));
+                  setNotesByDate((current) => ({
+                    ...current,
+                    [noteDate]: { ...current[noteDate], [wallet.id]: value },
+                  }));
                 }}
               />
             );
@@ -263,6 +276,7 @@ interface CheckInRowProps {
   /** Set when the chosen date already has a balance that saving replaces. */
   replaces?: string | undefined;
   note: string;
+  noteReadOnly: boolean;
   /** Set when the balances for the chosen date could not be loaded. */
   onRetry?: (() => void) | undefined;
   formatDelta: (delta: string) => string;
@@ -279,6 +293,7 @@ function CheckInRow({
   lastLabel,
   replaces,
   note,
+  noteReadOnly,
   onRetry,
   formatDelta,
   onChange,
@@ -342,6 +357,7 @@ function CheckInRow({
           placeholder={t('note_optional')}
           maxLength={NOTE_MAX}
           value={note}
+          readOnly={noteReadOnly}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
             onNoteChange(e.target.value);
           }}

@@ -3,6 +3,7 @@
     "close": "Close",
     "pick_a_date": "Pick a date",
     "open_calendar": "Open calendar",
+    "open_calendar_for": "Open calendar: {{field}}",
     "date_example": "e.g. 22/12/2026",
     "session": {
       "action_failed": "That did not work. Try again.",

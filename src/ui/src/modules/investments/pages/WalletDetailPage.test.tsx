@@ -602,6 +602,33 @@ describe('WalletDetailPage', () => {
   );
 });
 
+describe('WalletDetailPage calendar buttons', () => {
+  it.each([
+    [
+      'en',
+      'Open calendar: Date, Record balance',
+      'Open calendar: Date, Record a deposit or withdrawal',
+    ],
+    [
+      'pl',
+      'Otwórz kalendarz: Data, Zapisz saldo',
+      'Otwórz kalendarz: Data, Zapisz wpłatę lub wypłatę',
+    ],
+  ])('tells the two date fields apart (%s)', async (language, balance, contributed) => {
+    await i18next.changeLanguage(language);
+    try {
+      renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: balance })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: contributed })).toBeInTheDocument();
+      });
+    } finally {
+      await act(() => i18next.changeLanguage('en'));
+    }
+  });
+});
+
 describe('WalletDetailPage archived', () => {
   const archived: Wallet = { ...xtb, isArchived: true };
   const saveButton = () => screen.getByRole('button', { name: 'Save balance' });
