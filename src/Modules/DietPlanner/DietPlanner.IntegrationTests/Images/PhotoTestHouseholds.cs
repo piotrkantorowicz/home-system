@@ -17,4 +17,7 @@ internal sealed class PhotoTestHouseholds : IHouseholdQueryService
         ct.ThrowIfCancellationRequested();
         return Task.FromResult<string?>(null);
     }
+
+    public Task<string?> GetLanguageForAccountAsync(string authSubject, CancellationToken ct = default)
+        => Task.FromResult<string?>(null);
 }

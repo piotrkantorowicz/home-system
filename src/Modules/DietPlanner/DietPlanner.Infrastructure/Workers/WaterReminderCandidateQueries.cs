@@ -10,8 +10,6 @@ internal sealed class WaterReminderCandidateQueries(
     IOptions<DietReminderTickServiceOptions> options)
     : IWaterReminderCandidateQueries
 {
-    private const string DefaultLocale = "en";
-
     private readonly TimeZoneInfo _timeZone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.TimeZoneId);
 
     public async Task<IReadOnlyList<WaterReminderCandidate>> GetCandidatesAsync(
@@ -46,7 +44,6 @@ internal sealed class WaterReminderCandidateQueries(
         return rows
             .Select(r => new WaterReminderCandidate(
                 r.PersonId,
-                DefaultLocale,
                 _timeZone,
                 r.WaterReminderIntervalMinutes,
                 r.WaterWindowStart,

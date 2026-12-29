@@ -44,13 +44,46 @@ public sealed class WeeklySummaryJobTests
         string time = "08:00",
         DateTime? lastAt = null,
         TimeZoneInfo? timeZone = null)
-        => new(personId == Guid.Empty ? Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458") : personId, "en", timeZone ?? TimeZoneInfo.Utc, day, TimeOnly.Parse(time, CultureInfo.InvariantCulture), lastAt);
+        => new(personId == Guid.Empty ? Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458") : personId, timeZone ?? TimeZoneInfo.Utc, day, TimeOnly.Parse(time, CultureInfo.InvariantCulture), lastAt);
 
     /// <summary>Builds the system under test with substituted collaborators.</summary>
     public WeeklySummaryJobTests()
     {
         _persons.GetAuthSubjectForPersonAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns("u1");
+        _persons.GetLanguageForAccountAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
         _sut = new WeeklySummaryJob(_queries, _stateRepo, _bus, _uow, _persons, NullLogger<WeeklySummaryJob>.Instance);
+    }
+
+    /// <summary>A failed language lookup leaves the state alone, so that the summary does not count as sent.</summary>
+    [Fact]
+    public async Task RunAsync_WhenTheLanguageLookupFails_DoesNotRecordTheSummary()
+    {
+        var lastAt = Now.AddDays(-7);
+        var existing = WeeklySummaryState.Create(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), lastAt);
+        _stateRepo.GetByPersonIdAsync(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), Arg.Any<CancellationToken>()).Returns(existing);
+        _persons.GetLanguageForAccountAsync("u1", Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
+        _queries.GetCandidatesAsync(Arg.Any<CancellationToken>()).Returns([MakeCandidate(lastAt: lastAt)]);
+        _queries.GetStatsAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(DefaultStats);
+
+        await Should.ThrowAsync<TimeoutException>(() => _sut.RunAsync(Now, TestContext.Current.CancellationToken));
+
+        existing.LastWeeklySummaryAt.ShouldBe(lastAt);
+    }
+
+    /// <summary>The summary is written in the language saved with the account.</summary>
+    [Fact]
+    public async Task RunAsync_WithASavedLanguage_WritesInThatLanguage()
+    {
+        _persons.GetLanguageForAccountAsync("u1", Arg.Any<CancellationToken>()).Returns("pl");
+        _queries.GetCandidatesAsync(Arg.Any<CancellationToken>()).Returns([MakeCandidate()]);
+        _queries.GetStatsAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(DefaultStats);
+
+        await _sut.RunAsync(Now, TestContext.Current.CancellationToken);
+
+        await _bus.Received(1).PublishAsync(
+            Arg.Is<WeeklySummaryDueIntegrationEvent>(e => e.Locale == "pl"), Arg.Any<CancellationToken>());
     }
 
     /// <summary><c>Name</c> is stable.</summary>

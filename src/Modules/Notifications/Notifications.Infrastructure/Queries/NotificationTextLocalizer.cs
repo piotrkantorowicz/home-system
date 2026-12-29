@@ -11,7 +11,8 @@ internal sealed class NotificationTextLocalizer(INotificationTemplateRegistry te
 {
     public NotificationDto Localize(NotificationListRow row, string locale)
     {
-        if (locale != "pl" || !Enum.TryParse(row.Type, out NotificationType type))
+        // English too: a message is stored in the language of the account when it was sent, which can have changed.
+        if (locale is not ("en" or "pl") || !Enum.TryParse(row.Type, out NotificationType type))
             return Original(row);
 
         try
@@ -40,8 +41,12 @@ internal sealed class NotificationTextLocalizer(INotificationTemplateRegistry te
                     }
                     break;
                 case NotificationType.GoalMilestone:
-                    if (!payload.TryGetProperty("Value", out var target)) return Original(row);
-                    values["TargetWeightKg"] = target.ToString();
+                    // The English text is the label; the Polish one is built from the number.
+                    var (placeholder, property) = locale == "en"
+                        ? ("MilestoneLabel", "MilestoneLabel")
+                        : ("TargetWeightKg", "Value");
+                    if (!payload.TryGetProperty(property, out var milestone)) return Original(row);
+                    values[placeholder] = milestone.ToString();
                     break;
                 case NotificationType.WaterReminder:
                     break;

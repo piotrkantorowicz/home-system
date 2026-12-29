@@ -8,6 +8,7 @@ using DietPlanner.Contracts.Events;
 using DietPlanner.Domain.Ledgers;
 using DietPlanner.Domain.Repositories;
 using Household.Contracts.Interfaces;
+using NSubstitute.ExceptionExtensions;
 using Shared.Abstractions.Core.Domain;
 using Shared.Abstractions.Messaging;
 
@@ -33,14 +34,43 @@ public sealed class WaterReminderJobTests
         string windowEnd = "22:00",
         DateTime? lastAt = null,
         TimeZoneInfo? timeZone = null)
-        => new(personId == Guid.Empty ? Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458") : personId, "en", timeZone ?? TimeZoneInfo.Utc, intervalMinutes,
+        => new(personId == Guid.Empty ? Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458") : personId, timeZone ?? TimeZoneInfo.Utc, intervalMinutes,
             TimeOnly.Parse(windowStart, CultureInfo.InvariantCulture), TimeOnly.Parse(windowEnd, CultureInfo.InvariantCulture), lastAt);
 
     /// <summary>Builds the system under test with substituted collaborators.</summary>
     public WaterReminderJobTests()
     {
         _persons.GetAuthSubjectForPersonAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns("u1");
+        _persons.GetLanguageForAccountAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
         _sut = new WaterReminderJob(_queries, _stateRepo, _bus, _uow, _persons);
+    }
+
+    /// <summary>A failed language lookup leaves the state alone: a later job of the same tick saves what is tracked, and the reminder would count as sent.</summary>
+    [Fact]
+    public async Task RunAsync_WhenTheLanguageLookupFails_DoesNotRecordTheReminder()
+    {
+        var lastAt = Now.AddHours(-2);
+        var existing = WaterReminderState.Create(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), lastAt);
+        _stateRepo.GetByPersonIdAsync(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), Arg.Any<CancellationToken>()).Returns(existing);
+        _persons.GetLanguageForAccountAsync("u1", Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
+        _queries.GetCandidatesAsync(Now, Arg.Any<CancellationToken>()).Returns([MakeCandidate(lastAt: lastAt)]);
+
+        await Should.ThrowAsync<TimeoutException>(() => _sut.RunAsync(Now, TestContext.Current.CancellationToken));
+
+        existing.LastWaterReminderAt.ShouldBe(lastAt);
+    }
+
+    /// <summary>The reminder is written in the language saved with the account.</summary>
+    [Fact]
+    public async Task RunAsync_WithASavedLanguage_WritesInThatLanguage()
+    {
+        _persons.GetLanguageForAccountAsync("u1", Arg.Any<CancellationToken>()).Returns("pl");
+        _queries.GetCandidatesAsync(Now, Arg.Any<CancellationToken>()).Returns([MakeCandidate()]);
+
+        await _sut.RunAsync(Now, TestContext.Current.CancellationToken);
+
+        await _bus.Received(1).PublishAsync(
+            Arg.Is<WaterReminderDueIntegrationEvent>(e => e.Locale == "pl"), Arg.Any<CancellationToken>());
     }
 
     /// <summary><c>Name</c> is stable.</summary>

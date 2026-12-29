@@ -13,7 +13,6 @@ internal sealed class WeeklySummaryCandidateQueries(
     IOptions<DietReminderTickServiceOptions> options)
     : IWeeklySummaryCandidateQueries
 {
-    private const string DefaultLocale = "en";
     private const decimal MlPerLiter = 1000m;
     private const int DaysInWeek = 7;
 
@@ -38,7 +37,6 @@ internal sealed class WeeklySummaryCandidateQueries(
         return rows
             .Select(r => new WeeklySummaryCandidate(
                 r.PersonId,
-                DefaultLocale,
                 _timeZone,
                 r.WeeklySummaryDayOfWeek,
                 r.WeeklySummaryTimeOfDay,
