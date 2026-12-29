@@ -43,6 +43,11 @@ export function mealCopy(
   };
 }
 
+/** Finds a running copy into the week that starts on `weekFrom`. */
+export function weekCopyKey(weekFrom: string, personId: string | undefined): readonly string[] {
+  return ['copy-week', weekFrom, personId ?? 'me'];
+}
+
 /** A meal of a copied week, on its new day. */
 export interface WeekCopyMeal {
   /** Of the meal it was copied from. */

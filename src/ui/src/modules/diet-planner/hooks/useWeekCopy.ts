@@ -1,14 +1,19 @@
+import { useIsMutating } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { useAuth } from 'react-oidc-context';
 
-import type { WeekCopyMeal } from '../utils/copyMeals';
+import { weekCopyKey, type WeekCopyMeal } from '../utils/copyMeals';
 
 const PREFIX = 'home-system-week-copy:';
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+// The server can still save a meal after a reload, or for a copy in another tab.
+const UNFINISHED_MS = 10 * 60 * 1000;
 
 interface KeptCopy {
   savedAt: number;
   meals: WeekCopyMeal[];
+  /** Saved when the copy started, and nothing was heard of it since. */
+  unfinished?: boolean;
 }
 
 const listeners = new Set<() => void>();
@@ -53,7 +58,7 @@ function parse(raw: string | null): KeptCopy | null {
     return typeof kept?.savedAt === 'number' &&
       Array.isArray(kept.meals) &&
       kept.meals.every(isCopyMeal)
-      ? { savedAt: kept.savedAt, meals: kept.meals }
+      ? { savedAt: kept.savedAt, meals: kept.meals, unfinished: kept.unfinished === true }
       : null;
   } catch {
     return null;
@@ -73,10 +78,10 @@ function removeOldCopies() {
   }
 }
 
-function save(key: string, meals: WeekCopyMeal[]) {
+function save(key: string, meals: WeekCopyMeal[], unfinished: boolean) {
   // Without a missing meal there is nothing left to name.
   const raw = meals.some((meal) => !meal.copied)
-    ? JSON.stringify({ savedAt: Date.now(), meals } satisfies KeptCopy)
+    ? JSON.stringify({ savedAt: Date.now(), meals, unfinished } satisfies KeptCopy)
     : null;
   unsaved.delete(key);
   try {
@@ -92,21 +97,29 @@ function save(key: string, meals: WeekCopyMeal[]) {
 
 /**
  * The meals of a week copy that missed some, kept on this device per user, week and person until
- * none is missing. Not component state: a copy can end after its page was left.
+ * none is missing. Not component state: a copy can end after its page was left, or be cut off by a
+ * reload. None while a copy into that week runs: which meals it misses is not known yet.
+ * After `settledAt`, a week that is still empty means that nothing was copied.
  */
 export function useWeekCopy(
   weekFrom: string,
   personId: string | undefined,
-): [meals: WeekCopyMeal[], keep: (meals: WeekCopyMeal[]) => void, savedAt: number] {
+): [
+  meals: WeekCopyMeal[],
+  keep: (meals: WeekCopyMeal[], unfinished?: boolean) => void,
+  settledAt: number,
+] {
   const subject = useAuth().user?.profile.sub ?? '';
   const key = `${PREFIX}${subject}:${weekFrom}:${personId ?? 'me'}`;
   const kept = parse(useSyncExternalStore(subscribe, () => readRaw(key)));
 
+  const copying = useIsMutating({ mutationKey: weekCopyKey(weekFrom, personId) }) > 0;
+
   return [
-    kept?.meals ?? [],
-    (meals) => {
-      save(key, meals);
+    copying ? [] : (kept?.meals ?? []),
+    (meals, unfinished = false) => {
+      save(key, meals, unfinished);
     },
-    kept?.savedAt ?? 0,
+    (kept?.savedAt ?? 0) + (kept?.unfinished ? UNFINISHED_MS : 0),
   ];
 }
