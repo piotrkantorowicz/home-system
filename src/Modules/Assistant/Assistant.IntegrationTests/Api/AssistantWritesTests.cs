@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Assistant.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.AI;
 
@@ -111,6 +112,44 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
 
         SentBeforeHeldCall(sent).ShouldBe(SentWhenHeld());
         HeldReasoning(sent).ShouldBe([$"held {_tag}"]);
+    }
+
+    /// <summary>
+    /// #1388 — the same on the wire: the request body the Anthropic client builds after the decision repeats the body
+    /// it built when the write was held, then the held call with its signed thinking.
+    /// </summary>
+    /// <param name="decision">Which button was pressed.</param>
+    [Theory]
+    [InlineData("confirm")]
+    [InlineData("cancel")]
+    public async Task Decide_AnthropicClient_RepeatsTheHeldRequestBody(string decision)
+    {
+        using var factory = new AssistantApiFactory(databases, realProvider: true);
+        var me = await factory.HouseholdOwnerAsync();
+        await AssistantApiFactory.CreateWalletAsync(me, $"Żółty \"{_tag}\"");
+        factory.Provider.AnthropicThinksThenCallsTool("first", "list_wallets", new());
+        factory.Provider.AnthropicThinksThenCallsTool("held", "create_wallet", Wallet($"Held {_tag}"));
+        factory.Provider.AnthropicAnswers("Done.");
+        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new Dictionary<string, object?>
+        {
+            [decision] = Data(held, "pending_action").GetProperty("token").GetString(),
+            ["messages"] = Data(held, "history").GetProperty("messages"),
+        });
+
+        Data(events, "text").GetProperty("text").GetString().ShouldBe("Done.");
+        JsonNode[] bodies = [.. factory.Provider.Requests.Select(r => JsonNode.Parse(r.Body)!)];
+        bodies.Length.ShouldBe(3);
+        JsonArray before = bodies[1]["messages"]!.AsArray(), after = bodies[2]["messages"]!.AsArray();
+        Compared(bodies[2]["tools"]!).ShouldBe(Compared(bodies[1]["tools"]!));
+        Compared(bodies[2]["system"]!).ShouldBe(Compared(bodies[1]["system"]!));
+        after.Count.ShouldBe(before.Count + 2);
+        after.Take(before.Count).Select(m => Compared(m!)).ShouldBe(before.Select(m => Compared(m!)));
+        JsonArray call = after[before.Count]!["content"]!.AsArray();
+        call.Select(block => block!["type"]!.GetValue<string>()).ShouldBe(["thinking", "tool_use"]);
+        call[0]!["thinking"]!.GetValue<string>().ShouldBe("held");
+        call[0]!["signature"]!.GetValue<string>().ShouldBe("signature of held");
     }
 
     /// <summary>#1388 — older turns are cut at the same place on confirm, although the held turn has grown the history past the allowance.</summary>
@@ -594,6 +633,18 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
             DataContent d => $"{m.Role} data {d.Uri}",
             _ => $"{m.Role} text {c}",
         })).Where(line => line is not null));
+
+    // What Anthropic compares before a thinking block: not the cache marks, and not earlier thinking.
+    private static string Compared(JsonNode node)
+    {
+        JsonNode copy = node.DeepClone();
+        JsonArray blocks = copy as JsonArray ?? copy["content"]!.AsArray();
+        blocks.RemoveAll(block => block?["type"]?.GetValue<string>() == "thinking");
+        foreach (JsonObject block in blocks.OfType<JsonObject>())
+            block.Remove("cache_control");
+
+        return copy.ToJsonString();
+    }
 
     private static string HeldCallId(JsonElement history)
         => history.Deserialize<List<ChatMessage>>(AIJsonUtilities.DefaultOptions)!
