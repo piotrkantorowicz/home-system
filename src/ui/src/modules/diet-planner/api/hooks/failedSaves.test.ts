@@ -424,6 +424,46 @@ describe('a save or delete without a connection', () => {
     expect(requests).not.toContain('PUT');
   });
 
+  it.each([
+    ['create a meal', ['meals', 'summary', 'shopping']],
+    ['record a snack', ['meals', 'summary']],
+  ])('%s: reads the lists again after a lost answer, without waiting', async (name, lists) => {
+    const keys = {
+      meals: queryKeys.meals.all(),
+      summary: queryKeys.nutritionSummary.all(),
+      shopping: queryKeys.shoppingList.all(),
+    };
+    const loaded: string[] = [];
+    let isFirst = true;
+    const load = (list: string) => {
+      loaded.push(list);
+      // The second time they never finish.
+      return isFirst ? Promise.resolve([]) : new Promise(() => undefined);
+    };
+    const useSave = saves.find(([save]) => save === name)?.[1];
+    if (!useSave) throw new Error(`no save called ${name}`);
+    const { result } = renderHook(
+      () => ({
+        meals: useQuery({ queryKey: keys.meals, queryFn: () => load('meals') }),
+        summary: useQuery({ queryKey: keys.summary, queryFn: () => load('summary') }),
+        shopping: useQuery({ queryKey: keys.shopping, queryFn: () => load('shopping') }),
+        save: useSave(),
+      }),
+      { wrapper: createWrapper(queryClient) },
+    );
+    await vi.waitFor(() => {
+      expect(result.current.meals.isSuccess).toBe(true);
+      expect(result.current.summary.isSuccess).toBe(true);
+      expect(result.current.shopping.isSuccess).toBe(true);
+    });
+    isFirst = false;
+    loaded.length = 0;
+
+    await expect(result.current.save()).rejects.toThrow();
+
+    expect(loaded.toSorted()).toEqual(lists.toSorted());
+  });
+
   it('keeps a save made online pending until the lists are loaded again', async () => {
     let load: (() => void) | undefined;
     let isFirst = true;

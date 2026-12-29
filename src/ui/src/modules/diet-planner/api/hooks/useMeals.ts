@@ -106,6 +106,14 @@ export function useCreateMeal() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.nutritionSummary.all() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.all() });
     },
+    // It can be saved although its answer was lost. The message about the failure does not wait.
+    onError: () => {
+      void refreshAfterSave(queryClient, [
+        queryKeys.meals.all(),
+        queryKeys.nutritionSummary.all(),
+        queryKeys.shoppingList.all(),
+      ]);
+    },
   });
 }
 
@@ -299,6 +307,10 @@ export function useRecordSnack() {
         });
     },
     onSuccess: () => refreshAfterSnack(queryClient),
+    // As for a meal: it can be saved although its answer was lost.
+    onError: () => {
+      void refreshAfterSnack(queryClient);
+    },
   });
 }
 
