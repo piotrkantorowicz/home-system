@@ -32,6 +32,7 @@ public sealed class GoalMilestoneEvaluatorTests
     public GoalMilestoneEvaluatorTests()
     {
         _persons.GetAuthSubjectForPersonAsync(PersonId, Arg.Any<CancellationToken>()).Returns("user-1");
+        _persons.GetLanguageForAccountAsync("user-1", Arg.Any<CancellationToken>()).Returns((string?)null);
         _profiles.GetByPersonIdAsync(PersonId, Arg.Any<CancellationToken>()).Returns(_profile);
         _entries.GetLatestByPersonAsync(PersonId, null, Arg.Any<CancellationToken>())
             .Returns(Entry(Today.AddDays(-1), 72m));
@@ -47,6 +48,7 @@ public sealed class GoalMilestoneEvaluatorTests
         await _bus.Received(1).PublishAsync(
             Arg.Is<GoalMilestoneReachedIntegrationEvent>(e =>
                 e.UserId == "user-1" &&
+                e.Locale == "en" &&
                 e.GoalKind == "WeightTarget" &&
                 e.Value == 70m &&
                 e.MilestoneLabel.Contains("70") &&
@@ -54,6 +56,18 @@ public sealed class GoalMilestoneEvaluatorTests
             Arg.Any<CancellationToken>());
         _profiles.Received(1).Update(_profile);
         _profile.TargetWeightReachedAt.ShouldBe(_clock.GetUtcNow().UtcDateTime);
+    }
+
+    /// <summary>The message is written in the language saved with the account.</summary>
+    [Fact]
+    public async Task HandleAsync_WithASavedLanguage_PublishesInThatLanguage()
+    {
+        _persons.GetLanguageForAccountAsync("user-1", Arg.Any<CancellationToken>()).Returns("pl");
+
+        await HandleAsync(69.5m);
+
+        await _bus.Received(1).PublishAsync(
+            Arg.Is<GoalMilestoneReachedIntegrationEvent>(e => e.Locale == "pl"), Arg.Any<CancellationToken>());
     }
 
     /// <summary>An entry short of the target changes nothing.</summary>

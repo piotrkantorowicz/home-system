@@ -26,7 +26,37 @@ public sealed class MealReminderJobTests
     public MealReminderJobTests()
     {
         _persons.GetAuthSubjectForPersonAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns("u1");
+        _persons.GetLanguageForAccountAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
         _sut = new MealReminderJob(_queries, _ledger, _bus, _uow, _persons);
+    }
+
+    /// <summary>Each recipient gets the language of their own account, in both kinds of message.</summary>
+    [Fact]
+    public async Task RunAsync_WithSavedLanguages_WritesToEachRecipientInTheirOwn()
+    {
+        var polish = Guid.NewGuid();
+        var undecided = Guid.NewGuid();
+        _persons.GetAuthSubjectForPersonAsync(polish, Arg.Any<CancellationToken>()).Returns("u-pl");
+        _persons.GetAuthSubjectForPersonAsync(undecided, Arg.Any<CancellationToken>()).Returns("u-none");
+        _persons.GetLanguageForAccountAsync("u-pl", Arg.Any<CancellationToken>()).Returns("pl");
+        _queries.GetDueRemindersAsync(Now, Arg.Any<CancellationToken>()).Returns([
+            new MealReminderCandidate(polish, Guid.NewGuid(), "Lunch", Now.AddMinutes(10)),
+            new MealReminderCandidate(undecided, Guid.NewGuid(), "Lunch", Now.AddMinutes(10))]);
+        _queries.GetMissedRemindersAsync(Now, Arg.Any<CancellationToken>()).Returns([
+            new MealReminderCandidate(polish, Guid.NewGuid(), "Breakfast", Now.AddHours(-2)),
+            new MealReminderCandidate(undecided, Guid.NewGuid(), "Breakfast", Now.AddHours(-2))]);
+
+        await _sut.RunAsync(Now, TestContext.Current.CancellationToken);
+
+        foreach (var (subject, language) in new[] { ("u-pl", "pl"), ("u-none", "en") })
+        {
+            await _bus.Received(1).PublishAsync(
+                Arg.Is<MealReminderDueIntegrationEvent>(e => e.UserId == subject && e.Locale == language), Arg.Any<CancellationToken>());
+            await _bus.Received(1).PublishAsync(
+                Arg.Is<MealMissedIntegrationEvent>(e => e.UserId == subject && e.Locale == language), Arg.Any<CancellationToken>());
+            // One lookup for both messages of the account.
+            await _persons.Received(1).GetLanguageForAccountAsync(subject, Arg.Any<CancellationToken>());
+        }
     }
 
     /// <summary><c>Name</c> is stable.</summary>
@@ -55,7 +85,7 @@ public sealed class MealReminderJobTests
         var entryId = Guid.NewGuid();
         var planned = Now.AddMinutes(10);
         _queries.GetDueRemindersAsync(Now, Arg.Any<CancellationToken>())
-            .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), "en", entryId, "Lunch", planned)]);
+            .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), entryId, "Lunch", planned)]);
         _queries.GetMissedRemindersAsync(Now, Arg.Any<CancellationToken>()).Returns([]);
         _ledger.ExistsAsync(Arg.Any<MealEntryId>(), MealReminderKind.Reminder, Arg.Any<CancellationToken>())
             .Returns(false);
@@ -85,7 +115,7 @@ public sealed class MealReminderJobTests
         var planned = Now.AddHours(-2);
         _queries.GetDueRemindersAsync(Now, Arg.Any<CancellationToken>()).Returns([]);
         _queries.GetMissedRemindersAsync(Now, Arg.Any<CancellationToken>())
-            .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), "en", entryId, "Breakfast", planned)]);
+            .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), entryId, "Breakfast", planned)]);
         _ledger.ExistsAsync(Arg.Any<MealEntryId>(), MealReminderKind.Missed, Arg.Any<CancellationToken>())
             .Returns(false);
 
@@ -107,7 +137,7 @@ public sealed class MealReminderJobTests
     {
         var entryId = Guid.NewGuid();
         _queries.GetDueRemindersAsync(Now, Arg.Any<CancellationToken>())
-            .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), "en", entryId, "Lunch", Now.AddMinutes(5))]);
+            .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), entryId, "Lunch", Now.AddMinutes(5))]);
         _queries.GetMissedRemindersAsync(Now, Arg.Any<CancellationToken>()).Returns([]);
         _ledger.ExistsAsync(Arg.Is<MealEntryId>(id => id.Value == entryId), MealReminderKind.Reminder,
                 Arg.Any<CancellationToken>())
@@ -130,11 +160,11 @@ public sealed class MealReminderJobTests
 
         _queries.GetDueRemindersAsync(Now, Arg.Any<CancellationToken>())
             .Returns([
-                new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), "en", dueId1, "Lunch", Now.AddMinutes(10)),
-                new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), "en", dueId2, "Snack", Now.AddMinutes(20))
+                new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), dueId1, "Lunch", Now.AddMinutes(10)),
+                new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), dueId2, "Snack", Now.AddMinutes(20))
             ]);
         _queries.GetMissedRemindersAsync(Now, Arg.Any<CancellationToken>())
-            .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), "en", missedId, "Breakfast", Now.AddHours(-2))]);
+            .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), missedId, "Breakfast", Now.AddHours(-2))]);
 
         // dueId1 already sent; dueId2 and missedId fresh
         _ledger.ExistsAsync(Arg.Is<MealEntryId>(id => id.Value == dueId1), MealReminderKind.Reminder, Arg.Any<CancellationToken>())

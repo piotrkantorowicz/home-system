@@ -11,7 +11,6 @@ internal sealed class MealReminderCandidateQueries(
     IOptions<DietReminderTickServiceOptions> options)
     : IMealReminderCandidateQueries
 {
-    private const string DefaultLocale = "en";
     private static readonly TimeSpan MissedLookback = TimeSpan.FromHours(24);
 
     private readonly TimeZoneInfo _timeZone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.TimeZoneId);
@@ -53,7 +52,7 @@ internal sealed class MealReminderCandidateQueries(
             if (plannedAt > nowUtc && plannedAt <= leadEnd)
             {
                 result.Add(new MealReminderCandidate(
-                    r.PersonId, DefaultLocale, r.EntryId.Value, r.SlotName, plannedAt));
+                    r.PersonId, r.EntryId.Value, r.SlotName, plannedAt));
             }
         }
 
@@ -97,7 +96,7 @@ internal sealed class MealReminderCandidateQueries(
             if (missedAt <= nowUtc && plannedAt > nowUtc.Subtract(MissedLookback))
             {
                 result.Add(new MealReminderCandidate(
-                    r.PersonId, DefaultLocale, r.EntryId.Value, r.SlotName, plannedAt));
+                    r.PersonId, r.EntryId.Value, r.SlotName, plannedAt));
             }
         }
 

@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.EventHandlers;
 
+using DietPlanner.Application.Households;
 using DietPlanner.Contracts.Events;
 using DietPlanner.Domain.Events;
 using DietPlanner.Domain.Repositories;
@@ -16,8 +17,6 @@ internal sealed class GoalMilestoneEvaluator(
     TimeProvider clock)
     : IDomainEventHandler<WeightEntryAddedDomainEvent>
 {
-    // v1 default — N7+ may pass per-user locale via DietReminderSettings or user profile.
-    private const string DefaultLocale = "en";
     private const string GoalKind = "WeightTarget";
 
     public async Task HandleAsync(WeightEntryAddedDomainEvent domainEvent, CancellationToken ct = default)
@@ -48,7 +47,7 @@ internal sealed class GoalMilestoneEvaluator(
             EventId: Guid.CreateVersion7(),
             OccurredAt: now,
             UserId: authSubject,
-            Locale: DefaultLocale,
+            Locale: await persons.GetMessageLanguageAsync(authSubject, ct),
             GoalKind: GoalKind,
             MilestoneLabel: $"Reached target weight of {profile.TargetWeightKg} kg",
             Value: profile.TargetWeightKg);

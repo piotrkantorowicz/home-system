@@ -3,9 +3,11 @@ namespace Household.IntegrationTests.Api;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Household.Contracts.Interfaces;
 using Household.Infrastructure.Persistence;
 using Household.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>#993 — preferences are saved with the signed-in account and apply on every device.</summary>
 public sealed class PreferencesEndpointsTests : IClassFixture<HouseholdDatabaseFixture>, IDisposable
@@ -197,6 +199,25 @@ public sealed class PreferencesEndpointsTests : IClassFixture<HouseholdDatabaseF
         (await GetAsync(early)).Theme.ShouldBe("dark");
         (await early.PostAsync($"/api/households/{householdId}/leave", null, Ct)).EnsureSuccessStatusCode();
         (await GetAsync(early)).Theme.ShouldBe("dark");
+    }
+
+    /// <summary>Other modules read the saved language of an account; one that chose nothing, or does not exist, has none.</summary>
+    [Fact]
+    public async Task GetLanguageForAccount_ReturnsOnlyASavedLanguageThatTheAppOffers()
+    {
+        var (polish, undecided, outdated) = (Subject(), Subject(), Subject());
+        await PatchAsync(_factory.CreateClientFor(polish), new { language = "pl" });
+        await PatchAsync(_factory.CreateClientFor(undecided), new { theme = "dark" });
+        await PatchAsync(_factory.CreateClientFor(outdated), new { language = "pl" });
+        await using (var db = Db())
+            await db.Database.ExecuteSqlAsync($"UPDATE user_preferences SET language = 'de' WHERE auth_subject = {outdated}", Ct);
+        using var scope = _factory.Services.CreateScope();
+        var households = scope.ServiceProvider.GetRequiredService<IHouseholdQueryService>();
+
+        (await households.GetLanguageForAccountAsync(polish, Ct)).ShouldBe("pl");
+        (await households.GetLanguageForAccountAsync(undecided, Ct)).ShouldBeNull();
+        (await households.GetLanguageForAccountAsync(outdated, Ct)).ShouldBeNull();
+        (await households.GetLanguageForAccountAsync(Subject(), Ct)).ShouldBeNull();
     }
 
     private static string Subject() => $"auth|{Guid.NewGuid():N}";

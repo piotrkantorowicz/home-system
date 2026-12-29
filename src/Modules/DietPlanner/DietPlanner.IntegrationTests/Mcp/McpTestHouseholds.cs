@@ -44,4 +44,7 @@ internal sealed class McpTestHouseholds : IHouseholdQueryService
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(TestAuthHandler.SubjectFor(personId));
     }
+
+    public Task<string?> GetLanguageForAccountAsync(string authSubject, CancellationToken ct = default)
+        => Task.FromResult<string?>(null);
 }
