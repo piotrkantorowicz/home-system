@@ -1,5 +1,5 @@
 import { useCopyMeals, useMeals } from '@modules/diet-planner/api/hooks/useMeals';
-import { canCopy, mealCopy, shiftDay } from '@modules/diet-planner/utils/copyMeals';
+import { canCopy, isPlanned, mealCopy, shiftDay } from '@modules/diet-planner/utils/copyMeals';
 import { sevenDays } from '@modules/diet-planner/utils/week';
 import { loadFailed, saveErrorKey } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
@@ -43,8 +43,10 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
   if (!previous.data || previous.isPlaceholderData) return null;
 
   const meals = previous.data.filter(canCopy);
-  const hidden = previous.data.filter((meal) => meal.recipeHidden).length;
-  const deleted = previous.data.filter((meal) => meal.recipeDeleted && !meal.recipeHidden).length;
+  const leftOut = previous.data.filter((meal) => isPlanned(meal) && !meal.recipeAvailable);
+  const hidden = leftOut.filter((meal) => meal.recipeHidden).length;
+  const deleted = leftOut.filter((meal) => meal.recipeDeleted && !meal.recipeHidden).length;
+  const unavailable = leftOut.length - hidden - deleted;
   if (meals.length === 0) return null;
 
   const copy = async () => {
@@ -78,6 +80,11 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
         {deleted > 0 && (
           <p className="text-text-2">
             {t('calendar.copy_week.left_out_deleted', { count: deleted })}
+          </p>
+        )}
+        {unavailable > 0 && (
+          <p className="text-text-2">
+            {t('calendar.copy_week.left_out_unavailable', { count: unavailable })}
           </p>
         )}
       </div>

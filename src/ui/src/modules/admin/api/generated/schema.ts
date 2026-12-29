@@ -2512,6 +2512,7 @@ export interface components {
             recipeImage: null | components["schemas"]["RecipeImageDto"];
             recipeHidden: boolean;
             recipeDeleted: boolean;
+            recipeAvailable: boolean;
             /** Format: double */
             plannedCalories: number | string;
         };

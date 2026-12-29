@@ -80,6 +80,7 @@ const planned: MealEntryDto = {
   recipeImage: null,
   recipeHidden: false,
   recipeDeleted: false,
+  recipeAvailable: true,
   plannedCalories: 300,
 };
 

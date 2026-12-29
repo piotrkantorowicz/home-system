@@ -73,6 +73,7 @@ const snack: MealEntryDto = {
   recipeImage: null,
   recipeHidden: false,
   recipeDeleted: false,
+  recipeAvailable: true,
   plannedCalories: 0,
 };
 

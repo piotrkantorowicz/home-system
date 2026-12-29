@@ -319,7 +319,9 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         var after = (await client.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct))!.Single();
 
         before.RecipeDeleted.ShouldBeFalse();
+        before.RecipeAvailable.ShouldBeTrue();
         after.RecipeDeleted.ShouldBeTrue();
+        after.RecipeAvailable.ShouldBeFalse();
         after.RecipeName.ShouldBe(before.RecipeName);
     }
 
