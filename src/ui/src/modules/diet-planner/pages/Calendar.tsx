@@ -39,6 +39,7 @@ import {
 } from '../api/hooks/useMeals';
 import { CopyMealDialog } from '../components/calendar/CopyMealDialog';
 import { CopyPreviousWeek } from '../components/calendar/CopyPreviousWeek';
+import { MissedMeals } from '../components/calendar/MissedMeals';
 import { MissingSchedule } from '../components/calendar/MissingSchedule';
 import { MoveMealDialog } from '../components/calendar/MoveMealDialog';
 import { WeekGrid } from '../components/calendar/WeekGrid';
@@ -49,7 +50,13 @@ import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
 import { SnackDialog } from '../components/diet-plans/SnackDialog';
 import { MealScheduleForm } from '../components/settings/MealScheduleForm';
-import { canCopy, isPlanned, type PlannedMeal } from '../utils/copyMeals';
+import {
+  canCopy,
+  isPlanned,
+  missingMeals,
+  type PlannedMeal,
+  type WeekCopyMeal,
+} from '../utils/copyMeals';
 import { canWriteLibrary, mealAccess, plannableMembers } from '../utils/householdAccess';
 import { slotAt } from '../utils/slotAt';
 import { getWeekStart, SHORT_WEEK_DAYS, shortWeek } from '../utils/week';
@@ -189,6 +196,14 @@ export default function Calendar() {
     to: weekRange.to,
     ...(personId !== undefined ? { personId } : {}),
   });
+
+  // Kept here by week and person: the offer to copy goes away once the week has meals.
+  const [weekCopies, setWeekCopies] = useState<Record<string, WeekCopyMeal[]>>({});
+  const weekCopyKey = `${weekRange.from} ${personId ?? 'me'}`;
+  const missedMeals = missingMeals(
+    weekCopies[weekCopyKey] ?? [],
+    weekQuery.isPlaceholderData ? undefined : weekQuery.data,
+  );
 
   // Everything planned for the week, eaten or not (meal quantities already include overrides).
   const weeklyTotals = (weekQuery.data ?? []).reduce<WeekTotals>(
@@ -507,6 +522,15 @@ export default function Calendar() {
             ))}
           </div>
         )}
+        {missedMeals.length > 0 && (
+          <MissedMeals
+            meals={missedMeals}
+            onClose={() => {
+              setWeekCopies((copies) => ({ ...copies, [weekCopyKey]: [] }));
+              dateHeadingRef.current?.focus();
+            }}
+          />
+        )}
         <LoadError queries={planQueries} />
         {view === 'day' &&
           !planFailed &&
@@ -551,7 +575,10 @@ export default function Calendar() {
           <CopyPreviousWeek
             weekStart={weekStart}
             personId={personId}
-            onCopied={() => dateHeadingRef.current?.focus()}
+            onCopied={(meals) => {
+              setWeekCopies((copies) => ({ ...copies, [weekCopyKey]: meals }));
+              dateHeadingRef.current?.focus();
+            }}
           />
         ) : null}
         {view === 'week' && !planFailed && !noSchedule ? (
