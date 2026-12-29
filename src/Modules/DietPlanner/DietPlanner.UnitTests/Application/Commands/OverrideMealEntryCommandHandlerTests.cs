@@ -96,6 +96,61 @@ public sealed class OverrideMealEntryCommandHandlerTests
             _sut.HandleAsync(command, TestContext.Current.CancellationToken));
     }
 
+    /// <summary>A replacement recipe that is already on the entry may stay after its author made it private.</summary>
+    [Fact]
+    public async Task HandleAsync_WhenRecordedRecipeWentPrivate_KeepsItAndChangesTheRest()
+    {
+        var (entry, recipeId) = EntryWithRecordedRecipe();
+        var product = Product.Create(
+            ProductId.New(), "Bread", new NutritionPer100g(250m, 8m, 50m, 2m, 3m), "g", null, null, "user-1", TestClock.UtcNow);
+        _recipeRepository.GetByIdAsync(recipeId, Arg.Any<CancellationToken>()).Returns(
+            Recipe.Create(recipeId, "Secret", null, null, 1, null, "other-user", TestClock.UtcNow, Visibility.Private));
+        _productRepository.GetByIdsAsync(Arg.Any<IReadOnlyCollection<ProductId>>(), Arg.Any<CancellationToken>()).Returns([product]);
+
+        await _sut.HandleAsync(
+            new OverrideMealEntryCommand(entry.Id.Value, entry.PersonId, recipeId.Value, [new ActualProductInput(product.Id.Value, 50m, "g")], "user-1"),
+            TestContext.Current.CancellationToken);
+
+        entry.ActualRecipeId.ShouldBe(recipeId);
+        entry.ActualProducts.ShouldHaveSingleItem().ProductId.ShouldBe(product.Id);
+        await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A recorded recipe that was deleted is refused, like a deleted product.</summary>
+    [Fact]
+    public async Task HandleAsync_WhenRecordedRecipeWasDeleted_ThrowsNotFoundException()
+    {
+        var (entry, recipeId) = EntryWithRecordedRecipe();
+        _recipeRepository.GetByIdAsync(recipeId, Arg.Any<CancellationToken>()).Returns((Recipe?)null);
+
+        await Should.ThrowAsync<NotFoundException>(() => _sut.HandleAsync(
+            new OverrideMealEntryCommand(entry.Id.Value, entry.PersonId, recipeId.Value, [], "user-1"), TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The recipe on the entry opens no door to another one that the caller cannot see.</summary>
+    [Fact]
+    public async Task HandleAsync_WhenAnotherHiddenRecipeReplacesTheRecordedOne_ThrowsNotFoundException()
+    {
+        var (entry, recorded) = EntryWithRecordedRecipe();
+        var hidden = RecipeId.New();
+        _recipeRepository.GetByIdAsync(hidden, Arg.Any<CancellationToken>()).Returns(
+            Recipe.Create(hidden, "Secret", null, null, 1, null, "other-user", TestClock.UtcNow, Visibility.Private));
+
+        await Should.ThrowAsync<NotFoundException>(() => _sut.HandleAsync(
+            new OverrideMealEntryCommand(entry.Id.Value, entry.PersonId, hidden.Value, [], "user-1"), TestContext.Current.CancellationToken));
+
+        entry.ActualRecipeId.ShouldBe(recorded);
+    }
+
+    private (MealEntry Entry, RecipeId RecipeId) EntryWithRecordedRecipe()
+    {
+        var entry = NewEntry();
+        var recipeId = RecipeId.New();
+        entry.ApplyOverride(recipeId, []);
+        _repository.GetByIdAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
+        return (entry, recipeId);
+    }
+
     /// <summary>When product belongs to other user: <c>HandleAsync</c> throws not found exception.</summary>
     [Fact]
     public async Task HandleAsync_WhenProductBelongsToOtherUser_ThrowsNotFoundException()

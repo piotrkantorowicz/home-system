@@ -244,7 +244,7 @@ export function useOverrideMeal() {
       if (!response.response.ok) {
         const unavailable = unavailableItem(response.error);
         if (unavailable?.kind === 'recipe') {
-          // Deleted or made private since the meals were loaded: only the entry as it is now tells which.
+          // Deleted since the meals were loaded, and perhaps made private before: only the entry as it is now tells.
           try {
             await queryClient.invalidateQueries(
               { queryKey: queryKeys.meals.all() },
