@@ -50,4 +50,24 @@ test.describe('Budget limit copy', () => {
     await expect(page.getByText(/of 250\.00$/)).toHaveCount(0);
     await expect(budget.copyButton()).toBeHidden();
   });
+
+  test('keeps a hidden offer away after a reload', async ({ page }) => {
+    const budget = new BudgetOverviewPage(page);
+    await budget.goto(PREVIOUS);
+    await budget.setLimit('Everyday', '250');
+
+    await budget.goto(MONTH);
+    await budget.hideCopyOfferButton().click();
+    await expect(budget.copyButton()).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Envelopes', exact: true })).toBeFocused();
+
+    // The month before is what the offer depends on: without waiting for it, "hidden" proves nothing.
+    const previous = page.waitForResponse(
+      (r) => r.url().includes('/api/budget/summary') && r.url().includes(PREVIOUS) && r.ok(),
+    );
+    await page.reload();
+    await previous;
+    await expect(page.getByRole('heading', { name: 'Envelopes', exact: true })).toBeVisible();
+    await expect(budget.copyButton()).toBeHidden();
+  });
 });

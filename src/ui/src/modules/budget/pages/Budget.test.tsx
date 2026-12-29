@@ -528,6 +528,52 @@ describe("Copying last month's limits", () => {
       expect(await button()).toBeEnabled();
     });
 
+    it('is still offered in another household that the person joins', async () => {
+      renderAt();
+      await userEvent.click(await hide());
+      await noButton();
+
+      household.household = { id: 'h2' };
+      reload();
+
+      expect(await button()).toBeEnabled();
+    });
+
+    it('stays hidden only in its own view when switching without a reload', async () => {
+      renderAt();
+      // "Mine" is loaded first, so that switching back and forth comes from the cache.
+      await userEvent.click(await screen.findByRole('radio', { name: /mine/i }));
+      await button();
+      await userEvent.click(screen.getByRole('radio', { name: /shared/i }));
+      await userEvent.click(await hide());
+      await noButton();
+
+      await userEvent.click(screen.getByRole('radio', { name: /mine/i }));
+      expect(await button()).toBeEnabled();
+      await userEvent.click(screen.getByRole('radio', { name: /shared/i }));
+      await noButton();
+    });
+
+    it('cannot be hidden while a copy is running, so that a failure is seen', async () => {
+      const answer = Promise.withResolvers<undefined>();
+      server.use(
+        http.post(`${BASE}/api/budget/limits/:month/copy-previous`, async () => {
+          await answer.promise;
+          return new HttpResponse(null, { status: 500 });
+        }),
+      );
+      renderAt();
+
+      await userEvent.click(await button());
+      await waitFor(async () => {
+        expect(await hide()).toBeDisabled();
+      });
+      answer.resolve(undefined);
+
+      expect(await screen.findByText('Could not copy the limits. Try again.')).toBeInTheDocument();
+      expect(await hide()).toBeEnabled();
+    });
+
     it('hides it for now when the browser blocks storage', async () => {
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
         throw new Error('blocked');

@@ -2,16 +2,18 @@ import type { SummaryScope } from '../api/queries';
 
 const STORAGE_PREFIX = 'home-system-budget-copy-offer-hidden:';
 
-/** One offer to copy limits: whose screen it is on, the month, and the view it is made in. */
+/** One offer to copy limits: whose screen it is on, and the household, month and view it is made for. */
 interface CopyOffer {
   personId: string | null;
+  householdId: string | null;
   month: string;
   scope: SummaryScope;
   owner: string | null;
 }
 
-function storageKey({ personId, month, scope, owner }: CopyOffer): string | null {
-  return personId && `${STORAGE_PREFIX}${personId}:${month}:${scope}:${owner ?? ''}`;
+function storageKey({ personId, householdId, month, scope, owner }: CopyOffer): string | null {
+  if (!personId || !householdId) return null;
+  return `${STORAGE_PREFIX}${personId}:${householdId}:${month}:${scope}:${owner ?? ''}`;
 }
 
 /** Whether the person hid this offer on this device. Kept per person, because a device can be shared. */

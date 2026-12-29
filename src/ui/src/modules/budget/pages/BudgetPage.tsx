@@ -269,6 +269,7 @@ export default function BudgetPage() {
               <CopyLimitsOffer
                 key={`${month}:${scope}:${owner ?? ''}`}
                 personId={myPersonId}
+                householdId={household?.id ?? null}
                 month={month}
                 scope={scope}
                 owner={personal ? owner : null}

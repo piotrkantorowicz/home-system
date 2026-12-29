@@ -17,6 +17,10 @@ export class BudgetOverviewPage {
     return this.page.getByRole('button', { name: /copy last month's limits/i });
   }
 
+  hideCopyOfferButton() {
+    return this.page.getByRole('button', { name: 'Hide this offer' });
+  }
+
   /** An envelope with no spending and no limit is listed only after this. */
   async showEmptyEnvelopes() {
     const show = this.page.getByRole('button', { name: /^Show \d+ empty$/ });

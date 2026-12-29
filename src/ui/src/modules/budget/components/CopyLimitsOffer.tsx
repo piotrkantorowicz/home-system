@@ -16,6 +16,7 @@ import type { LimitedEnvelope } from '../lib/limits';
 interface CopyLimitsOfferProps {
   /** The person looking at the page, who can hide the offer for this month and view. */
   personId: string | null;
+  householdId: string | null;
   month: string;
   scope: SummaryScope;
   owner: string | null;
@@ -29,6 +30,7 @@ interface CopyLimitsOfferProps {
 
 export function CopyLimitsOffer({
   personId,
+  householdId,
   month,
   scope,
   owner,
@@ -40,7 +42,7 @@ export function CopyLimitsOffer({
   const fmt = useFormat();
   const saveErrorText = useSaveErrorText();
   const toast = useToast();
-  const offer = { personId, month, scope, owner };
+  const offer = { personId, householdId, month, scope, owner };
   const [hidden, setHidden] = useState(() => isCopyOfferHidden(offer));
   // The toast is the hook's: the refetch removes this offer before a per-call callback would run.
   const mutation = useCopyLimitsMutation((count) => {
