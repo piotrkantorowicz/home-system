@@ -64,6 +64,23 @@ public sealed class McpPreviewImportTests(DatabaseFixture db) : IClassFixture<Da
         result.Preview.Issues.ShouldContain(i => i.Severity == "error" && i.Path == "schedule[1].meals[0].type");
     }
 
+    /// <summary>The codes and values are for the UI's own texts, so an assistant gets the readable finding only.</summary>
+    [Fact]
+    public async Task PreviewPlanImport_Issue_HasTheMessageWithoutCodeAndValues()
+    {
+        var me = $"pv-issue-{_tag}";
+        await SetScheduleAsync(me, "Lunch");
+        await using var client = await _mcp.ConnectAsync(me, DietPlannerMcp.ReadScope);
+        var plan = new ImportDto([], [], [new ImportScheduleDto("2026-10-01", [new ImportMealDto("Lunch", $"Missing {_tag}", 1m, null)])]);
+
+        var result = await McpTestHost.CallAsync<JsonElement>(
+            client, "preview_plan_import", new() { ["plan"] = plan });
+
+        var issue = result.GetProperty("preview").GetProperty("issues").EnumerateArray().ShouldHaveSingleItem();
+        issue.EnumerateObject().Select(p => p.Name).ShouldBe(["severity", "category", "path", "item", "message", "resolution"]);
+        issue.GetProperty("message").GetString().ShouldBe($"Recipe 'Missing {_tag}' is neither defined in the import nor in your catalog.");
+    }
+
     /// <summary>The fingerprint changes when the plan or the options change, and stays put for an identical request.</summary>
     [Fact]
     public async Task PreviewPlanImport_Fingerprint_TracksPayloadAndOptions()

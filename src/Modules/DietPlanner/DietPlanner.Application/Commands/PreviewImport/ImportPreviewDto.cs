@@ -17,7 +17,7 @@ using DietPlanner.Application.Commands.ValidateImport;
 public sealed record ImportPreviewDto(
     bool CanExecute,
     ValidationSummaryDto Summary,
-    IReadOnlyList<ValidationIssueDto> Issues,
+    IReadOnlyList<PreviewIssueDto> Issues,
     ImportPlanDto? Counts,
     IReadOnlyList<PreviewDayDto> Days,
     IReadOnlyList<PreviewCatalogItemDto> Products,
