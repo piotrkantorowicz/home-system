@@ -77,7 +77,7 @@ public sealed class HouseholdInvitationConcurrencyTests : IClassFixture<Househol
         invitationA.Revoke(now.AddMinutes(1));
         await contextA.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        invitationB.Accept(now.AddMinutes(2));
+        invitationB.Accept(PersonId.New(), now.AddMinutes(2));
         await Should.ThrowAsync<DbUpdateConcurrencyException>(
             () => contextB.SaveChangesAsync(TestContext.Current.CancellationToken));
 
@@ -101,7 +101,7 @@ public sealed class HouseholdInvitationConcurrencyTests : IClassFixture<Househol
         var invitationB = await contextB.HouseholdInvitations.SingleAsync(
             i => i.Id == id, TestContext.Current.CancellationToken);
 
-        invitationA.Accept(now.AddMinutes(1));
+        invitationA.Accept(PersonId.New(), now.AddMinutes(1));
         await contextA.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         invitationB.Decline(now.AddMinutes(2));

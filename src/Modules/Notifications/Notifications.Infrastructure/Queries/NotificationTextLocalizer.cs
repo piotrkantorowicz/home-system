@@ -34,11 +34,15 @@ internal sealed class NotificationTextLocalizer(INotificationTemplateRegistry te
                     values["PlannedAt"] = time.ToString("HH:mm", CultureInfo.InvariantCulture);
                     break;
                 case NotificationType.WeeklySummary:
-                    foreach (var name in new[] { "TotalKcal", "TargetKcal", "MealsCompleted", "MealsPlanned" })
-                    {
-                        if (!payload.TryGetProperty(name, out var value)) return Original(row);
-                        values[name] = value.ToString();
-                    }
+                    if (!TryCopy(payload, values, "TotalKcal", "TargetKcal", "MealsCompleted", "MealsPlanned"))
+                        return Original(row);
+                    break;
+                case NotificationType.HouseholdInvitationReceived:
+                    if (!TryCopy(payload, values, "HouseholdName", "InvitedByName")) return Original(row);
+                    break;
+                case NotificationType.HouseholdInvitationAccepted:
+                case NotificationType.HouseholdInvitationDeclined:
+                    if (!TryCopy(payload, values, "HouseholdName", "InviteeName")) return Original(row);
                     break;
                 case NotificationType.GoalMilestone:
                     // The English text is the label; the Polish one is built from the number.
@@ -67,6 +71,17 @@ internal sealed class NotificationTextLocalizer(INotificationTemplateRegistry te
         {
             return Original(row);
         }
+    }
+
+    private static bool TryCopy(JsonElement payload, Dictionary<string, string> values, params ReadOnlySpan<string> names)
+    {
+        foreach (var name in names)
+        {
+            if (!payload.TryGetProperty(name, out var value)) return false;
+            values[name] = value.ToString();
+        }
+
+        return true;
     }
 
     private static NotificationDto Original(NotificationListRow row)

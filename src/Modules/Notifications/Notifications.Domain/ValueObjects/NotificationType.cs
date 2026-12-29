@@ -2,7 +2,7 @@ namespace Notifications.Domain.ValueObjects;
 
 /// <summary>
 /// What a notification is about. Selects the template it is rendered with; each value corresponds
-/// to one Diet Planner integration event. Stored as text.
+/// to one integration event of the module it is about. Stored as text.
 /// </summary>
 public enum NotificationType
 {
@@ -16,4 +16,10 @@ public enum NotificationType
     WeeklySummary,
     /// <summary>A goal (target weight) was reached.</summary>
     GoalMilestone,
+    /// <summary>The person was invited to a household.</summary>
+    HouseholdInvitationReceived,
+    /// <summary>An invitation the person sent was accepted.</summary>
+    HouseholdInvitationAccepted,
+    /// <summary>An invitation the person sent was declined.</summary>
+    HouseholdInvitationDeclined,
 }

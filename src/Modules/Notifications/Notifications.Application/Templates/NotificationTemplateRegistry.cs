@@ -54,6 +54,33 @@ internal sealed class NotificationTemplateRegistry : INotificationTemplateRegist
                 new(NotificationType.GoalMilestone, "pl",
                     "Cel osiągnięty",
                     "Osiągnięto docelową masę ciała {{TargetWeightKg}} kg."),
+
+            [(NotificationType.HouseholdInvitationReceived, "en")] =
+                new(NotificationType.HouseholdInvitationReceived, "en",
+                    "Household invitation",
+                    "{{InvitedByName}} invited you to join the household {{HouseholdName}}."),
+            [(NotificationType.HouseholdInvitationReceived, "pl")] =
+                new(NotificationType.HouseholdInvitationReceived, "pl",
+                    "Zaproszenie do domu",
+                    "Masz zaproszenie do domu „{{HouseholdName}}”. Wysyła je: {{InvitedByName}}."),
+
+            [(NotificationType.HouseholdInvitationAccepted, "en")] =
+                new(NotificationType.HouseholdInvitationAccepted, "en",
+                    "Invitation accepted",
+                    "{{InviteeName}} joined the household {{HouseholdName}}."),
+            [(NotificationType.HouseholdInvitationAccepted, "pl")] =
+                new(NotificationType.HouseholdInvitationAccepted, "pl",
+                    "Zaproszenie przyjęte",
+                    "Nowa osoba w domu „{{HouseholdName}}”: {{InviteeName}}."),
+
+            [(NotificationType.HouseholdInvitationDeclined, "en")] =
+                new(NotificationType.HouseholdInvitationDeclined, "en",
+                    "Invitation declined",
+                    "The invitation to the household {{HouseholdName}} was declined: {{InviteeName}}."),
+            [(NotificationType.HouseholdInvitationDeclined, "pl")] =
+                new(NotificationType.HouseholdInvitationDeclined, "pl",
+                    "Zaproszenie odrzucone",
+                    "Zaproszenie do domu „{{HouseholdName}}” zostało odrzucone: {{InviteeName}}."),
         };
 
     public NotificationTemplate Resolve(NotificationType type, string locale)

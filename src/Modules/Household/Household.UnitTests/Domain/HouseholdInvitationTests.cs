@@ -40,7 +40,7 @@ public sealed class HouseholdInvitationTests
     {
         var invitation = NewInvitation();
 
-        invitation.Accept(TestClock.UtcNow.AddMinutes(1));
+        invitation.Accept(PersonId.New(), TestClock.UtcNow.AddMinutes(1));
 
         invitation.Status.ShouldBe(InvitationStatus.Accepted);
         invitation.ResolvedAt.ShouldNotBeNull();
@@ -53,7 +53,7 @@ public sealed class HouseholdInvitationTests
         var invitation = NewInvitation();
 
         Should.Throw<HouseholdDomainException>(
-            () => invitation.Accept(invitation.ExpiresAt.AddSeconds(1)));
+            () => invitation.Accept(PersonId.New(), invitation.ExpiresAt.AddSeconds(1)));
 
         invitation.Status.ShouldBe(InvitationStatus.Expired);
     }
@@ -76,7 +76,7 @@ public sealed class HouseholdInvitationTests
         var invitation = NewInvitation();
         invitation.Revoke(TestClock.UtcNow.AddMinutes(1));
 
-        Should.Throw<HouseholdDomainException>(() => invitation.Accept(TestClock.UtcNow.AddMinutes(1)));
+        Should.Throw<HouseholdDomainException>(() => invitation.Accept(PersonId.New(), TestClock.UtcNow.AddMinutes(1)));
     }
 
     /// <summary>When pending: <c>Decline</c> marks declined.</summary>
@@ -98,7 +98,7 @@ public sealed class HouseholdInvitationTests
         var invitation = NewInvitation();
         invitation.Decline(TestClock.UtcNow.AddMinutes(1));
 
-        Should.Throw<HouseholdDomainException>(() => invitation.Accept(TestClock.UtcNow.AddMinutes(1)));
+        Should.Throw<HouseholdDomainException>(() => invitation.Accept(PersonId.New(), TestClock.UtcNow.AddMinutes(1)));
     }
 
     /// <summary>When already accepted: <c>Decline</c> throws.</summary>
@@ -106,7 +106,7 @@ public sealed class HouseholdInvitationTests
     public void Decline_AfterAccept_Throws()
     {
         var invitation = NewInvitation();
-        invitation.Accept(TestClock.UtcNow.AddMinutes(1));
+        invitation.Accept(PersonId.New(), TestClock.UtcNow.AddMinutes(1));
 
         Should.Throw<HouseholdDomainException>(() => invitation.Decline(TestClock.UtcNow.AddMinutes(1)));
     }
@@ -267,5 +267,48 @@ public sealed class HouseholdInvitationTests
 
         Should.Throw<HouseholdDomainException>(() => invitation.FollowInviteeTo(PersonId.New()))
             .Code.ShouldBe(HouseholdErrorCodes.InvitationResolved);
+    }
+
+    /// <summary>Accepting names who accepted, because an invitation by address does not know the person.</summary>
+    [Fact]
+    public void Accept_RaisesAcceptedEvent_WithBothPeople()
+    {
+        var invitation = NewInvitation();
+        invitation.ClearDomainEvents();
+        var invitee = PersonId.New();
+
+        invitation.Accept(invitee, TestClock.UtcNow.AddMinutes(1));
+
+        invitation.DomainEvents.ShouldHaveSingleItem().ShouldBe(new HouseholdInvitationAcceptedDomainEvent(
+            invitation.Id, invitation.HouseholdId, invitation.InvitedByPersonId, invitee));
+    }
+
+    /// <summary>Declining raises its event with the invited address.</summary>
+    [Fact]
+    public void Decline_RaisesDeclinedEvent_WithTheAddress()
+    {
+        var invitation = NewInvitation();
+        invitation.ClearDomainEvents();
+
+        invitation.Decline(TestClock.UtcNow.AddMinutes(1));
+
+        invitation.DomainEvents.ShouldHaveSingleItem().ShouldBe(new HouseholdInvitationDeclinedDomainEvent(
+            invitation.Id, invitation.HouseholdId, invitation.InvitedByPersonId, "invitee@example.com", TargetPersonId: null));
+    }
+
+    /// <summary>An invitation that ends without an answer raises nothing: accepted too late, or revoked.</summary>
+    [Fact]
+    public void AcceptTooLate_OrRevoke_RaisesNoEvent()
+    {
+        var expired = NewInvitation();
+        expired.ClearDomainEvents();
+        var revoked = NewInvitation();
+        revoked.ClearDomainEvents();
+
+        Should.Throw<HouseholdDomainException>(() => expired.Accept(PersonId.New(), expired.ExpiresAt));
+        revoked.Revoke(TestClock.UtcNow.AddMinutes(1));
+
+        expired.DomainEvents.ShouldBeEmpty();
+        revoked.DomainEvents.ShouldBeEmpty();
     }
 }

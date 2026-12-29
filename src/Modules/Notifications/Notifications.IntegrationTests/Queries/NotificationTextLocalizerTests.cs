@@ -51,6 +51,12 @@ public sealed class NotificationTextLocalizerTests
         "Weekly nutrition summary", "Last week: 12000 kcal of 14000 target, 18/21 meals.")]
     [InlineData("GoalMilestone", """{"MilestoneLabel":"Reached target weight of 75 kg","Value":75}""",
         "Goal reached", "Reached target weight of 75 kg")]
+    [InlineData("HouseholdInvitationReceived", """{"HouseholdName":"Oak Street","InvitedByName":"Ann"}""",
+        "Household invitation", "Ann invited you to join the household Oak Street.")]
+    [InlineData("HouseholdInvitationAccepted", """{"HouseholdName":"Oak Street","InviteeName":"Ben"}""",
+        "Invitation accepted", "Ben joined the household Oak Street.")]
+    [InlineData("HouseholdInvitationDeclined", """{"HouseholdName":"Oak Street","InviteeName":"ben@example.com"}""",
+        "Invitation declined", "The invitation to the household Oak Street was declined: ben@example.com.")]
     public void Localize_EnglishReaderOfAPolishMessage_RendersEnglish(string type, string payload, string title, string body)
     {
         var row = new NotificationListRow(Guid.CreateVersion7(), type, "Tytuł", "Treść", payload, CreatedAt, null);
@@ -69,6 +75,38 @@ public sealed class NotificationTextLocalizerTests
             "Reached target weight of 75 kg", """{"Value":75}""", CreatedAt, null);
 
         _sut.Localize(row, "en").Body.ShouldBe(row.Body);
+    }
+
+    /// <summary>An invitation message that was written in English is shown in Polish to somebody who reads the app in Polish.</summary>
+    /// <param name="type">Kind of message.</param>
+    /// <param name="payload">What was stored with it.</param>
+    /// <param name="title">The Polish title.</param>
+    /// <param name="body">The Polish text.</param>
+    [Theory]
+    [InlineData("HouseholdInvitationReceived", """{"HouseholdName":"Dębowa","InvitedByName":"Anna"}""",
+        "Zaproszenie do domu", "Masz zaproszenie do domu „Dębowa”. Wysyła je: Anna.")]
+    [InlineData("HouseholdInvitationAccepted", """{"HouseholdName":"Dębowa","InviteeName":"Jan"}""",
+        "Zaproszenie przyjęte", "Nowa osoba w domu „Dębowa”: Jan.")]
+    [InlineData("HouseholdInvitationDeclined", """{"HouseholdName":"Dębowa","InviteeName":"jan@example.com"}""",
+        "Zaproszenie odrzucone", "Zaproszenie do domu „Dębowa” zostało odrzucone: jan@example.com.")]
+    public void Localize_PolishReaderOfAnInvitationMessage_RendersPolish(string type, string payload, string title, string body)
+    {
+        var row = new NotificationListRow(Guid.CreateVersion7(), type, "Title", "Text", payload, CreatedAt, null);
+
+        var result = _sut.Localize(row, "pl");
+
+        result.Title.ShouldBe(title);
+        result.Body.ShouldBe(body);
+    }
+
+    /// <summary>An invitation message whose stored values are incomplete keeps its text.</summary>
+    [Fact]
+    public void Localize_InvitationWithoutTheInviter_KeepsStoredText()
+    {
+        var row = new NotificationListRow(Guid.CreateVersion7(), "HouseholdInvitationReceived", "Title", "Text",
+            """{"HouseholdName":"Oak Street"}""", CreatedAt, null);
+
+        _sut.Localize(row, "en").Body.ShouldBe("Text");
     }
 
     /// <summary>Older notifications without complete payload retain stored text.</summary>
