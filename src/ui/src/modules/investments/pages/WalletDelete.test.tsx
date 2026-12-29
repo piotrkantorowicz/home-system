@@ -296,7 +296,7 @@ describe('deleting a wallet', () => {
 
     expect(await screen.findByText('This wallet is no longer available.')).toBeInTheDocument();
     expect(screen.queryByText('Wallet deleted.')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Net worth' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Net worth' })).toBeInTheDocument();
   });
 
   it.each([
