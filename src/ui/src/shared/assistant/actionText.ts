@@ -52,6 +52,7 @@ const CODES: Record<string, readonly string[]> = {
   gender: ['Male', 'Female', 'Other'],
   kind: ['Brokerage', 'IKE', 'IKZE', 'PPK', 'TreasuryBonds', 'Savings', 'Cash'],
   scope: ['shared', 'personal'],
+  status: ['Planned', 'Done', 'Modified'],
   visibility: ['Private', 'Household', 'Public', 'Shared', 'Personal'],
   weeklySummaryDayOfWeek: [
     'Sunday',

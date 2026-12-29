@@ -175,6 +175,8 @@
     "loss": {
       "cleared": "These saved values will be cleared:",
       "deleted": "This will be deleted and cannot be restored:",
+      "voided": "This will be voided. It stops counting, and this cannot be undone:",
+      "replaced": "These saved values will be replaced:",
       "unreadable": "The saved values could not be read. This change may remove more than the card shows."
     },
     "reason": {
@@ -348,6 +350,7 @@
       "servings": "Servings",
       "slotId": "Meal slot",
       "slots": "Meal slots",
+      "status": "Status",
       "targetWeightKg": "Target weight (kg)",
       "to": "To",
       "toPersonId": "Paid to",
@@ -409,6 +412,11 @@
       "scope": {
         "shared": "Shared",
         "personal": "Personal"
+      },
+      "status": {
+        "Planned": "Planned",
+        "Done": "Eaten as planned",
+        "Modified": "Eaten with changes"
       },
       "visibility": {
         "Private": "Private",

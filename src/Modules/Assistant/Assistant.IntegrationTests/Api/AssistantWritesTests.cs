@@ -234,6 +234,56 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         string.Concat(events.Select(e => e.Data)).ShouldNotContain($"Car {_tag}");
     }
 
+    /// <summary>#1225 — a balance that a new one overwrites is on the card; recording the same one again is not.</summary>
+    [Fact]
+    public async Task SendMessage_RecordSnapshotOverASavedBalance_SendsTheOldOne()
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        (string wallet, _) = await ContributionAsync(me);
+        (await me.PutAsJsonAsync($"/api/investments/wallets/{wallet}/snapshots/2026-10-20", new { amount = "100.00" }, Ct)).EnsureSuccessStatusCode();
+        _factory.Model.CallsTool("record_snapshot", new() { ["walletId"] = wallet, ["asOf"] = "2026-10-20", ["amount"] = "120.00" });
+        List<SseItem<string>> changed = await AssistantApiFactory.SendAsync(me, new { message = "It was 120" });
+        _factory.Model.CallsTool("record_snapshot", new() { ["walletId"] = wallet, ["asOf"] = "2026-10-20", ["amount"] = "100.00" });
+        List<SseItem<string>> same = await AssistantApiFactory.SendAsync(me, new { message = "It was 100" });
+
+        JsonElement loss = Data(changed, "pending_action").GetProperty("loss");
+        loss.GetProperty("kind").GetString().ShouldBe("replaced");
+        loss.GetProperty("values").ToString().ShouldBe("""{"amount":"100.00 PLN"}""");
+        Data(same, "pending_action").GetProperty("loss").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    /// <summary>#1225 — the card for a voided expense describes it, and says so when the caller may not see it.</summary>
+    [Fact]
+    public async Task SendMessage_VoidExpense_SendsTheExpense()
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        Guid envelope = await AssistantApiFactory.CreateEnvelopeAsync(me);
+        HttpResponseMessage created = await me.PostAsJsonAsync("/api/budget/expenses", new
+        {
+            clientRequestId = Guid.CreateVersion7(),
+            accountId = envelope,
+            amount = "42.50",
+            occurredOn = "2026-10-20",
+            category = "Groceries",
+            fundingSource = "HouseholdFunds",
+            description = $"Market {_tag}",
+        }, Ct);
+        created.EnsureSuccessStatusCode();
+        Guid expense = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("expenseId").GetGuid();
+        Dictionary<string, object?> arguments = new() { ["expenseId"] = expense, ["operationKey"] = Guid.CreateVersion7(), ["expectedRevision"] = 1, ["reason"] = "twice" };
+        _factory.Model.CallsTool("void_expense", arguments);
+        List<SseItem<string>> mine = await AssistantApiFactory.SendAsync(me, new { message = "Void it" });
+        HttpClient stranger = await _factory.HouseholdOwnerAsync();
+        _factory.Model.CallsTool("void_expense", arguments);
+        List<SseItem<string>> theirs = await AssistantApiFactory.SendAsync(stranger, new { message = "Void it" });
+
+        JsonElement loss = Data(mine, "pending_action").GetProperty("loss");
+        loss.GetProperty("kind").GetString().ShouldBe("voided");
+        loss.GetProperty("values").GetProperty("description").GetString().ShouldBe($"Market {_tag}");
+        Data(theirs, "pending_action").GetProperty("loss").GetProperty("kind").GetString().ShouldBe("unreadable");
+        string.Concat(theirs.Select(e => e.Data)).ShouldNotContain($"Market {_tag}");
+    }
+
     /// <summary>#1192 — a write that removes nothing sends no loss, so its card stays as it was.</summary>
     [Fact]
     public async Task SendMessage_WriteThatRemovesNothing_SendsNoLoss()

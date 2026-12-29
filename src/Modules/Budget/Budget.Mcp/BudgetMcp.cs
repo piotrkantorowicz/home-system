@@ -1,6 +1,7 @@
 namespace Budget.Mcp;
 
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Infrastructure.Web;
 
 /// <summary>
 /// Budget's MCP surface: the OAuth scopes its tools require and the tool registration the host
@@ -27,6 +28,8 @@ public static class BudgetMcp
     public static IMcpServerBuilder AddBudgetMcpTools(this IMcpServerBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+
+        builder.Services.AddScoped<IToolLossReader, BudgetLossReader>();
 
         return builder
             .WithTools<BudgetContextTools>()
