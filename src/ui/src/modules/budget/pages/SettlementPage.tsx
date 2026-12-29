@@ -68,9 +68,10 @@ export default function SettlementPage() {
           toast.success(t('payment_undone'));
           setJustRecorded(null);
         },
-        // onSettled already refreshed everything; a stale undo must not be retried blindly.
-        onError: () => {
-          setJustRecorded(null);
+        // After an answer onSettled has refreshed everything, and a stale undo must not be retried
+        // blindly. Without one nothing is known to have changed, so it can be tried again.
+        onError: (error) => {
+          if (errorStatus(error) !== undefined) setJustRecorded(null);
         },
       },
     );
@@ -121,7 +122,12 @@ export default function SettlementPage() {
         {query.isPending && !loadFailed(query) && <Skeleton className="h-40 w-full" />}
         <LoadError queries={[query]} />
         {undoMutation.isError && (
-          <Banner variant="error">{saveErrorText(undoMutation.error, t('undo_error'))}</Banner>
+          <Banner variant="error">
+            {saveErrorText(
+              undoMutation.error,
+              t(errorStatus(undoMutation.error) === undefined ? 'undo_not_sent' : 'undo_error'),
+            )}
+          </Banner>
         )}
 
         {query.isSuccess && (
