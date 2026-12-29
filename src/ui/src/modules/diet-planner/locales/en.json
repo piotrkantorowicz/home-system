@@ -261,7 +261,10 @@
       "left_out_unavailable_other": "{{count}} meals with a recipe you can no longer open are left out.",
       "success_one": "{{count}} meal copied",
       "success_other": "{{count}} meals copied",
-      "partial": "Copied {{copied}} of {{total}} meals. Add the missing ones by hand.",
+      "partial": "Copied {{copied}} of {{total}} meals.",
+      "missing_one": "{{count}} meal was not copied",
+      "missing_other": "{{count}} meals were not copied",
+      "missing_hint": "Add what is missing by hand:",
       "error": "Failed to copy the week"
     },
     "move_meal": {

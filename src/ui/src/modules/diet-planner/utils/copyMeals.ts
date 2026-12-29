@@ -42,3 +42,43 @@ export function mealCopy(
     personId: personId ?? null,
   };
 }
+
+/** A meal of a copied week, on its new day. */
+export interface WeekCopyMeal {
+  /** Of the meal it was copied from. */
+  id: string;
+  date: string;
+  mealSlotId: string;
+  slotName: string;
+  recipeId: string;
+  recipeName: string | null;
+  /** The server said that it was saved. */
+  copied: boolean;
+}
+
+/**
+ * The meals of a week copy that are not in the plan. The plan decides, once it is loaded: a meal can
+ * be saved although its answer was lost, and a missing one can be added by hand.
+ */
+export function missingMeals(
+  meals: WeekCopyMeal[],
+  plan: MealEntryDto[] | undefined,
+): WeekCopyMeal[] {
+  const notCopied = meals.filter((meal) => !meal.copied);
+  if (plan === undefined) return notCopied;
+
+  const left = [...plan];
+  const missing = (meal: WeekCopyMeal) => {
+    const index = left.findIndex(
+      (planned) =>
+        planned.date.slice(0, 10) === meal.date &&
+        planned.mealSlotId === meal.mealSlotId &&
+        planned.recipeId === meal.recipeId,
+    );
+    if (index !== -1) left.splice(index, 1);
+    return index === -1;
+  };
+  // The copied ones take their place first, so that one of two equal meals still counts as missing.
+  meals.filter((meal) => meal.copied).forEach(missing);
+  return notCopied.filter(missing);
+}
