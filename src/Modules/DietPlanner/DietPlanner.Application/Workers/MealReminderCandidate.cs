@@ -4,4 +4,4 @@ internal sealed record MealReminderCandidate(
     Guid PersonId,
     Guid MealEntryId,
     string MealSlotName,
-    DateTime PlannedAtUtc);
+    DateTimeOffset PlannedAt);

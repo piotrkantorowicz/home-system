@@ -83,7 +83,7 @@ public sealed class MealReminderJobTests
     public async Task RunAsync_PublishesReminderEventAndWritesLedger_PerDueCandidate()
     {
         var entryId = Guid.NewGuid();
-        var planned = Now.AddMinutes(10);
+        var planned = new DateTimeOffset(Now.AddMinutes(10)).ToOffset(TimeSpan.FromHours(2));
         _queries.GetDueRemindersAsync(Now, Arg.Any<CancellationToken>())
             .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), entryId, "Lunch", planned)]);
         _queries.GetMissedRemindersAsync(Now, Arg.Any<CancellationToken>()).Returns([]);
@@ -96,7 +96,8 @@ public sealed class MealReminderJobTests
             Arg.Is<MealReminderDueIntegrationEvent>(e =>
                 e.UserId == "u1" && e.Locale == "en" &&
                 e.MealEntryId == entryId && e.MealSlotName == "Lunch" &&
-                e.PlannedAt == planned),
+                // EqualsExact: the message prints the time with its offset.
+                e.PlannedAt.EqualsExact(planned)),
             Arg.Any<CancellationToken>());
 
         await _ledger.Received(1).AddAsync(
@@ -112,7 +113,7 @@ public sealed class MealReminderJobTests
     public async Task RunAsync_PublishesMissedEventAndWritesLedger_PerMissedCandidate()
     {
         var entryId = Guid.NewGuid();
-        var planned = Now.AddHours(-2);
+        var planned = new DateTimeOffset(Now.AddHours(-2)).ToOffset(TimeSpan.FromHours(2));
         _queries.GetDueRemindersAsync(Now, Arg.Any<CancellationToken>()).Returns([]);
         _queries.GetMissedRemindersAsync(Now, Arg.Any<CancellationToken>())
             .Returns([new MealReminderCandidate(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), entryId, "Breakfast", planned)]);
@@ -123,7 +124,7 @@ public sealed class MealReminderJobTests
 
         await _bus.Received(1).PublishAsync(
             Arg.Is<MealMissedIntegrationEvent>(e =>
-                e.MealEntryId == entryId && e.MealSlotName == "Breakfast" && e.PlannedAt == planned),
+                e.MealEntryId == entryId && e.MealSlotName == "Breakfast" && e.PlannedAt.EqualsExact(planned)),
             Arg.Any<CancellationToken>());
 
         await _ledger.Received(1).AddAsync(
