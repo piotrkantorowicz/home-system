@@ -33,6 +33,8 @@ export interface WalletRowProps {
   /** Asks before archiving. */
   onArchive: () => void;
   onRestore: () => void;
+  /** The link to the wallet, for a page that moves the focus to it. */
+  linkRef: React.Ref<HTMLAnchorElement>;
 }
 
 /** One wallet: name, institution and currency, owner and a private chip, and a ⋯ menu. */
@@ -45,6 +47,7 @@ export function WalletRow({
   onEdit,
   onArchive,
   onRestore,
+  linkRef,
 }: WalletRowProps) {
   const { t } = useTranslation('investments');
   const { money, number, signed, date: formatDate } = useFormat();
@@ -63,6 +66,7 @@ export function WalletRow({
       <div className="min-w-0 flex-1">
         <div className="text-body flex flex-wrap items-center gap-2 font-semibold break-words">
           <Link
+            ref={linkRef}
             to={`/investments/wallets/${wallet.id}`}
             className="min-w-0 wrap-anywhere hover:underline"
           >
