@@ -72,7 +72,7 @@ async function renderGrid(lang: string, entry: MealEntryDto, access = true) {
 
 const replaced = {
   status: 'Modified',
-  actualRecipe: { id: 'r2', name: 'Soup', image: null, hidden: false },
+  actualRecipe: { id: 'r2', name: 'Soup', image: null, hidden: false, available: true },
 };
 
 describe('WeekGrid note sign', () => {

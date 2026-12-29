@@ -32,6 +32,7 @@ const meal = (over: Partial<MealEntryDto> = {}): MealEntryDto =>
     mealSlotId: 's1',
     recipeId: 'r1',
     recipeName: 'Oatmeal',
+    recipeAvailable: true,
     actualProducts: [],
     status: 'Planned',
     servings: 1,
@@ -146,16 +147,41 @@ describe('DayMealList meal photo', () => {
     setup({
       meals: [
         meal(),
-        meal({ id: 'm2', recipeName: name, recipeHidden: true }),
+        meal({ id: 'm2', recipeName: name, recipeHidden: true, recipeAvailable: false }),
         meal({
           id: 'm3',
           status: 'Modified',
-          actualRecipe: { id: 'eaten', name, image: null, hidden: true },
+          actualRecipe: { id: 'eaten', name, image: null, hidden: true, available: false },
         }),
       ],
     });
     expect(screen.getAllByText(name)).toHaveLength(2);
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Oatmeal']);
+  });
+
+  // Deleted, or shared by somebody who has left: the name stays, the page does not.
+  it('names a recipe that can no longer be opened, without a link', () => {
+    const eaten = { id: 'eaten', image: null, hidden: false };
+    setup({
+      meals: [
+        meal({ recipeName: 'Gone', recipeAvailable: false }),
+        meal({
+          id: 'm2',
+          status: 'Modified',
+          actualRecipe: { ...eaten, name: 'Gone too', available: false },
+        }),
+        meal({
+          id: 'm3',
+          recipeAvailable: false,
+          status: 'Modified',
+          actualRecipe: { ...eaten, name: 'Soup', available: true },
+        }),
+      ],
+    });
+
+    expect(screen.getByText('Gone')).toBeInTheDocument();
+    expect(screen.getByText('Gone too')).toBeInTheDocument();
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Soup']);
   });
 
   it('shows the photo of the recipe actually eaten', async () => {
@@ -166,7 +192,13 @@ describe('DayMealList meal photo', () => {
         recipeId: 'planned',
         recipeImage,
         status: 'Modified',
-        actualRecipe: { id: 'eaten', name: 'Soup', image: recipeImage, hidden: false },
+        actualRecipe: {
+          id: 'eaten',
+          name: 'Soup',
+          image: recipeImage,
+          hidden: false,
+          available: true,
+        },
       }),
     );
     expect(await screen.findByRole('presentation', { hidden: true })).toBeInTheDocument();
@@ -179,7 +211,7 @@ describe('DayMealList meal photo', () => {
       recipeId: 'planned',
       recipeImage,
       status: 'Modified',
-      actualRecipe: { id: 'eaten', name: 'Soup', image: null, hidden: false },
+      actualRecipe: { id: 'eaten', name: 'Soup', image: null, hidden: false, available: true },
     });
     setup({ meals: [hidden, meal({ id: 'm2', recipeId: 'other', recipeImage })] });
     expect(await screen.findAllByRole('presentation', { hidden: true })).toHaveLength(1);

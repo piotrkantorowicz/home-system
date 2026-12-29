@@ -325,6 +325,29 @@ public sealed class MealEntryCompletionEndpointsTests : IClassFixture<DatabaseFi
         after.RecipeName.ShouldBe(before.RecipeName);
     }
 
+    /// <summary>A deleted recipe that was eaten instead keeps its name on the meal, but can no longer be opened.</summary>
+    [Fact]
+    public async Task GET_Meals_WithDeletedRecipeEatenInstead_SaysItCannotBeOpened()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = FreshClient($"deleted-eaten-{Guid.NewGuid():N}");
+        var slotId = await EnsureBreakfastSlotAsync(client);
+        var planned = await CreateRecipeAsync(client, $"Planned {Guid.NewGuid():N}");
+        var eaten = await CreateRecipeAsync(client, $"Eaten {Guid.NewGuid():N}");
+        // In the past: a recipe in use today or later cannot be deleted.
+        var mealId = await CreateMealAsync(client, slotId, planned, daysFromToday: -2);
+        (await client.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override",
+            new OverrideMealEntryRequest(eaten, []), ct)).EnsureSuccessStatusCode();
+
+        var before = (await client.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct))!.Single();
+        (await client.DeleteAsync($"/api/v1/recipes/{eaten}", ct)).EnsureSuccessStatusCode();
+        var after = (await client.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct))!.Single();
+
+        before.ActualRecipe.ShouldNotBeNull().Available.ShouldBeTrue();
+        after.RecipeAvailable.ShouldBeTrue();
+        after.ActualRecipe.ShouldBe(before.ActualRecipe with { Available = false });
+    }
+
     /// <summary><c>PATCH</c> reset clears override and status.</summary>
     [Fact]
     public async Task PATCH_Reset_ClearsOverrideAndStatus()

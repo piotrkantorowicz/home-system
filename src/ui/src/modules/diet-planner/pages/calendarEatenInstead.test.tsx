@@ -109,7 +109,7 @@ const snack: MealEntryDto = {
 
 const recipeAndProducts: MealEntryDto = {
   ...productsOnly,
-  actualRecipe: { id: 'recipe-2', name: 'Soup', image: null, hidden: false },
+  actualRecipe: { id: 'recipe-2', name: 'Soup', image: null, hidden: false, available: true },
 };
 
 const texts = {

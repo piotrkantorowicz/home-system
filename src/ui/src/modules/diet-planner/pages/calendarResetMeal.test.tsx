@@ -77,7 +77,7 @@ function meal(id: string, recipeName: string, status: 'Done' | 'Modified') {
 /** Planned as porridge, eaten as soup. */
 const modifiedMeal = {
   ...meal('meal-1', 'Oatmeal', 'Modified'),
-  actualRecipe: { id: 'recipe-2', name: 'Soup', image: null, hidden: false },
+  actualRecipe: { id: 'recipe-2', name: 'Soup', image: null, hidden: false, available: true },
 };
 const doneMeal = meal('meal-2', 'Toast', 'Done');
 

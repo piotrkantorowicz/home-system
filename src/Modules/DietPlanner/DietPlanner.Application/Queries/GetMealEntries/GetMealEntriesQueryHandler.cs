@@ -182,7 +182,8 @@ internal sealed class GetMealEntriesQueryHandler(
                 actual.Id.Value,
                 actual.Hidden ? HiddenRecipeName : actual.Name,
                 readable.GetValueOrDefault(actual.Id),
-                actual.Hidden);
+                actual.Hidden,
+                readable.ContainsKey(actual.Id));
         }
 
         return new MealEntryDto(
