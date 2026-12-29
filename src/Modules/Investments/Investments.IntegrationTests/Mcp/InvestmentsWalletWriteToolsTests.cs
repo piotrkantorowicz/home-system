@@ -71,7 +71,93 @@ public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<Investments
         Wallet(restored).IsArchived.ShouldBeFalse();
     }
 
-    /// <summary>The tool has no institution or kind, so renaming through it leaves a corrected wallet as it was.</summary>
+    /// <summary>An institution or kind that is sent is changed, and the other one stays.</summary>
+    /// <param name="field">The argument that is sent.</param>
+    /// <param name="value">Its new value.</param>
+    /// <param name="institution">The institution afterwards.</param>
+    /// <param name="kind">The kind afterwards.</param>
+    [Theory]
+    [InlineData("institution", "saxo", "Saxo", "Brokerage")]
+    [InlineData("kind", "IKZE", "XTB", "IKZE")]
+    public async Task UpdateWallet_WithInstitutionOrKind_ChangesOnlyThat(string field, string value, string institution, string kind)
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
+        var created = Wallet(await InvestmentsMcpHost.CallAsync(client, "create_wallet", new()
+        {
+            ["name"] = "Broker",
+            ["institution"] = "XTB",
+            ["kind"] = "Brokerage",
+            ["currency"] = "PLN",
+            ["visibility"] = "Shared",
+        }));
+
+        await InvestmentsMcpHost.CallAsync(client, "update_wallet", new()
+        {
+            ["walletId"] = created.Id,
+            ["name"] = "Broker",
+            ["visibility"] = "Shared",
+            ["version"] = created.Version,
+            [field] = value,
+        });
+
+        var stored = Wallet(await RestWalletAsync(h.Owner, created.Id));
+        (stored.Name, stored.Visibility, stored.Institution, stored.Kind).ShouldBe(("Broker", "Shared", institution, kind));
+    }
+
+    /// <summary>An empty wallet is deleted; a repeat reports it as gone.</summary>
+    [Fact]
+    public async Task DeleteWallet_WhenEmpty_DeletesIt()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Mistake");
+        await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
+
+        await InvestmentsMcpHost.CallAsync(client, "delete_wallet", new() { ["walletId"] = wallet.Id });
+        var repeat = await InvestmentsMcpHost.CallExpectingErrorAsync(client, "delete_wallet", new() { ["walletId"] = wallet.Id });
+
+        (await InvestmentsScenario.ListAsync(h.Owner)).TotalCount.ShouldBe(0);
+        repeat.ShouldContain("not found", Case.Insensitive);
+    }
+
+    /// <summary>A wallet with a balance or a deposit stays, and the answer says what to do instead.</summary>
+    /// <param name="entry">What the wallet holds.</param>
+    [Theory]
+    [InlineData("balance")]
+    [InlineData("deposit")]
+    public async Task DeleteWallet_WithAnEntry_IsRefusedWithTheReason(string entry)
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Used");
+        var recorded = entry == "balance"
+            ? await h.Owner.PutAsJsonAsync($"/api/investments/wallets/{wallet.Id}/snapshots/2026-09-01", new { amount = "10" }, Ct)
+            : await h.Owner.PostAsJsonAsync($"/api/investments/wallets/{wallet.Id}/contributions",
+                new { clientRequestId = Guid.CreateVersion7(), date = "2026-09-01", direction = "Deposit", amount = "10" }, Ct);
+        recorded.EnsureSuccessStatusCode();
+        await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
+
+        var refused = await InvestmentsMcpHost.CallExpectingErrorAsync(client, "delete_wallet", new() { ["walletId"] = wallet.Id });
+
+        refused.ShouldContain("Archive it instead");
+        (await InvestmentsScenario.ListAsync(h.Owner)).TotalCount.ShouldBe(1);
+    }
+
+    /// <summary>An adult who only sees another adult's shared wallet cannot delete it, and is told why.</summary>
+    [Fact]
+    public async Task DeleteWallet_OfAnotherAdult_IsRefusedWithTheReason()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var adult = await _scenario.MemberAsync(h, "Adult");
+        var theirs = await InvestmentsScenario.CreateWalletAsync(adult.Client, "Theirs", "Shared");
+        await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
+
+        var refused = await InvestmentsMcpHost.CallExpectingErrorAsync(client, "delete_wallet", new() { ["walletId"] = theirs.Id });
+
+        refused.ShouldContain("Only the wallet's owner");
+        Wallet(await RestWalletAsync(adult.Client, theirs.Id)).Name.ShouldBe("Theirs");
+    }
+
+    /// <summary>Renaming without an institution or kind leaves a corrected wallet as it was.</summary>
     [Fact]
     public async Task UpdateWallet_KeepsACorrectedInstitutionAndKind()
     {
@@ -122,7 +208,7 @@ public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<Investments
         Wallet(await RestWalletAsync(h.Owner, wallet.Id)).Name.ShouldBe("First");
     }
 
-    /// <summary>Updating, archiving or restoring another adult's private wallet fails exactly like a missing wallet.</summary>
+    /// <summary>Updating, archiving, restoring or deleting another adult's private wallet fails exactly like a missing wallet.</summary>
     [Fact]
     public async Task WalletWriteTools_WithAnotherAdultsPrivateWallet_FailLikeMissing()
     {
@@ -137,6 +223,7 @@ public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<Investments
             ("update_wallet", new() { ["name"] = "Mine now", ["visibility"] = "Shared", ["version"] = 1u }),
             ("archive_wallet", []),
             ("restore_wallet", []),
+            ("delete_wallet", []),
         })
         {
             var hidden = await InvestmentsMcpHost.CallExpectingErrorAsync(client, tool, new(extra) { ["walletId"] = theirs.Id });
@@ -171,7 +258,7 @@ public sealed class InvestmentsWalletWriteToolsTests : IClassFixture<Investments
             },
             cancellationToken: Ct).AsTask());
 
-        string[] writeTools = ["create_wallet", "update_wallet", "archive_wallet", "restore_wallet"];
+        string[] writeTools = ["create_wallet", "update_wallet", "archive_wallet", "restore_wallet", "delete_wallet"];
         tools.ShouldNotContain(t => writeTools.Contains(t.Name));
         call.Message.ShouldContain("forbidden", Case.Insensitive);
         (await InvestmentsScenario.ListAsync(h.Owner)).TotalCount.ShouldBe(0);

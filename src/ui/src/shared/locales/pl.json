@@ -232,6 +232,7 @@
       "create_wallet": "Dodanie portfela",
       "delete_contribution": "Usunięcie wpłaty lub wypłaty",
       "delete_snapshot": "Usunięcie zapisanego salda",
+      "delete_wallet": "Usunięcie portfela",
       "get_net_worth": "Odczyt wartości majątku",
       "get_net_worth_history": "Odczyt historii wartości majątku",
       "get_wallet": "Odczyt portfela",
@@ -242,6 +243,7 @@
       "record_contribution": "Zapisanie wpłaty lub wypłaty",
       "record_snapshot": "Zapisanie salda",
       "restore_wallet": "Przywrócenie portfela",
+      "update_contribution": "Zmiana wpłaty lub wypłaty",
       "update_wallet": "Zmiana portfela",
       "archive_account": "Archiwizacja koperty",
       "clear_limit": "Usunięcie limitu wydatków",
@@ -398,6 +400,15 @@
       "gender": {
         "Male": "Mężczyzna",
         "Female": "Kobieta",
+        "Other": "Inna"
+      },
+      "institution": {
+        "XTB": "XTB",
+        "Saxo": "Saxo",
+        "Bossa": "Bossa",
+        "MBank": "mBank",
+        "PKOBP": "PKO BP",
+        "Allianz": "Allianz",
         "Other": "Inna"
       },
       "kind": {
