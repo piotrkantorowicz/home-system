@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Workers;
 
+using DietPlanner.Application.Households;
 using DietPlanner.Contracts.Events;
 using DietPlanner.Domain.Ledgers;
 using DietPlanner.Domain.Repositories;
@@ -45,7 +46,7 @@ internal sealed class WaterReminderJob(
                 EventId: Guid.CreateVersion7(),
                 OccurredAt: nowUtc,
                 UserId: authSubject,
-                Locale: c.Locale), ct);
+                Locale: await persons.GetMessageLanguageAsync(authSubject, ct)), ct);
 
             publishedAny = true;
         }

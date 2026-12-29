@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Workers;
 
+using DietPlanner.Application.Households;
 using DietPlanner.Contracts.Events;
 using DietPlanner.Domain.Ledgers;
 using DietPlanner.Domain.Repositories;
@@ -66,7 +67,7 @@ internal sealed partial class WeeklySummaryJob(
                 EventId: Guid.CreateVersion7(),
                 OccurredAt: nowUtc,
                 UserId: authSubject,
-                Locale: c.Locale,
+                Locale: await persons.GetMessageLanguageAsync(authSubject, ct),
                 WeekStart: weekStart,
                 WeekEnd: weekEnd,
                 TotalKcal: stats.TotalKcal,

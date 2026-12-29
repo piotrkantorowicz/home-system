@@ -10,4 +10,7 @@ internal sealed class NoHouseholdQueryService : IHouseholdQueryService
 
     public Task<string?> GetAuthSubjectForPersonAsync(Guid personId, CancellationToken ct = default)
         => Task.FromResult<string?>(null);
+
+    public Task<string?> GetLanguageForAccountAsync(string authSubject, CancellationToken ct = default)
+        => Task.FromResult<string?>(null);
 }

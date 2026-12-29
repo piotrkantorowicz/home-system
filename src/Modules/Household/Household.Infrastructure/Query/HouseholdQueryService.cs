@@ -78,6 +78,18 @@ internal sealed class HouseholdQueryService : IHouseholdQueryService
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<string?> GetLanguageForAccountAsync(string authSubject, CancellationToken ct = default)
+    {
+        using var scope = SuppressAmbientTransaction();
+        var id = new Domain.ValueObjects.UserPreferencesId(authSubject);
+        string? language = await _db.UserPreferences.AsNoTracking()
+            .Where(p => p.Id == id)
+            .Select(p => p.Language)
+            .FirstOrDefaultAsync(ct);
+
+        return language is not null && Domain.ValueObjects.PreferenceValues.Languages.Contains(language) ? language : null;
+    }
+
     private static TransactionScope SuppressAmbientTransaction()
         => new(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
 }

@@ -17,5 +17,11 @@ public interface IHouseholdQueryService
         CancellationToken ct = default);
     /// <summary>Returns the linked authentication subject, or null for an unknown or managed person.</summary>
     Task<string?> GetAuthSubjectForPersonAsync(Guid personId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns the interface language (<c>en</c> or <c>pl</c>) saved with the account behind
+    /// <paramref name="authSubject"/>, or null when the account has never chosen one that the app offers.
+    /// </summary>
+    Task<string?> GetLanguageForAccountAsync(string authSubject, CancellationToken ct = default);
 }
 

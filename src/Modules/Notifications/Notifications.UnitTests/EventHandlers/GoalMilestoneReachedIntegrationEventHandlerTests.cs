@@ -39,4 +39,26 @@ public sealed class GoalMilestoneReachedIntegrationEventHandlerTests
                 d["MilestoneLabel"] == "Reached target weight of 70 kg"),
             Arg.Any<CancellationToken>());
     }
+
+    /// <summary>The Polish text names the target itself, so the handler supplies it, with a point in every culture.</summary>
+    [Fact]
+    public async Task HandleAsync_SuppliesTheTargetWeightOfThePolishText()
+    {
+        var @event = new GoalMilestoneReachedIntegrationEvent(
+            EventId: Guid.NewGuid(), OccurredAt: TestClock.UtcNow,
+            UserId: "u3", Locale: "pl",
+            GoalKind: "WeightTarget",
+            MilestoneLabel: "Reached target weight of 70.5 kg",
+            Value: 70.5m);
+
+        await _sut.HandleAsync(@event, TestContext.Current.CancellationToken);
+
+        await _dispatcher.Received(1).DispatchAsync(
+            NotificationType.GoalMilestone,
+            "u3",
+            "pl",
+            Arg.Any<string>(),
+            Arg.Is<IReadOnlyDictionary<string, string>>(d => d["TargetWeightKg"] == "70.5"),
+            Arg.Any<CancellationToken>());
+    }
 }

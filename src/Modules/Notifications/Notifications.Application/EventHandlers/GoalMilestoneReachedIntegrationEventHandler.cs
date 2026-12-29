@@ -1,5 +1,6 @@
 namespace Notifications.Application.EventHandlers;
 
+using System.Globalization;
 using System.Text.Json;
 using DietPlanner.Contracts.Events;
 using Notifications.Application.Dispatching;
@@ -18,6 +19,8 @@ internal sealed class GoalMilestoneReachedIntegrationEventHandler(INotificationD
             ["MilestoneLabel"] = @event.MilestoneLabel,
             ["GoalKind"] = @event.GoalKind
         };
+        if (@event.Value is { } targetWeightKg)
+            placeholders["TargetWeightKg"] = targetWeightKg.ToString(CultureInfo.InvariantCulture);
 
         var payload = JsonSerializer.Serialize(new
         {

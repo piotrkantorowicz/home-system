@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.Workers;
 
+using DietPlanner.Application.Households;
 using DietPlanner.Contracts.Events;
 using DietPlanner.Domain.Ledgers;
 using DietPlanner.Domain.Repositories;
@@ -35,7 +36,7 @@ internal sealed class MealReminderJob(
                 EventId: Guid.CreateVersion7(),
                 OccurredAt: nowUtc,
                 UserId: authSubject,
-                Locale: c.Locale,
+                Locale: await persons.GetMessageLanguageAsync(authSubject, ct),
                 MealEntryId: c.MealEntryId,
                 MealSlotName: c.MealSlotName,
                 PlannedAt: c.PlannedAtUtc), ct);
@@ -55,7 +56,7 @@ internal sealed class MealReminderJob(
                 EventId: Guid.CreateVersion7(),
                 OccurredAt: nowUtc,
                 UserId: authSubject,
-                Locale: c.Locale,
+                Locale: await persons.GetMessageLanguageAsync(authSubject, ct),
                 MealEntryId: c.MealEntryId,
                 MealSlotName: c.MealSlotName,
                 PlannedAt: c.PlannedAtUtc), ct);
