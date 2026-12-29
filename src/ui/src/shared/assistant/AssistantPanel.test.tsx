@@ -212,10 +212,17 @@ describe('AssistantPanel', () => {
     expect(window.localStorage.getItem('home-system-assistant:alex')).toBeNull();
   });
 
-  it('shows a readable message when the limit is reached', async () => {
+  it.each([
+    ['request_rate', 'Too many assistant requests. Wait a minute and try again.'],
+    [
+      'daily_budget',
+      'You have used today’s assistant allowance. Try again when it resets tomorrow.',
+    ],
+    ['unknown', 'You have reached the assistant limit. Try again later.'],
+  ])('shows a readable message for limit reason %s', async (reason, error) => {
     server.use(
       http.post(`${BASE}/messages`, () =>
-        HttpResponse.json({ title: 'Assistant limit reached' }, { status: 429 }),
+        HttpResponse.json({ reason, detail: 'Server detail' }, { status: 429 }),
       ),
     );
     renderPanel();
@@ -223,9 +230,7 @@ describe('AssistantPanel', () => {
 
     await ask('Hi');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You have reached the assistant limit. Try again later.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(error);
   });
 
   it('starts empty for the next user after sign-out', async () => {
@@ -525,6 +530,38 @@ describe('AssistantPanel', () => {
 
       expect(await within(card()).findByText('Confirmed')).toBeInTheDocument();
       expect(bodies[2]).toMatchObject({ confirm: 'signed-token' });
+    });
+
+    it.each([
+      [
+        'request_rate',
+        'Too many assistant requests. The change did not run. Wait a minute and try again if the card is still valid.',
+      ],
+      [
+        'daily_budget',
+        'You have used today’s assistant allowance. The change did not run. If this card expires before the allowance resets tomorrow, ask for the change again after the reset.',
+      ],
+    ])('replaces the warning on repeated Confirm refusals for %s', async (reason, error) => {
+      const bodies: unknown[] = [];
+      holdThen(
+        () =>
+          bodies.length <= 4
+            ? HttpResponse.json({ reason, detail: 'Server detail' }, { status: 429 })
+            : eventStream(HELD_CALL, HELD_OK, sse('done', {})),
+        bodies,
+      );
+      await confirmHeld();
+      expect(await screen.findByRole('alert')).toHaveTextContent(error);
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+        expect(await within(card()).findByRole('alert')).toHaveTextContent(error);
+        expect(screen.getAllByRole('alert')).toHaveLength(1);
+      }
+
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      expect(await within(card()).findByText('Confirmed')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('says an expired action did not run and does not offer Confirm', async () => {

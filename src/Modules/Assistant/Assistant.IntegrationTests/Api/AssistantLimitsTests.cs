@@ -23,8 +23,7 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
 
         var refused = await PostAsync(me, "Second");
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
-        (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("allowance");
+        await ShouldRefuseAsync(refused, "daily_budget");
         factory.Model.Calls.Count.ShouldBe(1);
         (await PostAsync(other, "Mine is fresh")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -69,10 +68,38 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
 
         var refused = await PostAsync(me, "Three");
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
-        (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("Too many");
+        await ShouldRefuseAsync(refused, "request_rate");
         factory.Clock.Advance(TimeSpan.FromMinutes(1));
         (await PostAsync(me, "Four")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>Both limits refuse a held write before it can run and report the same reason as Send.</summary>
+    [Theory]
+    [InlineData("Assistant:RequestsPerMinute", "1", "request_rate")]
+    [InlineData("Assistant:DailyTokenBudget", "100", "daily_budget")]
+    public async Task Confirm_OverLimit_ReportsReasonWithoutRunningWrite(string option, string value, string reason)
+    {
+        using var factory = Factory((option, value));
+        var me = await factory.HouseholdOwnerAsync();
+        factory.Model.CallsTool("create_wallet", new Dictionary<string, object?>
+        {
+            ["name"] = "Held wallet",
+            ["institution"] = "XTB",
+            ["kind"] = "Brokerage",
+            ["currency"] = "PLN",
+            ["visibility"] = "Private",
+        });
+        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
+
+        using var refused = await me.PostAsJsonAsync("/api/assistant/messages", new
+        {
+            confirm = Data(held, "pending_action").GetProperty("token").GetString(),
+            messages = Data(held, "history").GetProperty("messages"),
+        }, Ct);
+
+        await ShouldRefuseAsync(refused, reason);
+        factory.Model.Calls.Count.ShouldBe(1);
+        (await me.GetStringAsync("/api/investments/wallets", Ct)).ShouldNotContain("Held wallet");
     }
 
     /// <summary>The usage event reports the request's tokens and today's running total against the budget.</summary>
@@ -127,6 +154,13 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
         events.Select(e => e.EventType).ShouldBe(["text", "error", "done"]);
         next.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         factory.Model.Calls.Count.ShouldBe(1);
+    }
+
+    private static async Task ShouldRefuseAsync(HttpResponseMessage response, string reason)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        problem.GetProperty("reason").GetString().ShouldBe(reason);
     }
 
     private AssistantApiFactory Factory(params (string Key, string? Value)[] settings)

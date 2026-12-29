@@ -103,7 +103,11 @@ internal static class AssistantEndpoints
 
         // Over budget or over rate: refused before the model is called.
         if (usage.TryStartRequest(subject) is { } refusal)
-            return TypedResults.Problem(refusal, statusCode: StatusCodes.Status429TooManyRequests, title: "Assistant limit reached");
+            return TypedResults.Problem(
+                refusal.Detail,
+                statusCode: StatusCodes.Status429TooManyRequests,
+                title: "Assistant limit reached",
+                extensions: new Dictionary<string, object?> { ["reason"] = refusal.Reason });
 
         // history is non-null and exactly one of message / action is set when there are no errors
         return TypedResults.ServerSentEvents(action is null
