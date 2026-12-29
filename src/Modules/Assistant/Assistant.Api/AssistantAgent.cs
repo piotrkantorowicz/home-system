@@ -418,7 +418,7 @@ internal sealed partial class AssistantAgent(
         try
         {
             ToolLoss? loss = await invoker.ReadLossAsync(user, name, arguments, ct);
-            return loss is { Values.Count: > 0 } ? new { kind = loss.Kind, values = loss.Values } : null;
+            return OnCard(loss);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -428,6 +428,15 @@ internal sealed partial class AssistantAgent(
             return new { kind = "unreadable", values = new Dictionary<string, object>() };
         }
     }
+
+    // Only the parts that hold values, so that a card without a loss stays as it is.
+    private static object? OnCard(ToolLoss? loss) => loss switch
+    {
+        null => null,
+        { Values.Count: 0 } => OnCard(loss.Also),
+        { Also: null } => new { kind = loss.Kind, values = loss.Values },
+        _ => new { kind = loss.Kind, values = loss.Values, also = OnCard(loss.Also) },
+    };
 
     private CallToolResult Refused(string name)
     {

@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shared.Abstractions.Core.Domain;
 using Shared.Infrastructure.Web;
 
-/// <summary>#1225 — what the budget's write tools would clear or void, read as the caller before the tool runs.</summary>
+/// <summary>#1225, #1366 — what the budget's write tools would clear, void or overwrite, read as the caller before the tool runs.</summary>
 public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
 {
     private readonly BudgetScenario _scenario;
@@ -87,6 +87,138 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
         kept.Values.ShouldBeEmpty();
     }
 
+    /// <summary>A corrected expense lists every saved value that a new one overwrites, and none that stays.</summary>
+    [Fact]
+    public async Task UpdateExpense_ListsTheValuesThatChange()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var bea = await _scenario.MemberAsync(h, "Adult");
+        var shared = await SharedExpenseAsync(h, bea);
+        var household = await HouseholdExpenseAsync(h, "Market");
+        var current = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var envelope = await PostAsync(h.Owner, "/api/budget/accounts", new { name = "Holidays", visibility = "Household" }, "id");
+        Guid[] both = [h.OwnerPersonId, bea.PersonId];
+
+        var changed = await LossAsync(h.Owner, "update_expense", new
+        {
+            expenseId = shared,
+            amount = "81",
+            occurredOn = "2026-10-02",
+            category = "Health",
+            fundingSource = "Individual",
+            paidByPersonId = bea.PersonId,
+            participantIds = both,
+            accountId = envelope,
+        });
+        var described = await LossAsync(h.Owner, "update_expense", new
+        {
+            expenseId = household,
+            amount = "42.50",
+            occurredOn = "2026-10-01",
+            category = "Groceries",
+            fundingSource = "HouseholdFunds",
+            description = "Shop",
+        });
+        var same = await LossAsync(h.Owner, "update_expense", new
+        {
+            expenseId = shared,
+            amount = "80",
+            occurredOn = "2026-10-01",
+            category = " groceries ",
+            fundingSource = "individual",
+            paidByPersonId = h.OwnerPersonId,
+            participantIds = both,
+            accountId = current,
+        });
+        var spaced = await LossAsync(h.Owner, "update_expense", new
+        {
+            expenseId = household,
+            amount = "42.5",
+            occurredOn = "2026-10-01",
+            category = "Groceries",
+            fundingSource = "HouseholdFunds",
+            description = "  Market ",
+        });
+
+        changed.Values.ShouldBeEmpty();
+        Also(changed).ShouldBe(
+            """{"amount":"80.00","occurredOn":"2026-10-01","category":"Groceries","paidByPersonId":"Owner","accountId":"Everyday"}""");
+        Also(described).ShouldBe("""{"description":"Market"}""");
+        same.Values.ShouldBeEmpty();
+        same.Also.ShouldBeNull();
+        spaced.Also.ShouldBeNull();
+    }
+
+    /// <summary>A person who joins the expense changes who shares it, and a new source of money replaces the old one.</summary>
+    [Fact]
+    public async Task UpdateExpense_ListsTheOldSharesAndFunding()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var bea = await _scenario.MemberAsync(h, "Adult");
+        var shared = await SharedExpenseAsync(h, bea);
+        var cid = await _scenario.MemberAsync(h, "Adult");
+
+        var joined = await LossAsync(h.Owner, "update_expense", new
+        {
+            expenseId = shared,
+            amount = "80",
+            occurredOn = "2026-10-01",
+            category = "Groceries",
+            fundingSource = "Individual",
+            paidByPersonId = h.OwnerPersonId,
+            participantIds = new[] { h.OwnerPersonId, bea.PersonId, cid.PersonId },
+        });
+        var moved = await LossAsync(h.Owner, "update_expense", new
+        {
+            expenseId = shared,
+            amount = "80",
+            occurredOn = "2026-10-01",
+            category = "Groceries",
+            fundingSource = "HouseholdFunds",
+        });
+
+        joined.Values.ShouldBeEmpty();
+        Also(joined).ShouldBe("""{"participantIds":["Adult","Owner"]}""");
+        Json(moved).ShouldBe("""{"paidByPersonId":"Owner","participantIds":["Adult","Owner"]}""");
+        Also(moved).ShouldBe("""{"fundingSource":"Individual"}""");
+    }
+
+    /// <summary>A limit lists the one it replaces; the same amount and a first limit replace nothing.</summary>
+    [Fact]
+    public async Task SetLimit_ListsTheLimitItReplaces()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        await RunAsync(h.Owner, "set_limit", new { accountId = account, month = "2026-10", amount = "1500" });
+
+        var loss = await LossAsync(h.Owner, "set_limit", new { accountId = account, month = "2026-10", amount = "1600" });
+        var same = await LossAsync(h.Owner, "set_limit", new { accountId = account, month = "2026-10", amount = "1500.0" });
+        var first = await LossAsync(h.Owner, "set_limit", new { accountId = account, month = "2026-11", amount = "1600" });
+
+        loss.Kind.ShouldBe(ToolLoss.Replaced);
+        Json(loss).ShouldBe("""{"amount":"1500.00"}""");
+        same.Values.ShouldBeEmpty();
+        first.Values.ShouldBeEmpty();
+    }
+
+    /// <summary>A renamed envelope lists its old name.</summary>
+    /// <param name="name">The name the call sends.</param>
+    /// <param name="expected">The saved values that are overwritten.</param>
+    [Theory]
+    [InlineData("Home", """{"name":"Everyday"}""")]
+    [InlineData("everyday", """{"name":"Everyday"}""")]
+    [InlineData(" Everyday ", "{}")]
+    public async Task RenameAccount_ListsTheOldName(string name, string expected)
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+
+        var loss = await LossAsync(h.Owner, "rename_account", new { accountId = account, expectedRevision = 1, name });
+
+        loss.Kind.ShouldBe(ToolLoss.Replaced);
+        Json(loss).ShouldBe(expected);
+    }
+
     /// <summary>A void lists the expense, and nothing when it is void already.</summary>
     [Fact]
     public async Task VoidExpense_ListsTheExpense()
@@ -159,6 +291,8 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
         await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "void_expense", new { expenseId = expense }));
         await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "void_repayment", new { repaymentId = repayment }));
         await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "clear_limit", new { accountId = account, month = "2026-10" }));
+        await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "set_limit", new { accountId = account, month = "2026-10", amount = "1" }));
+        await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "rename_account", new { accountId = account, name = "Mine" }));
         await Should.ThrowAsync<ForbiddenException>(() => LossAsync(child.Client, "void_repayment", new { repaymentId = repayment }));
     }
 
@@ -171,6 +305,12 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
         => JsonSerializer.SerializeToElement(args).EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
 
     private static string Json(ToolLoss loss) => JsonSerializer.Serialize(loss.Values);
+
+    private static string Also(ToolLoss loss)
+    {
+        loss.Also.ShouldNotBeNull().Kind.ShouldBe(ToolLoss.Replaced);
+        return Json(loss.Also);
+    }
 
     private async Task<ToolLoss> LossAsync(HttpClient rest, string tool, object args)
         => (await Invoker.ReadLossAsync(User(rest), tool, Args(args), Ct)).ShouldNotBeNull();

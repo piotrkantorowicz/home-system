@@ -205,8 +205,10 @@ sequenceDiagram
   remove: fields that a replacing tool clears because they were left out (`cleared`), the record a
   delete removes (`deleted`) or a void takes out of the totals (`voided`), and values that new ones
   overwrite (`replaced`). `loss` is `unreadable` when the read failed. The card has a wording for each.
-  An overwritten value is listed only when it changes. A field that a replacing tool sends with a
-  new value is not listed. The values are read as the signed-in user and go to the card only, never
+  An overwritten value is listed only when it changes. One write can do two of these, such as a recipe
+  that loses one ingredient and gets another amount of the next: then `loss.also` holds the second kind
+  and the card shows both. `update_product`, `update_planned_meal`, `set_goals` and `set_profile` list
+  only what they clear, not a field that is sent with a new value. The values are read as the signed-in user and go to the card only, never
   to the model. A module tells it through an `IToolLossReader` in its `.Mcp` project. The values are
   from when the write was proposed; confirm does not compare them again.
 - **Cancel** returns a tool result telling the model the user declined; nothing runs.

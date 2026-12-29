@@ -30,6 +30,8 @@ export const LOSS_KINDS = ['cleared', 'deleted', 'voided', 'replaced', 'unreadab
 export interface PendingLoss {
   kind: (typeof LOSS_KINDS)[number];
   values: Record<string, unknown>;
+  /** What the same write does to other values, when that is of another kind. */
+  also?: PendingLoss;
 }
 
 /** A write the server holds until the user confirms or cancels it on its card (design §6). */

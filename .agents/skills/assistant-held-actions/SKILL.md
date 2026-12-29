@@ -26,7 +26,7 @@ panel shows a card; only `Confirm` records it. Keep three layers in step when yo
    beside the id (`walletId` + `walletName`, or `id` + `name`) for that to work.
    A tool that clears fields left out, deletes or voids by id, or overwrites a saved value adds itself to the
    `IToolLossReader` of its module (`DietLossReader`, `InvestmentsLossReader`, `BudgetLossReader`), so the card
-   shows the values that are lost. A new `ToolLoss` kind also needs `LOSS_KINDS` (`conversation.ts`) and a text
+   shows the values that are lost. A tool that does two of these returns `ToolLoss.Both`. A new `ToolLoss` kind also needs `LOSS_KINDS` (`conversation.ts`) and a text
    under `assistant.loss`; for a kind it does not know the card says that the values could not be read.
 3. **Tests** — the held turn asserts `pending_action` and nothing persisted; Confirm then records.
    The UI test asserts the hidden key is absent (`not.toHaveTextContent`). The integration host
