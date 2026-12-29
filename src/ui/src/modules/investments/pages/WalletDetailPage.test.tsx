@@ -1,4 +1,5 @@
 import { ToastProvider } from '@shared/context/ToastContext';
+import { formatDate } from '@shared/lib/format';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryCache, QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -648,7 +649,7 @@ describe('WalletDetailPage archived', () => {
     renderPage();
 
     expect(await screen.findByText(/This date has a balance/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Date')).toHaveValue('2026-09-01');
+    expect(screen.getByLabelText('Date')).toHaveValue('1 Sep 2026');
     await userEvent.type(screen.getByLabelText('Balance (PLN)'), '1');
     await userEvent.click(saveButton());
 
@@ -721,7 +722,7 @@ describe('WalletDetailPage archived', () => {
     expect(screen.getByLabelText('Balance (PLN)')).toHaveValue('5');
     expect(screen.getByDisplayValue('payday')).toBeInTheDocument();
     expect(screen.getByLabelText('Date', { selector: '#balance-date' })).toHaveValue(
-      todayInWarsaw(),
+      formatDate(todayInWarsaw(), 'en'),
     );
   });
 
@@ -792,7 +793,7 @@ describe('WalletDetailPage archived', () => {
     expect(await screen.findByText(/Recording a date that already has/)).toBeInTheDocument();
     expect(screen.queryByText(/The server refused this balance/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Date', { selector: '#balance-date' })).toHaveValue(
-      todayInWarsaw(),
+      formatDate(todayInWarsaw(), 'en'),
     );
   });
 
@@ -1189,7 +1190,7 @@ describe('WalletDetailPage correcting entries', () => {
     wallet = { ...xtb, isArchived: true };
     renderPage();
     const dialog = await open(/Edit Deposit of/);
-    expect(dialog.getByLabelText('Date')).toHaveValue('2026-08-20');
+    expect(dialog.getByLabelText('Date')).toHaveValue('20 Aug 2026');
     expect(dialog.getByLabelText('Type')).toHaveValue('Deposit');
     expect(dialog.getByLabelText('Amount (PLN)')).toHaveValue('500.00');
     expect(dialog.getByLabelText('Note (optional)')).toHaveValue('top-up');
