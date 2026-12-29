@@ -1130,7 +1130,7 @@
           "format": "uuid"
         },
         "actualRecipeId": {
-          "description": "Recipe eaten instead of the planned one, from search_recipes, or the actualRecipeId the meal already has if the caller can still see that recipe; omit when only products were eaten.",
+          "description": "Recipe eaten instead of the planned one, from search_recipes, or the actualRecipeId the meal already has, also when it is shown as \"Private recipe\"; omit when only products were eaten.",
           "type": [
             "string",
             "null"

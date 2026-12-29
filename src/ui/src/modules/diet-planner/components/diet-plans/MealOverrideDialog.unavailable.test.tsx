@@ -123,7 +123,7 @@ describe('MealOverrideDialog with an item that is no longer available', () => {
     ).toBeInTheDocument();
   });
 
-  it('does not name a recipe that became private after the meals were loaded', async () => {
+  it('does not name a recipe that became private and was deleted after the meals were loaded', async () => {
     refuse('recipe', 'r1');
     let hidden = false;
     server.use(
