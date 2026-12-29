@@ -22,7 +22,10 @@ internal sealed class McpCaller(McpToolUser user)
 
     // Actionable for the agent: the person has not finished signing up in the app.
     public Guid PersonId()
-        => Guid.TryParse(User().FindFirstValue("person_id"), out Guid personId) && personId != Guid.Empty
-            ? personId
-            : throw new McpException("Sync your Person and join or create a household before using DietPlanner personal data.");
+        => FindPersonId()
+            ?? throw new McpException("Sync your Person and join or create a household before using DietPlanner personal data.");
+
+    // Only people in a household have the claim.
+    public Guid? FindPersonId()
+        => Guid.TryParse(User().FindFirstValue("person_id"), out Guid personId) && personId != Guid.Empty ? personId : null;
 }
