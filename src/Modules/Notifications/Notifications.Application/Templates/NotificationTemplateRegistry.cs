@@ -81,6 +81,15 @@ internal sealed class NotificationTemplateRegistry : INotificationTemplateRegist
                 new(NotificationType.HouseholdInvitationDeclined, "pl",
                     "Zaproszenie odrzucone",
                     "Zaproszenie do domu „{{HouseholdName}}” zostało odrzucone: {{InviteeName}}."),
+
+            [(NotificationType.MealsPlanned, "en")] =
+                new(NotificationType.MealsPlanned, "en",
+                    "Meals planned for you",
+                    "Planned by {{PlannedByName}}. Number of meals: {{MealCount}}. Date: {{Dates}}."),
+            [(NotificationType.MealsPlanned, "pl")] =
+                new(NotificationType.MealsPlanned, "pl",
+                    "Zaplanowane dla Ciebie posiłki",
+                    "Planuje: {{PlannedByName}}. Liczba posiłków: {{MealCount}}. Termin: {{Dates}}."),
         };
 
     public NotificationTemplate Resolve(NotificationType type, string locale)

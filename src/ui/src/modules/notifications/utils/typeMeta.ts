@@ -2,6 +2,7 @@ import {
   AlertCircle,
   BarChart3,
   Bell,
+  CalendarPlus,
   Droplet,
   Mail,
   Trophy,
@@ -33,6 +34,11 @@ const REGISTRY: Record<string, TypeMeta> = {
   },
   WeeklySummary: { icon: BarChart3, labelKey: 'types.weekly_summary', destination: NUTRITION },
   GoalMilestone: { icon: Trophy, labelKey: 'types.goal_milestone', destination: NUTRITION },
+  MealsPlanned: {
+    icon: CalendarPlus,
+    labelKey: 'types.meals_planned',
+    destination: { href: '/diet-planner/calendar', actionKey: 'actions.open_calendar' },
+  },
   HouseholdInvitationReceived: {
     icon: Mail,
     labelKey: 'types.household_invitation_received',

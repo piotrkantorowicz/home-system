@@ -26,6 +26,7 @@
   "types": {
     "meal_reminder": "Meal reminder",
     "meal_missed": "Meal missed",
+    "meals_planned": "Meals planned for you",
     "water_reminder": "Water reminder",
     "weekly_summary": "Weekly summary",
     "goal_milestone": "Goal milestone",
@@ -59,6 +60,7 @@
     "open_today": "Open today",
     "log_water": "Log water",
     "see_nutrition": "See nutrition",
+    "open_calendar": "Open calendar",
     "open_household": "Open household"
   }
 }

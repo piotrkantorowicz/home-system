@@ -102,10 +102,14 @@ public static partial class InfrastructureDependencyInjection
         services.AddScoped<IWeeklySummaryStateRepository, WeeklySummaryStateRepository>();
         services.AddScoped<IWeeklySummaryCandidateQueries, WeeklySummaryCandidateQueries>();
 
+        // Meals planned for another person, waiting for their message
+        services.AddScoped<IPlannedMealNoticeRepository, PlannedMealNoticeRepository>();
+
         // Diet reminder jobs (registered as IDietReminderJob; resolved per tick)
         services.AddScoped<IDietReminderJob, MealReminderJob>();
         services.AddScoped<IDietReminderJob, WaterReminderJob>();
         services.AddScoped<IDietReminderJob, WeeklySummaryJob>();
+        services.AddScoped<IDietReminderJob, PlannedMealsJob>();
 
         // Tick service options + hosted service
         services.AddOptions<DietReminderTickServiceOptions>()
