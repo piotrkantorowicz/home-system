@@ -219,8 +219,9 @@ export default function CheckInPage() {
                 }
                 onRetry={retry}
                 note={notes[wallet.id] ?? existing?.note ?? ''}
-                // Without a date a saved note is not shown, so it must not be typed over.
-                noteReadOnly={asOf === ''}
+                // A saved note that is not shown must not be typed over: without a date, or before the
+                // balances of the date are known. A note already typed stays open while they are read again.
+                noteReadOnly={asOf === '' || (!known && notes[wallet.id] === undefined)}
                 formatDelta={(d) => `${d.startsWith('-') ? '' : '+'}${format(d)}`}
                 onChange={(value) => {
                   setAmounts((current) => ({ ...current, [wallet.id]: value }));

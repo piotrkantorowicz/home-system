@@ -368,6 +368,80 @@ describe('CheckInPage', () => {
     expect(screen.getByRole('button', { name: 'Save 1 balance' })).toBeEnabled();
   });
 
+  it.each([
+    ['are loading', () => delay('infinite')],
+    ['failed to load', () => new HttpResponse(null, { status: 500 })],
+  ])(
+    'takes no note while the balances of the date %s, then shows the saved one',
+    async (state, answer) => {
+      const put = vi.fn();
+      serveHistory(put);
+      let isReady = false;
+      server.use(
+        http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () =>
+          isReady
+            ? HttpResponse.json({ items: snapshots, totalCount: 2, page: 1, pageSize: 2 })
+            : answer(),
+        ),
+      );
+      renderPage();
+      await userEvent.type(await chooseDate('2026-09-15'), '850');
+      if (state === 'failed to load') await screen.findByRole('button', { name: 'Try again' });
+      const note = screen.getByLabelText('Note for XTB IKE');
+
+      await userEvent.type(note, 'fee');
+      expect(note).toHaveValue('');
+      expect(note).toHaveAttribute('readonly');
+
+      isReady = true;
+      await client.cancelQueries();
+      await client.refetchQueries();
+      await waitFor(() => {
+        expect(note).toHaveValue('bonus');
+      });
+      await userEvent.type(note, ' and fee');
+      await userEvent.click(screen.getByRole('button', { name: 'Save 1 balance' }));
+      await waitFor(() => {
+        expect(put).toHaveBeenCalledWith({
+          asOf: '2026-09-15',
+          entries: [{ walletId: 'w1', amount: '850', note: 'bonus and fee' }],
+        });
+      });
+    },
+  );
+
+  it('takes a note at once for a wallet that needs no loading', async () => {
+    server.use(
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => delay('infinite')),
+    );
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), 'fee');
+
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('fee');
+  });
+
+  it('keeps a typed note open for more text while the wallets are read again', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+    const note = screen.getByLabelText('Note for XTB IKE');
+    await userEvent.type(note, 'fee');
+    server.use(
+      http.get(`${BASE}/api/investments/wallets`, async () => delay('infinite')),
+      http.get(`${BASE}/api/investments/wallets/w1/snapshots`, async () => delay('infinite')),
+    );
+
+    void client.refetchQueries();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save 1 balance' })).toBeDisabled();
+    });
+    await userEvent.type(note, ' paid');
+
+    expect(note).toHaveValue('fee paid');
+  });
+
   it('does not wait for history when the latest balance is before the date', async () => {
     const get = vi.fn();
     server.use(
