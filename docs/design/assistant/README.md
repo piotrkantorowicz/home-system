@@ -253,9 +253,24 @@ Configuration (`Assistant` section):
 
 ## 8. Limits and cost (#646)
 
-- **Daily token budget per user**, counted from the usage numbers `IChatClient` normalises
-  across providers (input, output, cached input). Counted in tokens, not money, so no price
-  table per model.
+- **Daily token budget per user.** The default is 500,000 budget tokens. Charge uncached input,
+  cache writes and output in full. Charge cache reads at one tenth, rounded up per model call.
+  This approximates the cost difference with one rule for all providers. If the adapter does
+  not report cache reads, charge all reported input in full. The `usage` event keeps raw
+  `inputTokens` and `outputTokens` for the turn and reports the weighted total as `todayTokens`.
+- **Provider accounting.** `UsageDetails.InputTokenCount` includes the cached portion.
+  Anthropic 13.3.0 adds its raw uncached input, cache creation and cache read counts, and
+  exposes the read count as `CachedInputTokenCount`. The OpenAI adapter, also used with xAI,
+  copies total prompt input and maps the cached subset when the provider supplies it.
+  [Anthropic adapter](https://github.com/anthropics/anthropic-sdk-csharp/blob/a0cdd4c2cd909c5ae29ed939a8ad6e1568c0377a/src/Anthropic/AnthropicClientExtensions.cs#L1854)
+  [OpenAI adapter](https://github.com/dotnet/extensions/blob/25f07afa51034e37b334210642d7dc5f191c142d/src/Libraries/Microsoft.Extensions.AI.OpenAI/OpenAIChatClient.cs#L720)
+- **Fixed input estimate.** Compact JSON for `name`, `description` and `input_schema` from the
+  Budget, DietPlanner and Investments tool snapshots is about 14,600 tokens for the 75 tools
+  with default write/import settings, or 15,600 with all 77 tools. The fixed system instructions
+  add about 350 tokens. The estimate uses `@anthropic-ai/tokenizer@0.0.4` locally. For a count
+  that uses the deployed model's tokenizer and formatting, compare the same minimal synthetic
+  request with and without tools using the provider's counting endpoint.
+  [Anthropic token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting)
 - **Store: in memory**, keyed by auth subject + date in the server's day (via `TimeProvider`).
   A restart resets counts, so the worst case is one extra daily budget per restart; the app
   runs as a single instance. Upgrade path: a small table if the host ever scales out.
@@ -268,8 +283,10 @@ Configuration (`Assistant` section):
 - **Runaway guards:** `MaxToolRounds` per request, `MaxOutputTokens` per call, request body
   size cap, history trimmed to the most recent turns that fit a fixed token allowance (older
   turns are dropped server-side before the model call).
-- Over budget or over rate at the start of a request → 429 with a readable message,
-  **without calling the model**. The panel shows today's usage from the `usage` event.
+- A new message over the daily allowance returns 429. Confirm and Cancel may still finish.
+  Confirm streams the held tool's actual result and Cancel records the decline in conversation
+  history. At the daily limit both skip the model follow-up. All three request types count
+  toward the per-minute limit and return 429 when it is reached.
 - **The budget is re-checked before every model call inside the loop**, not only once per
   request: one request can make up to `MaxToolRounds` calls, each resending the growing
   history. When the counter is exceeded mid-request, the loop stops and streams `error`
@@ -277,7 +294,7 @@ Configuration (`Assistant` section):
   call that is aborted or fails mid-stream is still charged for the usage the provider had reported.
 - **Cost estimate** (recorded at planning, 2026-10-25): about $3–6 per month for 4 active
   users on Haiku. Not re-checked against today's price list. #646 measures the real figure:
-  one log line per request with token counts, summed per day.
+  one log line per request with raw token counts, summed per day.
 
 ## 9. Panel (#647)
 

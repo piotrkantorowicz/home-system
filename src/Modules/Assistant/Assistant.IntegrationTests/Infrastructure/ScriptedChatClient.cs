@@ -42,7 +42,9 @@ public sealed class ScriptedChatClient : IChatClient
 
     /// <summary>Queues a model turn that answers with text.</summary>
     /// <param name="text">The answer.</param>
-    public void Answers(string text) => _script.Enqueue(() => new ChatResponse(new ChatMessage(ChatRole.Assistant, text)));
+    /// <param name="usage">Token usage to report, or the default test usage.</param>
+    public void Answers(string text, UsageDetails? usage = null)
+        => _script.Enqueue(() => new ChatResponse(new ChatMessage(ChatRole.Assistant, text)) { Usage = usage });
 
     /// <summary>
     /// Queues a model turn that answers with text plus a content type the history cannot serialize, so the turn
@@ -94,7 +96,7 @@ public sealed class ScriptedChatClient : IChatClient
     {
         Calls.Enqueue(([.. messages], options));
         ChatResponse response = _script.TryDequeue(out Func<ChatResponse>? next) ? next() : new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok"));
-        response.Usage = new UsageDetails { InputTokenCount = 100, OutputTokenCount = 10 };
+        response.Usage ??= new UsageDetails { InputTokenCount = 100, OutputTokenCount = 10 };
         return response;
     }
 }

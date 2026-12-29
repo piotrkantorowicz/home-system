@@ -203,7 +203,8 @@ export function useAssistantChat(subject: string): AssistantChat {
 
       if (!response.ok || !response.body) {
         // These two are refused before anything runs, and the same token can work later.
-        const retry = status === 'running' && (response.status === 429 || response.status === 401);
+        const retryable = response.status === 429 || response.status === 401;
+        const retry = status === 'running' && retryable;
         // Any other 4xx also ran nothing; after a 5xx or an empty answer nobody knows.
         if (status === 'running')
           status = retry
@@ -211,6 +212,7 @@ export function useAssistantChat(subject: string): AssistantChat {
             : response.status >= 400 && response.status < 500
               ? 'not_run'
               : 'unknown';
+        else if (status === 'cancelled' && retryable) status = 'waiting';
         const error = retry
           ? t(response.status === 429 ? 'assistant.confirm_limit' : 'assistant.confirm_signed_out')
           : status === 'not_run' || status === 'unknown'

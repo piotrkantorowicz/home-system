@@ -435,6 +435,33 @@ describe('AssistantPanel', () => {
     const card = () => screen.getByRole('region', { name: 'Confirm this change' });
     const message = () => screen.getByRole('textbox', { name: 'Message to the assistant' });
 
+    it('lets the user retry a cancellation refused by the minute limit', async () => {
+      const bodies: unknown[] = [];
+      holdThen(
+        () =>
+          bodies.length === 2
+            ? new HttpResponse(null, { status: 429 })
+            : eventStream(sse('done', {})),
+        bodies,
+      );
+      renderPanel();
+      await openPanel();
+      await ask('Create a wallet');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'You have reached the assistant limit. Try again later.',
+      );
+      expect(stored()).toContain('"status":"waiting"');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await vi.waitFor(() => {
+        expect(bodies).toHaveLength(3);
+      });
+      expect(bodies[2]).toMatchObject({ cancel: 'signed-token' });
+      expect(await within(card()).findByText('Cancelled')).toBeInTheDocument();
+    });
+
     it('stores the decision before the request is sent', async () => {
       let atRequest = '';
       holdThen(() => {

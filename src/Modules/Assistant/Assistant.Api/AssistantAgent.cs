@@ -229,6 +229,10 @@ internal sealed partial class AssistantAgent(
             // overshoot is at most one call per concurrent request (requests in flight all pass the start check).
             if (usage.IsOverBudget(subject))
             {
+                // The decision already finished. Only its model follow-up needs a budget.
+                if (action is not null && rounds == 1)
+                    break;
+
                 outcome = AssistantTelemetry.TurnLimitReached;
                 yield return Event("error", new { message = "You have used today's assistant allowance. It resets tomorrow." });
                 break;
@@ -251,7 +255,7 @@ internal sealed partial class AssistantAgent(
             {
                 // Counted even when the stream is cut short (the user aborts, the provider fails): the
                 // provider bills what it produced. Usage the provider never reported cannot be counted.
-                usage.Add(subject, (callUsage.InputTokenCount ?? 0) + (callUsage.OutputTokenCount ?? 0));
+                usage.Add(subject, callUsage);
             }
 
             ChatResponse response = updates.ToChatResponse();
