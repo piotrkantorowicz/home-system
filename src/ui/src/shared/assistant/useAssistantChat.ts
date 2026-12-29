@@ -210,24 +210,25 @@ export function useAssistantChat(subject: string): AssistantChat {
 
       if (!response.ok || !response.body) {
         const limited = response.status === 429;
-        const retry = status === 'running' && (limited || response.status === 401);
+        const retry = decision && (limited || response.status === 401);
         const limitReason = limited ? text(await response.json().catch(() => null), 'reason') : '';
         const limitKey =
           limitReason === 'request_rate' || limitReason === 'daily_budget'
             ? limitReason
             : 'limit_reached';
         // A 4xx ran nothing. After a 5xx or an empty answer the result is unknown.
-        if (status === 'running')
-          status = retry
-            ? 'waiting'
-            : response.status >= 400 && response.status < 500
-              ? 'not_run'
-              : 'unknown';
         if (retry) {
+          status = 'waiting';
           retryError = limited
-            ? t(`assistant.confirm_${limitKey}`)
+            ? t(
+                limitReason === 'request_rate'
+                  ? 'assistant.confirm_request_rate'
+                  : 'assistant.confirm_limit_reached',
+              )
             : t('assistant.confirm_signed_out');
-        } else if (status !== 'not_run' && status !== 'unknown') {
+        } else if (status === 'running') {
+          status = response.status >= 400 && response.status < 500 ? 'not_run' : 'unknown';
+        } else {
           const error = t(
             limited
               ? `assistant.${limitKey}`

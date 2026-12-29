@@ -533,36 +533,46 @@ describe('AssistantPanel', () => {
     });
 
     it.each([
-      [
-        'request_rate',
-        'Too many assistant requests. The change did not run. Wait a minute and try again if the card is still valid.',
-      ],
-      [
-        'daily_budget',
-        'You have used today’s assistant allowance. The change did not run. If this card expires before the allowance resets tomorrow, ask for the change again after the reset.',
-      ],
-    ])('replaces the warning on repeated Confirm refusals for %s', async (reason, error) => {
-      const bodies: unknown[] = [];
-      holdThen(
-        () =>
-          bodies.length <= 4
-            ? HttpResponse.json({ reason, detail: 'Server detail' }, { status: 429 })
-            : eventStream(HELD_CALL, HELD_OK, sse('done', {})),
-        bodies,
-      );
-      await confirmHeld();
-      expect(await screen.findByRole('alert')).toHaveTextContent(error);
+      ['Confirm', 'confirm', 'Confirmed'],
+      ['Cancel', 'cancel', 'Cancelled'],
+    ])(
+      'replaces the warning on repeated %s refusals at the minute limit',
+      async (button, decision, outcome) => {
+        const bodies: unknown[] = [];
+        const error =
+          'Too many assistant requests. The change did not run. Wait a minute and try again if the card is still valid.';
+        holdThen(
+          () =>
+            bodies.length <= 4
+              ? HttpResponse.json(
+                  { reason: 'request_rate', detail: 'Server detail' },
+                  { status: 429 },
+                )
+              : decision === 'confirm'
+                ? eventStream(HELD_CALL, HELD_OK, sse('done', {}))
+                : eventStream(sse('done', {})),
+          bodies,
+        );
+        renderPanel();
+        await openPanel();
+        await ask('Create a wallet');
 
-      for (let attempt = 0; attempt < 2; attempt++) {
-        await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-        expect(await within(card()).findByRole('alert')).toHaveTextContent(error);
-        expect(screen.getAllByRole('alert')).toHaveLength(1);
-      }
+        for (let attempt = 0; attempt < 3; attempt++) {
+          await userEvent.click(await screen.findByRole('button', { name: button }));
+          expect(await within(card()).findByRole('alert')).toHaveTextContent(error);
+          expect(screen.getAllByRole('alert')).toHaveLength(1);
+          expect(stored()).toContain('"status":"waiting"');
+        }
 
-      await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-      expect(await within(card()).findByText('Confirmed')).toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
+        await userEvent.click(screen.getByRole('button', { name: button }));
+        await vi.waitFor(() => {
+          expect(bodies).toHaveLength(5);
+        });
+        expect(bodies[4]).toMatchObject({ [decision]: 'signed-token' });
+        expect(await within(card()).findByText(outcome)).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      },
+    );
 
     it('says an expired action did not run and does not offer Confirm', async () => {
       holdThen(() =>

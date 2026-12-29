@@ -73,33 +73,71 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
         (await PostAsync(me, "Four")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    /// <summary>Both limits refuse a held write before it can run and report the same reason as Send.</summary>
+    /// <summary>A decision can finish at the daily limit using only the held action and its history.</summary>
+    /// <param name="confirm">Whether to run or decline the held action.</param>
     [Theory]
-    [InlineData("Assistant:RequestsPerMinute", "1", "request_rate")]
-    [InlineData("Assistant:DailyTokenBudget", "100", "daily_budget")]
-    public async Task Confirm_OverLimit_ReportsReasonWithoutRunningWrite(string option, string value, string reason)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Decide_OverDailyBudget_FinishesWithoutCallingModel(bool confirm)
     {
-        using var factory = Factory((option, value));
+        using var factory = Factory(("Assistant:DailyTokenBudget", "100"));
         var me = await factory.HouseholdOwnerAsync();
-        factory.Model.CallsTool("create_wallet", new Dictionary<string, object?>
-        {
-            ["name"] = "Held wallet",
-            ["institution"] = "XTB",
-            ["kind"] = "Brokerage",
-            ["currency"] = "PLN",
-            ["visibility"] = "Private",
-        });
-        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
+        Dictionary<string, object?> decision = await HoldWalletAsync(factory, me, confirm);
 
-        using var refused = await me.PostAsJsonAsync("/api/assistant/messages", new
-        {
-            confirm = Data(held, "pending_action").GetProperty("token").GetString(),
-            messages = Data(held, "history").GetProperty("messages"),
-        }, Ct);
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, decision);
 
-        await ShouldRefuseAsync(refused, reason);
+        events.Select(e => e.EventType).ShouldBe(confirm
+            ? ["tool_call", "tool_result", "history", "usage", "done"]
+            : ["history", "usage", "done"]);
+        if (confirm)
+            Data(events, "tool_result").GetProperty("ok").GetBoolean().ShouldBeTrue();
+        Data(events, "history").ToString().ShouldContain(confirm ? "Limit test wallet" : "cancelled");
+        Data(events, "usage").GetProperty("inputTokens").GetInt64().ShouldBe(0);
+        Data(events, "usage").GetProperty("todayTokens").GetInt64().ShouldBe(110);
         factory.Model.Calls.Count.ShouldBe(1);
-        (await me.GetStringAsync("/api/investments/wallets", Ct)).ShouldNotContain("Held wallet");
+        string wallets = await me.GetStringAsync("/api/investments/wallets", Ct);
+        wallets.Contains("Limit test wallet", StringComparison.Ordinal).ShouldBe(confirm);
+    }
+
+    /// <summary>The minute limit still refuses either decision, including when both limits are exhausted.</summary>
+    /// <param name="confirm">Whether to run or decline the held action.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Decide_OverRequestRate_Returns429AndCanRetry(bool confirm)
+    {
+        using var factory = Factory(("Assistant:DailyTokenBudget", "100"), ("Assistant:RequestsPerMinute", "1"));
+        var me = await factory.HouseholdOwnerAsync();
+        Dictionary<string, object?> decision = await HoldWalletAsync(factory, me, confirm);
+
+        using var refused = await me.PostAsJsonAsync("/api/assistant/messages", decision, Ct);
+
+        await ShouldRefuseAsync(refused, "request_rate");
+        (await me.GetStringAsync("/api/investments/wallets", Ct)).ShouldNotContain("Limit test wallet");
+        factory.Model.Calls.Count.ShouldBe(1);
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(1));
+        await AssistantApiFactory.SendAsync(me, decision);
+        using var refusedAgain = await me.PostAsJsonAsync("/api/assistant/messages", decision, Ct);
+        await ShouldRefuseAsync(refusedAgain, "request_rate");
+        factory.Model.Calls.Count.ShouldBe(1);
+    }
+
+    /// <summary>Cache reads count at one tenth, rounded up. Other inputs and outputs count in full.</summary>
+    [Fact]
+    public async Task SendMessage_CachedInput_DiscountsOnlyCacheReads()
+    {
+        using var factory = Factory(("Assistant:DailyTokenBudget", "100"));
+        var me = await factory.HouseholdOwnerAsync();
+        factory.Model.Answers("First", new UsageDetails { InputTokenCount = 100, CachedInputTokenCount = 73, OutputTokenCount = 10 });
+
+        JsonElement usage = Data(await AssistantApiFactory.SendAsync(me, new { message = "First" }), "usage");
+
+        usage.GetProperty("inputTokens").GetInt64().ShouldBe(100);
+        usage.GetProperty("todayTokens").GetInt64().ShouldBe(45);
+        (await PostAsync(me, "Second")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await PostAsync(me, "Third")).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        factory.Model.Calls.Count.ShouldBe(2);
     }
 
     /// <summary>The usage event reports the request's tokens and today's running total against the budget.</summary>
@@ -154,6 +192,24 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
         events.Select(e => e.EventType).ShouldBe(["text", "error", "done"]);
         next.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         factory.Model.Calls.Count.ShouldBe(1);
+    }
+
+    private static async Task<Dictionary<string, object?>> HoldWalletAsync(AssistantApiFactory factory, HttpClient client, bool confirm)
+    {
+        factory.Model.CallsTool("create_wallet", new Dictionary<string, object?>
+        {
+            ["name"] = "Limit test wallet",
+            ["currency"] = "PLN",
+            ["visibility"] = "Private",
+            ["institution"] = "XTB",
+            ["kind"] = "Brokerage",
+        });
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(client, new { message = "Create a wallet" });
+        return new()
+        {
+            [confirm ? "confirm" : "cancel"] = Data(events, "pending_action").GetProperty("token").GetString(),
+            ["messages"] = Data(events, "history").GetProperty("messages"),
+        };
     }
 
     private static async Task ShouldRefuseAsync(HttpResponseMessage response, string reason)

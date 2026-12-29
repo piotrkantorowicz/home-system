@@ -2,6 +2,7 @@ namespace Assistant.Api;
 
 using System.Collections.Concurrent;
 using System.Security.Claims;
+using Microsoft.Extensions.AI;
 
 /// <summary>
 /// Per-user limits: requests per minute (fixed window) and tokens per day, both on the server's clock.
@@ -27,14 +28,15 @@ internal sealed class AssistantUsage(AssistantOptions options, TimeProvider cloc
 
     /// <summary>Counts one request, unless the caller is over a limit.</summary>
     /// <param name="subject">Auth subject.</param>
+    /// <param name="isDecision">A held action can finish without spending model tokens.</param>
     /// <returns>Why the request is refused, or null when it may go ahead.</returns>
-    public (string Reason, string Detail)? TryStartRequest(string subject)
+    public (string Reason, string Detail)? TryStartRequest(string subject, bool isDecision)
     {
         UsageCounter counter = _users.GetOrAdd(subject, _ => new UsageCounter());
         lock (counter)
         {
             Roll(counter);
-            if (counter.Tokens >= options.DailyTokenBudget)
+            if (!isDecision && counter.Tokens >= options.DailyTokenBudget)
                 return ("daily_budget", "You have used today's assistant allowance. It resets tomorrow.");
             if (counter.Requests >= options.RequestsPerMinute)
                 return ("request_rate", "Too many assistant requests. Wait a minute and try again.");
@@ -49,11 +51,14 @@ internal sealed class AssistantUsage(AssistantOptions options, TimeProvider cloc
     /// <returns>Whether the next model call must not happen.</returns>
     public bool IsOverBudget(string subject) => Today(subject) >= options.DailyTokenBudget;
 
-    /// <summary>Adds the tokens one model call used.</summary>
+    /// <summary>Charges one model call against the daily allowance.</summary>
     /// <param name="subject">Auth subject.</param>
-    /// <param name="tokens">Input plus output tokens.</param>
-    public void Add(string subject, long tokens)
+    /// <param name="reported">Provider usage, with cache reads included in the input count.</param>
+    public void Add(string subject, UsageDetails reported)
     {
+        long input = reported.InputTokenCount ?? 0;
+        long cacheReads = Math.Clamp(reported.CachedInputTokenCount ?? 0, 0, input);
+        long tokens = input - cacheReads + (cacheReads + 9) / 10 + (reported.OutputTokenCount ?? 0);
         UsageCounter counter = _users.GetOrAdd(subject, _ => new UsageCounter());
         lock (counter)
         {

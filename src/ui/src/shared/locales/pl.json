@@ -156,7 +156,6 @@
     "action_unknown": "Nie wiadomo, czy zmiana została wprowadzona. Sprawdź dane, zanim poprosisz o nią ponownie.",
     "action_cancelled": "Anulowano",
     "confirm_request_rate": "Wysłano za dużo żądań do asystenta. Zmiana nie została wykonana. Odczekaj minutę i spróbuj ponownie, jeśli karta jest nadal ważna.",
-    "confirm_daily_budget": "Dzisiejszy limit asystenta został wykorzystany. Zmiana nie została wykonana. Jeśli karta wygaśnie przed jutrzejszym odnowieniem limitu, poproś o tę zmianę ponownie po jego odnowieniu.",
     "confirm_limit_reached": "Osiągnięto limit asystenta, więc zmiana nie została wykonana. Jeśli karta wygaśnie, poproś o tę zmianę ponownie, gdy asystent będzie dostępny.",
     "confirm_signed_out": "Sesja logowania wygasła, więc zmiana nie została wykonana. Zaloguj się i potwierdź ją ponownie.",
     "attach_image": "Dołącz zdjęcie",

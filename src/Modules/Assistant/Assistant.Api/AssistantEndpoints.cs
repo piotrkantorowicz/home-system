@@ -102,7 +102,7 @@ internal static class AssistantEndpoints
             return TypedResults.ValidationProblem(errors);
 
         // Over budget or over rate: refused before the model is called.
-        if (usage.TryStartRequest(subject) is { } refusal)
+        if (usage.TryStartRequest(subject, isDecision: action is not null) is { } refusal)
             return TypedResults.Problem(
                 refusal.Detail,
                 statusCode: StatusCodes.Status429TooManyRequests,
