@@ -62,7 +62,7 @@ internal sealed class RecipeEditTools
     {
         await McpErrors.AsToolErrorsAsync(async () =>
         {
-            await commands.SendAsync(new DeleteRecipeCommand(recipeId, caller.AuthSubject(), caller.PersonId()), ct);
+            await commands.SendAsync(new DeleteRecipeCommand(recipeId, caller.AuthSubject(), caller.FindPersonId()), ct);
             return true;
         });
         return new DeletedItemDto(recipeId);

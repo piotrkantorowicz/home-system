@@ -297,6 +297,24 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
 
+    /// <summary>Somebody who left their household deletes their own recipe, but nobody else's.</summary>
+    [Fact]
+    public async Task DELETE_RecipeWithoutHousehold_OwnOnly()
+    {
+        var hh = await SetUpAsync();
+        var own = await CreateRecipeAsync(hh.Adult, await CreateProductAsync(hh.Adult, null), null);
+        var foreign = await CreateRecipeAsync(hh.Owner, await CreateProductAsync(hh.Owner, "Public"), "Public");
+        await LeaveAsync(hh.Adult);
+
+        var deleted = await hh.Adult.DeleteAsync($"/api/v1/recipes/{own}", Ct);
+        var refused = await hh.Adult.DeleteAsync($"/api/v1/recipes/{foreign}", Ct);
+
+        deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await hh.Adult.GetAsync($"/api/v1/recipes/{own}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await hh.Owner.GetAsync($"/api/v1/recipes/{foreign}", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     /// <summary>An import that plans a former member's recipe lists its deleted product when the nutrition is unknown.</summary>
     [Fact]
     public async Task ImportPreview_RecipeWithDeletedProduct_ListsItsUnknownNutrition()
