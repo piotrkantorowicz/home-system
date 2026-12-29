@@ -47,11 +47,11 @@ export function WaterCustomAmountPopover({
     ml: DEFAULT_AMOUNT,
     text: field.toText(DEFAULT_AMOUNT),
   }));
-  const [invalid, setInvalid] = useState(false);
+  const [invalid, setInvalid] = useState<'range' | 'whole' | null>(null);
   const [note, setNote] = useState('');
 
   function choose(ml: number) {
-    setInvalid(false);
+    setInvalid(null);
     setAmount({ ml, text: field.toText(ml) });
   }
 
@@ -114,16 +114,17 @@ export function WaterCustomAmountPopover({
                 max={field.max}
                 step={field.inputStep}
                 value={amount.text}
-                aria-invalid={invalid}
+                aria-invalid={invalid !== null}
                 aria-describedby={invalid ? `${id}-unit ${id}-error` : `${id}-unit`}
                 onChange={(e) => {
-                  setInvalid(false);
+                  setInvalid(null);
                   setAmount({ ml: field.toMl(e.target.value), text: e.target.value });
                 }}
-                // The browser checks the range on submit; its bubble is replaced by our message.
+                // The browser checks the amount on submit; its bubble is replaced by our message.
                 onInvalid={(e) => {
                   e.preventDefault();
-                  setInvalid(true);
+                  const { stepMismatch, rangeUnderflow, rangeOverflow } = e.currentTarget.validity;
+                  setInvalid(stepMismatch && !rangeUnderflow && !rangeOverflow ? 'whole' : 'range');
                   e.currentTarget.focus();
                 }}
                 className="tnum text-15px focus-visible:ring-ring h-full w-20 [appearance:textfield] bg-transparent text-center font-bold focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset max-md:h-11 max-md:text-base [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -163,11 +164,13 @@ export function WaterCustomAmountPopover({
 
           {invalid ? (
             <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
-              {t('hydration.custom_amount_range', {
-                min: fmt.number(field.min, { max: 3 }),
-                max: fmt.number(field.max, { max: 3 }),
-                unit,
-              })}
+              {invalid === 'whole'
+                ? t('hydration.custom_amount_whole')
+                : t('hydration.custom_amount_range', {
+                    min: fmt.number(field.min, { max: 3 }),
+                    max: fmt.number(field.max, { max: 3 }),
+                    unit,
+                  })}
             </p>
           ) : null}
 
