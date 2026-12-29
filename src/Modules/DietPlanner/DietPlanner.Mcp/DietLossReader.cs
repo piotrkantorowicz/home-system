@@ -15,6 +15,7 @@ using DietPlanner.Application.Queries.GetWaterIntakeEntry;
 using DietPlanner.Application.Queries.GetWeightEntries;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
+using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Entities;
 using DietPlanner.Domain.Services;
 using DietPlanner.Domain.ValueObjects;
@@ -31,8 +32,14 @@ using Shared.Infrastructure.Web;
 /// <param name="queries">Reads the current record with the caller's access.</param>
 internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries) : IToolLossReader
 {
-    // Decimals the weight column holds.
-    private const int WeightDecimals = 2;
+    // Decimals the columns of weights and of the height hold.
+    private const int BodyDecimals = 2;
+
+    // Decimals the density column of a product holds. Its nutrition is stored as it is sent.
+    private const int DensityDecimals = 3;
+
+    // Decimals the piece weight column of a product holds.
+    private const int PieceDecimals = 2;
 
     // Decimals the amount column of an ingredient holds.
     private const int IngredientDecimals = 2;
@@ -49,11 +56,11 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
 
     public async Task<ToolLoss> ReadAsync(string tool, IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct) => tool switch
     {
-        "update_product" => LeftOut(arguments, await ProductAsync(arguments["productId"].GetGuid(), ct)),
+        "update_product" => await ProductAsync(arguments, ct),
         "update_recipe" => await RecipeAsync(arguments, ct),
-        "update_planned_meal" => LeftOut(arguments, PlannedFields(await MealAsync(arguments, ct))),
-        "set_goals" => LeftOut(arguments, await GoalAsync(ct)),
-        "set_profile" => LeftOut(arguments, await ProfileAsync(ct)),
+        "update_planned_meal" => Planned(arguments, await MealAsync(arguments, ct)),
+        "set_goals" => await GoalAsync(arguments, ct),
+        "set_profile" => await ProfileAsync(arguments, ct),
         "override_meal" => Loss(ToolLoss.Cleared, FoodNotSentAgain(await MealAsync(arguments, ct), arguments)),
         "reset_meal" => Loss(ToolLoss.Cleared, Eaten(await MealAsync(arguments, ct))),
         "delete_planned_meal" => Loss(ToolLoss.Deleted, WholeMeal(await MealAsync(arguments, ct))),
@@ -83,20 +90,35 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
     // The argument itself is always sent; the value holds only the lines that are missing from it.
     private const string RemovedIngredients = "ingredients";
 
-    private async Task<Dictionary<string, object?>> ProductAsync(Guid id, CancellationToken ct)
+    private async Task<ToolLoss> ProductAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
     {
+        Guid id = arguments["productId"].GetGuid();
         ProductDto product = await queries.SendAsync<GetProductByIdQuery, ProductDto?>(new GetProductByIdQuery(id, caller.AuthSubject()), ct)
             ?? throw new NotFoundException("Product", id);
-        return new()
-        {
-            ["caloriesPer100g"] = product.Calories,
-            ["proteinPer100g"] = product.Protein,
-            ["carbsPer100g"] = product.Carbs,
-            ["fatPer100g"] = product.Fat,
-            ["fiberPer100g"] = product.Fiber,
-            ["densityGramsPerMl"] = product.DensityGramsPerMl,
-            ["gramPerPiece"] = product.GramPerPiece,
-        };
+        return ToolLoss.Both(
+            LeftOut(arguments, new()
+            {
+                ["caloriesPer100g"] = product.Calories,
+                ["proteinPer100g"] = product.Protein,
+                ["carbsPer100g"] = product.Carbs,
+                ["fatPer100g"] = product.Fat,
+                ["fiberPer100g"] = product.Fiber,
+                ["densityGramsPerMl"] = product.DensityGramsPerMl,
+                ["gramPerPiece"] = product.GramPerPiece,
+            }),
+            Loss(ToolLoss.Replaced, new()
+            {
+                ["name"] = Old(arguments, "name", product.Name),
+                ["unit"] = Old(arguments, "unit", product.DefaultUnit, UnitConverter.Canonical),
+                ["caloriesPer100g"] = Old(arguments, "caloriesPer100g", product.Calories),
+                ["proteinPer100g"] = Old(arguments, "proteinPer100g", product.Protein),
+                ["carbsPer100g"] = Old(arguments, "carbsPer100g", product.Carbs),
+                ["fatPer100g"] = Old(arguments, "fatPer100g", product.Fat),
+                ["fiberPer100g"] = Old(arguments, "fiberPer100g", product.Fiber),
+                ["densityGramsPerMl"] = OldAmount(arguments, "densityGramsPerMl", product.DensityGramsPerMl, DensityDecimals),
+                ["gramPerPiece"] = OldAmount(arguments, "gramPerPiece", product.GramPerPiece, PieceDecimals),
+                ["visibility"] = OldCode(arguments, "visibility", product.Visibility),
+            }));
     }
 
     private async Task<ToolLoss> RecipeAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
@@ -127,10 +149,10 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
             {
                 ["name"] = Old(arguments, "name", recipe.Name),
                 ["servings"] = Old(arguments, "servings", recipe.Servings),
-                ["description"] = IsLeftOut(arguments, "description") ? null : Old(arguments, "description", recipe.Description),
-                ["instructions"] = IsLeftOut(arguments, "instructions") ? null : Old(arguments, "instructions", recipe.Instructions),
+                ["description"] = Old(arguments, "description", recipe.Description),
+                ["instructions"] = Old(arguments, "instructions", recipe.Instructions),
                 ["prepTimeMinutes"] = Old(arguments, "prepTimeMinutes", recipe.PrepTimeMinutes),
-                ["visibility"] = IsOtherCode(arguments, "visibility", recipe.Visibility) ? recipe.Visibility : null,
+                ["visibility"] = OldCode(arguments, "visibility", recipe.Visibility),
                 ["ingredients"] = lines[true].ToArray(),
             }));
     }
@@ -143,12 +165,27 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
         return found.SingleOrDefault() ?? throw new NotFoundException("MealEntry", id);
     }
 
-    private static Dictionary<string, object?> PlannedFields(MealEntryDto meal) => new()
+    private static ToolLoss Planned(IReadOnlyDictionary<string, JsonElement> arguments, MealEntryDto meal)
     {
-        ["notes"] = meal.Notes,
-        ["mealTime"] = meal.MealTime?.ToString("HH:mm", CultureInfo.InvariantCulture),
-        ["sequenceOrder"] = meal.SequenceOrder,
-    };
+        // The tool refuses a snack.
+        if (meal.RecipeId is null)
+            return Loss(ToolLoss.Cleared, []);
+
+        string? time = meal.MealTime?.ToString("HH:mm", CultureInfo.InvariantCulture);
+        return ToolLoss.Both(
+            LeftOut(arguments, new() { ["notes"] = meal.Notes, ["mealTime"] = time, ["sequenceOrder"] = meal.SequenceOrder }),
+            Loss(ToolLoss.Replaced, new()
+            {
+                ["date"] = Old(arguments, "date", meal.Date),
+                // Compared by id, shown by name.
+                ["slotId"] = Old(arguments, "slotId", meal.MealSlotId) is null ? null : meal.MealSlotName,
+                ["recipeId"] = Old(arguments, "recipeId", meal.RecipeId) is null ? null : meal.RecipeName,
+                ["servings"] = OldAmount(arguments, "servings", meal.Servings, MealEntry.ServingsDecimals),
+                ["notes"] = Old(arguments, "notes", meal.Notes),
+                ["mealTime"] = Old(arguments, "mealTime", meal.MealTime) is null ? null : time,
+                ["sequenceOrder"] = Old(arguments, "sequenceOrder", meal.SequenceOrder),
+            }));
+    }
 
     private static Dictionary<string, object?> FoodNotSentAgain(MealEntryDto meal, IReadOnlyDictionary<string, JsonElement> arguments)
     {
@@ -256,12 +293,14 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
             };
     }
 
-    // The saved value when the call sends another one. Times and days are written as the tool takes them.
-    private static object? Old<T>(IReadOnlyDictionary<string, JsonElement> arguments, string name, T saved)
+    // The saved value when the call sends another one; a value that is left out is not another one.
+    // Times and days are written as the tool takes them.
+    private static object? Old<T>(IReadOnlyDictionary<string, JsonElement> arguments, string name, T saved, Func<T, T>? asStored = null)
     {
-        if (!arguments.TryGetValue(name, out JsonElement sent)
-            || sent.ValueKind == JsonValueKind.Null
-            || EqualityComparer<T>.Default.Equals(sent.Deserialize<T>(Json), saved))
+        if (IsLeftOut(arguments, name))
+            return null;
+        T sent = arguments[name].Deserialize<T>(Json)!;
+        if (EqualityComparer<T>.Default.Equals(asStored is null ? sent : asStored(sent), saved))
             return null;
         return saved switch
         {
@@ -271,10 +310,14 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
         };
     }
 
-    private static bool IsOtherCode(IReadOnlyDictionary<string, JsonElement> arguments, string name, string saved)
-        => arguments.TryGetValue(name, out JsonElement value)
-            && value.GetString() is { } sent
-            && !string.Equals(sent.Trim(), saved, StringComparison.OrdinalIgnoreCase);
+    private static object? OldAmount(IReadOnlyDictionary<string, JsonElement> arguments, string name, decimal? saved, int decimals)
+        => Old(arguments, name, saved, sent => StoredAmount.Round(sent!.Value, decimals));
+
+    // A name from a fixed list, which the tools take in any case.
+    private static string? OldCode(IReadOnlyDictionary<string, JsonElement> arguments, string name, string? saved)
+        => IsLeftOut(arguments, name) || string.Equals(arguments[name].GetString()!.Trim(), saved, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : saved;
 
     private async Task<Dictionary<string, object?>> DrinkAsync(Guid id, CancellationToken ct)
     {
@@ -307,7 +350,7 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
         IReadOnlyList<WeightEntryDto> since = await WeighInsAsync(date, ct);
         decimal? saved = since.SingleOrDefault(weighIn => weighIn.Date == date)?.WeightKg;
         decimal? current = since.Any(weighIn => weighIn.Date > date) ? null : await CurrentWeightAsync(ct);
-        decimal sent = StoredAmount.Round(arguments["weightKg"].Deserialize<decimal>(Json), WeightDecimals);
+        decimal sent = StoredAmount.Round(arguments["weightKg"].Deserialize<decimal>(Json), BodyDecimals);
         return new()
         {
             ["weightKg"] = saved == sent ? null : saved,
@@ -315,30 +358,49 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
         };
     }
 
-    private async Task<Dictionary<string, object?>> GoalAsync(CancellationToken ct)
+    private async Task<ToolLoss> GoalAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
     {
         GoalDto? goal = await queries.SendAsync<GetGoalQuery, GoalDto?>(new GetGoalQuery(caller.PersonId()), ct);
-        return new()
-        {
-            ["dailyCalorieTarget"] = goal?.DailyCalorieTarget,
-            ["proteinGrams"] = goal?.ProteinGrams,
-            ["carbsGrams"] = goal?.CarbsGrams,
-            ["fatGrams"] = goal?.FatGrams,
-            ["fiberGrams"] = goal?.FiberGrams,
-        };
+        return ToolLoss.Both(
+            LeftOut(arguments, new()
+            {
+                ["dailyCalorieTarget"] = goal?.DailyCalorieTarget,
+                ["proteinGrams"] = goal?.ProteinGrams,
+                ["carbsGrams"] = goal?.CarbsGrams,
+                ["fatGrams"] = goal?.FatGrams,
+                ["fiberGrams"] = goal?.FiberGrams,
+            }),
+            Loss(ToolLoss.Replaced, new()
+            {
+                ["dailyCalorieTarget"] = Old(arguments, "dailyCalorieTarget", goal?.DailyCalorieTarget),
+                ["proteinGrams"] = Old(arguments, "proteinGrams", goal?.ProteinGrams),
+                ["carbsGrams"] = Old(arguments, "carbsGrams", goal?.CarbsGrams),
+                ["fatGrams"] = Old(arguments, "fatGrams", goal?.FatGrams),
+                ["fiberGrams"] = Old(arguments, "fiberGrams", goal?.FiberGrams),
+            }));
     }
 
-    private async Task<Dictionary<string, object?>> ProfileAsync(CancellationToken ct)
+    private async Task<ToolLoss> ProfileAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
     {
         UserProfileDto? profile = await queries.SendAsync<GetProfileQuery, UserProfileDto?>(new GetProfileQuery(caller.PersonId()), ct);
-        return new()
-        {
-            ["dateOfBirth"] = profile?.DateOfBirth,
-            ["gender"] = profile?.Gender,
-            ["heightCm"] = profile?.HeightCm,
-            ["currentWeightKg"] = profile?.CurrentWeightKg,
-            ["targetWeightKg"] = profile?.TargetWeightKg,
-            ["activityLevel"] = profile?.ActivityLevel,
-        };
+        return ToolLoss.Both(
+            LeftOut(arguments, new()
+            {
+                ["dateOfBirth"] = profile?.DateOfBirth,
+                ["gender"] = profile?.Gender,
+                ["heightCm"] = profile?.HeightCm,
+                ["currentWeightKg"] = profile?.CurrentWeightKg,
+                ["targetWeightKg"] = profile?.TargetWeightKg,
+                ["activityLevel"] = profile?.ActivityLevel,
+            }),
+            Loss(ToolLoss.Replaced, new()
+            {
+                ["dateOfBirth"] = Old(arguments, "dateOfBirth", profile?.DateOfBirth),
+                ["gender"] = OldCode(arguments, "gender", profile?.Gender),
+                ["heightCm"] = OldAmount(arguments, "heightCm", profile?.HeightCm, BodyDecimals),
+                ["currentWeightKg"] = OldAmount(arguments, "currentWeightKg", profile?.CurrentWeightKg, BodyDecimals),
+                ["targetWeightKg"] = OldAmount(arguments, "targetWeightKg", profile?.TargetWeightKg, BodyDecimals),
+                ["activityLevel"] = OldCode(arguments, "activityLevel", profile?.ActivityLevel),
+            }));
     }
 }
