@@ -468,6 +468,53 @@ describe('CheckInPage', () => {
     expect(note).toHaveValue('after the fee');
   });
 
+  it.each([
+    ['its last character', (text: string) => text.slice(-1)],
+    ['its year', (text: string) => text.slice(-4)],
+    ['all of it', (text: string) => text],
+  ])('keeps the notes when the same date is typed again after deleting %s', async (_, part) => {
+    serveHistory(vi.fn());
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), 'after the fee');
+    const date = screen.getByLabelText<HTMLInputElement>('Date');
+    const text = date.value;
+    const deleted = part(text);
+
+    await userEvent.type(date, '{Backspace}'.repeat(deleted.length));
+    expect(date).toHaveValue(text.slice(0, text.length - deleted.length));
+    await userEvent.type(date, deleted);
+
+    expect(date).toHaveValue(text);
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('after the fee');
+  });
+
+  it('shows and sends no note of another date', async () => {
+    const sent = vi.fn();
+    serveHistory(sent);
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), 'after the fee');
+    const date = screen.getByLabelText('Date');
+
+    await userEvent.clear(date);
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('after the fee');
+    await userEvent.type(date, '2026-09-10');
+
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('');
+    const save = screen.getByRole('button', { name: /^Save/ });
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledWith({
+        asOf: '2026-09-10',
+        entries: [{ walletId: 'w1', amount: '850', note: null }],
+      });
+    });
+  });
+
   it('hides the date error again while wrong text is typed further', async () => {
     serveHistory(vi.fn());
     renderPage();

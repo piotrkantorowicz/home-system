@@ -47,11 +47,16 @@ export default function CheckInPage() {
   // A date that is half typed is not one yet. The error waits for the end of it.
   const [typingDate, setTypingDate] = useState(false);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
-  // Only notes the user touched; the others are sent as null, which keeps the saved one.
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  // The last whole date: its notes stay in view while the date is typed again.
+  const [noteDate, setNoteDate] = useState(today);
+  // By date, as a note belongs to one date's balance, and then by wallet. Only notes the user
+  // touched; the others are sent as null, which keeps the saved one.
+  const [notesByDate, setNotesByDate] = useState<Record<string, Record<string, string>>>({});
+  const notes = notesByDate[noteDate] ?? {};
   useUnsavedInput(
-    [...Object.values(amounts), ...Object.values(notes)].some((text) => text.trim() !== '') &&
-      !mutation.isPending,
+    [amounts, ...Object.values(notesByDate)]
+      .flatMap((texts) => Object.values(texts))
+      .some((text) => text.trim() !== '') && !mutation.isPending,
   );
 
   const active = (wallets.data ?? []).filter((w) => !w.isArchived);
@@ -156,8 +161,7 @@ export default function CheckInPage() {
             onChange={(day) => {
               setAsOf(day);
               setTypingDate(true);
-              // A note belongs to one date's balance.
-              setNotes({});
+              if (day !== '') setNoteDate(day);
             }}
             onBlur={() => {
               setTypingDate(false);
@@ -220,7 +224,10 @@ export default function CheckInPage() {
                   setAmounts((current) => ({ ...current, [wallet.id]: value }));
                 }}
                 onNoteChange={(value) => {
-                  setNotes((current) => ({ ...current, [wallet.id]: value }));
+                  setNotesByDate((current) => ({
+                    ...current,
+                    [noteDate]: { ...current[noteDate], [wallet.id]: value },
+                  }));
                 }}
               />
             );
