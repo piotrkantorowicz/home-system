@@ -24,8 +24,6 @@ internal sealed class GetMealEntriesQueryHandler(
         HouseholdRoster roster = await households.GetAsync(query.PersonId, query.AuthSubject, ct);
         if (!roster.IsMember(personId))
             throw new ForbiddenException("You can only view the meal plan of your own household members.");
-        var personName = roster.NameOf(personId);
-
         // Another person's private recipe or product stays in the plan, but without its name.
         var caller = query.AuthSubject;
 
@@ -34,7 +32,13 @@ internal sealed class GetMealEntriesQueryHandler(
         {
             var mealId = MealEntryId.From(rawMealId);
             meals = meals.Where(me => me.Id == mealId);
+            // A meal outside the household stays not found, like one that does not exist.
+            if (query.ForPersonId is null
+                && await meals.Select(me => (Guid?)me.PersonId).FirstOrDefaultAsync(ct) is { } owner && roster.IsMember(owner))
+                personId = owner;
         }
+
+        var personName = roster.NameOf(personId);
 
         // Phase 1 — pull entries + denormalised slot/recipe/actual-recipe/actual-product data.
         var rows = await meals

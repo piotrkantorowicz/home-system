@@ -176,6 +176,8 @@
     "loss": {
       "cleared": "Te zapisane wartości zostaną usunięte:",
       "deleted": "To zostanie usunięte i nie da się tego przywrócić:",
+      "voided": "To zostanie unieważnione. Przestanie się liczyć i nie da się tego cofnąć:",
+      "replaced": "Te zapisane wartości zostaną zastąpione:",
       "unreadable": "Nie udało się odczytać zapisanych wartości. Ta zmiana może usunąć więcej, niż pokazuje karta."
     },
     "reason": {
@@ -349,6 +351,7 @@
       "servings": "Porcje",
       "slotId": "Pora posiłku",
       "slots": "Pory posiłków",
+      "status": "Status",
       "targetWeightKg": "Docelowa waga (kg)",
       "to": "Do",
       "toPersonId": "Kto otrzymał",
@@ -410,6 +413,11 @@
       "scope": {
         "shared": "Wspólne",
         "personal": "Osobiste"
+      },
+      "status": {
+        "Planned": "Zaplanowany",
+        "Done": "Zjedzony zgodnie z planem",
+        "Modified": "Zjedzony ze zmianami"
       },
       "visibility": {
         "Private": "Prywatny",

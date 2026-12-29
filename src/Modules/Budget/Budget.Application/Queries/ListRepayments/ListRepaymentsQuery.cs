@@ -7,7 +7,8 @@ using Shared.Abstractions.Cqrs;
 /// <param name="AuthSubject">Auth subject of the caller.</param>
 /// <param name="Page">1-based page number.</param>
 /// <param name="PageSize">Items per page.</param>
-public sealed record ListRepaymentsQuery(string AuthSubject, int Page = 1, int PageSize = 20) : IQuery<PagedList<RepaymentDto>>
+/// <param name="RepaymentId">Only this one; all when <see langword="null"/>.</param>
+public sealed record ListRepaymentsQuery(string AuthSubject, int Page = 1, int PageSize = 20, Guid? RepaymentId = null) : IQuery<PagedList<RepaymentDto>>
 {
     /// <summary>The largest page; bigger requests are clamped to it.</summary>
     public const int MaxPageSize = 100;

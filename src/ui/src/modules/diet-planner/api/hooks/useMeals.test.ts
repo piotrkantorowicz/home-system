@@ -160,6 +160,36 @@ function createProductionClient() {
   });
 }
 
+it('asks for the nutrition summary of the range and turns strings into numbers', async () => {
+  let query = '';
+  server.use(
+    http.get(`${BASE}/api/v1/meals/nutrition-summary`, ({ request }) => {
+      query = new URL(request.url).search;
+      return HttpResponse.json([
+        {
+          date: '2024-01-15',
+          calories: '450.5',
+          protein: '20',
+          carbs: '60',
+          fat: '10',
+          fiber: '5',
+        },
+      ]);
+    }),
+  );
+  const { result } = renderHook(
+    () => useNutritionSummary({ from: '2024-01-15', to: '2024-01-21' }),
+    { wrapper: createWrapper() },
+  );
+
+  await waitFor(() => {
+    expect(result.current.data).toEqual([
+      { date: '2024-01-15', calories: 450.5, protein: 20, carbs: 60, fat: 10, fiber: 5 },
+    ]);
+  });
+  expect(query).toBe('?From=2024-01-15&To=2024-01-21');
+});
+
 describe('nutrition summary cache invalidation', () => {
   const range = { from: '2024-01-15', to: '2024-01-21' };
 

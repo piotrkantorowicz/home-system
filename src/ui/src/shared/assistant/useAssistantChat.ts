@@ -7,6 +7,7 @@ import {
   closeOpenCalls,
   EMPTY_CONVERSATION,
   loadConversation,
+  LOSS_KINDS,
   saveConversation,
 } from './conversation';
 import { readEvents } from './readEvents';
@@ -104,8 +105,11 @@ function applyEvent(reply: AssistantReply, event: ServerEvent): AssistantReply {
 }
 
 function readLoss(data: unknown): PendingLoss | null {
-  const kind = text(data, 'kind');
-  if (kind !== 'cleared' && kind !== 'deleted' && kind !== 'unreadable') return null;
+  const sent = text(data, 'kind');
+  if (!sent) return null;
+  // A newer server may send a kind that this page does not know: then warn, instead of staying silent.
+  const kind = LOSS_KINDS.find((known) => known === sent);
+  if (!kind) return { kind: 'unreadable', values: {} };
   const values = field(data, 'values');
   return {
     kind,

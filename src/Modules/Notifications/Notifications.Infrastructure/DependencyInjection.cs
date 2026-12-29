@@ -88,6 +88,9 @@ public static class InfrastructureDependencyInjection
             IIntegrationEventHandler<GoalMilestoneReachedIntegrationEvent>,
             GoalMilestoneReachedIntegrationEventHandler>();
         services.AddScoped<
+            IIntegrationEventHandler<MealsPlannedIntegrationEvent>,
+            MealsPlannedIntegrationEventHandler>();
+        services.AddScoped<
             IIntegrationEventHandler<WaterReminderDueIntegrationEvent>,
             WaterReminderDueIntegrationEventHandler>();
         services.AddScoped<

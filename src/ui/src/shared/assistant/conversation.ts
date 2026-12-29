@@ -20,12 +20,15 @@ export interface ToolActivity {
 export type PendingStatus =
   'waiting' | 'running' | 'confirmed' | 'failed' | 'not_run' | 'unknown' | 'cancelled';
 
+/** What can happen to a saved value; each has a text under `assistant.loss`. */
+export const LOSS_KINDS = ['cleared', 'deleted', 'voided', 'replaced', 'unreadable'] as const;
+
 /**
- * Saved values a held write removes, read by the server when it was proposed: fields it clears, or the
- * record it deletes. `unreadable` when the server could not tell.
+ * Saved values a held write removes, read by the server when it was proposed: fields it clears, the
+ * record it deletes or voids, or the values it replaces. `unreadable` when the server could not tell.
  */
 export interface PendingLoss {
-  kind: 'cleared' | 'deleted' | 'unreadable';
+  kind: (typeof LOSS_KINDS)[number];
   values: Record<string, unknown>;
 }
 

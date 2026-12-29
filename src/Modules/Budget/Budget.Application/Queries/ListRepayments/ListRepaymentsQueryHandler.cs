@@ -3,6 +3,7 @@ namespace Budget.Application.Queries.ListRepayments;
 using System.Globalization;
 using Budget.Application.Common;
 using Budget.Application.Persistence;
+using Budget.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Shared.Abstractions.Core.Pagination;
 using Shared.Abstractions.Cqrs;
@@ -18,6 +19,11 @@ internal sealed class ListRepaymentsQueryHandler(BudgetAccessService access, IBu
 
         var repayments = db.Settlements.AsNoTracking()
             .Where(s => db.Budgets.Any(b => b.Id == s.BudgetId && b.HouseholdId == caller.HouseholdId));
+        if (query.RepaymentId is { } rawId)
+        {
+            var id = SettlementId.From(rawId);
+            repayments = repayments.Where(s => s.Id == id);
+        }
 
         var total = await repayments.CountAsync(ct);
         var rows = await repayments

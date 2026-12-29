@@ -44,6 +44,13 @@ internal sealed class NotificationTextLocalizer(INotificationTemplateRegistry te
                 case NotificationType.HouseholdInvitationDeclined:
                     if (!TryCopy(payload, values, "HouseholdName", "InviteeName")) return Original(row);
                     break;
+                case NotificationType.MealsPlanned:
+                    if (!TryCopy(payload, values, "PlannedByName", "MealCount")
+                        || !TryGetDay(payload, "FirstDate", out var first)
+                        || !TryGetDay(payload, "LastDate", out var last))
+                        return Original(row);
+                    values["Dates"] = MessageDates.Range(first, last, locale);
+                    break;
                 case NotificationType.GoalMilestone:
                     // The English text is the label; the Polish one is built from the number.
                     var (placeholder, property) = locale == "en"
@@ -82,6 +89,13 @@ internal sealed class NotificationTextLocalizer(INotificationTemplateRegistry te
         }
 
         return true;
+    }
+
+    private static bool TryGetDay(JsonElement payload, string name, out DateOnly day)
+    {
+        day = default;
+        return payload.TryGetProperty(name, out var value)
+            && DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
     }
 
     private static NotificationDto Original(NotificationListRow row)
