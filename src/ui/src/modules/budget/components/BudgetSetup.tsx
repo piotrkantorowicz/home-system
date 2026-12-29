@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
+import { errorStatus } from '../api/client';
 import { useBudgetMutation } from '../api/queries';
 import { BUDGET_CURRENCIES } from '../types';
 
@@ -47,7 +48,11 @@ export function BudgetSetup() {
         </Select>
       </Field>
       {mutation.isError && (
-        <Banner variant="error">{saveErrorText(mutation.error, t('setup_error'))}</Banner>
+        <Banner variant="error">
+          {errorStatus(mutation.error) === 409
+            ? t('setup_conflict')
+            : saveErrorText(mutation.error, t('setup_error'))}
+        </Banner>
       )}
       <Button type="submit" disabled={mutation.isPending}>
         {mutation.isPending ? t('saving') : t('setup_submit')}
