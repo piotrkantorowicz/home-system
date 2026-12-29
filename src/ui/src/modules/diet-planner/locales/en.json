@@ -809,6 +809,7 @@
     "level_aria": "Water level",
     "custom_trigger": "Other…",
     "custom_amount_range": "Enter an amount from {{min}} to {{max}} {{unit}}.",
+    "custom_amount_whole": "Enter a whole number of millilitres.",
     "yesterday": "Yesterday",
     "choose_day": "Choose a day",
     "progress_day_aria": "Water progress of the day",

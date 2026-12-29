@@ -841,6 +841,7 @@
     "level_aria": "Poziom wody",
     "custom_trigger": "Inna…",
     "custom_amount_range": "Podaj ilość od {{min}} do {{max}} {{unit}}.",
+    "custom_amount_whole": "Podaj całkowitą liczbę mililitrów.",
     "yesterday": "Wczoraj",
     "choose_day": "Wybierz dzień",
     "progress_day_aria": "Postęp nawodnienia tego dnia",

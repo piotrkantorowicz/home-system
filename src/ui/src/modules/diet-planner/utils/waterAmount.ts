@@ -25,13 +25,14 @@ export function waterField(unit: VolumeUnit) {
   const { mlPerUnit, decimals, stepMl, inputStep } = FIELDS[unit];
   const scale = 10 ** decimals;
   const maxMl = INPUT_LIMITS.maxWaterAmountMl;
-  const inUnit = (ml: number) => Number((ml / mlPerUnit).toFixed(decimals));
+  // Rounded down: the largest amount offered must not turn into more than the server takes.
+  const max = Math.floor((maxMl / mlPerUnit) * scale) / scale;
+  const inUnit = (ml: number) => Math.min(max, Number((ml / mlPerUnit).toFixed(decimals)));
   return {
     inputStep,
     min: 1 / scale,
-    // Rounded down: the largest amount offered must not turn into more than the server takes.
-    max: Math.floor((maxMl / mlPerUnit) * scale) / scale,
-    /** The amount in the unit, rounded to what the field takes. */
+    max,
+    /** The amount in the unit, rounded to what the field takes and never above its `max`. */
     inUnit,
     /** For the value of the number input, which is always written with a point. */
     toText: (ml: number) => String(inUnit(ml)),
