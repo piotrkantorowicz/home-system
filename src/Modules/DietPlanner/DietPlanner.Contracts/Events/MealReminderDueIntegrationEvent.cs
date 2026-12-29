@@ -12,7 +12,7 @@ using Shared.Abstractions.Messaging;
 /// <param name="Locale">The user's locale (e.g. <c>en</c>, <c>pl</c>) for rendering the notification text.</param>
 /// <param name="MealEntryId">The upcoming meal entry.</param>
 /// <param name="MealSlotName">Display name of the slot, e.g. "Lunch".</param>
-/// <param name="PlannedAt">When the meal is planned, UTC.</param>
+/// <param name="PlannedAt">When the meal is planned, with the offset of the time zone the reminders are calculated in, so it reads as local time.</param>
 public sealed record MealReminderDueIntegrationEvent(
     Guid EventId,
     DateTime OccurredAt,
@@ -20,4 +20,4 @@ public sealed record MealReminderDueIntegrationEvent(
     string Locale,
     Guid MealEntryId,
     string MealSlotName,
-    DateTime PlannedAt) : IIntegrationEvent;
+    DateTimeOffset PlannedAt) : IIntegrationEvent;

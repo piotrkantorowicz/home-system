@@ -2,6 +2,8 @@ namespace Notifications.IntegrationTests.EventHandlers;
 
 using DietPlanner.Contracts.Events;
 using Microsoft.Extensions.DependencyInjection;
+using Notifications.Application.Templates;
+using Notifications.Infrastructure.Queries;
 using Notifications.IntegrationTests.Infrastructure;
 using Npgsql;
 using Shared.Abstractions.Messaging;
@@ -32,11 +34,31 @@ public sealed class StoredTextTests(NotificationsPostgresFixture fixture) : IDis
             new DateOnly(2026, 4, 24), new DateOnly(2026, 4, 30), 14000, 14700, 2.1m, -0.4m, 18, 21));
         await HandleAsync(new GoalMilestoneReachedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, "Weight", "70.5 kg", 70.5m));
 
-        IReadOnlyList<(string Title, string Body)> stored = await StoredTextsAsync(userId);
+        IReadOnlyList<NotificationListRow> stored = await StoredRowsAsync(userId);
 
         stored.Count.ShouldBe(5);
         stored.ShouldAllBe(text => !text.Title.Contains("{{") && !text.Body.Contains("{{"));
         stored.ShouldContain(text => text.Title == waterTitle);
+    }
+
+    /// <summary>A meal message names the local time of the meal, as sent and again when the inbox builds the text.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("pl")]
+    public async Task HandleAsync_MealMessages_ShowTheLocalTimeAsSentAndInTheInbox(string language)
+    {
+        var userId = $"auth|{Guid.NewGuid():N}";
+        DateTimeOffset planned = new(2026, 7, 15, 12, 0, 0, TimeSpan.FromHours(2));
+
+        await HandleAsync(new MealReminderDueIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "lunch", planned));
+        await HandleAsync(new MealMissedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "lunch", planned));
+
+        IReadOnlyList<NotificationListRow> stored = await StoredRowsAsync(userId);
+        var localizer = new NotificationTextLocalizer(new NotificationTemplateRegistry());
+
+        stored.Count.ShouldBe(2);
+        stored.ShouldAllBe(row => row.Body.Contains("12:00"));
+        stored.ShouldAllBe(row => localizer.Localize(row, language).Body == row.Body);
     }
 
     private async Task HandleAsync<TEvent>(TEvent @event)
@@ -47,17 +69,19 @@ public sealed class StoredTextTests(NotificationsPostgresFixture fixture) : IDis
             .HandleAsync(@event, TestContext.Current.CancellationToken);
     }
 
-    private async Task<IReadOnlyList<(string Title, string Body)>> StoredTextsAsync(string userId)
+    private async Task<IReadOnlyList<NotificationListRow>> StoredRowsAsync(string userId)
     {
         await using var connection = new NpgsqlConnection(fixture.ConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand("SELECT title, body FROM notifications WHERE user_id = $1", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT id, type, title, body, payload::text, created_at FROM notifications WHERE user_id = $1", connection);
         command.Parameters.AddWithValue(userId);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
 
-        List<(string Title, string Body)> texts = [];
+        List<NotificationListRow> rows = [];
         while (await reader.ReadAsync(TestContext.Current.CancellationToken))
-            texts.Add((reader.GetString(0), reader.GetString(1)));
-        return texts;
+            rows.Add(new NotificationListRow(reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
+                reader.GetString(3), reader.GetString(4), reader.GetDateTime(5), ReadAt: null));
+        return rows;
     }
 }

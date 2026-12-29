@@ -52,7 +52,7 @@ internal sealed class MealReminderCandidateQueries(
             if (plannedAt > nowUtc && plannedAt <= leadEnd)
             {
                 result.Add(new MealReminderCandidate(
-                    r.PersonId, r.EntryId.Value, r.SlotName, plannedAt));
+                    r.PersonId, r.EntryId.Value, r.SlotName, ToLocal(plannedAt)));
             }
         }
 
@@ -96,7 +96,7 @@ internal sealed class MealReminderCandidateQueries(
             if (missedAt <= nowUtc && plannedAt > nowUtc.Subtract(MissedLookback))
             {
                 result.Add(new MealReminderCandidate(
-                    r.PersonId, r.EntryId.Value, r.SlotName, plannedAt));
+                    r.PersonId, r.EntryId.Value, r.SlotName, ToLocal(plannedAt)));
             }
         }
 
@@ -105,6 +105,10 @@ internal sealed class MealReminderCandidateQueries(
 
     private DateOnly LocalDate(DateTime utc)
         => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, _timeZone));
+
+    // The messages print this time as it is, so it carries the offset of the zone.
+    private DateTimeOffset ToLocal(DateTime utc)
+        => TimeZoneInfo.ConvertTime(new DateTimeOffset(utc), _timeZone);
 
     // A meal planned inside the spring-forward gap (02:30 on the change night) has no UTC instant;
     // it is pushed forward past the gap (02:30 → 03:30). Ambiguous fall-back times take standard time.

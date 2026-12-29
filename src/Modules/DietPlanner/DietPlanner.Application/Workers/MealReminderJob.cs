@@ -41,7 +41,7 @@ internal sealed class MealReminderJob(
                 Locale: await LanguageOfAsync(authSubject),
                 MealEntryId: c.MealEntryId,
                 MealSlotName: c.MealSlotName,
-                PlannedAt: c.PlannedAtUtc), ct);
+                PlannedAt: c.PlannedAt), ct);
 
             await ledger.AddAsync(SentMealReminder.Create(id, MealReminderKind.Reminder, nowUtc), ct);
             publishedAny = true;
@@ -61,7 +61,7 @@ internal sealed class MealReminderJob(
                 Locale: await LanguageOfAsync(authSubject),
                 MealEntryId: c.MealEntryId,
                 MealSlotName: c.MealSlotName,
-                PlannedAt: c.PlannedAtUtc), ct);
+                PlannedAt: c.PlannedAt), ct);
 
             await ledger.AddAsync(SentMealReminder.Create(id, MealReminderKind.Missed, nowUtc), ct);
             publishedAny = true;
