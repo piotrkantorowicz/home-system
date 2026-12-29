@@ -41,6 +41,7 @@ const oatmeal = {
   recipeName: 'Oatmeal',
   recipeHidden: false,
   recipeDeleted: false,
+  recipeAvailable: true,
   recipeImage: null,
   actualRecipe: null,
   actualProducts: [],
@@ -324,8 +325,8 @@ describe('copying a meal', () => {
   it.each([
     ['week', /Oatmeal/],
     ['day', 'Actions for Oatmeal'],
-  ])('does not offer it for a deleted recipe (%s)', async (view, name) => {
-    serveMeals([{ ...oatmeal, recipeDeleted: true }]);
+  ])('does not offer it for a recipe that cannot be planned again (%s)', async (view, name) => {
+    serveMeals([{ ...oatmeal, recipeAvailable: false }]);
     renderCalendar(`/calendar?view=${view}&date=2020-01-15`);
     await userEvent.click(await screen.findByRole('button', { name }));
 
@@ -334,7 +335,7 @@ describe('copying a meal', () => {
   });
 
   it("does not offer it for another person's private recipe", async () => {
-    serveMeals([{ ...oatmeal, recipeHidden: true }]);
+    serveMeals([{ ...oatmeal, recipeHidden: true, recipeAvailable: false }]);
     renderCalendar('/calendar?view=week&date=2020-01-15');
     await userEvent.click(await screen.findByRole('button', { name: /Private recipe/ }));
 
@@ -369,12 +370,14 @@ describe('a snack without a recipe', () => {
 });
 
 describe('copying the week before', () => {
-  it('fills an empty week, and leaves private recipes of others and deleted ones out', async () => {
+  it('fills an empty week, and leaves out recipes that cannot be planned again', async () => {
     serveMeals([
       oatmeal,
       { ...oatmeal, id: 'meal-2', date: '2020-01-19', mealSlotId: LUNCH },
-      { ...oatmeal, id: 'meal-3', recipeHidden: true },
-      { ...oatmeal, id: 'meal-4', recipeDeleted: true },
+      { ...oatmeal, id: 'meal-3', recipeHidden: true, recipeAvailable: false },
+      { ...oatmeal, id: 'meal-4', recipeDeleted: true, recipeAvailable: false },
+      // Of a former member of the household.
+      { ...oatmeal, id: 'meal-5', recipeAvailable: false },
     ]);
     renderCalendar('/calendar?view=week&date=2020-01-22');
 
@@ -382,6 +385,9 @@ describe('copying the week before', () => {
       await screen.findByText('1 meal with a private recipe is left out.'),
     ).toBeInTheDocument();
     expect(screen.getByText('1 meal with a deleted recipe is left out.')).toBeInTheDocument();
+    expect(
+      screen.getByText('1 meal with a recipe you can no longer open is left out.'),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Copy the week before (2 meals)' }));
 
     expect(await screen.findByText('2 meals copied')).toBeInTheDocument();

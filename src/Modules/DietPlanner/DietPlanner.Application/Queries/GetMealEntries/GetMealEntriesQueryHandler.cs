@@ -121,11 +121,12 @@ internal sealed class GetMealEntriesQueryHandler(
                 })
                 .ToDictionaryAsync(r => r.Id, ct);
 
-        // Same rule as the image endpoint: a photo only for a recipe the caller can open now.
+        // The recipes the caller can open now, with their photo: the rule of the image endpoint and of planning a
+        // meal. The query filter leaves deleted ones out.
         LibraryAccess library = roster.LibraryAccessFor(query.AuthSubject);
         var shownRecipeIds = rows.Select(r => r.RecipeId).OfType<RecipeId>().Concat(actualRecipeIds).Distinct().ToList();
-        var images = await library.Visible(dbContext.Recipes.AsNoTracking())
-            .Where(r => shownRecipeIds.Contains(r.Id) && r.Image != null)
+        var readable = await library.Visible(dbContext.Recipes.AsNoTracking())
+            .Where(r => shownRecipeIds.Contains(r.Id))
             .Select(r => new { r.Id, r.Image })
             .ToDictionaryAsync(r => r.Id, r => RecipeImageDto.From(r.Image), ct);
 
@@ -139,7 +140,7 @@ internal sealed class GetMealEntriesQueryHandler(
             .ToDictionary(x => x.First.Id, x => x.Second.Calories);
         return rows
             .Zip(totals, (row, total) => BuildDto(
-                row, personId, personName, actualRecipes, images, total,
+                row, personId, personName, actualRecipes, readable, total,
                 planned.GetValueOrDefault(row.Id, total.Calories)))
             .ToList();
     }
@@ -169,7 +170,7 @@ internal sealed class GetMealEntriesQueryHandler(
         Guid personId,
         string? personName,
         Dictionary<RecipeId, ActualRecipeRow> actualRecipes,
-        Dictionary<RecipeId, RecipeImageDto?> images,
+        Dictionary<RecipeId, RecipeImageDto?> readable,
         NutritionInfo total,
         decimal plannedCalories)
     {
@@ -180,7 +181,7 @@ internal sealed class GetMealEntriesQueryHandler(
             actualRecipe = new ActualRecipeDto(
                 actual.Id.Value,
                 actual.Hidden ? HiddenRecipeName : actual.Name,
-                images.GetValueOrDefault(actual.Id),
+                readable.GetValueOrDefault(actual.Id),
                 actual.Hidden);
         }
 
@@ -216,9 +217,10 @@ internal sealed class GetMealEntriesQueryHandler(
             Math.Round(total.Carbs, 1),
             Math.Round(total.Fat, 1),
             Math.Round(total.Fiber, 1),
-            row.RecipeId is null ? null : images.GetValueOrDefault(row.RecipeId),
+            row.RecipeId is null ? null : readable.GetValueOrDefault(row.RecipeId),
             row.RecipeHidden,
             row.RecipeDeleted,
+            row.RecipeId is not null && readable.ContainsKey(row.RecipeId),
             Math.Round(plannedCalories, 1));
     }
 

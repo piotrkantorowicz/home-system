@@ -143,14 +143,40 @@ public sealed class HouseholdMealPlanTests : IClassFixture<HouseholdShoppingList
 
         forCreator.RecipeName.ShouldStartWith("mp-recipe-");
         forCreator.RecipeHidden.ShouldBeFalse();
+        forCreator.RecipeAvailable.ShouldBeTrue();
         forCreator.ActualRecipe!.Name.ShouldStartWith("mp-recipe-");
         forCreator.ActualRecipe.Hidden.ShouldBeFalse();
         forAdult.RecipeName.ShouldBe("Private recipe");
         forAdult.RecipeHidden.ShouldBeTrue();
+        forAdult.RecipeAvailable.ShouldBeFalse();
         forAdult.ActualRecipe!.Name.ShouldBe("Private recipe");
         forAdult.ActualRecipe.Hidden.ShouldBeTrue();
         forAdult.Calories.ShouldBe(forCreator.Calories);
         forAdult.Calories.ShouldBeGreaterThan(0);
+    }
+
+    /// <summary>A household recipe can be planned again only while its creator is a member; the meal keeps its name.</summary>
+    [Fact]
+    public async Task GET_Meals_WithFormerMembersRecipe_SaysItCannotBePlannedAgain()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hh = await SetUpHouseholdAsync();
+        var slot = await PutScheduleAsync(hh.Owner, null);
+        var recipeId = await CreateRecipeAsync(hh.Adult, "Household");
+        await PlanAsync(hh.Owner, slot, null, HttpStatusCode.Created, recipeId);
+        var householdId = (await hh.Adult.GetFromJsonAsync<IdBody>("/api/households/me", ct))!.Id;
+
+        var whileMember = (await hh.Owner.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct))!.Single();
+        (await hh.Adult.PostAsync($"/api/households/{householdId}/leave", null, ct)).EnsureSuccessStatusCode();
+        var afterLeaving = (await hh.Owner.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct))!.Single();
+
+        whileMember.RecipeAvailable.ShouldBeTrue();
+        afterLeaving.ShouldSatisfyAllConditions(
+            m => m.RecipeAvailable.ShouldBeFalse(),
+            m => m.RecipeHidden.ShouldBeFalse(),
+            m => m.RecipeDeleted.ShouldBeFalse(),
+            m => m.RecipeName.ShouldBe(whileMember.RecipeName));
+        await PlanAsync(hh.Owner, slot, null, HttpStatusCode.NotFound, recipeId);
     }
 
     /// <summary>A private product in the plan is named only for its creator; a shared one for everybody. Figures stay.</summary>
