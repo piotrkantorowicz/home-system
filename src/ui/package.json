@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "npm run -s lint:cycles && eslint .",
+    "lint:cycles": "oxlint -c .oxlintrc.json --tsconfig tsconfig.app.json src",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
@@ -113,6 +114,7 @@
     "lint-staged": "^17.7.0",
     "msw": "^3.0.12",
     "openapi-typescript": "^7.10.1",
+    "oxlint": "^1.100.0",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",

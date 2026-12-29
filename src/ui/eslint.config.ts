@@ -51,7 +51,7 @@ export default defineConfig([
   {
     plugins: { import: importPlugin },
     rules: {
-      'import/no-cycle': 'error',
+      // Import cycles are found by oxlint (.oxlintrc.json), in a fraction of the time.
       'import/no-duplicates': 'error',
       'import/order': [
         'warn',

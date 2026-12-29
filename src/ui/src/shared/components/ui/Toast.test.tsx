@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 
 import { ToastContainer } from './Toast';
 
-import type { ToastItem } from '@shared/context/ToastContext';
+import type { ToastItem } from '@shared/context/toastTypes';
 
 function makeToast(overrides: Partial<ToastItem> = {}): ToastItem {
   return {
