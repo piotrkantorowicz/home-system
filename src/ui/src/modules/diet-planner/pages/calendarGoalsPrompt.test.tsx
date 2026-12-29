@@ -25,6 +25,7 @@ beforeAll(() => {
   });
 });
 
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
