@@ -22,7 +22,7 @@ import { useFormat } from '@shared/hooks/useFormat';
 import { useMediaQuery } from '@shared/hooks/useMediaQuery';
 import { usePreferences } from '@shared/hooks/usePreferences';
 import { Apple, ChevronLeft, ChevronRight, Clock, Plus, Upload } from 'lucide-react';
-import { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -50,13 +50,8 @@ import { MealForm } from '../components/diet-plans/MealForm';
 import { MealOverrideDialog } from '../components/diet-plans/MealOverrideDialog';
 import { SnackDialog } from '../components/diet-plans/SnackDialog';
 import { MealScheduleForm } from '../components/settings/MealScheduleForm';
-import {
-  canCopy,
-  isPlanned,
-  missingMeals,
-  type PlannedMeal,
-  type WeekCopyMeal,
-} from '../utils/copyMeals';
+import { useWeekCopy } from '../hooks/useWeekCopy';
+import { canCopy, isPlanned, missingMeals, type PlannedMeal } from '../utils/copyMeals';
 import { canWriteLibrary, mealAccess, plannableMembers } from '../utils/householdAccess';
 import { slotAt } from '../utils/slotAt';
 import { getWeekStart, SHORT_WEEK_DAYS, shortWeek } from '../utils/week';
@@ -197,22 +192,26 @@ export default function Calendar() {
     ...(personId !== undefined ? { personId } : {}),
   });
 
-  // Kept here by week and person: the offer to copy goes away once the week has meals.
-  const [weekCopies, setWeekCopies] = useState<Record<string, WeekCopyMeal[]>>({});
-  const weekCopyKey = `${weekRange.from} ${personId ?? 'me'}`;
-  const weekCopy = weekCopies[weekCopyKey] ?? [];
+  // Kept here: the offer to copy goes away once the week has meals.
+  const [weekCopy, keepWeekCopy, weekCopiedAt] = useWeekCopy(weekRange.from, personId);
   // Until the week has a planned meal, the offer to copy stands instead of the list.
   const plan =
     !weekQuery.isPlaceholderData && weekQuery.data?.some(isPlanned) ? weekQuery.data : undefined;
   const missedMeals = plan ? missingMeals(weekCopy, plan) : [];
-  // A meal that was found once stays found, also when it is deleted or moved later. Set while
-  // rendering, so that no frame shows the old list.
-  if (plan && weekCopy.some((meal) => !meal.copied && !missedMeals.includes(meal))) {
-    setWeekCopies((copies) => ({
-      ...copies,
-      [weekCopyKey]: weekCopy.map((meal) => ({ ...meal, copied: !missedMeals.includes(meal) })),
-    }));
-  }
+  // Read again after the copy and still empty: nothing was saved, also not without an answer.
+  const nothingCopied =
+    weekCopy.length > 0 &&
+    !weekQuery.isPlaceholderData &&
+    weekQuery.dataUpdatedAt > weekCopiedAt &&
+    !weekQuery.data?.some(isPlanned);
+  useEffect(() => {
+    if (nothingCopied) keepWeekCopy([]);
+  });
+  // A meal that was found once stays found, also when it is deleted or moved later.
+  useEffect(() => {
+    if (plan && weekCopy.some((meal) => !meal.copied && !missedMeals.includes(meal)))
+      keepWeekCopy(weekCopy.map((meal) => ({ ...meal, copied: !missedMeals.includes(meal) })));
+  });
 
   // Everything planned for the week, eaten or not (meal quantities already include overrides).
   const weeklyTotals = (weekQuery.data ?? []).reduce<WeekTotals>(
@@ -536,7 +535,7 @@ export default function Calendar() {
           <MissedMeals
             meals={missedMeals}
             onClose={() => {
-              setWeekCopies((copies) => ({ ...copies, [weekCopyKey]: [] }));
+              keepWeekCopy([]);
               dateHeadingRef.current?.focus();
             }}
           />
@@ -582,13 +581,7 @@ export default function Calendar() {
         !noSchedule &&
         // A snack is not planned, so a week with nothing else can still be filled.
         weekQuery.data?.every((meal) => !isPlanned(meal)) ? (
-          <CopyPreviousWeek
-            weekStart={weekStart}
-            personId={personId}
-            onCopied={(meals) => {
-              setWeekCopies((copies) => ({ ...copies, [weekCopyKey]: meals }));
-            }}
-          />
+          <CopyPreviousWeek weekStart={weekStart} personId={personId} onCopied={keepWeekCopy} />
         ) : null}
         {view === 'week' && !planFailed && !noSchedule ? (
           <WeekGrid

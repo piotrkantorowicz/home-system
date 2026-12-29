@@ -3,7 +3,7 @@
  */
 import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
 import { delay, http, HttpResponse } from 'msw';
@@ -21,7 +21,10 @@ const BASE = 'http://localhost:5050';
 const BREAKFAST = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 const LUNCH = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
 
-vi.mock('react-oidc-context', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
+const signedIn = vi.hoisted(() => ({ subject: 'user-a' }));
+vi.mock('react-oidc-context', () => ({
+  useAuth: () => ({ isAuthenticated: false, user: { profile: { sub: signedIn.subject } } }),
+}));
 vi.mock('@shared/api/tokenInterceptor', () => ({
   getValidToken: vi.fn().mockResolvedValue(null),
   tryRenewToken: vi.fn().mockResolvedValue(null),
@@ -95,6 +98,11 @@ beforeAll(() => {
   });
 });
 
+beforeEach(() => {
+  window.localStorage.clear();
+  signedIn.subject = 'user-a';
+});
+
 function serveMeals(meals: ServedMeal[]) {
   created = [];
   refused = new Set();
@@ -149,11 +157,15 @@ function loseAnswers() {
 }
 
 function renderCalendar(url: string) {
-  const router = createMemoryRouter([{ path: '/calendar', element: <Calendar /> }], {
-    initialEntries: [url],
-  });
+  const router = createMemoryRouter(
+    [
+      { path: '/calendar', element: <Calendar /> },
+      { path: '/recipes', element: <p>Recipes page</p> },
+    ],
+    { initialEntries: [url] },
+  );
   const Wrapper = createWrapper();
-  render(
+  const { unmount } = render(
     <Wrapper>
       <HouseholdWrapper>
         <ToastProvider>
@@ -162,6 +174,7 @@ function renderCalendar(url: string) {
       </HouseholdWrapper>
     </Wrapper>,
   );
+  return { router, unmount };
 }
 
 async function openAction(name: string) {
@@ -471,9 +484,99 @@ describe('copying the week before', () => {
     };
 
     async function copyWeek(button = 'Copy the week before (2 meals)') {
-      renderCalendar('/calendar?view=week&date=2020-01-22');
+      const page = renderCalendar('/calendar?view=week&date=2020-01-22');
       await userEvent.click(await screen.findByRole('button', { name: button }));
+      return page;
     }
+
+    /** Like a reload: nothing but the browser storage is left. */
+    async function reopen({ unmount }: { unmount: () => void }) {
+      unmount();
+      const page = renderCalendar('/calendar?view=week&date=2020-01-22');
+      expect(await screen.findByRole('button', { name: /Oatmeal/ })).toBeInTheDocument();
+      return page;
+    }
+
+    it('names them again after another page and after a reload, until the list is closed', async () => {
+      serveMeals([oatmeal, lunch]);
+      refused.add('2020-01-24');
+      const page = await copyWeek();
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+
+      await act(() => page.router.navigate('/recipes'));
+      expect(screen.getByText('Recipes page')).toBeInTheDocument();
+      await act(() => page.router.navigate(-1));
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+
+      const reloaded = await reopen(page);
+      expect(screen.getByText('Fri 24 Jan · Lunch · Tomato soup')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await reopen(reloaded);
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+    });
+
+    it('names them when the copy ends after the page was left', async () => {
+      serveMeals([oatmeal, lunch]);
+      let finish: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      server.use(
+        http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+          const body = (await request.json()) as Body;
+          if (body.date === '2020-01-24') {
+            await held;
+            return HttpResponse.json({}, { status: 500 });
+          }
+          created.push(body);
+          return HttpResponse.json('new', { status: 201 });
+        }),
+      );
+      const { router } = await copyWeek();
+      await waitFor(() => {
+        expect(created).toHaveLength(1);
+      });
+      await act(() => router.navigate('/recipes'));
+      finish();
+      expect(await screen.findByText('Copied 1 of 2 meals.')).toBeInTheDocument();
+      await act(() => router.navigate(-1));
+
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+    });
+
+    it('forgets them for good once all were added', async () => {
+      serveMeals([oatmeal, { ...oatmeal, id: 'meal-2', date: '2020-01-17' }]);
+      refused.add('2020-01-24');
+      const page = await copyWeek();
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+      refused.clear();
+      const dialog = await openAction('Copy to days…');
+      await userEvent.click(dialog.getByRole('button', { name: /24 January/ }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+      await waitFor(() => {
+        expect(screen.queryByText('1 meal was not copied')).not.toBeInTheDocument();
+      });
+
+      created.pop();
+      await reopen(page);
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+    });
+
+    it('does not name them to another user of the browser', async () => {
+      serveMeals([oatmeal, lunch]);
+      refused.add('2020-01-24');
+      const page = await copyWeek();
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+
+      signedIn.subject = 'user-b';
+      const other = await reopen(page);
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+
+      signedIn.subject = 'user-a';
+      await reopen(other);
+      expect(screen.getByText('1 meal was not copied')).toBeInTheDocument();
+    });
 
     it('names them until the list is closed, also after another week and in the day view', async () => {
       serveMeals([oatmeal, lunch]);
@@ -596,6 +699,20 @@ describe('copying the week before', () => {
       await delay(50);
       expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
       expect(button).toHaveFocus();
+    });
+
+    it('does not name them after a meal was added by hand to a week where nothing was copied', async () => {
+      serveMeals([oatmeal, lunch]);
+      dropDuringFirstMeal({ saved: false });
+      const page = await copyWeek();
+      expect(await screen.findByText('Failed to copy the week')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(window.localStorage).toHaveLength(0);
+      });
+
+      created.push({ ...oatmeal, date: '2020-01-22', clientRequestId: 'by-hand' });
+      await reopen(page);
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
     });
 
     it('keeps naming one of two equal meals after the other was added by hand', async () => {
