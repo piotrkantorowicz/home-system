@@ -46,6 +46,8 @@ export default function InvestmentsPage() {
   // Archiving moves the row, and its menu button, into the collapsed archived list.
   const archivedSummary = useRef<HTMLElement>(null);
   const focusArchived = useRef(false);
+  // Restoring takes the row, and its button, out of the archived list.
+  const restoringId = useRef<string | null>(null);
   const [params, setParams] = useSearchParams();
   const scope: NetWorthScope = !adult || params.get('scope') === 'mine' ? 'mine' : 'household';
   const netWorth = useNetWorthQuery(scope);
@@ -83,12 +85,25 @@ export default function InvestmentsPage() {
             wallet.ownerName,
         });
 
+  /** Focuses a wallet just restored, once its row is in the active list. */
+  const focusRestored = (wallet: Wallet, link: HTMLAnchorElement | null) => {
+    if (!link || wallet.isArchived || restoringId.current !== wallet.id) return;
+    restoringId.current = null;
+    // Somebody who moved on while the request ran keeps their place.
+    if (document.activeElement === document.body) link.focus();
+  };
+
   const restore = (wallet: Wallet) => {
+    // Set before the answer: the list can show the restored row before `onSuccess` below runs.
+    restoringId.current = wallet.id;
     mutation.mutate(
       { kind: 'restore', id: wallet.id },
       {
         onSuccess: () => {
           toast.success(t('wallet_restored'));
+        },
+        onError: () => {
+          restoringId.current = null;
         },
       },
     );
@@ -116,6 +131,9 @@ export default function InvestmentsPage() {
       }}
       onRestore={() => {
         restore(wallet);
+      }}
+      linkRef={(link) => {
+        focusRestored(wallet, link);
       }}
     />
   );

@@ -697,6 +697,68 @@ describe('InvestmentsPage', () => {
   });
 });
 
+describe('InvestmentsPage restoring', () => {
+  /** Restores for real in the fake list, so the row moves as it does in the app. */
+  function serveRestore(answered: Promise<void> = Promise.resolve()) {
+    server.use(
+      http.post(`${BASE}/api/investments/wallets/w5/restore`, async () => {
+        await answered;
+        const restored = { ...oldDeposit, isArchived: false };
+        wallets = wallets.map((w) => (w.id === 'w5' ? restored : w));
+        return HttpResponse.json(restored);
+      }),
+    );
+  }
+
+  async function restoreWithKeyboard(summary: string) {
+    await userEvent.click(await screen.findByText(summary));
+    screen.getByRole('button', { name: 'Restore Old deposit' }).focus();
+    await userEvent.keyboard('{Enter}');
+  }
+
+  it('moves focus to the restored wallet when the archived section goes', async () => {
+    serveRestore();
+    renderPage();
+
+    await restoreWithKeyboard('Archived · 1');
+
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Old deposit' })).toHaveFocus();
+    });
+    expect(screen.queryByText(/^Archived ·/)).not.toBeInTheDocument();
+  });
+
+  it('moves focus to the restored wallet while others stay archived', async () => {
+    wallets = [xtb, oldDeposit, { ...ike, isArchived: true }];
+    serveRestore();
+    renderPage();
+
+    await restoreWithKeyboard('Archived · 2');
+
+    expect(await screen.findByText('Archived · 1')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Old deposit' })).toHaveFocus();
+    });
+  });
+
+  it('leaves the focus alone when the person has moved on', async () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    serveRestore(promise);
+    renderPage();
+    await restoreWithKeyboard('Archived · 1');
+    const add = screen.getByRole('button', { name: 'Add wallet' });
+    add.focus();
+
+    resolve(undefined);
+
+    expect(await screen.findByText('Wallet restored.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText(/^Archived ·/)).not.toBeInTheDocument();
+    });
+    expect(add).toHaveFocus();
+  });
+});
+
 describe('InvestmentsPage archiving', () => {
   /** Archives for real in the fake list, so the row moves as it does in the app. */
   function serveArchive(archive: (id: string) => void) {
