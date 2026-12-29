@@ -243,7 +243,7 @@ Configuration (`Assistant` section):
 | `Model` | `claude-haiku-5-5` for Anthropic | Provider model id; required for `OpenAI` and `XAI` |
 | `ApiKey` | — | Required when enabled; secret store / environment only |
 | `BaseUrl` | provider default (`https://api.x.ai/v1` for `XAI`) | Endpoint override for `OpenAI` / `XAI` |
-| `DailyTokenBudget` | `500000` | Input + output tokens per user per server day |
+| `DailyTokenBudget` | `500000` | Weighted budget tokens per user per server day (§8) |
 | `RequestsPerMinute` | `10` | Per user, fixed window |
 | `MaxToolRounds` | `10` | Model ↔ tool round trips per request |
 | `MaxOutputTokens` | `4096` | Per model call |
