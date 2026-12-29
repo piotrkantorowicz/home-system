@@ -200,10 +200,19 @@ export default function Calendar() {
   // Kept here by week and person: the offer to copy goes away once the week has meals.
   const [weekCopies, setWeekCopies] = useState<Record<string, WeekCopyMeal[]>>({});
   const weekCopyKey = `${weekRange.from} ${personId ?? 'me'}`;
-  const missedMeals = missingMeals(
-    weekCopies[weekCopyKey] ?? [],
-    weekQuery.isPlaceholderData ? undefined : weekQuery.data,
-  );
+  const weekCopy = weekCopies[weekCopyKey] ?? [];
+  // Until the week has a planned meal, the offer to copy stands instead of the list.
+  const plan =
+    !weekQuery.isPlaceholderData && weekQuery.data?.some(isPlanned) ? weekQuery.data : undefined;
+  const missedMeals = plan ? missingMeals(weekCopy, plan) : [];
+  // A meal that was found once stays found, also when it is deleted or moved later. Set while
+  // rendering, so that no frame shows the old list.
+  if (plan && weekCopy.some((meal) => !meal.copied && !missedMeals.includes(meal))) {
+    setWeekCopies((copies) => ({
+      ...copies,
+      [weekCopyKey]: weekCopy.map((meal) => ({ ...meal, copied: !missedMeals.includes(meal) })),
+    }));
+  }
 
   // Everything planned for the week, eaten or not (meal quantities already include overrides).
   const weeklyTotals = (weekQuery.data ?? []).reduce<WeekTotals>(
@@ -426,7 +435,8 @@ export default function Calendar() {
           </>
         }
       />
-      <>
+      {/* Its first heading is the date: a button that goes away leaves the focus there. */}
+      <div>
         {/* Controls */}
         <h2 ref={dateHeadingRef} tabIndex={-1} className="sr-only">
           {view === 'week'
@@ -577,7 +587,6 @@ export default function Calendar() {
             personId={personId}
             onCopied={(meals) => {
               setWeekCopies((copies) => ({ ...copies, [weekCopyKey]: meals }));
-              dateHeadingRef.current?.focus();
             }}
           />
         ) : null}
@@ -777,7 +786,7 @@ export default function Calendar() {
             }}
           />
         )}
-      </>
+      </div>
     </PageContainer>
   );
 }

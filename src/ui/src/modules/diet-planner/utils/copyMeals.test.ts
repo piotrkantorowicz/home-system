@@ -20,10 +20,6 @@ const planned = (over: Partial<MealEntryDto> = {}) =>
 const ids = (meals: WeekCopyMeal[]) => meals.map((meal) => meal.id);
 
 describe('missingMeals', () => {
-  it('names the failed ones while the plan is loading', () => {
-    expect(ids(missingMeals([copy('a', true), copy('b', false)], undefined))).toEqual(['b']);
-  });
-
   it('counts one of two equal meals as missing when the plan has one', () => {
     expect(ids(missingMeals([copy('a', false), copy('b', true)], [planned()]))).toEqual(['a']);
   });
