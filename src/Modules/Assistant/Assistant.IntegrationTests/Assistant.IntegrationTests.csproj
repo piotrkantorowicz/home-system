@@ -15,7 +15,6 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -30,6 +29,7 @@
     <ProjectReference Include="..\..\Investments\Investments.Infrastructure\Investments.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Household\Household.Infrastructure\Household.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Budget\Budget.Infrastructure\Budget.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Shared.Testing.Postgres\Shared.Testing.Postgres.csproj" />
     <None Include="../../Budget/Budget.UnitTests/Application/StatementImports/Fixtures/mbank.csv" Link="Fixtures/mbank.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

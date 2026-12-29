@@ -4,13 +4,14 @@ using Household.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>
 /// #1258 — upgrades a database with managed people who are in no household but still have an address. It uses SQL only:
 /// the current model may have columns that the schema of this migration does not.
 /// </summary>
-public sealed class ClearLeftoverAddressesMigrationTests
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class ClearLeftoverAddressesMigrationTests(PostgresServer server)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -18,10 +19,9 @@ public sealed class ClearLeftoverAddressesMigrationTests
     [Fact]
     public async Task Migrate_ClearsTheAddressOnlyOfManagedPeopleWithoutAHousehold()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await postgres.StartAsync(Ct);
+        string connectionString = await server.CreateDatabaseAsync("household", Ct);
         await using var db = new HouseholdDbContext(
-            new DbContextOptionsBuilder<HouseholdDbContext>().UseNpgsql(postgres.GetConnectionString()).Options);
+            new DbContextOptionsBuilder<HouseholdDbContext>().UseNpgsql(connectionString).Options);
         string[] migrations = [.. db.Database.GetMigrations()];
         int target = Array.FindIndex(migrations, m => m.EndsWith("_ClearLeftoverAddresses", StringComparison.Ordinal));
         var migrator = db.GetService<IMigrator>();

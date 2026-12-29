@@ -4,10 +4,11 @@ using DietPlanner.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>Upgrades schedules saved before their slots were ordered by time.</summary>
-public sealed class MealSlotOrderMigrationTests
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class MealSlotOrderMigrationTests(PostgresServer server)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -15,10 +16,9 @@ public sealed class MealSlotOrderMigrationTests
     [Fact]
     public async Task Migrate_SlotsSavedInAnotherOrder_OrdersEachScheduleByTime()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await postgres.StartAsync(Ct);
+        string connectionString = await server.CreateDatabaseAsync("dietplanner", Ct);
         await using var db = new DietPlannerDbContext(
-            new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(postgres.GetConnectionString()).Options);
+            new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(connectionString).Options);
         string[] migrations = [.. db.Database.GetMigrations()];
         int target = Array.FindIndex(migrations, m => m.EndsWith("_OrderMealSlotsByTime", StringComparison.Ordinal));
         var migrator = db.GetService<IMigrator>();

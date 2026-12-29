@@ -14,7 +14,6 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -26,6 +25,7 @@
     <ProjectReference Include="..\..\..\Apis\HomeSystem.REST\HomeSystem.REST.csproj" />
     <ProjectReference Include="..\Household.Api\Household.Api.csproj" />
     <ProjectReference Include="..\Household.Infrastructure\Household.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Shared.Testing.Postgres\Shared.Testing.Postgres.csproj" />
   </ItemGroup>
 
   <ItemGroup>

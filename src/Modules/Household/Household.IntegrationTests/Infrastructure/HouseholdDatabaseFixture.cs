@@ -2,30 +2,25 @@ namespace Household.IntegrationTests.Infrastructure;
 
 using global::Household.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>
-/// A PostgreSQL container per test class: every Household integration test class declares
-/// <c>IClassFixture&lt;HouseholdDatabaseFixture&gt;</c>, so xUnit creates one fixture — one container,
+/// A database per test class: every Household integration test class declares
+/// <c>IClassFixture&lt;HouseholdDatabaseFixture&gt;</c>, so xUnit creates one fixture — one database,
 /// migrated once — per class and shares it only among that class's tests. Classes therefore run
 /// against isolated databases and may execute in parallel; each boots its own
 /// <see cref="HouseholdApiFactory"/> against its fixture.
 /// </summary>
-public sealed class HouseholdDatabaseFixture : IAsyncLifetime
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class HouseholdDatabaseFixture(PostgresServer server) : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
-        .WithDatabase("household_test")
-        .WithUsername("test")
-        .WithPassword("test")
-        .Build();
+    /// <summary>Connection string of the database, handed to the application factory.</summary>
+    public string ConnectionString { get; private set; } = "";
 
-    /// <summary>Connection string of the running container, handed to the application factory.</summary>
-    public string ConnectionString => _container.GetConnectionString();
-
-    /// <summary>Starts the PostgreSQL container and applies the EF migrations; runs once per test class.</summary>
+    /// <summary>Creates the database and applies the EF migrations; runs once per test class.</summary>
     public async ValueTask InitializeAsync()
     {
-        await _container.StartAsync();
+        ConnectionString = await server.CreateDatabaseAsync("household");
 
         var options = new DbContextOptionsBuilder<HouseholdDbContext>()
             .UseNpgsql(ConnectionString)
@@ -35,6 +30,6 @@ public sealed class HouseholdDatabaseFixture : IAsyncLifetime
         await db.Database.MigrateAsync();
     }
 
-    /// <summary>Stops and removes the container.</summary>
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    /// <summary>Drops the database.</summary>
+    public async ValueTask DisposeAsync() => await server.DropDatabaseAsync(ConnectionString);
 }

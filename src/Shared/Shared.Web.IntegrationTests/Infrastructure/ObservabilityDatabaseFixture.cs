@@ -1,13 +1,12 @@
 namespace Shared.Web.IntegrationTests.Infrastructure;
 
+using Shared.Testing.Postgres;
 using Testcontainers.PostgreSql;
 
 /// <summary>A PostgreSQL container the observability tests query, so Npgsql emits a real DB span.</summary>
 public sealed class ObservabilityDatabaseFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
-        .WithDatabase("observability_tests")
-        .Build();
+    private readonly PostgreSqlContainer _container = PostgresServer.BuildContainer();
 
     /// <summary>Connection string of the running container.</summary>
     public string ConnectionString => _container.GetConnectionString();
