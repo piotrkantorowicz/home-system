@@ -324,14 +324,12 @@ describe.each(['en', 'pl'] as const)('a snack (%s)', (language) => {
     expect(screen.getByText(text.eaten)).toBeInTheDocument();
   });
 
-  it('does not repeat the word on Today when its slot has the same name', async () => {
-    const names = [text.word, ` ${text.word.toUpperCase()} `];
+  it('shows only the word on Today when its slot is named so in either language', async () => {
+    const names = ['Snack', 'Przekąska', ' PRZEKĄSKA '];
     meals = names.map((mealSlotName, i) => ({ ...snack, id: `snack-${String(i)}`, mealSlotName }));
     renderAt('/today');
 
-    for (const name of names) {
-      expect(await screen.findByText(name.trim())).toBeInTheDocument();
-    }
+    expect(await screen.findAllByText(text.word)).toHaveLength(names.length);
   });
 });
 

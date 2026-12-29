@@ -45,12 +45,15 @@ interface TodayMealsProps {
 
 const UNDO_WINDOW_MS = 6000;
 
-/** The slot's name, marked as a snack unless the name says so itself. */
+/**
+ * The slot's name, marked as a snack. A slot that is itself called so, in either language, is only
+ * the word in the app's language: the plan import names its slots in English for everybody.
+ */
 function snackSlot(slot: string, t: TFunction): string {
-  const word = t('snack_form.word');
-  return slot.trim().toLowerCase() === word.toLowerCase()
-    ? slot
-    : t('snack_form.slot', { slot, word });
+  const name = slot.trim().toLowerCase();
+  return ['en', 'pl'].some((lng) => t('snack_form.word', { lng }).toLowerCase() === name)
+    ? t('snack_form.word')
+    : t('snack_form.slot', { slot });
 }
 
 function mealTime(meal: MealEntryDto): string {
