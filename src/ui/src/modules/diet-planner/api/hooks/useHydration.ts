@@ -10,14 +10,16 @@ import {
 import { api } from '../client';
 import { queryKeys } from '../queryKeys';
 
+import type { components } from '../generated/schema';
+
 export interface HydrationConfigDto {
   id: string;
-  userId: string;
+  personId: string;
   dailyWaterTargetMl: number;
   glassSizeMl: number;
   trackWaterIntake: boolean;
   createdAt: string;
-  updatedAt: string | null;
+  updatedAt: string;
 }
 
 export interface WaterIntakeEntryDto {
@@ -33,36 +35,7 @@ export interface WaterIntakeListDto {
   entries: WaterIntakeEntryDto[];
 }
 
-interface HydrationConfigApiResponse {
-  data?: HydrationConfigDto;
-  response: Response;
-}
-
-interface WaterIntakeApiResponse {
-  data?: WaterIntakeListDto;
-  response: Response;
-}
-
-interface LogWaterIntakeApiResponse {
-  data?: string;
-  response: Response;
-}
-
-interface DeleteWaterIntakeApiResponse {
-  data?: undefined;
-  response: Response;
-}
-
-interface UpdateHydrationConfigApiResponse {
-  data?: HydrationConfigDto;
-  response: Response;
-}
-
-export interface UpdateHydrationConfigData {
-  dailyWaterTargetMl: number;
-  glassSizeMl: number;
-  trackWaterIntake: boolean;
-}
+export type UpdateHydrationConfigData = components['schemas']['UpdateHydrationConfigRequest'];
 
 export interface LogWaterIntakeData {
   date: string;
@@ -70,21 +43,36 @@ export interface LogWaterIntakeData {
   note?: string;
 }
 
+// The API types let a number be written as a string too; the app counts with numbers.
+function toHydrationConfig(
+  config: components['schemas']['HydrationConfigDto'],
+): HydrationConfigDto {
+  return {
+    ...config,
+    dailyWaterTargetMl: Number(config.dailyWaterTargetMl),
+    glassSizeMl: Number(config.glassSizeMl),
+  };
+}
+
+function toWaterIntakeList(list: components['schemas']['WaterIntakeListDto']): WaterIntakeListDto {
+  return {
+    ...list,
+    totalMl: Number(list.totalMl),
+    entries: list.entries.map((entry) => ({ ...entry, amountMl: Number(entry.amountMl) })),
+  };
+}
+
 export function hydrationConfigOptions() {
   return queryOptions({
     queryKey: queryKeys.hydration.config(),
     queryFn: async (): Promise<HydrationConfigDto | null> => {
-      // REASON: /api/v1/hydration/config is not in the generated openapi schema — regenerate schema to remove this cast
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      const response = (await (api as any).GET(
-        '/api/v1/hydration/config',
-      )) as HydrationConfigApiResponse;
+      const response = await api.GET('/api/v1/hydration/config');
 
       // An error answer may have no body, and then no `error`: it must not pass for "never saved".
       if (!response.response.ok)
         throw httpError('Failed to fetch hydration config', response.response);
 
-      return response.data ?? null;
+      return response.data ? toHydrationConfig(response.data) : null;
     },
   });
 }
@@ -99,17 +87,13 @@ export function useUpdateHydrationConfig() {
   return useMutation({
     networkMode: 'always',
     mutationFn: async (data: UpdateHydrationConfigData) => {
-      // REASON: /api/v1/hydration/config is not in the generated openapi schema — regenerate schema to remove this cast
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      const response = (await (api as any).PUT('/api/v1/hydration/config', {
+      const response = await api.PUT('/api/v1/hydration/config', {
         body: data,
-      })) as UpdateHydrationConfigApiResponse;
+      });
 
       if (!response.response.ok) {
         throw httpError('Failed to update hydration config', response.response);
       }
-
-      return response.data;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.hydration.config() });
@@ -121,15 +105,13 @@ export function waterIntakeOptions(date: string) {
   return queryOptions({
     queryKey: queryKeys.hydration.intake(date),
     queryFn: async (): Promise<WaterIntakeListDto | null> => {
-      // REASON: /api/v1/hydration/intake is not in the generated openapi schema — regenerate schema to remove this cast
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      const response = (await (api as any).GET('/api/v1/hydration/intake', {
+      const response = await api.GET('/api/v1/hydration/intake', {
         params: { query: { date } },
-      })) as WaterIntakeApiResponse;
+      });
 
       if (!response.response.ok) throw httpError('Failed to fetch water intake', response.response);
 
-      return response.data ?? null;
+      return response.data ? toWaterIntakeList(response.data) : null;
     },
   });
 }
@@ -150,11 +132,10 @@ export function useLogWaterIntake() {
     // Offline it fails and says so; paused, the button would stay disabled without a word.
     networkMode: 'always',
     mutationFn: async (data: LogWaterIntakeData) => {
-      // REASON: /api/v1/hydration/intake is not in the generated openapi schema — regenerate schema to remove this cast
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      const response = (await (api as any).POST('/api/v1/hydration/intake', {
-        body: data,
-      })) as LogWaterIntakeApiResponse;
+      const response = await api.POST('/api/v1/hydration/intake', {
+        // REASON: the generated type demands a note, but the API takes an entry without one.
+        body: data as components['schemas']['LogWaterIntakeRequest'],
+      });
 
       if (!response.response.ok) {
         throw httpError('Failed to log water intake', response.response);
@@ -175,11 +156,9 @@ export function useDeleteWaterIntake() {
     // Offline it fails and says so; paused, the button would stay disabled without a word.
     networkMode: 'always',
     mutationFn: async ({ id, date }: { id: string; date: string }) => {
-      // REASON: /api/v1/hydration/intake/{id} is not in the generated openapi schema — regenerate schema to remove this cast
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      const response = (await (api as any).DELETE(
-        `/api/v1/hydration/intake/${id}`,
-      )) as DeleteWaterIntakeApiResponse;
+      const response = await api.DELETE('/api/v1/hydration/intake/{id}', {
+        params: { path: { id } },
+      });
 
       if (!response.response.ok) {
         throw httpError('Failed to delete water intake entry', response.response);
