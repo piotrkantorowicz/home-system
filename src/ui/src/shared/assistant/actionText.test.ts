@@ -180,6 +180,7 @@ describe('actionText', () => {
     ['fundingSource', 'Budget', 'FundingSource'],
     ['gender', 'DietPlanner', 'Gender'],
     ['kind', 'Investments', 'WalletKind'],
+    ['status', 'DietPlanner', 'MealEntryStatus'],
     ['visibility', 'Budget', 'AccountVisibility'],
     ['visibility', 'DietPlanner', 'Visibility'],
     ['visibility', 'Investments', 'WalletVisibility'],
