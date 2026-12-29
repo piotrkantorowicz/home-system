@@ -28,7 +28,10 @@ public sealed class NotificationTextLocalizerTests
     /// <param name="expected">The number in the text.</param>
     [Theory]
     [InlineData("75", "75")]
+    [InlineData("75.00", "75")]
     [InlineData("70.5", "70,5")]
+    [InlineData("70.50", "70,5")]
+    [InlineData("70.55", "70,55")]
     public void Localize_PolishGoalMilestone_RendersValue(string stored, string expected)
     {
         var row = new NotificationListRow(Guid.CreateVersion7(), "GoalMilestone", "Goal reached",

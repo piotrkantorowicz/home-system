@@ -55,7 +55,7 @@ public sealed class GoalMilestoneReachedIntegrationEventHandlerTests
             UserId: "u3", Locale: locale,
             GoalKind: "WeightTarget",
             MilestoneLabel: "Reached target weight of 70.5 kg",
-            Value: 70.5m);
+            Value: 70.50m); // Two decimals, as the database returns it.
         var culture = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(server);
         try
