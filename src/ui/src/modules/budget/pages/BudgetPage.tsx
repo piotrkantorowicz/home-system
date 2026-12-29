@@ -65,6 +65,7 @@ export default function BudgetPage() {
   const [limitFor, setLimitFor] = useState<string | null>(null);
   const [emptyOpen, setEmptyOpen] = useState(false);
   const emptyToggle = useRef<HTMLButtonElement>(null);
+  const envelopesHeading = useRef<HTMLHeadingElement>(null);
 
   const summary = useSummaryQuery(month, scope, scope === 'personal' ? owner : null);
   const personal = scope === 'personal';
@@ -247,7 +248,12 @@ export default function BudgetPage() {
 
           <section aria-labelledby="envelopes-title" className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h2 id="envelopes-title" className="text-section font-semibold">
+              <h2
+                ref={envelopesHeading}
+                tabIndex={-1}
+                id="envelopes-title"
+                className="text-section font-semibold"
+              >
                 {t('envelopes')}
               </h2>
               <Link
@@ -262,11 +268,14 @@ export default function BudgetPage() {
             {previous.isSuccess && (
               <CopyLimitsOffer
                 key={`${month}:${scope}:${owner ?? ''}`}
+                personId={myPersonId}
+                householdId={household?.id ?? null}
                 month={month}
                 scope={scope}
                 owner={personal ? owner : null}
                 envelopes={summary.data.envelopes}
                 previousEnvelopes={previous.data.envelopes}
+                onHide={() => envelopesHeading.current?.focus()}
               />
             )}
             {summary.data.envelopes.length > 0 && (

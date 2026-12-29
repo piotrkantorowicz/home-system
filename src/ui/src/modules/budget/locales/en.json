@@ -189,6 +189,7 @@
   "limit_conflict": "Someone else changed this limit. It is {{amount}} now. What you typed is still here: save again to replace it.",
   "limit_conflict_cleared": "Someone else cleared this limit. What you typed is still here: save again to set it.",
   "copy_limits": "Copy last month's limits",
+  "copy_limits_hide": "Hide this offer",
   "copy_limits_hint": "At least one envelope has no limit for {{month}} but had one in {{previous}}. Copying fills in only what is missing: limits already set stay as they are. Unspent money is not carried over.",
   "limits_copied_one": "Copied {{count}} limit.",
   "limits_copied_other": "Copied {{count}} limits.",

@@ -2,7 +2,7 @@ import { ToastProvider } from '@shared/context/ToastContext';
 import { formatMonth } from '@shared/lib/format';
 import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { http, HttpResponse } from 'msw';
@@ -440,6 +440,153 @@ describe("Copying last month's limits", () => {
     await userEvent.click(retry);
 
     expect(await button()).toBeEnabled();
+  });
+
+  describe('hiding the offer', () => {
+    const hide = () => screen.findByRole('button', { name: 'Hide this offer' });
+    const reload = (path?: string) => {
+      cleanup();
+      client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      renderAt(path);
+    };
+
+    beforeEach(() => {
+      window.localStorage.clear();
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      household.myPersonId = 'me';
+      window.localStorage.clear();
+    });
+
+    it('hides it with the mouse, copies nothing and stays hidden after a reload', async () => {
+      renderAt();
+
+      await userEvent.click(await hide());
+
+      await noButton();
+      expect(screen.queryByText(/Copying fills in/)).not.toBeInTheDocument();
+      reload();
+      await noButton();
+      expect(copies).toEqual([]);
+    });
+
+    it('hides it with the keyboard and moves focus to the envelopes heading', async () => {
+      renderAt();
+      (await button()).focus();
+
+      await userEvent.tab();
+      expect(await hide()).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+
+      await noButton();
+      expect(screen.getByRole('heading', { name: 'Envelopes' })).toHaveFocus();
+    });
+
+    it('still offers the copy in another month', async () => {
+      const next = shiftMonth(month, 1);
+      limits[month] = [envelopeSummary(shared, 0, null), envelopeSummary(holidays, 0, '7.00')];
+      limits[next] = [envelopeSummary(shared, 0, null), envelopeSummary(holidays, 0, null)];
+      renderAt();
+
+      await userEvent.click(await hide());
+      await noButton();
+
+      reload(`/budget?month=${next}`);
+      expect(await button()).toBeEnabled();
+    });
+
+    it.each([
+      ['shared', '/budget', ['/budget?scope=personal', '/budget?scope=personal&owner=kid']],
+      ['own', '/budget?scope=personal', ['/budget', '/budget?scope=personal&owner=kid']],
+      [
+        "a managed member's",
+        '/budget?scope=personal&owner=kid',
+        ['/budget', '/budget?scope=personal'],
+      ],
+    ])('hidden in the %s view, it is still offered in the others', async (_, hidden, others) => {
+      renderAt(hidden);
+      await userEvent.click(await hide());
+      await noButton();
+
+      for (const path of others) {
+        reload(path);
+        expect(await button()).toBeEnabled();
+      }
+      reload(hidden);
+      await noButton();
+    });
+
+    it('is still offered to another person on the same device', async () => {
+      renderAt();
+      await userEvent.click(await hide());
+      await noButton();
+
+      household.myPersonId = 'bea';
+      reload();
+
+      expect(await button()).toBeEnabled();
+    });
+
+    it('is still offered in another household that the person joins', async () => {
+      renderAt();
+      await userEvent.click(await hide());
+      await noButton();
+
+      household.household = { id: 'h2' };
+      reload();
+
+      expect(await button()).toBeEnabled();
+    });
+
+    it('stays hidden only in its own view when switching without a reload', async () => {
+      renderAt();
+      // "Mine" is loaded first, so that switching back and forth comes from the cache.
+      await userEvent.click(await screen.findByRole('radio', { name: /mine/i }));
+      await button();
+      await userEvent.click(screen.getByRole('radio', { name: /shared/i }));
+      await userEvent.click(await hide());
+      await noButton();
+
+      await userEvent.click(screen.getByRole('radio', { name: /mine/i }));
+      expect(await button()).toBeEnabled();
+      await userEvent.click(screen.getByRole('radio', { name: /shared/i }));
+      await noButton();
+    });
+
+    it('cannot be hidden while a copy is running, so that a failure is seen', async () => {
+      const answer = Promise.withResolvers<undefined>();
+      server.use(
+        http.post(`${BASE}/api/budget/limits/:month/copy-previous`, async () => {
+          await answer.promise;
+          return new HttpResponse(null, { status: 500 });
+        }),
+      );
+      renderAt();
+
+      await userEvent.click(await button());
+      await waitFor(async () => {
+        expect(await hide()).toBeDisabled();
+      });
+      answer.resolve(undefined);
+
+      expect(await screen.findByText('Could not copy the limits. Try again.')).toBeInTheDocument();
+      expect(await hide()).toBeEnabled();
+    });
+
+    it('hides it for now when the browser blocks storage', async () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      renderAt();
+
+      await userEvent.click(await hide());
+
+      await noButton();
+    });
   });
 
   it('offers the copy in Polish', async () => {
