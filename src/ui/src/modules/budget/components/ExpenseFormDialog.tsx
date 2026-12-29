@@ -6,6 +6,7 @@ import {
   Banner,
   Button,
   Checkbox,
+  DateInput,
   Dialog,
   DialogClose,
   DialogContent,
@@ -23,7 +24,7 @@ import { useCloseWithoutAsking, useUnsavedInput } from '@shared/hooks/useUnsaved
 import { initials } from '@shared/lib/initials';
 import { cn } from '@shared/lib/utils';
 import { useEffect, useRef, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
@@ -459,11 +460,12 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
             error={errors.occurredOn?.message}
             hint={isIsoDate(date) && date > todayLocal() ? t('date_future') : undefined}
           >
-            <Input
-              id="expense-date"
-              type="date"
-              {...register('occurredOn')}
-              aria-invalid={!!errors.occurredOn}
+            <Controller
+              name="occurredOn"
+              control={control}
+              render={({ field }) => (
+                <DateInput id="expense-date" {...field} aria-invalid={!!errors.occurredOn} />
+              )}
             />
           </Field>
         </div>

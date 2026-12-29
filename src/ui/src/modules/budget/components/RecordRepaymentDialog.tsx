@@ -2,6 +2,7 @@ import { useHousehold } from '@modules/household';
 import {
   Banner,
   Button,
+  DateInput,
   Dialog,
   DialogClose,
   DialogContent,
@@ -245,14 +246,11 @@ export function RecordRepaymentDialog({
                 hint={isIsoDate(paidOn) && paidOn > todayLocal() ? t('date_future') : undefined}
                 error={touched ? errors.paidOn : undefined}
               >
-                <Input
+                <DateInput
                   id="repayment-date"
-                  type="date"
                   value={paidOn}
                   aria-invalid={touched && !!errors.paidOn}
-                  onChange={(event) => {
-                    setPaidOn(event.target.value);
-                  }}
+                  onChange={setPaidOn}
                 />
               </Field>
             </div>

@@ -1,4 +1,4 @@
-import { Banner, Button, Field, Input, Select } from '@shared/components/ui';
+import { Banner, Button, DateInput, Field, Input, Select } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
@@ -100,16 +100,13 @@ export function RecordContributionForm({ wallet }: RecordContributionFormProps) 
       </h2>
       <div className="grid gap-4 sm:grid-cols-[auto_auto_1fr]">
         <Field id="contribution-date" label={t('date')} error={dateError ?? undefined}>
-          <Input
+          <DateInput
             id="contribution-date"
-            type="date"
             min={EARLIEST_AS_OF}
             max={today}
             value={date}
             aria-invalid={dateError !== null}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-              setDate(e.target.value);
-            }}
+            onChange={setDate}
           />
         </Field>
         <Field id="contribution-direction" label={t('direction')}>

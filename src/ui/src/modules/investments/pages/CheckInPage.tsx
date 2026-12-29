@@ -1,4 +1,12 @@
-import { Banner, Button, Field, Input, PageContainer, PageHeader } from '@shared/components/ui';
+import {
+  Banner,
+  Button,
+  DateInput,
+  Field,
+  Input,
+  PageContainer,
+  PageHeader,
+} from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useFormat } from '@shared/hooks/useFormat';
 import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
@@ -36,7 +44,7 @@ export default function CheckInPage() {
   const mutation = useCheckInMutation();
   const today = todayInWarsaw();
   const [asOf, setAsOf] = useState(today);
-  // While a year is typed, every digit makes another date. The error waits for the end of it.
+  // A date that is half typed is not one yet. The error waits for the end of it.
   const [typingDate, setTypingDate] = useState(false);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   // Only notes the user touched; the others are sent as null, which keeps the saved one.
@@ -134,16 +142,15 @@ export default function CheckInPage() {
           label={t('date')}
           error={showDateError ? t('date_invalid') : undefined}
         >
-          <Input
+          <DateInput
             id="check-in-date"
-            type="date"
             min={EARLIEST_AS_OF}
             max={today}
             value={asOf}
             aria-invalid={showDateError}
-            className="w-auto"
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-              setAsOf(e.target.value);
+            className="w-44"
+            onChange={(day) => {
+              setAsOf(day);
               setTypingDate(true);
               // A note belongs to one date's balance.
               setNotes({});

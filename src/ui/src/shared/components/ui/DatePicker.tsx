@@ -6,12 +6,7 @@ import { CalendarIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Calendar } from './Calendar';
-
-import type { Matcher } from 'react-day-picker';
-
-const DEFAULT_START_YEAR = new Date().getFullYear() - 100;
-const DEFAULT_END_YEAR = new Date().getFullYear() + 10;
+import { DatePopoverContent } from './DatePopoverContent';
 
 export interface DatePickerProps {
   /** ISO date string (YYYY-MM-DD) or null/undefined for no selection */
@@ -59,11 +54,6 @@ export function DatePicker({
     onChange(date ? format(date, 'yyyy-MM-dd') : null);
   }
 
-  const disabledMatchers: Matcher[] = [
-    ...(minDate ? [{ before: minDate }] : []),
-    ...(maxDate ? [{ after: maxDate }] : []),
-  ];
-
   return (
     <PopoverPrimitive.Root>
       <PopoverPrimitive.Trigger asChild>
@@ -89,36 +79,13 @@ export function DatePicker({
         </button>
       </PopoverPrimitive.Trigger>
 
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          align="start"
-          sideOffset={4}
-          className={cn(
-            'bg-popover text-popover-foreground border-border z-50 rounded-md border shadow-md',
-            'data-[state=open]:animate-in data-[state=closed]:animate-out',
-            'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-            'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
-            'data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2',
-          )}
-        >
-          <Calendar
-            mode="single"
-            captionLayout="dropdown"
-            hideNavigation
-            startMonth={new Date(DEFAULT_START_YEAR, 0)}
-            endMonth={new Date(DEFAULT_END_YEAR, 11)}
-            // Without it the calendar opens on this month, wherever the chosen day is.
-            {...(selected ? { defaultMonth: selected } : {})}
-            selected={selected}
-            onSelect={handleSelect}
-            disabled={disabledMatchers.length > 0 ? disabledMatchers : disabled}
-            classNames={{
-              month_caption: 'flex items-center justify-center gap-1 py-1',
-              caption_label: 'hidden',
-            }}
-          />
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
+      <DatePopoverContent
+        selected={selected}
+        onSelect={handleSelect}
+        minDate={minDate}
+        maxDate={maxDate}
+        disabled={disabled}
+      />
     </PopoverPrimitive.Root>
   );
 }

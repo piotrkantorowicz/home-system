@@ -2,6 +2,8 @@
   "common": {
     "close": "Zamknij",
     "pick_a_date": "Wybierz datę",
+    "open_calendar": "Otwórz kalendarz",
+    "date_example": "np. 22.12.2026",
     "session": {
       "action_failed": "Nie udało się. Spróbuj ponownie.",
       "signed_out": "Wylogowano",

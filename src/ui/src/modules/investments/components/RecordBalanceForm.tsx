@@ -1,5 +1,5 @@
 import { LoadError } from '@shared/components/LoadError';
-import { Banner, Button, Field, Input } from '@shared/components/ui';
+import { Banner, Button, DateInput, Field, Input } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { focusHeadingWhenGone } from '@shared/lib/focusHeadingWhenGone';
@@ -115,15 +115,14 @@ export function RecordBalanceForm({ wallet }: RecordBalanceFormProps) {
       </h2>
       <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
         <Field id="balance-date" label={t('date')} error={dateError ?? undefined}>
-          <Input
+          <DateInput
             id="balance-date"
-            type="date"
             min={EARLIEST_AS_OF}
             max={today}
             value={asOf}
             aria-invalid={dateError !== null}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-              setAsOf(e.target.value);
+            onChange={(day) => {
+              setAsOf(day);
               setDatePicked(true);
               // Only an old error: resetting a save in flight would offer Save again.
               if (mutation.isError) mutation.reset();
