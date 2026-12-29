@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shared.Abstractions.Core.Domain;
 using Shared.Infrastructure.Web;
 
-/// <summary>#1192, #1225, #1366 — which saved values a write would clear, delete or overwrite, read as the caller before the tool runs.</summary>
+/// <summary>#1192, #1225, #1366, #1379 — which saved values a write would clear, delete or overwrite, read as the caller before the tool runs.</summary>
 public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private readonly McpTestHost _mcp = db.Mcp;
@@ -22,7 +22,7 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>Targets left out or sent as null are listed with their saved value; a changed one is not.</summary>
+    /// <summary>Targets left out or sent as null are cleared, and one that changes is replaced; both are listed with their saved value.</summary>
     [Fact]
     public async Task SetGoals_LeavingTargetsOut_ListsThem()
     {
@@ -34,7 +34,30 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
 
         loss.Kind.ShouldBe(ToolLoss.Cleared);
         Json(loss).ShouldBe("""{"proteinGrams":120,"fatGrams":70}""");
+        Also(loss).ShouldBe("""{"dailyCalorieTarget":2200}""");
         kept.Values.ShouldBeEmpty();
+        Also(kept).ShouldBe("""{"dailyCalorieTarget":2200,"proteinGrams":120,"fatGrams":70}""");
+    }
+
+    /// <summary>Targets that stay the same are not listed, and a first save has nothing to lose.</summary>
+    [Fact]
+    public async Task SetGoals_ListsOnlyTheTargetsThatChange()
+    {
+        var me = $"loss-goal-same-{_tag}";
+        var goal = new { dailyCalorieTarget = 2200, proteinGrams = 120.125m, carbsGrams = 200m, fatGrams = 70m, fiberGrams = 30m };
+        var first = await LossAsync(me, "set_goals", goal);
+        await RunAsync(me, "set_goals", goal);
+
+        var same = await LossAsync(me, "set_goals", goal);
+        var changed = await LossAsync(me, "set_goals", new { dailyCalorieTarget = 2200, proteinGrams = 120.12m, carbsGrams = 210m, fatGrams = 70.0m, fiberGrams = 31m });
+
+        foreach (var loss in new[] { first, same })
+        {
+            loss.Values.ShouldBeEmpty();
+            loss.Also.ShouldBeNull();
+        }
+        changed.Values.ShouldBeEmpty();
+        Also(changed).ShouldBe("""{"proteinGrams":120.125,"carbsGrams":200,"fiberGrams":30}""");
     }
 
     /// <summary>The profile behaves the same, and a first save has nothing to lose.</summary>
@@ -48,10 +71,53 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
         var loss = await LossAsync(me, "set_profile", new { heightCm = 181m });
 
         first.Values.ShouldBeEmpty();
+        first.Also.ShouldBeNull();
         Json(loss).ShouldBe("""{"dateOfBirth":"1990-05-04","activityLevel":"VeryActive"}""");
+        Also(loss).ShouldBe("""{"heightCm":180}""");
     }
 
-    /// <summary>Unknown nutrition of a product is not listed, and visibility never is because the tool keeps it.</summary>
+    /// <summary>A profile value is compared the way it is stored: two decimals, and names in any case.</summary>
+    [Fact]
+    public async Task SetProfile_ListsOnlyTheValuesThatChange()
+    {
+        var me = $"loss-profile-same-{_tag}";
+        await RunAsync(me, "set_profile", new
+        {
+            dateOfBirth = "1990-05-04",
+            gender = "Female",
+            heightCm = 170.5m,
+            currentWeightKg = 70.25m,
+            targetWeightKg = 65m,
+            activityLevel = "VeryActive",
+        });
+
+        var same = await LossAsync(me, "set_profile", new
+        {
+            dateOfBirth = "1990-05-04",
+            gender = "female",
+            heightCm = 170.501m,
+            currentWeightKg = 70.249m,
+            targetWeightKg = 65.004m,
+            activityLevel = "veryactive",
+        });
+        var changed = await LossAsync(me, "set_profile", new
+        {
+            dateOfBirth = "1991-05-04",
+            gender = "Other",
+            heightCm = 171m,
+            currentWeightKg = 70.24m,
+            targetWeightKg = 64m,
+            activityLevel = "Sedentary",
+        });
+
+        same.Values.ShouldBeEmpty();
+        same.Also.ShouldBeNull();
+        changed.Values.ShouldBeEmpty();
+        Also(changed).ShouldBe(
+            """{"dateOfBirth":"1990-05-04","gender":"Female","heightCm":170.5,"currentWeightKg":70.25,"targetWeightKg":65,"activityLevel":"VeryActive"}""");
+    }
+
+    /// <summary>Unknown nutrition of a product is not listed, and neither is a visibility that is left out, which the tool keeps.</summary>
     [Fact]
     public async Task UpdateProduct_LeavingNutritionOut_ListsIt()
     {
@@ -61,6 +127,37 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
         var loss = await LossAsync(me, "update_product", new { productId = id, name = "Oats", unit = "g", caloriesPer100g = 370m });
 
         Json(loss).ShouldBe("""{"proteinPer100g":13}""");
+        Also(loss).ShouldBe($$"""{"name":"Oats {{_tag}}","caloriesPer100g":380}""");
+    }
+
+    /// <summary>A product value is compared the way it is stored: the unit by its usual spelling, density and piece weight rounded.</summary>
+    [Fact]
+    public async Task UpdateProduct_ListsOnlyTheValuesThatChange()
+    {
+        var me = $"loss-product-same-{_tag}";
+        var name = $"Milk {_tag}";
+        var id = await ProductAsync(me, "Milk", 60m, 3.2m);
+        object Product(string sentName, string unit, decimal calories, decimal density, decimal piece, string visibility) => new
+        {
+            productId = id,
+            name = sentName,
+            unit,
+            caloriesPer100g = calories,
+            proteinPer100g = 3.2m,
+            densityGramsPerMl = density,
+            gramPerPiece = piece,
+            visibility,
+        };
+        await RunAsync(me, "update_product", Product(name, "ml", 60m, 1.03m, 250m, "Private"));
+
+        var same = await LossAsync(me, "update_product", Product(name, "ML", 60.0m, 1.0301m, 250.001m, "private"));
+        var changed = await LossAsync(me, "update_product", Product("Whole milk", "g", 60.001m, 1.031m, 251m, "Household"));
+
+        same.Values.ShouldBeEmpty();
+        same.Also.ShouldBeNull();
+        changed.Values.ShouldBeEmpty();
+        Also(changed).ShouldBe(
+            $$"""{"name":"{{name}}","unit":"ml","caloriesPer100g":60,"densityGramsPerMl":1.03,"gramPerPiece":250,"visibility":"Private"}""");
     }
 
     /// <summary>A recipe also names the ingredient lines that are not sent again.</summary>
@@ -146,6 +243,31 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
             new { mealId = meal.Id, date = "2026-11-09", slotId = meal.MealSlotId, recipeId = meal.RecipeId, servings = 2m, sequenceOrder = 2 });
 
         Json(loss).ShouldBe("""{"notes":"No salt","mealTime":"12:30"}""");
+        Also(loss).ShouldBe("""{"date":"2026-11-05","servings":1}""");
+    }
+
+    /// <summary>A planned meal lists what changes, with the old slot and recipe by name; an empty note clears the saved one.</summary>
+    [Fact]
+    public async Task UpdatePlannedMeal_ListsOnlyTheValuesThatChange()
+    {
+        var me = $"loss-meal-same-{_tag}";
+        var meal = await MealAsync(me);
+        var dinner = (await _mcp.Rest(me).GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", Ct))!.Slots.Single(s => s.Name == "Dinner").Id;
+        object Planned(string date, Guid slotId, Guid? recipeId, decimal servings, string notes, string mealTime, int sequenceOrder)
+            => new { mealId = meal.Id, date, slotId, recipeId, servings, notes, mealTime, sequenceOrder };
+        await RunAsync(me, "update_planned_meal", Planned("2026-11-05", meal.MealSlotId, meal.RecipeId, 1.5m, "No salt", "12:30", 2));
+
+        var same = await LossAsync(me, "update_planned_meal", Planned("2026-11-05", meal.MealSlotId, meal.RecipeId, 1.501m, "No salt", "12:30:00", 2));
+        var changed = await LossAsync(me, "update_planned_meal", Planned("2026-11-06", dinner, Guid.CreateVersion7(), 2m, "Salt", "13:00", 3));
+        var emptyNote = await LossAsync(me, "update_planned_meal", Planned("2026-11-05", meal.MealSlotId, meal.RecipeId, 1.5m, " ", "12:30", 2));
+
+        same.Values.ShouldBeEmpty();
+        same.Also.ShouldBeNull();
+        changed.Values.ShouldBeEmpty();
+        Also(changed).ShouldBe(
+            $$"""{"date":"2026-11-05","slotId":"Lunch","recipeId":"Stew {{_tag}}","servings":1.5,"notes":"No salt","mealTime":"12:30","sequenceOrder":2}""");
+        Json(emptyNote).ShouldBe("""{"notes":"No salt"}""");
+        emptyNote.Also.ShouldBeNull();
     }
 
     /// <summary>What was recorded as eaten is listed when it is left out or its amount changes; a line that is sent again is not.</summary>
