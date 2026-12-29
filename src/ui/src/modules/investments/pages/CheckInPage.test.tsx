@@ -530,6 +530,36 @@ describe('CheckInPage', () => {
     });
   });
 
+  it('takes no note while there is no date, so an unseen saved one is not replaced', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    const amount = await chooseDate('2026-09-15');
+    await screen.findByText(/This replaces/);
+    await userEvent.type(amount, '850');
+
+    await userEvent.clear(screen.getByLabelText('Date'));
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), 'x');
+    await chooseDate('2026-09-15');
+
+    await screen.findByText(/This replaces/);
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('bonus');
+  });
+
+  it('asks before leaving with only a note of a date that is no longer chosen', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    const amount = await chooseDate('2026-09-15');
+    await userEvent.type(amount, '850');
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), ' and more');
+
+    await chooseDate('2026-09-10');
+    await userEvent.clear(amount);
+
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('hides the date error again while wrong text is typed further', async () => {
     serveHistory(vi.fn());
     renderPage();

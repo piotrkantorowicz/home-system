@@ -219,6 +219,8 @@ export default function CheckInPage() {
                 }
                 onRetry={retry}
                 note={notes[wallet.id] ?? existing?.note ?? ''}
+                // Without a date a saved note is not shown, so it must not be typed over.
+                noteReadOnly={asOf === ''}
                 formatDelta={(d) => `${d.startsWith('-') ? '' : '+'}${format(d)}`}
                 onChange={(value) => {
                   setAmounts((current) => ({ ...current, [wallet.id]: value }));
@@ -274,6 +276,7 @@ interface CheckInRowProps {
   /** Set when the chosen date already has a balance that saving replaces. */
   replaces?: string | undefined;
   note: string;
+  noteReadOnly: boolean;
   /** Set when the balances for the chosen date could not be loaded. */
   onRetry?: (() => void) | undefined;
   formatDelta: (delta: string) => string;
@@ -290,6 +293,7 @@ function CheckInRow({
   lastLabel,
   replaces,
   note,
+  noteReadOnly,
   onRetry,
   formatDelta,
   onChange,
@@ -353,6 +357,7 @@ function CheckInRow({
           placeholder={t('note_optional')}
           maxLength={NOTE_MAX}
           value={note}
+          readOnly={noteReadOnly}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
             onNoteChange(e.target.value);
           }}
