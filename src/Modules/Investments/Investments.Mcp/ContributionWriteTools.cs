@@ -3,6 +3,7 @@ namespace Investments.Mcp;
 using System.ComponentModel;
 using Investments.Application.Commands.DeleteContribution;
 using Investments.Application.Commands.RecordContribution;
+using Investments.Application.Commands.UpdateContribution;
 using Investments.Application.Queries.ListContributions;
 using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol.Server;
@@ -11,8 +12,8 @@ using Shared.Infrastructure.Web;
 
 /// <summary>
 /// Deposits and withdrawals through the same commands as REST. Several per date are allowed, so a
-/// recorded contribution is never merged with another; these tools correct one by deleting it and recording again. The operation
-/// key is the command's <c>ClientRequestId</c>, so a retry returns the original entry.
+/// recorded contribution is never merged with another. The operation key is the command's
+/// <c>ClientRequestId</c>, so a retry returns the original entry.
 /// </summary>
 [McpServerToolType]
 [Authorize(Policy = InvestmentsMcp.WriteScope)]
@@ -36,6 +37,22 @@ internal sealed class ContributionWriteTools
                 new RecordContributionCommand(user.AuthSubject(), OperationKey.Require(operationKey), walletId, date, direction, amount, note), ct);
             return result.Contribution;
         });
+
+    [McpServerTool(Name = "update_contribution", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Corrects a deposit or withdrawal: its date, direction, amount and note. Send date, direction and amount, also those that stay the same, and the version from list_contributions. A version conflict means it changed since: call list_contributions and decide again.")]
+    public static Task<ContributionDto> UpdateContribution(
+        McpToolUser user,
+        ICommandDispatcher commands,
+        [Description("Wallet id from list_wallets.")] Guid walletId,
+        [Description("Contribution id from list_contributions.")] Guid contributionId,
+        [Description("When the money moved, yyyy-MM-dd; not in the future.")] DateOnly date,
+        [Description("Deposit or Withdrawal.")] string direction,
+        [Description("Amount in the wallet's currency as a decimal string, e.g. \"500.00\": greater than zero, at most two decimals.")] string amount,
+        [Description("The contribution's version from list_contributions.")] uint version,
+        [Description("Note, at most 200 characters; left out keeps the current one, an empty text clears it.")] string? note = null,
+        CancellationToken ct = default)
+        => McpErrors.AsToolErrorsAsync(() => commands.SendAsync<UpdateContributionCommand, ContributionDto>(
+            new UpdateContributionCommand(user.AuthSubject(), walletId, contributionId, date, direction, amount, note, version), ct));
 
     [McpServerTool(Name = "delete_contribution", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Deletes one deposit or withdrawal. Cannot be undone. Fails when it no longer exists, so a repeat reports it as already gone.")]

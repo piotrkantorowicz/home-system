@@ -152,6 +152,34 @@
     "_meta": null
   },
   {
+    "name": "delete_wallet",
+    "title": null,
+    "description": "Deletes a wallet that has no balances, deposits or withdrawals, such as one created by mistake. Cannot be undone. Only its owner or an adult managing them can do it: canDelete in get_wallet says whether it is possible. For a wallet with entries offer archive_wallet instead. Fails when it no longer exists, so a repeat reports it as already gone.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "walletId": {
+          "description": "Wallet id from list_wallets.",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "walletId"
+      ]
+    },
+    "outputSchema": null,
+    "annotations": {
+      "title": null,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "icons": null,
+    "_meta": null
+  },
+  {
     "name": "get_net_worth",
     "title": null,
     "description": "Returns net worth in PLN on a date, broken down by wallet kind, owner and wallet, with the NBP rates used. Incomplete is true when a foreign balance had no rate and is left out of the total.",
@@ -265,7 +293,7 @@
   {
     "name": "list_contributions",
     "title": null,
-    "description": "Pages a wallet's deposits and withdrawals, newest first. Amounts are positive decimal strings in the wallet's currency; direction says which way the money moved.",
+    "description": "Pages a wallet's deposits and withdrawals, newest first. Amounts are positive decimal strings in the wallet's currency; direction says which way the money moved, and update_contribution needs the version.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -563,9 +591,72 @@
     "_meta": null
   },
   {
+    "name": "update_contribution",
+    "title": null,
+    "description": "Corrects a deposit or withdrawal: its date, direction, amount and note. Send date, direction and amount, also those that stay the same, and the version from list_contributions. A version conflict means it changed since: call list_contributions and decide again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "walletId": {
+          "description": "Wallet id from list_wallets.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "contributionId": {
+          "description": "Contribution id from list_contributions.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "date": {
+          "description": "When the money moved, yyyy-MM-dd; not in the future.",
+          "type": "string",
+          "format": "date"
+        },
+        "direction": {
+          "description": "Deposit or Withdrawal.",
+          "type": "string"
+        },
+        "amount": {
+          "description": "Amount in the wallet's currency as a decimal string, e.g. \"500.00\": greater than zero, at most two decimals.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The contribution's version from list_contributions.",
+          "type": "integer"
+        },
+        "note": {
+          "description": "Note, at most 200 characters; left out keeps the current one, an empty text clears it.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "walletId",
+        "contributionId",
+        "date",
+        "direction",
+        "amount",
+        "version"
+      ]
+    },
+    "outputSchema": null,
+    "annotations": {
+      "title": null,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "icons": null,
+    "_meta": null
+  },
+  {
     "name": "update_wallet",
     "title": null,
-    "description": "Renames a wallet and/or changes its visibility; this tool leaves owner, institution, kind and currency as they are. Send both fields and the version from get_wallet. A version conflict means it changed since: call get_wallet and decide again.",
+    "description": "Renames a wallet, changes its visibility and/or corrects its institution and kind; owner and currency cannot change. Send name, visibility and the version from get_wallet; institution and kind stay as they are when left out. An invalid institution or kind lists the allowed values. A version conflict means it changed since: call get_wallet and decide again.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -585,6 +676,22 @@
         "version": {
           "description": "The wallet's version from get_wallet or list_wallets.",
           "type": "integer"
+        },
+        "institution": {
+          "description": "Institution, e.g. XTB or PKOBP; left out keeps the current one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "kind": {
+          "description": "Account kind, e.g. Brokerage, IKE, IKZE or Savings; left out keeps the current one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [

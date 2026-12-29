@@ -110,6 +110,8 @@ describe('actionText', () => {
     ['scope', 'personal', 'Personal', 'Osobiste'],
     ['kind', 'TreasuryBonds', 'Treasury bonds', 'Obligacje skarbowe'],
     ['weeklySummaryDayOfWeek', 'Sunday', 'Sunday', 'Niedziela'],
+    ['institution', 'PKOBP', 'PKO BP', 'PKO BP'],
+    ['institution', 'Other', 'Other', 'Inna'],
   ])('shows the %s code %s as text in both languages', (argument, code, en, pl) => {
     expect(argumentValue(i18n.getFixedT('en'), argument, code)).toBe(en);
     expect(argumentValue(i18n.getFixedT('pl'), argument, code)).toBe(pl);
@@ -179,6 +181,7 @@ describe('actionText', () => {
     ['direction', 'Investments', 'ContributionDirection'],
     ['fundingSource', 'Budget', 'FundingSource'],
     ['gender', 'DietPlanner', 'Gender'],
+    ['institution', 'Investments', 'WalletInstitution'],
     ['kind', 'Investments', 'WalletKind'],
     ['status', 'DietPlanner', 'MealEntryStatus'],
     ['visibility', 'Budget', 'AccountVisibility'],
@@ -231,9 +234,11 @@ describe('actionText', () => {
   // `direction` is Deposit or Withdrawal, and nothing else on a delete card says which.
   it.each([
     ['en', 'record_contribution', 'Record a deposit or withdrawal'],
+    ['en', 'update_contribution', 'Change a deposit or withdrawal'],
     ['en', 'delete_contribution', 'Delete a deposit or withdrawal'],
     ['en', 'list_contributions', 'List deposits and withdrawals'],
     ['pl', 'record_contribution', 'Zapisanie wpłaty lub wypłaty'],
+    ['pl', 'update_contribution', 'Zmiana wpłaty lub wypłaty'],
     ['pl', 'delete_contribution', 'Usunięcie wpłaty lub wypłaty'],
     ['pl', 'list_contributions', 'Lista wpłat i wypłat'],
   ])('names both directions of money in %s for %s', (lng, tool, name) => {
