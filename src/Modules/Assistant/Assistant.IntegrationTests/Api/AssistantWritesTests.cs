@@ -186,18 +186,24 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
 
     /// <summary>#1388 — when the model fails after the confirmed write, the error says the change was saved, but only if it was.</summary>
     /// <param name="currency">The currency of the wallet; an unknown one makes the write fail.</param>
+    /// <param name="timeout">Whether the provider times out instead of failing.</param>
     /// <param name="saved">Whether the write is saved.</param>
     [Theory]
-    [InlineData("PLN", true)]
-    [InlineData("NOPE", false)]
-    public async Task Confirm_ProviderFailsAfterTheWrite_SaysWhetherItWasSaved(string currency, bool saved)
+    [InlineData("PLN", false, true)]
+    [InlineData("PLN", true, true)]
+    [InlineData("NOPE", false, false)]
+    [InlineData("NOPE", true, false)]
+    public async Task Confirm_ProviderFailsAfterTheWrite_SaysWhetherItWasSaved(string currency, bool timeout, bool saved)
     {
         var me = await _factory.HouseholdOwnerAsync();
         Dictionary<string, object?> wallet = Wallet($"Kept {_tag}");
         wallet["currency"] = currency;
         _factory.Model.CallsTool("create_wallet", wallet);
         List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
-        _factory.Model.Fails();
+        if (timeout)
+            _factory.Model.TimesOut();
+        else
+            _factory.Model.Fails();
 
         List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new
         {
@@ -207,6 +213,7 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
 
         Data(events, "tool_result").GetProperty("ok").GetBoolean().ShouldBe(saved);
         Data(events, "error").GetProperty("message").GetString()!.Contains("change was saved", StringComparison.Ordinal).ShouldBe(saved);
+        events[^1].EventType.ShouldBe("done");
         (await me.GetStringAsync("/api/investments/wallets", Ct)).Contains($"Kept {_tag}", StringComparison.Ordinal).ShouldBe(saved);
     }
 

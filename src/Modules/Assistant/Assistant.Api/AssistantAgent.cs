@@ -134,7 +134,9 @@ internal sealed partial class AssistantAgent(
                 {
                     next = await turn.MoveNextAsync() ? turn.Current : null;
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                // A provider client that ran out of time also throws OperationCanceledException: only the request's own
+                // cancellation means that nobody is waiting for an answer.
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     LogTurnFailed(logger, ex);
                     outcome.Value = AssistantTelemetry.TurnFailed;
