@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { StatementFileInput } from '@modules/budget/components/StatementFileInput';
+import ImportWizard from '@modules/diet-planner/pages/diet-plans/ImportWizard';
 import { CommandPalette } from '@shared/components/layout/CommandPalette';
 import { GatedNavLink } from '@shared/components/layout/GatedNavLink';
 import { Button } from '@shared/components/ui/Button';
@@ -9,12 +10,15 @@ import { Calendar } from '@shared/components/ui/Calendar';
 import { Combobox } from '@shared/components/ui/Combobox';
 import { SegmentedControl } from '@shared/components/ui/SegmentedControl';
 import { Switch } from '@shared/components/ui/Switch';
+import { ToastProvider } from '@shared/context/ToastContext';
 import { initI18n } from '@shared/lib/i18n';
 import { registerModule } from '@shared/lib/module-registry';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { House } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
+
+import { createWrapper } from '@/test/utils/queryWrapper';
 
 vi.mock('@shared/auth/useUserRoles', () => ({ useUserRoles: () => [] }));
 
@@ -285,22 +289,41 @@ describe('forced colours', () => {
     expect(forcedStyle(screen.getByRole('link', { name: 'Products' }))).toEqual({});
   });
 
-  it('marks a button for the current page or module, but no breadcrumb or step', () => {
+  it('marks a button for the current page or module, but no breadcrumb', () => {
     render(
       <>
         <button aria-current="page">More</button>
         <button aria-current="true">Budget</button>
         <span aria-current="page">Recipes</span>
-        <ol>
-          <li aria-current="step">Review</li>
-        </ol>
       </>,
     );
 
     expect(forcedStyle(screen.getByRole('button', { name: 'More' }))).toMatchObject(SELECTED);
     expect(forcedStyle(screen.getByRole('button', { name: 'Budget' }))).toMatchObject(SELECTED);
     expect(forcedStyle(screen.getByText('Recipes'))).toEqual({});
-    expect(forcedStyle(screen.getByText('Review'))).toEqual({});
+  });
+
+  it('marks the current step of the import wizard and what is inside it', () => {
+    initI18n([]);
+    const Wrapper = createWrapper();
+    render(
+      <Wrapper>
+        <ToastProvider>
+          <MemoryRouter>
+            <ImportWizard />
+          </MemoryRouter>
+        </ToastProvider>
+      </Wrapper>,
+    );
+    const step = (name: string) => {
+      const label = screen.getByText(`import_wizard.stepbar.${name}`);
+      return label.closest('li') ?? label;
+    };
+
+    expect(forcedStyle(step('upload'))).toMatchObject(SELECTED);
+    for (const part of step('upload').children) expect(forcedStyle(part)).toEqual(ON_SELECTED);
+    expect(forcedStyle(step('review'))).toEqual({});
+    for (const part of step('review').children) expect(forcedStyle(part)).toEqual({});
   });
 
   it.each([

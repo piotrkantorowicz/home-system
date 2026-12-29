@@ -520,6 +520,7 @@ main:has(.above-tab-bar) {
   label:has(> input.sr-only:checked),
   [role='option'][data-highlighted],
   [role='gridcell'][data-selected] > button,
+  [aria-current='step'],
   :is(a, button)[aria-current] {
     forced-color-adjust: none;
     border-color: Highlight;
@@ -530,6 +531,7 @@ main:has(.above-tab-bar) {
 
   /* `forced-color-adjust` is inherited, so a part with its own colours would keep them on the fill. */
   [role='option'][data-highlighted] *,
+  [aria-current='step'] *,
   :is(a, button)[aria-current] * {
     border-color: currentColor;
     background-color: transparent;
