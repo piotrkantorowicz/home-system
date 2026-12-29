@@ -17,7 +17,7 @@ internal sealed class ImportPreviewBuilder(IDietPlannerReadDbContext db)
     public async Task<ImportPreviewDto> BuildAsync(
         ResolvedImport resolved, ImportDto import, string userId, Guid personId, bool appendToOccupiedSlots, CancellationToken ct)
     {
-        var issues = resolved.Issues;
+        var issues = resolved.Issues.Select(i => new PreviewIssueDto(i.Severity, i.Category, i.Path, i.Item, i.Message, i.Resolution)).ToList();
         var summary = new ValidationSummaryDto(
             issues.Count(i => i.Severity == ImportPlanResolver.Error),
             issues.Count(i => i.Severity == ImportPlanResolver.Warning),

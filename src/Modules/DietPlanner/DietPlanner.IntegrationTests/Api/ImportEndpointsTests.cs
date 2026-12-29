@@ -28,7 +28,12 @@ public sealed class ImportEndpointsTests(DatabaseFixture db) : IClassFixture<Dat
         var result = await response.Content.ReadFromJsonAsync<ImportResultDto>(TestContext.Current.CancellationToken);
 
         preview!.CanProceed.ShouldBeTrue();
-        preview.Issues.ShouldContain(i => i.Severity == "warning" && i.Path == "schedule");
+        var warning = preview.Issues.ShouldHaveSingleItem();
+        warning.ShouldSatisfyAllConditions(
+            i => i.Severity.ShouldBe("warning"),
+            i => i.Path.ShouldBe("schedule"),
+            i => i.Code.ShouldBe("ScheduleCreated"),
+            i => i.Values.Slots.ShouldBe(["Breakfast", "Lunch", "Snack", "Dinner"]));
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         result!.Stats.ShouldBe(new ImportStatsDto(1, 0, 1, 0, 1));
         (await MealsAsync(client, "2026-10-01", "2026-10-01")).ShouldHaveSingleItem();

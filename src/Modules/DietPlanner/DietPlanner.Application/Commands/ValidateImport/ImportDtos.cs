@@ -121,13 +121,17 @@ public sealed record ValidationSummaryDto(int Errors, int Warnings, int Info);
 /// <param name="Item">Name of the item involved, when it has one.</param>
 /// <param name="Message">What is wrong, phrased for the end user.</param>
 /// <param name="Resolution">How to fix it, when there is an obvious fix.</param>
+/// <param name="Code">Which finding it is, e.g. <c>SlotOccupied</c>; stable, so a client can show its own text.</param>
+/// <param name="Values">The values <paramref name="Message"/> speaks of.</param>
 public sealed record ValidationIssueDto(
     string Severity,
     string Category,
     string? Path,
     string? Item,
     string Message,
-    string? Resolution);
+    string? Resolution,
+    string Code,
+    ImportIssueValuesDto Values);
 
 /// <summary>
 /// Counts of what executing a validated import would do.

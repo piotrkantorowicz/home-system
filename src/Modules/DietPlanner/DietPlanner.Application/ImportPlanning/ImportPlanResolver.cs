@@ -49,7 +49,37 @@ internal sealed class ImportPlanResolver(
             .Where(i => i.Severity == Error)
             .Select(i => new ValidationError(i.Path ?? "import", i.Message))]);
 
-    private delegate void AddIssue(string severity, string category, string? path, string? item, string message, string? resolution = null);
+    private delegate void AddIssue(
+        string severity, string category, ImportIssueCode code, ImportIssueValuesDto values, string? path, string? item, string message, string? resolution = null);
+
+    /// <summary>What differs between findings about a product and about a recipe.</summary>
+    private sealed record ItemKind(
+        string Name,
+        ImportIssueCode NameMissing,
+        ImportIssueCode NameTooLong,
+        ImportIssueCode NotFound,
+        ImportIssueCode Ambiguous,
+        ImportIssueCode Reused,
+        ImportIssueCode ReusedUnchanged)
+    {
+        public static readonly ItemKind Product = new(
+            "Product",
+            ImportIssueCode.ProductNameMissing,
+            ImportIssueCode.ProductNameTooLong,
+            ImportIssueCode.ProductNotFound,
+            ImportIssueCode.ProductAmbiguous,
+            ImportIssueCode.ProductReused,
+            ImportIssueCode.ProductReusedUnchanged);
+
+        public static readonly ItemKind Recipe = new(
+            "Recipe",
+            ImportIssueCode.RecipeNameMissing,
+            ImportIssueCode.RecipeNameTooLong,
+            ImportIssueCode.RecipeNotFound,
+            ImportIssueCode.RecipeAmbiguous,
+            ImportIssueCode.RecipeReused,
+            ImportIssueCode.RecipeReusedUnchanged);
+    }
 
     public async Task<ResolvedImport> ResolveAsync(
         ImportDto import,
@@ -63,8 +93,9 @@ internal sealed class ImportPlanResolver(
         // Severity of anything legacy mode tolerates with a side effect or a guess.
         string fallback = strict ? Error : Warning;
 
-        void Add(string severity, string category, string? path, string? item, string message, string? resolution = null)
-            => issues.Add(new ValidationIssueDto(severity, category, path, item, message, resolution));
+        void Add(
+            string severity, string category, ImportIssueCode code, ImportIssueValuesDto values, string? path, string? item, string message, string? resolution = null)
+            => issues.Add(new ValidationIssueDto(severity, category, path, item, message, resolution, code.ToString(), values));
 
         var products = import.Products ?? [];
         var recipes = import.Recipes ?? [];
@@ -95,12 +126,12 @@ internal sealed class ImportPlanResolver(
         foreach (var (name, (definition, index)) in productDefs)
         {
             var path = $"products[{index}].name";
-            var existing = PickExisting(existingProducts, name, path, "Product", fallback, Add);
+            var existing = PickExisting(existingProducts, name, path, ItemKind.Product, fallback, Add);
 
             if (existing is null)
             {
                 if (definition.GramPerPiece is null && UnitConverter.Canonical(definition.Unit ?? "g") == "piece")
-                    Add(Error, "validation", $"products[{index}].gramPerPiece", name,
+                    Add(Error, "validation", ImportIssueCode.ProductPieceWeightMissing, new(Name: name), $"products[{index}].gramPerPiece", name,
                         $"'{name}' is measured in pieces but has no weight per piece.", "Set gramPerPiece.");
 
                 var id = ProductId.New();
@@ -111,7 +142,7 @@ internal sealed class ImportPlanResolver(
 
             resolvedProducts.Add(new ResolvedProduct(existing.Id, definition, IsNew: false));
             productIds[name] = existing.Id;
-            ReportReuse("Product", name, path, ProductDifferences(definition, existing), Add);
+            ReportReuse(ItemKind.Product, name, path, ProductDifferences(definition, existing), Add);
         }
 
         // ── Recipes and their ingredients ───────────────────────────────────
@@ -130,11 +161,12 @@ internal sealed class ImportPlanResolver(
         foreach (var (name, (definition, index)) in recipeDefs)
         {
             var path = $"recipes[{index}].name";
-            var existing = PickExisting(existingRecipes, name, path, "Recipe", fallback, Add);
+            var existing = PickExisting(existingRecipes, name, path, ItemKind.Recipe, fallback, Add);
             // A reused recipe keeps its stored ingredients; the file's lines only feed the difference report,
             // so legacy mode must not fail the import over them.
             AddIssue addIngredientIssue = existing is not null && !strict
-                ? (severity, category, p, item, message, resolution) => Add(severity == Error ? Warning : severity, category, p, item, message, resolution)
+                ? (severity, category, code, values, p, item, message, resolution)
+                    => Add(severity == Error ? Warning : severity, category, code, values, p, item, message, resolution)
                 : Add;
             var ingredients = ResolveIngredients(definition, index, productIds, existingProducts, strict, fallback, addIngredientIssue);
 
@@ -143,7 +175,8 @@ internal sealed class ImportPlanResolver(
                 var id = RecipeId.New();
                 var usesPrivate = ingredients.Any(i => privateProductIds.Contains(i.ProductId));
                 if (usesPrivate)
-                    Add(Info, "visibility", path, name, $"Recipe '{name}' contains a private product, so it will be private too.");
+                    Add(Info, "visibility", ImportIssueCode.RecipePrivate, new(Name: name),
+                        path, name, $"Recipe '{name}' contains a private product, so it will be private too.");
                 resolvedRecipes.Add(new ResolvedRecipe(id, definition, IsNew: true, ingredients, [.. ingredients.Select(i => i.ProductId)], usesPrivate));
                 recipeIds[name] = id;
                 continue;
@@ -151,7 +184,7 @@ internal sealed class ImportPlanResolver(
 
             resolvedRecipes.Add(new ResolvedRecipe(existing.Id, definition, IsNew: false, ingredients, [.. existing.Ingredients.Select(i => i.ProductId)]));
             recipeIds[name] = existing.Id;
-            ReportReuse("Recipe", name, path, RecipeDifferences(definition, ingredients, existing), Add);
+            ReportReuse(ItemKind.Recipe, name, path, RecipeDifferences(definition, ingredients, existing), Add);
         }
 
         // ── Schedule: dates, slots, recipes ─────────────────────────────────
@@ -163,7 +196,8 @@ internal sealed class ImportPlanResolver(
         var createsOtherSlot = false;
 
         if (schedule is null && days.Any(d => (d.Meals ?? []).Count > 0))
-            Add(fallback, "referential", "schedule", null,
+            Add(fallback, "referential", strict ? ImportIssueCode.ScheduleMissing : ImportIssueCode.ScheduleCreated, new(Slots: strict ? null : slotNames),
+                "schedule", null,
                 strict
                     ? "You have no meal schedule yet."
                     : $"You have no meal schedule yet; a default one ({slotList}) will be created.",
@@ -178,7 +212,8 @@ internal sealed class ImportPlanResolver(
 
             if (!DateOnly.TryParseExact(day.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             {
-                Add(Error, "validation", $"{path}.date", null, $"'{day.Date}' is not a valid date (expected YYYY-MM-DD).", "Use ISO 8601 date format.");
+                Add(Error, "validation", ImportIssueCode.DateInvalid, new(Name: day.Date),
+                    $"{path}.date", null, $"'{day.Date}' is not a valid date (expected YYYY-MM-DD).", "Use ISO 8601 date format.");
                 continue;
             }
 
@@ -189,14 +224,18 @@ internal sealed class ImportPlanResolver(
                 var mealPath = $"{path}.meals[{j}]";
 
                 if (meal.Servings is <= 0)
-                    Add(Error, "validation", $"{mealPath}.servings", meal.Recipe, $"Servings of the meal on {day.Date} must be positive.", null);
+                    Add(Error, "validation", ImportIssueCode.MealServingsNotPositive, new(Date: day.Date),
+                        $"{mealPath}.servings", meal.Recipe, $"Servings of the meal on {day.Date} must be positive.", null);
                 else if (meal.Servings > InputLimits.MaxMealServings)
-                    Add(Error, "validation", $"{mealPath}.servings", meal.Recipe, $"Servings of the meal on {day.Date} must not exceed {InputLimits.MaxMealServings}.", null);
+                    Add(Error, "validation", ImportIssueCode.MealServingsTooHigh, new(Date: day.Date, Max: InputLimits.MaxMealServings),
+                        $"{mealPath}.servings", meal.Recipe, $"Servings of the meal on {day.Date} must not exceed {InputLimits.MaxMealServings}.", null);
 
                 var slotName = slotNames.FirstOrDefault(n => string.Equals(n, meal.Type, StringComparison.OrdinalIgnoreCase));
                 if (slotName is null)
                 {
-                    Add(fallback, "referential", $"{mealPath}.type", meal.Type,
+                    Add(fallback, "referential", strict ? ImportIssueCode.MealTypeUnknown : ImportIssueCode.MealTypeMovedToOther,
+                        new(Name: meal.Type, Date: day.Date, Slots: strict ? null : [OtherSlot]),
+                        $"{mealPath}.type", meal.Type,
                         strict
                             ? $"Meal type '{meal.Type}' on {day.Date} does not match any of your meal slots."
                             : $"Meal type '{meal.Type}' on {day.Date} does not match any of your meal slots; the meal will be placed in '{OtherSlot}'.",
@@ -207,9 +246,10 @@ internal sealed class ImportPlanResolver(
 
                 RecipeId? recipeId = null;
                 if (string.IsNullOrWhiteSpace(meal.Recipe))
-                    Add(Error, "referential", $"{mealPath}.recipe", null, $"Meal {j} on {day.Date} has no recipe name.", "Specify the recipe name.");
+                    Add(Error, "referential", ImportIssueCode.MealRecipeMissing, new(Date: day.Date, Position: j + 1),
+                        $"{mealPath}.recipe", null, $"Meal {j} on {day.Date} has no recipe name.", "Specify the recipe name.");
                 else
-                    recipeId = ResolveReference(recipeIds, existingRecipes, meal.Recipe, $"{mealPath}.recipe", "Recipe", fallback, r => r.Id, Add);
+                    recipeId = ResolveReference(recipeIds, existingRecipes, meal.Recipe, $"{mealPath}.recipe", ItemKind.Recipe, fallback, r => r.Id, Add);
 
                 if (recipeId is not null && meal.Servings is not <= 0)
                 {
@@ -224,7 +264,7 @@ internal sealed class ImportPlanResolver(
         }
 
         if (createsOtherSlot && slotNames.Count >= MaxSlots)
-            Add(Error, "referential", "schedule", OtherSlot,
+            Add(Error, "referential", ImportIssueCode.ScheduleFull, new(Max: MaxSlots, Slots: [OtherSlot]), "schedule", OtherSlot,
                 $"Your schedule already has {MaxSlots} slots, so no '{OtherSlot}' slot can be added for unknown meal types.",
                 $"Use one of: {slotList}.");
 
@@ -234,7 +274,7 @@ internal sealed class ImportPlanResolver(
             var last = meals.Max(m => m.Meal.Date);
 
             if (strict && last.DayNumber - first.DayNumber + 1 > MaxDays)
-                Add(Error, "validation", "schedule", null,
+                Add(Error, "validation", ImportIssueCode.ScheduleTooLong, new(Max: MaxDays), "schedule", null,
                     $"The schedule spans {first:yyyy-MM-dd} to {last:yyyy-MM-dd}; at most {MaxDays} days can be imported at once.",
                     "Split the plan into monthly imports.");
 
@@ -250,17 +290,18 @@ internal sealed class ImportPlanResolver(
     {
         var exceeded = false;
 
-        foreach (var (section, noun, count, max) in new[]
+        foreach (var (section, noun, code, count, max) in new[]
                  {
-                     ("products", "products", products, MaxProducts),
-                     ("recipes", "recipes", recipes, MaxRecipes),
-                     ("schedule", "meals", meals, MaxMeals),
+                     ("products", "products", ImportIssueCode.TooManyProducts, products, MaxProducts),
+                     ("recipes", "recipes", ImportIssueCode.TooManyRecipes, recipes, MaxRecipes),
+                     ("schedule", "meals", ImportIssueCode.TooManyMeals, meals, MaxMeals),
                  })
         {
             if (count <= max)
                 continue;
 
-            add(Error, "validation", section, null, $"The import has {count} {noun}; at most {max} are allowed.", "Split the plan into smaller imports.");
+            add(Error, "validation", code, new(Value: count, Max: max),
+                section, null, $"The import has {count} {noun}; at most {max} are allowed.", "Split the plan into smaller imports.");
             exceeded = true;
         }
 
@@ -278,7 +319,7 @@ internal sealed class ImportPlanResolver(
             var p = products[i];
             var path = $"products[{i}]";
 
-            if (!IsValidName(p.Name, path, "Product", add))
+            if (!IsValidName(p.Name, path, ItemKind.Product, add))
                 continue;
 
             foreach (var (field, value) in new[]
@@ -288,7 +329,8 @@ internal sealed class ImportPlanResolver(
                      })
             {
                 if (value is < 0)
-                    add(Error, "validation", $"{path}.{field}", p.Name, $"{field} of '{p.Name}' is negative ({value}).", "Use a value ≥ 0, or omit it when unknown.");
+                    add(Error, "validation", ImportIssueCode.ProductValueNegative, new(Name: p.Name, Value: value, Fields: [field]),
+                        $"{path}.{field}", p.Name, $"{field} of '{p.Name}' is negative ({value}).", "Use a value ≥ 0, or omit it when unknown.");
             }
 
             foreach (var (field, value, max, hint) in new[]
@@ -303,19 +345,24 @@ internal sealed class ImportPlanResolver(
                      })
             {
                 if (value > max)
-                    add(Error, "validation", $"{path}.{field}", p.Name, $"{field} of '{p.Name}' is above {max} ({value}).", hint);
+                    add(Error, "validation", ImportIssueCode.ProductValueTooHigh, new(Name: p.Name, Value: value, Max: max, Fields: [field]),
+                        $"{path}.{field}", p.Name, $"{field} of '{p.Name}' is above {max} ({value}).", hint);
             }
 
             if (p.Unit is not null && !UnitConverter.IsValidUnit(p.Unit))
-                add(Error, "validation", $"{path}.unit", p.Name, $"Unit '{p.Unit}' of '{p.Name}' is not supported.", SupportedUnits());
+                add(Error, "validation", ImportIssueCode.ProductUnitUnsupported, new(Name: p.Name, Unit: p.Unit),
+                    $"{path}.unit", p.Name, $"Unit '{p.Unit}' of '{p.Name}' is not supported.", SupportedUnits());
             if (p.DensityGramsPerMl is <= 0)
-                add(Error, "validation", $"{path}.densityGramsPerMl", p.Name, $"Density of '{p.Name}' must be positive.", null);
+                add(Error, "validation", ImportIssueCode.ProductValueNotPositive, new(Name: p.Name, Fields: ["densityGramsPerMl"]),
+                    $"{path}.densityGramsPerMl", p.Name, $"Density of '{p.Name}' must be positive.", null);
             if (p.GramPerPiece is <= 0)
-                add(Error, "validation", $"{path}.gramPerPiece", p.Name, $"Grams per piece of '{p.Name}' must be positive.", null);
+                add(Error, "validation", ImportIssueCode.ProductValueNotPositive, new(Name: p.Name, Fields: ["gramPerPiece"]),
+                    $"{path}.gramPerPiece", p.Name, $"Grams per piece of '{p.Name}' must be positive.", null);
 
             if (!definitions.TryAdd(p.Name, (p, i)))
             {
-                add(fallback, "conflict", $"{path}.name", p.Name, $"Product '{p.Name}' appears more than once. The last definition will be used.", "Remove duplicates.");
+                add(fallback, "conflict", ImportIssueCode.ProductRepeated, new(Name: p.Name),
+                    $"{path}.name", p.Name, $"Product '{p.Name}' appears more than once. The last definition will be used.", "Remove duplicates.");
                 definitions[p.Name] = (p, i);
             }
         }
@@ -334,26 +381,32 @@ internal sealed class ImportPlanResolver(
             var r = recipes[i];
             var path = $"recipes[{i}]";
 
-            if (!IsValidName(r.Name, path, "Recipe", add))
+            if (!IsValidName(r.Name, path, ItemKind.Recipe, add))
                 continue;
 
             if (r.Servings is <= 0)
-                add(Error, "validation", $"{path}.servings", r.Name, $"Servings of '{r.Name}' must be positive.", null);
+                add(Error, "validation", ImportIssueCode.RecipeServingsNotPositive, new(Name: r.Name),
+                    $"{path}.servings", r.Name, $"Servings of '{r.Name}' must be positive.", null);
             else if (r.Servings > InputLimits.MaxRecipeServings)
-                add(Error, "validation", $"{path}.servings", r.Name, $"Servings of '{r.Name}' must not exceed {InputLimits.MaxRecipeServings}.", null);
+                add(Error, "validation", ImportIssueCode.RecipeServingsTooHigh, new(Name: r.Name, Max: InputLimits.MaxRecipeServings),
+                    $"{path}.servings", r.Name, $"Servings of '{r.Name}' must not exceed {InputLimits.MaxRecipeServings}.", null);
             if (r.PrepTimeMinutes is < 0)
-                add(Error, "validation", $"{path}.prepTimeMinutes", r.Name, $"Preparation time of '{r.Name}' must not be negative.", null);
+                add(Error, "validation", ImportIssueCode.RecipePrepTimeNegative, new(Name: r.Name),
+                    $"{path}.prepTimeMinutes", r.Name, $"Preparation time of '{r.Name}' must not be negative.", null);
 
             var ingredientCount = (r.Ingredients ?? []).Count;
             if (ingredientCount == 0)
-                add(fallback, "validation", $"{path}.ingredients", r.Name, $"Recipe '{r.Name}' has no ingredients.", "Add at least one ingredient.");
+                add(fallback, "validation", ImportIssueCode.RecipeWithoutIngredients, new(Name: r.Name),
+                    $"{path}.ingredients", r.Name, $"Recipe '{r.Name}' has no ingredients.", "Add at least one ingredient.");
             else if (strict && ingredientCount > MaxIngredientsPerRecipe)
-                add(Error, "validation", $"{path}.ingredients", r.Name,
+                add(Error, "validation", ImportIssueCode.TooManyIngredients, new(Name: r.Name, Value: ingredientCount, Max: MaxIngredientsPerRecipe),
+                    $"{path}.ingredients", r.Name,
                     $"Recipe '{r.Name}' has {ingredientCount} ingredients; at most {MaxIngredientsPerRecipe} are allowed.", null);
 
             if (!definitions.TryAdd(r.Name, (r, i)))
             {
-                add(fallback, "conflict", $"{path}.name", r.Name, $"Recipe '{r.Name}' appears more than once. The last definition will be used.", "Remove duplicates.");
+                add(fallback, "conflict", ImportIssueCode.RecipeRepeated, new(Name: r.Name),
+                    $"{path}.name", r.Name, $"Recipe '{r.Name}' appears more than once. The last definition will be used.", "Remove duplicates.");
                 definitions[r.Name] = (r, i);
             }
         }
@@ -381,30 +434,39 @@ internal sealed class ImportPlanResolver(
 
             if (string.IsNullOrWhiteSpace(ing.Product))
             {
-                add(Error, "referential", $"{path}.product", recipe.Name, $"Ingredient {j} of recipe '{recipe.Name}' has no product name.", "Specify the product name.");
+                add(Error, "referential", ImportIssueCode.IngredientNameMissing, new(Recipe: recipe.Name, Position: j + 1),
+                    $"{path}.product", recipe.Name, $"Ingredient {j} of recipe '{recipe.Name}' has no product name.", "Specify the product name.");
                 continue;
             }
 
             if (ing.Amount is <= 0)
-                add(Error, "validation", $"{path}.amount", ing.Product, $"Amount of '{ing.Product}' in '{recipe.Name}' must be positive.", null);
+                add(Error, "validation", ImportIssueCode.IngredientAmountNotPositive, new(Name: ing.Product, Recipe: recipe.Name),
+                    $"{path}.amount", ing.Product, $"Amount of '{ing.Product}' in '{recipe.Name}' must be positive.", null);
             else if (ing.Unit is not null && ing.Amount > UnitConverter.MaxAmount(ing.Unit))
-                add(Error, "validation", $"{path}.amount", ing.Product, $"Amount of '{ing.Product}' in '{recipe.Name}' must not exceed {UnitConverter.MaxAmount(ing.Unit)} {ing.Unit}.", null);
+                add(Error, "validation", ImportIssueCode.IngredientAmountTooHigh,
+                    new(Name: ing.Product, Recipe: recipe.Name, Unit: ing.Unit, Max: UnitConverter.MaxAmount(ing.Unit)),
+                    $"{path}.amount", ing.Product, $"Amount of '{ing.Product}' in '{recipe.Name}' must not exceed {UnitConverter.MaxAmount(ing.Unit)} {ing.Unit}.", null);
             else if (ing.Amount is null)
-                add(fallback, "validation", $"{path}.amount", ing.Product,
+                add(fallback, "validation", strict ? ImportIssueCode.IngredientAmountMissing : ImportIssueCode.IngredientAmountAssumed,
+                    new(Name: ing.Product, Recipe: recipe.Name, Value: strict ? null : LegacyDefaultAmount),
+                    $"{path}.amount", ing.Product,
                     strict
                         ? $"Amount of '{ing.Product}' in '{recipe.Name}' is missing."
                         : $"Amount of '{ing.Product}' in '{recipe.Name}' is missing; {LegacyDefaultAmount} will be assumed.",
                     "Specify the amount.");
 
             if (string.IsNullOrWhiteSpace(ing.Unit))
-                add(Error, "validation", $"{path}.unit", ing.Product, $"Unit of '{ing.Product}' in '{recipe.Name}' is missing.", "Specify the unit.");
+                add(Error, "validation", ImportIssueCode.IngredientUnitMissing, new(Name: ing.Product, Recipe: recipe.Name),
+                    $"{path}.unit", ing.Product, $"Unit of '{ing.Product}' in '{recipe.Name}' is missing.", "Specify the unit.");
             else if (!UnitConverter.IsValidUnit(ing.Unit))
-                add(Error, "validation", $"{path}.unit", ing.Product, $"Unit '{ing.Unit}' of '{ing.Product}' in '{recipe.Name}' is not supported.", SupportedUnits());
+                add(Error, "validation", ImportIssueCode.IngredientUnitUnsupported, new(Name: ing.Product, Recipe: recipe.Name, Unit: ing.Unit),
+                    $"{path}.unit", ing.Product, $"Unit '{ing.Unit}' of '{ing.Product}' in '{recipe.Name}' is not supported.", SupportedUnits());
 
-            var productId = ResolveReference(productIds, existingProducts, ing.Product, $"{path}.product", "Product", fallback, p => p.Id, add);
+            var productId = ResolveReference(productIds, existingProducts, ing.Product, $"{path}.product", ItemKind.Product, fallback, p => p.Id, add);
             // By product, not by name: names that differ only in case are the same product.
             if (productId is not null && !listed.Add(productId))
-                add(Error, "conflict", $"{path}.product", ing.Product, $"Recipe '{recipe.Name}' lists '{ing.Product}' more than once.", "Put the whole amount on one line.");
+                add(Error, "conflict", ImportIssueCode.IngredientRepeated, new(Name: ing.Product, Recipe: recipe.Name),
+                    $"{path}.product", ing.Product, $"Recipe '{recipe.Name}' lists '{ing.Product}' more than once.", "Put the whole amount on one line.");
             if (productId is not null && ing.Amount is not <= 0 && !string.IsNullOrWhiteSpace(ing.Unit))
                 resolved.Add(new ResolvedIngredient(productId, ing.Amount ?? LegacyDefaultAmount, ing.Unit));
         }
@@ -412,22 +474,25 @@ internal sealed class ImportPlanResolver(
         return resolved;
     }
 
-    private static bool IsValidName(string? name, string path, string kind, AddIssue add)
+    private static bool IsValidName(string? name, string path, ItemKind kind, AddIssue add)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            add(Error, "validation", $"{path}.name", null, $"{kind} name is required.", "Provide a non-empty name.");
+            add(Error, "validation", kind.NameMissing, new(), $"{path}.name", null, $"{kind.Name} name is required.", "Provide a non-empty name.");
             return false;
         }
 
         if (name.Length > InputLimits.NameLength)
         {
-            add(Error, "validation", $"{path}.name", name, $"{kind} name must not exceed {InputLimits.NameLength} characters.", null);
+            add(Error, "validation", kind.NameTooLong, new(Max: InputLimits.NameLength),
+                $"{path}.name", name, $"{kind.Name} name must not exceed {InputLimits.NameLength} characters.", null);
             return false;
         }
 
         return true;
     }
+
+    private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static string SupportedUnits() => $"Use one of: {string.Join(", ", UnitConverter.GetSupportedUnits())}.";
 
@@ -438,15 +503,15 @@ internal sealed class ImportPlanResolver(
 
     /// <summary>Picks the catalog item for <paramref name="name"/>; several matches are ambiguous and the oldest is used.</summary>
     private static T? PickExisting<T>(
-        Dictionary<string, List<T>> existing, string name, string path, string kind, string fallback, AddIssue add)
+        Dictionary<string, List<T>> existing, string name, string path, ItemKind kind, string fallback, AddIssue add)
         where T : class
     {
         if (!existing.TryGetValue(name, out var matches))
             return null;
 
         if (matches.Count > 1)
-            add(fallback, "conflict", path, name,
-                $"{kind} '{name}' matches {matches.Count} items in your catalog; the oldest will be used.",
+            add(fallback, "conflict", kind.Ambiguous, new(Name: name, Value: matches.Count), path, name,
+                $"{kind.Name} '{name}' matches {matches.Count} items in your catalog; the oldest will be used.",
                 "Rename the duplicates in your catalog so the name is unique.");
 
         return matches[0];
@@ -458,7 +523,7 @@ internal sealed class ImportPlanResolver(
         Dictionary<string, List<T>> existing,
         string name,
         string path,
-        string kind,
+        ItemKind kind,
         string fallback,
         Func<T, TId> id,
         AddIssue add)
@@ -471,9 +536,9 @@ internal sealed class ImportPlanResolver(
         var match = PickExisting(existing, name, path, kind, fallback, add);
         if (match is null)
         {
-            add(Error, "referential", path, name,
-                $"{kind} '{name}' is neither defined in the import nor in your catalog.",
-                $"Add the {kind.ToLowerInvariant()} to the import or create it first.");
+            add(Error, "referential", kind.NotFound, new(Name: name), path, name,
+                $"{kind.Name} '{name}' is neither defined in the import nor in your catalog.",
+                $"Add the {kind.Name.ToLowerInvariant()} to the import or create it first.");
             return null;
         }
 
@@ -481,14 +546,14 @@ internal sealed class ImportPlanResolver(
         return resolved[name] = id(match);
     }
 
-    private static void ReportReuse(string kind, string name, string path, List<string> differences, AddIssue add)
+    private static void ReportReuse(ItemKind kind, string name, string path, List<string> differences, AddIssue add)
     {
         if (differences.Count == 0)
-            add(Info, "conflict", path, name, $"{kind} '{name}' already exists and will be reused.");
+            add(Info, "conflict", kind.Reused, new(Name: name), path, name, $"{kind.Name} '{name}' already exists and will be reused.");
         else
-            add(Warning, "conflict", path, name,
-                $"{kind} '{name}' already exists with a different {string.Join(", ", differences)}; the existing {kind.ToLowerInvariant()} will be reused unchanged.",
-                $"Rename the {kind.ToLowerInvariant()} to import it separately, or edit the existing one.");
+            add(Warning, "conflict", kind.ReusedUnchanged, new(Name: name, Fields: differences), path, name,
+                $"{kind.Name} '{name}' already exists with a different {string.Join(", ", differences)}; the existing {kind.Name.ToLowerInvariant()} will be reused unchanged.",
+                $"Rename the {kind.Name.ToLowerInvariant()} to import it separately, or edit the existing one.");
     }
 
     private static List<string> ProductDifferences(ImportProductDto definition, Product existing)
@@ -548,7 +613,7 @@ internal sealed class ImportPlanResolver(
             // When occupied slots are an error, a slot filled twice by the file itself is one too.
             if (occupiedIsError && !planned.Add((meal.Date, meal.SlotName)))
             {
-                add(Error, "conflict", $"{path}.type", meal.SlotName,
+                add(Error, "conflict", ImportIssueCode.SlotPlannedTwice, new(Name: meal.SlotName, Date: Iso(meal.Date)), $"{path}.type", meal.SlotName,
                     $"{meal.SlotName} on {meal.Date:yyyy-MM-dd} is planned more than once in this import.",
                     "Keep one meal per slot, or allow appending to occupied slots.");
                 continue;
@@ -557,7 +622,9 @@ internal sealed class ImportPlanResolver(
             if (!occupied.Contains((meal.Date, meal.SlotName)))
                 continue;
 
-            add(occupiedIsError ? Error : Warning, "conflict", $"{path}.type", meal.SlotName,
+            add(occupiedIsError ? Error : Warning, "conflict", occupiedIsError ? ImportIssueCode.SlotOccupied : ImportIssueCode.SlotOccupiedAddsMeal,
+                new(Name: meal.SlotName, Date: Iso(meal.Date)),
+                $"{path}.type", meal.SlotName,
                 occupiedIsError
                     ? $"{meal.SlotName} on {meal.Date:yyyy-MM-dd} already has a planned meal."
                     : $"{meal.SlotName} on {meal.Date:yyyy-MM-dd} already has a planned meal; the imported meal will be added alongside it.",

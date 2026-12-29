@@ -10,6 +10,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { importIssueText } from '../../utils/importIssueText';
 import { samplePlanText, samplePlanUrl } from '../../utils/samplePlan';
 
 import type { components } from '../../api/generated/schema';
@@ -71,6 +72,8 @@ export default function ImportWizard() {
             item: null,
             message: t(saveErrorKey(error, 'import_wizard.review.error_hint')),
             resolution: null,
+            code: '',
+            values: {},
           },
         ],
         plan: null,
@@ -382,7 +385,7 @@ export default function ImportWizard() {
                   {errors.slice(0, 6).map((issue, i) => (
                     <li key={i}>
                       {issue.item ? `${issue.item}: ` : ''}
-                      {issue.message}
+                      {importIssueText(issue, t, fmt)}
                     </li>
                   ))}
                 </ul>
@@ -403,7 +406,7 @@ export default function ImportWizard() {
                       <TriangleAlert className="text-warning mt-0.5 size-4 shrink-0" />
                       <span className="min-w-0 break-words">
                         {issue.item ? <strong>{issue.item}: </strong> : null}
-                        {issue.message}
+                        {importIssueText(issue, t, fmt)}
                       </span>
                     </li>
                   ))}
