@@ -237,6 +237,12 @@ describe('importIssueText', () => {
       'Typ posiłku „brunch” w dniu 22 gru 2026 nie pasuje do żadnego z twoich slotów. Posiłek trafi do slotu „Other”.',
     ],
     [
+      'MealTypeMovedToOther',
+      { name: null, date: day, slots: ['Other'] },
+      'Meal type “” on 22 Dec 2026 does not match any of your meal slots; the meal will be placed in “Other”.',
+      'Typ posiłku „” w dniu 22 gru 2026 nie pasuje do żadnego z twoich slotów. Posiłek trafi do slotu „Other”.',
+    ],
+    [
       'MealRecipeMissing',
       { date: day, position: 4 },
       'Meal 4 on 22 Dec 2026 has no recipe name.',

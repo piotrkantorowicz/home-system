@@ -9,7 +9,8 @@ export type ImportIssue = Pick<
 
 /**
  * The findings that have a sentence of their own (`import_wizard.issues`), with the values it cannot do
- * without. The server also has codes for its strict mode and for notes, which the wizard never shows.
+ * without. A date or a meal type that the file leaves out is shown as an empty name. The server also has
+ * codes for its strict mode and for notes, which the wizard never shows.
  */
 const NEEDS = {
   ProductNameMissing: [],
@@ -45,7 +46,7 @@ const NEEDS = {
   DateInvalid: [],
   MealServingsNotPositive: ['date'],
   MealServingsTooHigh: ['date', 'max'],
-  MealTypeMovedToOther: ['name', 'date', 'slots'],
+  MealTypeMovedToOther: ['date', 'slots'],
   MealRecipeMissing: ['position', 'date'],
   SlotOccupiedAddsMeal: ['name', 'date'],
 } satisfies Record<string, readonly (keyof ImportIssue['values'])[]>;
