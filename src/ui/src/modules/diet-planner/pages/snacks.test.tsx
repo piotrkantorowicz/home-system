@@ -446,6 +446,35 @@ describe('saving a snack again', () => {
   });
 });
 
+describe('a snack whose answer was lost', () => {
+  it.each(Object.entries(screens))('shows on %s once the form is closed', async (_, url) => {
+    server.use(
+      http.post(`${BASE}/api/v1/meals/snacks`, () => {
+        meals = [snack];
+        return HttpResponse.error();
+      }),
+    );
+    renderAt(url);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a snack' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'Meal Type' }),
+      await within(dialog).findByRole('option', { name: 'Breakfast' }),
+    );
+    await pickBanana(dialog, texts.en, '2');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add snack' }));
+    await screen.findByRole('alert');
+
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    expect(await screen.findByText('Banana (2 pcs)')).toBeInTheDocument();
+  });
+});
+
 describe('deleting a snack', () => {
   it.each(Object.entries(screens))(
     'leaves the question about another one open in %s',

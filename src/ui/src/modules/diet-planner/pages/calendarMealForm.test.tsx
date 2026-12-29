@@ -290,6 +290,47 @@ describe('Calendar — saving a meal once', () => {
     expect(ids[2]).not.toBe(ids[0]);
   });
 
+  it('shows a meal that was saved although its answer was lost, once the form is closed', async () => {
+    let meals: object[] = [];
+    server.use(
+      http.get(`${BASE}/api/v1/meals`, () => HttpResponse.json(meals)),
+      http.post(`${BASE}/api/v1/meals`, () => {
+        meals = [
+          {
+            id: 'meal-1',
+            personId: 'me',
+            date: '2020-01-15',
+            mealSlotId: SLOT_ID,
+            mealSlotName: 'Breakfast',
+            mealSlotDefaultTime: '07:00:00',
+            mealSlotSortOrder: 0,
+            recipeId: 'recipe-1',
+            recipeName: 'Oatmeal',
+            actualRecipe: null,
+            actualProducts: [],
+            servings: 1,
+            status: 'Planned',
+          },
+        ];
+        return HttpResponse.error();
+      }),
+    );
+    renderCalendar('/calendar?view=day&date=2020-01-15');
+    await userEvent.click(await screen.findByRole('button', { name: 'calendar.add_meal' }));
+    await userEvent.type(screen.getByLabelText('meal_form.recipe_label'), 'Oat');
+    await userEvent.click(await screen.findByRole('option', { name: 'Oatmeal' }));
+    await userEvent.click(screen.getByRole('button', { name: 'meal_form.add_btn' }));
+    await screen.findByRole('alert');
+
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await screen.findByRole('button', { name: 'common.unsaved.discard' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    expect(await screen.findByText('Oatmeal')).toBeInTheDocument();
+  });
+
   it('opens a usable form while an older save is still going, and leaves it open', async () => {
     const { answer } = await slowAdd();
     await userEvent.click(screen.getByRole('button', { name: 'meal_form.add_btn' }));
