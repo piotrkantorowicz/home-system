@@ -193,6 +193,7 @@
   "limit_conflict": "Ktoś inny zmienił ten limit. Teraz wynosi {{amount}}. Wpisana kwota nadal tu jest: zapisz ponownie, aby go zastąpić.",
   "limit_conflict_cleared": "Ktoś inny usunął ten limit. Wpisana kwota nadal tu jest: zapisz ponownie, aby go ustawić.",
   "copy_limits": "Skopiuj limity z poprzedniego miesiąca",
+  "copy_limits_hide": "Ukryj tę propozycję",
   "copy_limits_hint": "Co najmniej jedna koperta nie ma limitu na {{month}}, a miała go w miesiącu {{previous}}. Kopiowanie uzupełni tylko brakujące limity, a te już ustawione zostaną bez zmian. Niewydane pieniądze nie przechodzą dalej.",
   "limits_copied_one": "Skopiowano {{count}} limit.",
   "limits_copied_few": "Skopiowano {{count}} limity.",
