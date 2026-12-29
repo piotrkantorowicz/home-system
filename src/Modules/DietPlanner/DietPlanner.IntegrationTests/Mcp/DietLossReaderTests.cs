@@ -6,12 +6,15 @@ using System.Text.Json;
 using DietPlanner.Api;
 using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.Queries.GetMealEntries;
+using DietPlanner.Application.Queries.GetMealSchedule;
+using DietPlanner.Application.Queries.GetWaterIntake;
+using DietPlanner.Application.Queries.GetWeightEntries;
 using DietPlanner.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Abstractions.Core.Domain;
 using Shared.Infrastructure.Web;
 
-/// <summary>#1192 — which saved values a replacing tool would clear, read as the caller before the tool runs.</summary>
+/// <summary>#1192, #1225 — which saved values a write would clear, delete or overwrite, read as the caller before the tool runs.</summary>
 public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private readonly McpTestHost _mcp = db.Mcp;
@@ -101,6 +104,147 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
         Json(loss).ShouldBe("""{"notes":"No salt","mealTime":"12:30"}""");
     }
 
+    /// <summary>What was recorded as eaten is listed when it is left out or its amount changes; a line that is sent again is not.</summary>
+    [Fact]
+    public async Task OverrideMeal_LeavingRecordedFoodOut_ListsIt()
+    {
+        var me = $"loss-override-{_tag}";
+        var meal = await MealAsync(me);
+        var (oats, milk) = (await ProductAsync(me, "Oats", 380m, null), await ProductAsync(me, "Milk", 60m, null));
+        var first = await LossAsync(me, "override_meal", new { mealId = meal.Id, actualProducts = new[] { Eaten(oats, 80m, "g") } });
+        await RunAsync(me, "override_meal", new
+        {
+            mealId = meal.Id,
+            actualRecipeId = meal.RecipeId,
+            actualProducts = new[] { Eaten(oats, 80m, "g"), Eaten(milk, 300m, "ml") },
+        });
+
+        var loss = await LossAsync(me, "override_meal", new { mealId = meal.Id, actualProducts = new[] { Eaten(oats, 90m, "g") } });
+        var recipeOnly = await LossAsync(me, "override_meal", new { mealId = meal.Id, actualRecipeId = meal.RecipeId });
+        var kept = await LossAsync(me, "override_meal",
+            new { mealId = meal.Id, actualRecipeId = meal.RecipeId, actualProducts = new[] { Eaten(milk, 300m, "ml"), Eaten(oats, 80m, "g") } });
+
+        first.Values.ShouldBeEmpty();
+        loss.Kind.ShouldBe(ToolLoss.Cleared);
+        Json(loss).ShouldBe($$"""{"actualRecipeId":"Stew {{_tag}}","actualProducts":["Oats {{_tag}} 80 g","Milk {{_tag}} 300 ml"]}""");
+        Json(recipeOnly).ShouldBe($$"""{"actualProducts":["Oats {{_tag}} 80 g","Milk {{_tag}} 300 ml"]}""");
+        kept.Values.ShouldBeEmpty();
+    }
+
+    /// <summary>With one product on two lines, the line that is missing is named, not the one that was sent again.</summary>
+    [Fact]
+    public async Task OverrideMeal_SameProductTwice_ListsTheLineLeftOut()
+    {
+        var me = $"loss-override-twice-{_tag}";
+        var meal = await MealAsync(me);
+        var oats = await ProductAsync(me, "Oats", 380m, null);
+        await RunAsync(me, "override_meal", new { mealId = meal.Id, actualProducts = new[] { Eaten(oats, 80m, "g"), Eaten(oats, 30m, "g") } });
+
+        var loss = await LossAsync(me, "override_meal", new { mealId = meal.Id, actualProducts = new[] { Eaten(oats, 30.0001m, "g") } });
+
+        Json(loss).ShouldBe($$"""{"actualProducts":["Oats {{_tag}} 80 g"]}""");
+    }
+
+    /// <summary>A reset loses that the meal was eaten and what was recorded; a planned meal has nothing to lose.</summary>
+    [Fact]
+    public async Task ResetMeal_ListsWhatWasRecorded()
+    {
+        var me = $"loss-reset-{_tag}";
+        var meal = await MealAsync(me);
+        var oats = await ProductAsync(me, "Oats", 380m, null);
+
+        var planned = await LossAsync(me, "reset_meal", new { mealId = meal.Id });
+        await RunAsync(me, "complete_meal", new { mealId = meal.Id });
+        var done = await LossAsync(me, "reset_meal", new { mealId = meal.Id });
+        await RunAsync(me, "override_meal", new { mealId = meal.Id, actualProducts = new[] { Eaten(oats, 80m, "g") } });
+        var modified = await LossAsync(me, "reset_meal", new { mealId = meal.Id });
+
+        planned.Values.ShouldBeEmpty();
+        done.Kind.ShouldBe(ToolLoss.Cleared);
+        Json(done).ShouldBe("""{"status":"Done"}""");
+        Json(modified).ShouldBe($$"""{"status":"Modified","actualProducts":["Oats {{_tag}} 80 g"]}""");
+    }
+
+    /// <summary>A deleted meal is described by its day, slot, recipe and, once eaten, what was recorded.</summary>
+    [Fact]
+    public async Task DeletePlannedMeal_ListsTheMeal()
+    {
+        var me = $"loss-delete-meal-{_tag}";
+        var meal = await MealAsync(me);
+        var oats = await ProductAsync(me, "Oats", 380m, null);
+
+        var planned = await LossAsync(me, "delete_planned_meal", new { mealId = meal.Id });
+        await RunAsync(me, "override_meal", new { mealId = meal.Id, actualProducts = new[] { Eaten(oats, 80m, "g") } });
+        var eaten = await LossAsync(me, "delete_planned_meal", new { mealId = meal.Id });
+
+        planned.Kind.ShouldBe(ToolLoss.Deleted);
+        Json(planned).ShouldBe($$"""{"date":"2026-11-05","slotId":"Lunch","recipeId":"Stew {{_tag}}","servings":1}""");
+        Json(eaten).ShouldBe(
+            $$"""{"date":"2026-11-05","slotId":"Lunch","recipeId":"Stew {{_tag}}","servings":1,"status":"Modified","actualProducts":["Oats {{_tag}} 80 g"]}""");
+    }
+
+    /// <summary>Slots are matched by id, as the tool does: a renamed slot stays, one sent without its id is removed.</summary>
+    [Fact]
+    public async Task UpdateMealSchedule_LeavingSlotsOut_ListsThem()
+    {
+        var me = $"loss-schedule-{_tag}";
+        var first = await LossAsync(me, "update_meal_schedule", new { slots = new[] { new { name = "Lunch", defaultTime = "12:00" } } });
+        await RunAsync(me, "update_meal_schedule",
+            new { slots = new[] { new { name = "Breakfast", defaultTime = "08:00" }, new { name = "Lunch", defaultTime = "12:00" } } });
+        var slots = (await _mcp.Rest(me).GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", Ct))!.Slots;
+
+        var loss = await LossAsync(me, "update_meal_schedule", new
+        {
+            slots = new object[] { new { id = slots[0].Id, name = "Early", defaultTime = "07:00" }, new { name = "Lunch", defaultTime = "12:00" } },
+        });
+        var kept = await LossAsync(me, "update_meal_schedule",
+            new { slots = slots.Select(s => new { id = s.Id, name = s.Name, defaultTime = s.DefaultTime }).ToArray() });
+
+        first.Values.ShouldBeEmpty();
+        loss.Kind.ShouldBe(ToolLoss.Cleared);
+        Json(loss).ShouldBe("""{"slots":["Lunch 12:00"]}""");
+        kept.Values.ShouldBeEmpty();
+    }
+
+    /// <summary>A deleted drink is described by its day, amount and note.</summary>
+    [Fact]
+    public async Task DeleteWaterIntake_ListsTheDrink()
+    {
+        var me = $"loss-water-{_tag}";
+        await RunAsync(me, "log_water_intake", new { operationKey = $"other-{_tag}", date = "2026-11-05", amountMl = 100 });
+        await RunAsync(me, "log_water_intake", new { operationKey = $"drink-{_tag}", date = "2026-11-05", amountMl = 250, note = "Tea" });
+        var id = await DrinkAsync(me, 250);
+
+        var loss = await LossAsync(me, "delete_water_intake", new { intakeId = id });
+
+        loss.Kind.ShouldBe(ToolLoss.Deleted);
+        Json(loss).ShouldBe("""{"date":"2026-11-05","amountMl":250,"note":"Tea"}""");
+    }
+
+    /// <summary>A deleted weigh-in is listed; logging a day again lists the old weight only when it changes.</summary>
+    [Fact]
+    public async Task WeightTools_ListTheSavedWeight()
+    {
+        var me = $"loss-weight-{_tag}";
+        await RunAsync(me, "set_profile", new { heightCm = 180m });
+        var first = await LossAsync(me, "log_weight", new { date = "2025-10-05", weightKg = 80m });
+        await RunAsync(me, "log_weight", new { date = "2025-10-04", weightKg = 81m });
+        await RunAsync(me, "log_weight", new { date = "2025-10-05", weightKg = 80.5m });
+        var entries = await _mcp.Rest(me).GetFromJsonAsync<IReadOnlyList<WeightEntryDto>>("/api/v1/weight-entries", Ct);
+        var id = entries!.Single(e => e.WeightKg == 80.5m).Id;
+
+        var changed = await LossAsync(me, "log_weight", new { date = "2025-10-05", weightKg = 79m });
+        var same = await LossAsync(me, "log_weight", new { date = "2025-10-05", weightKg = 80.504m });
+        var deleted = await LossAsync(me, "delete_weight_entry", new { entryId = id });
+
+        first.Values.ShouldBeEmpty();
+        changed.Kind.ShouldBe(ToolLoss.Replaced);
+        Json(changed).ShouldBe("""{"weightKg":80.5}""");
+        same.Values.ShouldBeEmpty();
+        deleted.Kind.ShouldBe(ToolLoss.Deleted);
+        Json(deleted).ShouldBe("""{"date":"2025-10-05","weightKg":80.5}""");
+    }
+
     /// <summary>Another person's private product and a meal outside the caller's diary cannot be read through a preview.</summary>
     [Fact]
     public async Task ForeignRecords_CannotBeRead()
@@ -111,7 +255,30 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
 
         await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "update_product", new { productId = product, name = "x", unit = "g" }));
         await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "update_planned_meal", new { mealId = meal.Id }));
+        foreach (var tool in new[] { "override_meal", "reset_meal", "delete_planned_meal" })
+            await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, tool, new { mealId = meal.Id }));
     }
+
+    /// <summary>Another person's drink and weigh-in are not found, like ones that do not exist.</summary>
+    [Fact]
+    public async Task ForeignLogEntries_CannotBeRead()
+    {
+        var (me, stranger) = ($"loss-log-{_tag}", $"loss-log-stranger-{_tag}");
+        await RunAsync(me, "set_profile", new { heightCm = 180m });
+        await RunAsync(me, "log_water_intake", new { operationKey = $"mine-{_tag}", date = "2026-11-05", amountMl = 250 });
+        await RunAsync(me, "log_weight", new { date = "2025-10-05", weightKg = 80m });
+        var drink = await DrinkAsync(me, 250);
+        var weight = (await _mcp.Rest(me).GetFromJsonAsync<IReadOnlyList<WeightEntryDto>>("/api/v1/weight-entries", Ct))!.Single().Id;
+
+        await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "delete_water_intake", new { intakeId = drink }));
+        await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "delete_weight_entry", new { entryId = weight }));
+    }
+
+    private static object Eaten(Guid productId, decimal amount, string unit) => new { productId, amount, unit };
+
+    private async Task<Guid> DrinkAsync(string subject, int amountMl)
+        => (await _mcp.Rest(subject).GetFromJsonAsync<WaterIntakeListDto>("/api/v1/hydration/intake?date=2026-11-05", Ct))!
+            .Entries.Single(e => e.AmountMl == amountMl).Id;
 
     private McpToolInvoker Invoker => _mcp.Host.Services.GetRequiredService<McpToolInvoker>();
 

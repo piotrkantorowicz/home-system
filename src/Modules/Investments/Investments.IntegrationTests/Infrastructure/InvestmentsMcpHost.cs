@@ -20,6 +20,9 @@ internal sealed class InvestmentsMcpHost(InvestmentsApiFactory factory) : IDispo
         builder.ConfigureTestServices(services => services.AddTestMcpAuth());
     });
 
+    /// <summary>The MCP-enabled host's services, for calling tools in-process.</summary>
+    public IServiceProvider Services => _host.Services;
+
     /// <summary>The subject a REST client from <see cref="InvestmentsApiFactory.CreateClientFor"/> acts as.</summary>
     public static string Subject(HttpClient rest) => rest.DefaultRequestHeaders.GetValues("X-Test-Sub").Single();
 

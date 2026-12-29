@@ -798,6 +798,10 @@ describe('AssistantPanel', () => {
         ['cleared', 'pl', 'Te zapisane wartości zostaną usunięte:', 'Białko (g)'],
         ['deleted', 'en', 'This will be deleted and cannot be restored:', 'Protein (g)'],
         ['deleted', 'pl', 'To zostanie usunięte i nie da się tego przywrócić:', 'Białko (g)'],
+        ['voided', 'en', /^This will be voided\. It stops counting/, 'Protein (g)'],
+        ['voided', 'pl', /^To zostanie unieważnione\. Przestanie się liczyć/, 'Białko (g)'],
+        ['replaced', 'en', 'These saved values will be replaced:', 'Protein (g)'],
+        ['replaced', 'pl', 'Te zapisane wartości zostaną zastąpione:', 'Białko (g)'],
       ])('lists %s values in %s', async (kind, lng, heading, label) => {
         const card = await holdLoss({
           kind,
@@ -839,6 +843,21 @@ describe('AssistantPanel', () => {
 
         expect(within(card).getByText('Wpłata')).toBeVisible();
         expect(within(card).getByText('Deposit')).toBeVisible();
+      });
+
+      it('names the wallets of a check-in, and the state of a meal, in the language', async () => {
+        const card = await holdLoss({
+          kind: 'replaced',
+          values: { status: 'Done', entries: [{ walletId: 'Broker', amount: '100.00 PLN' }] },
+        });
+        onTestFinished(async () => {
+          await i18n.changeLanguage('en');
+        });
+        await act(() => i18n.changeLanguage('pl'));
+
+        expect(within(card).getByText('Zjedzony zgodnie z planem')).toBeVisible();
+        expect(within(card).getByText('Broker')).toBeVisible();
+        expect(within(card).getByText('100.00 PLN')).toBeVisible();
       });
 
       it('says it no longer once the change is cancelled', async () => {
