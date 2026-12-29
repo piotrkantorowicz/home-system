@@ -21,7 +21,14 @@ export interface Goal {
 }
 
 /** `planStartDate` omitted or `null`: today on create, unchanged on update. */
-export type GoalData = components['schemas']['GoalRequest'];
+export interface GoalData {
+  dailyCalorieTarget: number | null;
+  proteinGrams: number | null;
+  carbsGrams: number | null;
+  fatGrams: number | null;
+  fiberGrams: number | null;
+  planStartDate?: string | null;
+}
 
 /** The API types let a number be written as a string too; the app counts with numbers. */
 function toGoal(goal: components['schemas']['GoalDto']): Goal {

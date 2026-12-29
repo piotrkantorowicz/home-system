@@ -40,6 +40,7 @@ npm run format         # Prettier
 npm run format:check   # Check formatting
 
 # Regenerate API types after `scripts/stack.sh up api`; a plain `dotnet run` leaves out the assistant's routes.
+# `up` keeps an API that already runs, also one from another checkout: see `scripts/stack.sh status`, and stop that one first.
 # Every module has its own copy of the types: run generate:api:<module> for each
 npm run generate:api:diet-planner
 ```

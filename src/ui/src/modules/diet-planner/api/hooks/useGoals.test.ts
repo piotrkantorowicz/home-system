@@ -42,3 +42,31 @@ it('accepts an empty 201 response and refreshes goals', async () => {
   });
   expect(result.current.create.isSuccess).toBe(true);
 });
+
+it('turns numbers that arrive as strings into numbers and keeps a missing one', async () => {
+  server.use(
+    http.get('http://localhost:5050/api/v1/goals', () =>
+      HttpResponse.json({
+        id: 'goal',
+        dailyCalorieTarget: '2150',
+        proteinGrams: '140.5',
+        carbsGrams: null,
+        fatGrams: 70,
+        fiberGrams: '0',
+        createdAt: '',
+        updatedAt: null,
+      }),
+    ),
+  );
+  const { result } = renderHook(() => useGoals(), { wrapper: createWrapper() });
+
+  await waitFor(() => {
+    expect(result.current.data).toMatchObject({
+      dailyCalorieTarget: 2150,
+      proteinGrams: 140.5,
+      carbsGrams: null,
+      fatGrams: 70,
+      fiberGrams: 0,
+    });
+  });
+});
