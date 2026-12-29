@@ -215,8 +215,11 @@ sequenceDiagram
   reasoning to exactly that content and rejects the request when it differs, so confirm and cancel put
   the reasoning back only when the fingerprint matches. An attached image, which is not kept, or a
   date line that changed at midnight makes it differ; then the model answers without the reasoning.
-  History is cut (§8) before the held turn only, so the cut falls in the same place both times.
-- **A failure after a successful write** ends the turn with an error that says the change was saved.
+  History is cut (§8) before the held turn only, so the cut falls in the same place both times as long as
+  the browser still sends the same older turns. It stores a bounded history, so after a reload an older turn
+  can be missing; then the fingerprint differs and the model answers without the reasoning.
+- **A failure after a successful write**, a provider timeout included, ends the turn with an error that says
+  the change was saved.
 - **Cancel** returns a tool result telling the model the user declined; nothing runs.
 - Editing a pending action in the card is out of scope; the user corrects through chat.
 
