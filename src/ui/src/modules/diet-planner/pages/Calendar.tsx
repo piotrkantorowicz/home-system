@@ -193,7 +193,7 @@ export default function Calendar() {
   });
 
   // Kept here: the offer to copy goes away once the week has meals.
-  const [weekCopy, keepWeekCopy, weekCopiedAt] = useWeekCopy(weekRange.from, personId);
+  const [weekCopy, keepWeekCopy, weekCopySettledAt] = useWeekCopy(weekRange.from, personId);
   // Until the week has a planned meal, the offer to copy stands instead of the list.
   const plan =
     !weekQuery.isPlaceholderData && weekQuery.data?.some(isPlanned) ? weekQuery.data : undefined;
@@ -202,7 +202,7 @@ export default function Calendar() {
   const nothingCopied =
     weekCopy.length > 0 &&
     !weekQuery.isPlaceholderData &&
-    weekQuery.dataUpdatedAt > weekCopiedAt &&
+    weekQuery.dataUpdatedAt > weekCopySettledAt &&
     !weekQuery.data?.some(isPlanned);
   useEffect(() => {
     if (nothingCopied) keepWeekCopy([]);

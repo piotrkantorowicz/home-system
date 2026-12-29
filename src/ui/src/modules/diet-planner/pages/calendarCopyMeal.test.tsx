@@ -545,6 +545,161 @@ describe('copying the week before', () => {
       expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
     });
 
+    /** Saves the first meal; the second one gets no answer until `finish` is called. */
+    function stopAtSecondMeal() {
+      let finish: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      server.use(
+        http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+          const body = (await request.json()) as Body;
+          if (body.date === '2020-01-24') await held;
+          created.push(body);
+          return HttpResponse.json('new', { status: 201 });
+        }),
+      );
+      return () => {
+        finish();
+      };
+    }
+
+    it('names them after a reload in the middle of the copy', async () => {
+      serveMeals([oatmeal, lunch]);
+      const finish = stopAtSecondMeal();
+      const page = await copyWeek();
+      await waitFor(() => {
+        expect(created).toHaveLength(1);
+      });
+
+      await reopen(page);
+
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+      expect(screen.getByText('Fri 24 Jan · Lunch · Tomato soup')).toBeInTheDocument();
+      // Only now, so that the copy of the page before cannot write the list.
+      finish();
+    });
+
+    /** No meal is saved until `finish` is called. */
+    function stopAtFirstMeal() {
+      let finish: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      server.use(
+        http.post(`${BASE}/api/v1/meals`, async () => {
+          await held;
+          return HttpResponse.json({}, { status: 500 });
+        }),
+      );
+      return () => {
+        finish();
+      };
+    }
+
+    /** The week as a reload finds it before anything was saved: empty, with the offer. */
+    async function reopenEmpty({ unmount }: { unmount: () => void }) {
+      unmount();
+      const page = renderCalendar('/calendar?view=week&date=2020-01-22');
+      expect(
+        await screen.findByRole('button', { name: 'Copy the week before (2 meals)' }),
+      ).toHaveAttribute('aria-disabled', 'false');
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+      return page;
+    }
+
+    it('names them when the first meal is saved only after the reload', async () => {
+      serveMeals([oatmeal, lunch]);
+      const finish = stopAtFirstMeal();
+      const empty = await reopenEmpty(await copyWeek());
+      created.push({ ...oatmeal, date: '2020-01-22', clientRequestId: 'late' });
+
+      await reopen(empty);
+
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+      expect(screen.getByText('Fri 24 Jan · Lunch · Tomato soup')).toBeInTheDocument();
+      finish();
+    });
+
+    it('forgets a copy that had saved nothing ten minutes after it started', async () => {
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      vi.useFakeTimers({ toFake: ['Date'] });
+      serveMeals([oatmeal, lunch]);
+      const finish = stopAtFirstMeal();
+      const page = await copyWeek();
+      const empty = await reopenEmpty(page);
+      expect(window.localStorage).toHaveLength(1);
+
+      vi.setSystemTime(Date.now() + 11 * 60 * 1000);
+      await reopenEmpty(empty);
+
+      await waitFor(() => {
+        expect(window.localStorage).toHaveLength(0);
+      });
+      finish();
+    });
+
+    it('names none while the copy runs, also when the plan is read again meanwhile', async () => {
+      serveMeals([oatmeal, lunch]);
+      const finish = stopAtSecondMeal();
+      const { router } = await copyWeek();
+      await waitFor(() => {
+        expect(created).toHaveLength(1);
+      });
+
+      // Leaving and opening the page reads the plan again, now with the first meal.
+      await act(() => router.navigate('/recipes'));
+      await act(() => router.navigate(-1));
+      expect(await screen.findByRole('button', { name: /Oatmeal/ })).toBeInTheDocument();
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+
+      finish();
+      expect(await screen.findByText('2 meals copied')).toBeInTheDocument();
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+      expect(window.localStorage).toHaveLength(0);
+    });
+
+    it('keeps the list when the plan is read while the copy has saved nothing yet', async () => {
+      serveMeals([oatmeal, lunch]);
+      let save: () => void = () => undefined;
+      const first = new Promise<void>((resolve) => {
+        save = resolve;
+      });
+      let finish: () => void = () => undefined;
+      const second = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      server.use(
+        http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+          const body = (await request.json()) as Body;
+          await (body.date === '2020-01-22' ? first : second);
+          created.push(body);
+          return HttpResponse.json('new', { status: 201 });
+        }),
+      );
+      const page = await copyWeek();
+      const week = watchWeek();
+      await act(() => page.router.navigate('/recipes'));
+      await act(() => page.router.navigate(-1));
+      await waitFor(() => {
+        expect(week.count).toBeGreaterThan(0);
+      });
+      expect(
+        await screen.findByRole('button', { name: 'Copy the week before (2 meals)' }),
+      ).toHaveAttribute('aria-disabled', 'true');
+      save();
+      await waitFor(() => {
+        expect(created).toHaveLength(1);
+      });
+
+      await reopen(page);
+
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+      finish();
+    });
+
     it('forgets them for good once all were added', async () => {
       serveMeals([oatmeal, { ...oatmeal, id: 'meal-2', date: '2020-01-17' }]);
       refused.add('2020-01-24');
