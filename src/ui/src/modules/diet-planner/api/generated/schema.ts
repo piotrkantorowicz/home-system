@@ -2361,6 +2361,20 @@ export interface components {
             amount: null | number | string;
             unit: string;
         };
+        ImportIssueValuesDto: {
+            name?: null | string;
+            recipe?: null | string;
+            date?: null | string;
+            unit?: null | string;
+            /** Format: int32 */
+            position?: null | number | string;
+            /** Format: double */
+            value?: null | number | string;
+            /** Format: double */
+            max?: null | number | string;
+            fields?: null | string[];
+            slots?: null | string[];
+        };
         ImportMealDto: {
             type: string;
             recipe: string;
@@ -3346,6 +3360,8 @@ export interface components {
             item: null | string;
             message: string;
             resolution: null | string;
+            code: string;
+            values: components["schemas"]["ImportIssueValuesDto"];
         };
         ValidationResultDto: {
             valid: boolean;
