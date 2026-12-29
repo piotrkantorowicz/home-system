@@ -23,17 +23,21 @@ public sealed class NotificationTextLocalizerTests
         result.Body.ShouldBe("Twój posiłek lunch zaplanowano na 12:00.");
     }
 
-    /// <summary>Goal milestone body is rendered from numeric target.</summary>
-    [Fact]
-    public void Localize_PolishGoalMilestone_RendersValue()
+    /// <summary>Goal milestone body is rendered from numeric target, with a decimal comma.</summary>
+    /// <param name="stored">The number in the payload.</param>
+    /// <param name="expected">The number in the text.</param>
+    [Theory]
+    [InlineData("75", "75")]
+    [InlineData("70.5", "70,5")]
+    public void Localize_PolishGoalMilestone_RendersValue(string stored, string expected)
     {
         var row = new NotificationListRow(Guid.CreateVersion7(), "GoalMilestone", "Goal reached",
-            "Reached target weight of 75 kg", """{"Value":75}""", CreatedAt, null);
+            "Reached target weight of 75 kg", $$"""{"Value":{{stored}}}""", CreatedAt, null);
 
         var result = _sut.Localize(row, "pl");
 
         result.Title.ShouldBe("Cel osiągnięty");
-        result.Body.ShouldBe("Osiągnięto docelową masę ciała 75 kg.");
+        result.Body.ShouldBe($"Osiągnięto docelową masę ciała {expected} kg.");
     }
 
     /// <summary>A message that was written in Polish is shown in English to somebody who reads the app in English.</summary>

@@ -41,18 +41,23 @@ public sealed class GoalMilestoneReachedIntegrationEventHandlerTests
             Arg.Any<CancellationToken>());
     }
 
-    /// <summary>The Polish text names the target itself, so the handler supplies it, whatever the culture of the server.</summary>
-    [Fact]
-    public async Task HandleAsync_SuppliesTheTargetWeightOfThePolishText()
+    /// <summary>The Polish text names the target itself, so the handler supplies it with the decimal mark of the message, whatever the culture of the server.</summary>
+    /// <param name="locale">Language of the message.</param>
+    /// <param name="server">Culture of the server.</param>
+    /// <param name="expected">The number as written in the text.</param>
+    [Theory]
+    [InlineData("pl", "en-US", "70,5")]
+    [InlineData("en", "pl-PL", "70.5")]
+    public async Task HandleAsync_WritesTheTargetWeightInTheLanguageOfTheMessage(string locale, string server, string expected)
     {
         var @event = new GoalMilestoneReachedIntegrationEvent(
             EventId: Guid.NewGuid(), OccurredAt: TestClock.UtcNow,
-            UserId: "u3", Locale: "pl",
+            UserId: "u3", Locale: locale,
             GoalKind: "WeightTarget",
             MilestoneLabel: "Reached target weight of 70.5 kg",
             Value: 70.5m);
         var culture = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pl-PL");
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(server);
         try
         {
             await _sut.HandleAsync(@event, TestContext.Current.CancellationToken);
@@ -65,9 +70,9 @@ public sealed class GoalMilestoneReachedIntegrationEventHandlerTests
         await _dispatcher.Received(1).DispatchAsync(
             NotificationType.GoalMilestone,
             "u3",
-            "pl",
+            locale,
             Arg.Any<string>(),
-            Arg.Is<IReadOnlyDictionary<string, string>>(d => d["TargetWeightKg"] == "70.5"),
+            Arg.Is<IReadOnlyDictionary<string, string>>(d => d["TargetWeightKg"] == expected),
             Arg.Any<CancellationToken>());
     }
 }
