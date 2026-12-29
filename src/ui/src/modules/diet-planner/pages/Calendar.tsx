@@ -236,8 +236,9 @@ export default function Calendar() {
     servings: number;
     notes: string;
     mealTime: string | null;
+    clientRequestId: string;
   }) => {
-    const { personId: assignee, ...fields } = data;
+    const { personId: assignee, clientRequestId, ...fields } = data;
     // The old position means nothing on another day or in another slot.
     const unmoved = editingMeal?.date === data.date && editingMeal.mealSlotId === data.mealSlotId;
     const payload = { ...fields, sequenceOrder: unmoved ? editingMeal.sequenceOrder : null };
@@ -246,7 +247,7 @@ export default function Calendar() {
         await updateMeal.mutateAsync({ id: editingMeal.id, data: payload });
         toast.success(t('meal_form.edit_success'));
       } else {
-        await createMeal.mutateAsync({ ...payload, personId: assignee });
+        await createMeal.mutateAsync({ ...payload, personId: assignee, clientRequestId });
         toast.success(t('meal_form.add_success'));
       }
       return true;

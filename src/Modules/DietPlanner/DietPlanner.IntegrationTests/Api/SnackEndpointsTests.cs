@@ -68,6 +68,47 @@ public sealed class SnackEndpointsTests : IClassFixture<DatabaseFixture>, IAsync
         (await EatenCaloriesAsync()).ShouldBe(170m);
     }
 
+    /// <summary>A repeated request returns the snack already saved, and its calories count once.</summary>
+    [Fact]
+    public async Task POST_Snack_RepeatedWithSameRequestId_RecordsItOnce()
+    {
+        var request = new RecordSnackRequest(Day, _slotId, [new(_banana, 120m, "g")], ClientRequestId: Guid.NewGuid());
+
+        Guid first = await PostAsync("/api/v1/meals/snacks", request);
+        Guid second = await PostAsync("/api/v1/meals/snacks", request);
+
+        second.ShouldBe(first);
+        (await MealsAsync()).Keys.ShouldBe([_planned, first], ignoreOrder: true);
+        (await EatenCaloriesAsync()).ShouldBe(120m);
+    }
+
+    /// <summary>The same snack eaten twice is two requests, so both count.</summary>
+    [Fact]
+    public async Task POST_Snack_SameFieldsWithNewRequestId_RecordsBoth()
+    {
+        var request = new RecordSnackRequest(Day, _slotId, [new(_banana, 120m, "g")], ClientRequestId: Guid.NewGuid());
+
+        Guid first = await PostAsync("/api/v1/meals/snacks", request);
+        Guid second = await PostAsync("/api/v1/meals/snacks", request with { ClientRequestId = Guid.NewGuid() });
+
+        second.ShouldNotBe(first);
+        (await EatenCaloriesAsync()).ShouldBe(240m);
+    }
+
+    /// <summary>A request id belongs to one snack: another one under it is refused, not taken for a repeat.</summary>
+    [Fact]
+    public async Task POST_Snack_OtherProductsWithSameRequestId_Returns409()
+    {
+        var request = new RecordSnackRequest(Day, _slotId, [new(_banana, 120m, "g")], ClientRequestId: Guid.NewGuid());
+        await PostAsync("/api/v1/meals/snacks", request);
+
+        var changed = await _client.PostAsJsonAsync("/api/v1/meals/snacks",
+            request with { Products = [new(_banana, 200m, "g")] }, Ct);
+
+        changed.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await EatenCaloriesAsync()).ShouldBe(120m);
+    }
+
     /// <summary>An edit replaces the snack and its figures; a product edited later does not change them.</summary>
     [Fact]
     public async Task PUT_Snack_ChangesIt_AndLaterProductEditsDoNot()

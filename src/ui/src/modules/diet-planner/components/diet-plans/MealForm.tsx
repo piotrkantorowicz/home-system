@@ -15,6 +15,7 @@ import {
 } from '@shared/components/ui/Dialog';
 import { Input } from '@shared/components/ui/Input';
 import { Label } from '@shared/components/ui/Label';
+import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,6 +57,8 @@ interface MealFormProps {
       servings: number;
       personId: string | null;
       mealTime: string | null;
+      /** The same one when the same meal is saved again after a failure. */
+      clientRequestId: string;
     },
   ) => Promise<boolean>;
   /** People the caller may plan for; the picker shows when there is a choice (create only). */
@@ -94,6 +97,7 @@ export function MealForm({
 }: MealFormProps) {
   const { t } = useTranslation();
   const singleFlight = useSingleFlight();
+  const requestId = useRequestId();
   const watchForm = useStillOnPage();
   // Belongs to this opening of the form: a form that is opened again must not wait for an older save.
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -117,7 +121,7 @@ export function MealForm({
   const save = async () => {
     const isStillOpen = watchForm();
     setIsSubmitting(true);
-    const saved = await onSubmit({
+    const meal = {
       personId: form.personId || null,
       date: form.date,
       mealSlotId: form.mealSlotId,
@@ -125,6 +129,10 @@ export function MealForm({
       servings: Number(form.servings),
       notes: form.notes,
       mealTime: form.mealTime || null,
+    };
+    const saved = await onSubmit({
+      ...meal,
+      clientRequestId: requestId.idFor(JSON.stringify(meal)),
     }).finally(() => {
       setIsSubmitting(false);
     });

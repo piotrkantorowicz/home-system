@@ -157,7 +157,9 @@ async function editedMeal(change: () => Promise<void> = () => Promise.resolve())
 
 describe('Calendar — meal time and order', () => {
   it('keeps both when a meal is saved unchanged', async () => {
-    expect(await editedMeal()).toMatchObject({ mealTime: '08:15', sequenceOrder: 2 });
+    const sent = await editedMeal();
+    expect(sent).toMatchObject({ mealTime: '08:15', sequenceOrder: 2 });
+    expect(sent).not.toHaveProperty('clientRequestId');
   });
 
   it('drops the order but keeps the time when the meal moves to another slot', async () => {
@@ -249,6 +251,43 @@ describe('Calendar — saving a meal once', () => {
 
     expect(await screen.findByText('meal_form.add_success')).toBeInTheDocument();
     expect(received).toHaveBeenCalledOnce();
+  });
+
+  it('sends the same request id again after a lost answer, and a new one for the next meal', async () => {
+    const ids: string[] = [];
+    let lost = true;
+    server.use(
+      http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+        ids.push(((await request.json()) as { clientRequestId: string }).clientRequestId);
+        return lost ? HttpResponse.error() : HttpResponse.json('meal-1', { status: 201 });
+      }),
+    );
+    renderCalendar('/calendar?view=day&date=2020-01-15');
+    const fillIn = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'calendar.add_meal' }));
+      await userEvent.type(screen.getByLabelText('meal_form.recipe_label'), 'Oat');
+      await userEvent.click(await screen.findByRole('option', { name: 'Oatmeal' }));
+    };
+    const save = async (requests: number) => {
+      await userEvent.click(await screen.findByRole('button', { name: 'meal_form.add_btn' }));
+      await waitFor(() => {
+        expect(ids).toHaveLength(requests);
+      });
+    };
+
+    await fillIn();
+    await save(1);
+    lost = false;
+    await save(2);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await fillIn();
+    await save(3);
+
+    expect(ids[0]).toEqual(expect.any(String));
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
   });
 
   it('opens a usable form while an older save is still going, and leaves it open', async () => {

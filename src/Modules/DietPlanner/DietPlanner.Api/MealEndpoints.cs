@@ -56,7 +56,7 @@ public static class MealEndpoints
         group.MapPost("/", CreateMealEntry)
             .WithName("CreateMealEntry")
             .WithSummary("Add a meal entry")
-            .WithDescription("Plans a recipe serving for the current user, or for the household member given by `personId` (Owner/Adult for anyone, Child for themselves, Guest never). `mealSlotId` must be a slot of that person's meal schedule. `servings` is a multiplier applied to the recipe's nutritional values.");
+            .WithDescription("Plans a recipe serving for the current user, or for the household member given by `personId` (Owner/Adult for anyone, Child for themselves, Guest never). `mealSlotId` must be a slot of that person's meal schedule. `servings` is a multiplier applied to the recipe's nutritional values. A retry with the same `clientRequestId` returns the original id.");
 
         group.MapPut("/{id:guid}", UpdateMealEntry)
             .WithName("UpdateMealEntry")
@@ -66,7 +66,7 @@ public static class MealEndpoints
         group.MapPost("/snacks", RecordSnack)
             .WithName("RecordSnack")
             .WithSummary("Record a snack without a recipe")
-            .WithDescription("Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The date cannot be in the future. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`.");
+            .WithDescription("Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The date cannot be in the future. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`. A retry with the same `clientRequestId` returns the original id.");
 
         group.MapPut("/snacks/{id:guid}", UpdateSnack)
             .WithName("UpdateSnack")
@@ -192,7 +192,7 @@ public static class MealEndpoints
             new CreateMealEntryCommand(
                 personId, request.Date, request.MealSlotId, request.RecipeId,
                 request.Servings, request.Notes, request.MealTime, request.SequenceOrder,
-                PersonalDataClaims.GetAuthSubject(user), request.PersonId), ct);
+                PersonalDataClaims.GetAuthSubject(user), request.PersonId, request.ClientRequestId?.ToString()), ct);
         return TypedResults.Created($"/api/v1/meals/{id}", id);
     }
 
@@ -221,7 +221,8 @@ public static class MealEndpoints
         Guid id = await dispatcher.SendAsync<RecordSnackCommand, Guid>(
             new RecordSnackCommand(
                 GetPersonId(user), request.Date, request.MealSlotId, ToInputs(request.Products),
-                request.Notes, request.MealTime, PersonalDataClaims.GetAuthSubject(user), request.PersonId), ct);
+                request.Notes, request.MealTime, PersonalDataClaims.GetAuthSubject(user), request.PersonId,
+                request.ClientRequestId?.ToString()), ct);
         return TypedResults.Created($"/api/v1/meals/{id}", id);
     }
 
@@ -360,6 +361,7 @@ public sealed record SetShoppingCheckRequest(DateOnly? From, DateOnly? To, Guid 
 /// <param name="MealTime">Optional time overriding the slot's default.</param>
 /// <param name="SequenceOrder">Optional ordering among entries in the same slot.</param>
 /// <param name="PersonId">Household member the meal is for; the caller when omitted.</param>
+/// <param name="ClientRequestId">Optional idempotency key: reuse it when sending the same meal again, which then returns the id of the one already saved.</param>
 public sealed record CreateMealEntryRequest(
     DateOnly Date,
     Guid MealSlotId,
@@ -368,7 +370,8 @@ public sealed record CreateMealEntryRequest(
     string? Notes,
     TimeOnly? MealTime,
     int? SequenceOrder,
-    Guid? PersonId = null);
+    Guid? PersonId = null,
+    Guid? ClientRequestId = null);
 
 /// <summary>
 /// Body of a new snack.
@@ -379,13 +382,15 @@ public sealed record CreateMealEntryRequest(
 /// <param name="Notes">Optional free-text note.</param>
 /// <param name="MealTime">Optional time overriding the slot's default.</param>
 /// <param name="PersonId">Managed member who ate it; the caller when omitted.</param>
+/// <param name="ClientRequestId">Optional idempotency key: reuse it when sending the same snack again, which then returns the id of the one already saved.</param>
 public sealed record RecordSnackRequest(
     DateOnly Date,
     Guid MealSlotId,
     IReadOnlyList<ActualProductRequest> Products,
     string? Notes = null,
     TimeOnly? MealTime = null,
-    Guid? PersonId = null);
+    Guid? PersonId = null,
+    Guid? ClientRequestId = null);
 
 /// <summary>
 /// Body of a snack update; every field is replaced.

@@ -189,7 +189,7 @@ export interface paths {
         put?: never;
         /**
          * Add a meal entry
-         * @description Plans a recipe serving for the current user, or for the household member given by `personId` (Owner/Adult for anyone, Child for themselves, Guest never). `mealSlotId` must be a slot of that person's meal schedule. `servings` is a multiplier applied to the recipe's nutritional values.
+         * @description Plans a recipe serving for the current user, or for the household member given by `personId` (Owner/Adult for anyone, Child for themselves, Guest never). `mealSlotId` must be a slot of that person's meal schedule. `servings` is a multiplier applied to the recipe's nutritional values. A retry with the same `clientRequestId` returns the original id.
          */
         post: operations["CreateMealEntry"];
         delete?: never;
@@ -273,7 +273,7 @@ export interface paths {
         put?: never;
         /**
          * Record a snack without a recipe
-         * @description Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The date cannot be in the future. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`.
+         * @description Records one or more products eaten without a planned meal, for the current user or for the managed member given by `personId`. The date cannot be in the future. The entry counts as eaten at once, has no recipe, and is deleted with `DELETE /api/v1/meals/{id}`. A retry with the same `clientRequestId` returns the original id.
          */
         post: operations["RecordSnack"];
         delete?: never;
@@ -2002,6 +2002,8 @@ export interface components {
             sequenceOrder: null | number | string;
             /** Format: uuid */
             personId?: null | string;
+            /** Format: uuid */
+            clientRequestId?: null | string;
         };
         CreateProductRequest: {
             name: string;
@@ -2975,6 +2977,8 @@ export interface components {
             mealTime?: null | string;
             /** Format: uuid */
             personId?: null | string;
+            /** Format: uuid */
+            clientRequestId?: null | string;
         };
         RecordSnapshotRequest: {
             amount: string;

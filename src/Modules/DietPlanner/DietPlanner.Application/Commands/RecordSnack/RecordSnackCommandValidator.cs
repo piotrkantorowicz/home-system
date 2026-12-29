@@ -1,6 +1,7 @@
 namespace DietPlanner.Application.Commands.RecordSnack;
 
 using DietPlanner.Application.Commands.OverrideMealEntry;
+using DietPlanner.Application.OperationReceipts;
 using DietPlanner.Domain.Aggregates;
 using Shared.Abstractions.Cqrs;
 
@@ -22,5 +23,8 @@ internal sealed class RecordSnackCommandValidator(TimeProvider clock) : ICommand
 
         foreach (ValidationError error in EatenProductRules.Validate(command.Products, nameof(command.Products)))
             yield return error;
+
+        if (command.OperationKey is not null && !OperationKeyInput.IsValid(command.OperationKey))
+            yield return new ValidationError(nameof(command.OperationKey), OperationKeyInput.Error);
     }
 }

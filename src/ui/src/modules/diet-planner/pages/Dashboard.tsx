@@ -83,6 +83,7 @@ export default function Dashboard() {
     servings: number;
     notes: string;
     mealTime: string | null;
+    clientRequestId: string;
   }) => {
     try {
       await createMeal.mutateAsync({ ...data, sequenceOrder: null });
