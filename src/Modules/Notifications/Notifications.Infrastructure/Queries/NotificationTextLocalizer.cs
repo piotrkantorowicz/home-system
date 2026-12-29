@@ -53,11 +53,15 @@ internal sealed class NotificationTextLocalizer(INotificationTemplateRegistry te
                     break;
                 case NotificationType.GoalMilestone:
                     // The English text is the label; the Polish one is built from the number.
-                    var (placeholder, property) = locale == "en"
-                        ? ("MilestoneLabel", "MilestoneLabel")
-                        : ("TargetWeightKg", "Value");
-                    if (!payload.TryGetProperty(property, out var milestone)) return Original(row);
-                    values[placeholder] = milestone.ToString();
+                    if (locale == "en")
+                    {
+                        if (!TryCopy(payload, values, "MilestoneLabel")) return Original(row);
+                    }
+                    else
+                    {
+                        if (!payload.TryGetProperty("Value", out var target)) return Original(row);
+                        values["TargetWeightKg"] = MessageNumbers.Write(target.GetDecimal(), locale);
+                    }
                     break;
                 case NotificationType.WaterReminder:
                     break;
