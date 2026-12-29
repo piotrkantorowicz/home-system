@@ -669,7 +669,8 @@
     "delete_title": "Delete snack",
     "delete_success": "Snack removed",
     "delete_error": "Failed to delete the snack",
-    "slot": "{{slot}} · snack"
+    "slot": "{{slot}} · snack",
+    "word": "Snack"
   },
   "profile": {
     "nav": "Profile",
