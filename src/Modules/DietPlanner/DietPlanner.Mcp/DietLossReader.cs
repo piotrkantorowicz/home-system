@@ -2,7 +2,10 @@ namespace DietPlanner.Mcp;
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using DietPlanner.Application.Queries.GetDietReminderSettings;
 using DietPlanner.Application.Queries.GetGoal;
+using DietPlanner.Application.Queries.GetHydrationConfig;
 using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.GetProductById;
@@ -21,8 +24,8 @@ using Shared.Infrastructure.Web;
 
 /// <summary>
 /// The saved values that the diet tools clear because the caller left them out, delete, or overwrite.
-/// Required arguments of a replacing tool are not listed: the tool refuses a call without them. Neither is
-/// visibility, which is kept.
+/// A required argument that is left out is not listed, because the tool refuses the call. Neither is a
+/// visibility that is left out, which is kept.
 /// </summary>
 /// <param name="caller">The caller bound to this call.</param>
 /// <param name="queries">Reads the current record with the caller's access.</param>
@@ -31,27 +34,35 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
     // Decimals the weight column holds.
     private const int WeightDecimals = 2;
 
+    // Decimals the amount column of an ingredient holds.
+    private const int IngredientDecimals = 2;
+
+    // Reads arguments as leniently as the tools do.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { Converters = { new JsonStringEnumConverter() } };
+
     public IReadOnlyCollection<string> Tools { get; } =
     [
         "update_product", "update_recipe", "update_planned_meal", "set_goals", "set_profile",
         "override_meal", "reset_meal", "delete_planned_meal", "update_meal_schedule",
-        "delete_water_intake", "delete_weight_entry", "log_weight",
+        "delete_water_intake", "delete_weight_entry", "log_weight", "update_hydration_config", "update_diet_reminders",
     ];
 
     public async Task<ToolLoss> ReadAsync(string tool, IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct) => tool switch
     {
         "update_product" => LeftOut(arguments, await ProductAsync(arguments["productId"].GetGuid(), ct)),
-        "update_recipe" => LeftOut(arguments, await RecipeAsync(arguments["recipeId"].GetGuid(), arguments, ct)),
+        "update_recipe" => await RecipeAsync(arguments, ct),
         "update_planned_meal" => LeftOut(arguments, PlannedFields(await MealAsync(arguments, ct))),
         "set_goals" => LeftOut(arguments, await GoalAsync(ct)),
         "set_profile" => LeftOut(arguments, await ProfileAsync(ct)),
         "override_meal" => Loss(ToolLoss.Cleared, FoodNotSentAgain(await MealAsync(arguments, ct), arguments)),
         "reset_meal" => Loss(ToolLoss.Cleared, Eaten(await MealAsync(arguments, ct))),
         "delete_planned_meal" => Loss(ToolLoss.Deleted, WholeMeal(await MealAsync(arguments, ct))),
-        "update_meal_schedule" => Loss(ToolLoss.Cleared, await RemovedSlotsAsync(arguments, ct)),
+        "update_meal_schedule" => await SlotsAsync(arguments, ct),
         "delete_water_intake" => Loss(ToolLoss.Deleted, await DrinkAsync(arguments["intakeId"].GetGuid(), ct)),
-        "delete_weight_entry" => Loss(ToolLoss.Deleted, await WeighInAsync(arguments["entryId"].GetGuid(), ct)),
+        "delete_weight_entry" => await WeighInAsync(arguments["entryId"].GetGuid(), ct),
         "log_weight" => Loss(ToolLoss.Replaced, await OldWeightAsync(arguments, ct)),
+        "update_hydration_config" => Loss(ToolLoss.Replaced, await HydrationAsync(arguments, ct)),
+        "update_diet_reminders" => Loss(ToolLoss.Replaced, await RemindersAsync(arguments, ct)),
         _ => throw new ArgumentOutOfRangeException(nameof(tool), tool, "Not a tool of this reader."),
     };
 
@@ -88,23 +99,40 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
         };
     }
 
-    private async Task<Dictionary<string, object?>> RecipeAsync(Guid id, IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
+    private async Task<ToolLoss> RecipeAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
     {
+        Guid id = arguments["recipeId"].GetGuid();
         RecipeDto recipe = await queries.SendAsync<GetRecipeByIdQuery, RecipeDto?>(new GetRecipeByIdQuery(id, caller.AuthSubject()), ct)
             ?? throw new NotFoundException("Recipe", id);
 
-        // One sent line keeps one saved line, so a product listed twice and sent once counts as removed once.
-        List<Guid> sent = [.. arguments["ingredients"].EnumerateArray().Select(line => line.GetProperty("productId").GetGuid())];
-        string[] removed = [.. recipe.Ingredients
-            .Where(line => !sent.Remove(line.ProductId))
-            .Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.ProductName} {line.Amount:0.###} {line.Unit}"))];
-        return new()
-        {
-            ["description"] = recipe.Description,
-            ["instructions"] = recipe.Instructions,
-            ["prepTimeMinutes"] = recipe.PrepTimeMinutes,
-            [RemovedIngredients] = removed.Length > 0 ? removed : null,
-        };
+        // By product, which a recipe lists only once.
+        ILookup<Guid, (Guid, decimal, string)> sent = arguments["ingredients"].Deserialize<RecipeIngredientInput[]>(Json)!
+            .ToLookup(line => line.ProductId, line => Line(line.ProductId, line.Amount, line.Unit, IngredientDecimals));
+        ILookup<bool, string> lines = recipe.Ingredients
+            .Where(line => !sent[line.ProductId].Contains(Line(line.ProductId, line.Amount, line.Unit, IngredientDecimals)))
+            .OrderBy(line => line.ProductName, StringComparer.Ordinal)
+            .ToLookup(
+                line => sent.Contains(line.ProductId),
+                line => string.Create(CultureInfo.InvariantCulture, $"{line.ProductName} {line.Amount:0.###} {line.Unit}"));
+
+        return ToolLoss.Both(
+            LeftOut(arguments, new()
+            {
+                ["description"] = recipe.Description,
+                ["instructions"] = recipe.Instructions,
+                ["prepTimeMinutes"] = recipe.PrepTimeMinutes,
+                [RemovedIngredients] = lines[false].ToArray(),
+            }),
+            Loss(ToolLoss.Replaced, new()
+            {
+                ["name"] = Old(arguments, "name", recipe.Name),
+                ["servings"] = Old(arguments, "servings", recipe.Servings),
+                ["description"] = IsLeftOut(arguments, "description") ? null : Old(arguments, "description", recipe.Description),
+                ["instructions"] = IsLeftOut(arguments, "instructions") ? null : Old(arguments, "instructions", recipe.Instructions),
+                ["prepTimeMinutes"] = Old(arguments, "prepTimeMinutes", recipe.PrepTimeMinutes),
+                ["visibility"] = IsOtherCode(arguments, "visibility", recipe.Visibility) ? recipe.Visibility : null,
+                ["ingredients"] = lines[true].ToArray(),
+            }));
     }
 
     private async Task<MealEntryDto> MealAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
@@ -128,7 +156,7 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
             ? recipe.GetGuid()
             : null;
         List<(Guid, decimal, string)> sent = arguments.TryGetValue("actualProducts", out JsonElement products) && products.ValueKind != JsonValueKind.Null
-            ? [.. products.Deserialize<EatenProductInput[]>(JsonSerializerOptions.Web)!
+            ? [.. products.Deserialize<EatenProductInput[]>(Json)!
                 .Select(line => Line(line.ProductId, line.Amount, line.Unit))]
             : [];
         return new()
@@ -140,8 +168,9 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
     }
 
     // As it is stored, so that a line sent again in another spelling is the same line.
-    private static (Guid, decimal, string) Line(Guid productId, decimal amount, string unit)
-        => (productId, StoredAmount.Round(amount, MealEntryActualProduct.AmountDecimals), UnitConverter.Canonical(unit));
+    private static (Guid, decimal, string) Line(
+        Guid productId, decimal amount, string unit, int decimals = MealEntryActualProduct.AmountDecimals)
+        => (productId, StoredAmount.Round(amount, decimals), UnitConverter.Canonical(unit));
 
     // The tool refuses a snack and does not change a planned meal.
     private static Dictionary<string, object?> Eaten(MealEntryDto meal)
@@ -154,8 +183,10 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
                 ["actualProducts"] = Lines(meal.ActualProducts),
             };
 
-    private static Dictionary<string, object?> WholeMeal(MealEntryDto meal) => new()
+    private Dictionary<string, object?> WholeMeal(MealEntryDto meal) => new()
     {
+        // Only for somebody else's meal: the caller knows their own.
+        ["personId"] = meal.PersonId == caller.PersonId() ? null : meal.PersonName,
         ["date"] = meal.Date,
         ["slotId"] = meal.MealSlotName,
         ["recipeId"] = meal.RecipeName,
@@ -171,20 +202,79 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
     private static string[] Lines(IEnumerable<ActualProductDto> products)
         => [.. products.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.ProductName} {line.Amount:0.###} {line.Unit}"))];
 
-    private async Task<Dictionary<string, object?>> RemovedSlotsAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
+    private async Task<ToolLoss> SlotsAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
     {
         MealScheduleConfigDto? schedule = await queries.SendAsync<GetMealScheduleQuery, MealScheduleConfigDto?>(
             new GetMealScheduleQuery(caller.PersonId(), caller.AuthSubject()), ct);
 
         // By id, as the tool does: a slot sent without its id is a new one, also under the same name.
-        HashSet<Guid> kept = [.. arguments["slots"].EnumerateArray()
-            .Where(slot => slot.TryGetProperty("id", out JsonElement id) && id.ValueKind != JsonValueKind.Null)
-            .Select(slot => slot.GetProperty("id").GetGuid())];
-        return new()
+        ILookup<Guid?, MealSlotEdit> sent = arguments["slots"].Deserialize<MealSlotEdit[]>(Json)!.ToLookup(slot => slot.Id);
+        string[] Saved(Func<MealSlotDto, bool> isLost)
+            => [.. (schedule?.Slots ?? []).Where(isLost).Select(slot => $"{slot.Name} {slot.DefaultTime}")];
+        return ToolLoss.Both(
+            Loss(ToolLoss.Cleared, new() { ["slots"] = Saved(slot => !sent.Contains(slot.Id)) }),
+            Loss(ToolLoss.Replaced, new() { ["slots"] = Saved(slot => sent[slot.Id].Any(edit => IsOtherSlot(edit, slot))) }));
+    }
+
+    private static bool IsOtherSlot(MealSlotEdit sent, MealSlotDto saved)
+        => sent.Name != saved.Name
+            || !TimeOnly.TryParse(sent.DefaultTime, CultureInfo.InvariantCulture, out TimeOnly time)
+            || time != TimeOnly.Parse(saved.DefaultTime, CultureInfo.InvariantCulture);
+
+    private async Task<Dictionary<string, object?>> HydrationAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
+    {
+        HydrationConfigDto? saved = await queries.SendAsync<GetHydrationConfigQuery, HydrationConfigDto?>(new GetHydrationConfigQuery(caller.PersonId()), ct);
+        return saved is null
+            ? []
+            : new()
+            {
+                ["dailyWaterTargetMl"] = Old(arguments, "dailyWaterTargetMl", saved.DailyWaterTargetMl),
+                ["glassSizeMl"] = Old(arguments, "glassSizeMl", saved.GlassSizeMl),
+                ["trackWaterIntake"] = Old(arguments, "trackWaterIntake", saved.TrackWaterIntake),
+            };
+    }
+
+    private async Task<Dictionary<string, object?>> RemindersAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
+    {
+        DietReminderSettingsDto? saved = await queries.SendAsync<GetDietReminderSettingsQuery, DietReminderSettingsDto?>(
+            new GetDietReminderSettingsQuery(caller.PersonId()), ct);
+        return saved is null
+            ? []
+            : new()
+            {
+                ["mealRemindersEnabled"] = Old(arguments, "mealRemindersEnabled", saved.MealRemindersEnabled),
+                ["mealReminderLeadTimeMinutes"] = Old(arguments, "mealReminderLeadTimeMinutes", saved.MealReminderLeadTimeMinutes),
+                ["mealMissedGraceMinutes"] = Old(arguments, "mealMissedGraceMinutes", saved.MealMissedGraceMinutes),
+                ["waterRemindersEnabled"] = Old(arguments, "waterRemindersEnabled", saved.WaterRemindersEnabled),
+                ["waterReminderIntervalMinutes"] = Old(arguments, "waterReminderIntervalMinutes", saved.WaterReminderIntervalMinutes),
+                ["waterWindowStart"] = Old(arguments, "waterWindowStart", saved.WaterWindowStart),
+                ["waterWindowEnd"] = Old(arguments, "waterWindowEnd", saved.WaterWindowEnd),
+                ["weeklySummaryEnabled"] = Old(arguments, "weeklySummaryEnabled", saved.WeeklySummaryEnabled),
+                ["weeklySummaryDayOfWeek"] = Old(arguments, "weeklySummaryDayOfWeek", saved.WeeklySummaryDayOfWeek),
+                ["weeklySummaryTimeOfDay"] = Old(arguments, "weeklySummaryTimeOfDay", saved.WeeklySummaryTimeOfDay),
+                ["goalAlertsEnabled"] = Old(arguments, "goalAlertsEnabled", saved.GoalAlertsEnabled),
+            };
+    }
+
+    // The saved value when the call sends another one. Times and days are written as the tool takes them.
+    private static object? Old<T>(IReadOnlyDictionary<string, JsonElement> arguments, string name, T saved)
+    {
+        if (!arguments.TryGetValue(name, out JsonElement sent)
+            || sent.ValueKind == JsonValueKind.Null
+            || EqualityComparer<T>.Default.Equals(sent.Deserialize<T>(Json), saved))
+            return null;
+        return saved switch
         {
-            ["slots"] = schedule?.Slots.Where(slot => !kept.Contains(slot.Id)).Select(slot => $"{slot.Name} {slot.DefaultTime}").ToArray(),
+            TimeOnly time => time.ToString("HH:mm", CultureInfo.InvariantCulture),
+            DayOfWeek day => day.ToString(),
+            _ => saved,
         };
     }
+
+    private static bool IsOtherCode(IReadOnlyDictionary<string, JsonElement> arguments, string name, string saved)
+        => arguments.TryGetValue(name, out JsonElement value)
+            && value.GetString() is { } sent
+            && !string.Equals(sent.Trim(), saved, StringComparison.OrdinalIgnoreCase);
 
     private async Task<Dictionary<string, object?>> DrinkAsync(Guid id, CancellationToken ct)
     {
@@ -192,22 +282,37 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
         return new() { ["date"] = drink.Date, ["amountMl"] = drink.AmountMl, ["note"] = drink.Note };
     }
 
-    private async Task<Dictionary<string, object?>> WeighInAsync(Guid id, CancellationToken ct)
+    private Task<IReadOnlyList<WeightEntryDto>> WeighInsAsync(DateOnly? from, CancellationToken ct)
+        => queries.SendAsync<GetWeightEntriesQuery, IReadOnlyList<WeightEntryDto>>(new GetWeightEntriesQuery(caller.PersonId(), from, null), ct);
+
+    private async Task<decimal?> CurrentWeightAsync(CancellationToken ct)
+        => (await queries.SendAsync<GetProfileQuery, UserProfileDto?>(new GetProfileQuery(caller.PersonId()), ct))?.CurrentWeightKg;
+
+    // As DeleteWeightEntryCommandHandler: the current weight falls back to the latest weigh-in that is left, or to none.
+    private async Task<ToolLoss> WeighInAsync(Guid id, CancellationToken ct)
     {
-        IReadOnlyList<WeightEntryDto> found = await queries.SendAsync<GetWeightEntriesQuery, IReadOnlyList<WeightEntryDto>>(
-            new GetWeightEntriesQuery(caller.PersonId(), null, null, EntryId: id), ct);
-        WeightEntryDto entry = found.SingleOrDefault() ?? throw new NotFoundException("WeightEntry", id);
-        return new() { ["date"] = entry.Date, ["weightKg"] = entry.WeightKg };
+        IReadOnlyList<WeightEntryDto> all = await WeighInsAsync(null, ct);
+        WeightEntryDto entry = all.SingleOrDefault(weighIn => weighIn.Id == id) ?? throw new NotFoundException("WeightEntry", id);
+        decimal? next = all.Where(weighIn => weighIn.Id != id).MaxBy(weighIn => weighIn.Date)?.WeightKg;
+        decimal? current = await CurrentWeightAsync(ct);
+        return ToolLoss.Both(
+            Loss(ToolLoss.Deleted, new() { ["date"] = entry.Date, ["weightKg"] = entry.WeightKg }),
+            Loss(next is null ? ToolLoss.Cleared : ToolLoss.Replaced, new() { ["currentWeightKg"] = current == next ? null : current }));
     }
 
+    // As LogWeightEntryCommandHandler: a day before the latest weigh-in leaves the current weight as it is.
     private async Task<Dictionary<string, object?>> OldWeightAsync(IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
     {
         DateOnly date = arguments["date"].Deserialize<DateOnly>();
-        IReadOnlyList<WeightEntryDto> found = await queries.SendAsync<GetWeightEntriesQuery, IReadOnlyList<WeightEntryDto>>(
-            new GetWeightEntriesQuery(caller.PersonId(), date, date), ct);
-        decimal? saved = found.SingleOrDefault()?.WeightKg;
-        decimal sent = StoredAmount.Round(arguments["weightKg"].Deserialize<decimal>(JsonSerializerOptions.Web), WeightDecimals);
-        return new() { ["weightKg"] = saved == sent ? null : saved };
+        IReadOnlyList<WeightEntryDto> since = await WeighInsAsync(date, ct);
+        decimal? saved = since.SingleOrDefault(weighIn => weighIn.Date == date)?.WeightKg;
+        decimal? current = since.Any(weighIn => weighIn.Date > date) ? null : await CurrentWeightAsync(ct);
+        decimal sent = StoredAmount.Round(arguments["weightKg"].Deserialize<decimal>(Json), WeightDecimals);
+        return new()
+        {
+            ["weightKg"] = saved == sent ? null : saved,
+            ["currentWeightKg"] = current == sent ? null : current,
+        };
     }
 
     private async Task<Dictionary<string, object?>> GoalAsync(CancellationToken ct)

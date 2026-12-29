@@ -111,10 +111,12 @@ function readLoss(data: unknown): PendingLoss | null {
   const kind = LOSS_KINDS.find((known) => known === sent);
   if (!kind) return { kind: 'unreadable', values: {} };
   const values = field(data, 'values');
+  const also = readLoss(field(data, 'also'));
   return {
     kind,
     values:
       typeof values === 'object' && values !== null ? (values as Record<string, unknown>) : {},
+    ...(also ? { also } : {}),
   };
 }
 
