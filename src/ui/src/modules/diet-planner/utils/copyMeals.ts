@@ -17,9 +17,9 @@ export function isPlanned(meal: MealEntryDto): meal is PlannedMeal {
   return meal.recipeId !== null;
 }
 
-/** Nobody can plan another person's private recipe, or one that was deleted since. */
+/** Not with a recipe that was deleted or is no longer shared with the caller. */
 export function canCopy(meal: MealEntryDto): meal is PlannedMeal {
-  return isPlanned(meal) && !meal.recipeHidden && !meal.recipeDeleted;
+  return isPlanned(meal) && meal.recipeAvailable;
 }
 
 /**

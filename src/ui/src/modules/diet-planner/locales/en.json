@@ -257,6 +257,8 @@
       "left_out_other": "{{count}} meals with a private recipe are left out.",
       "left_out_deleted_one": "{{count}} meal with a deleted recipe is left out.",
       "left_out_deleted_other": "{{count}} meals with a deleted recipe are left out.",
+      "left_out_unavailable_one": "{{count}} meal with a recipe you can no longer open is left out.",
+      "left_out_unavailable_other": "{{count}} meals with a recipe you can no longer open are left out.",
       "success_one": "{{count}} meal copied",
       "success_other": "{{count}} meals copied",
       "partial": "Copied {{copied}} of {{total}} meals. Add the missing ones by hand.",

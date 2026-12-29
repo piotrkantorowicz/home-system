@@ -243,7 +243,11 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         after[0].ShouldBe(before[0]);
         // The meal only says that its recipe is gone, as it cannot be planned again; the rest stays.
         after[1].ShouldContain("\"recipeDeleted\":true");
-        after[1].Replace("\"recipeDeleted\":true", "\"recipeDeleted\":false", StringComparison.Ordinal).ShouldBe(before[1]);
+        after[1].ShouldContain("\"recipeAvailable\":false");
+        after[1]
+            .Replace("\"recipeDeleted\":true", "\"recipeDeleted\":false", StringComparison.Ordinal)
+            .Replace("\"recipeAvailable\":false", "\"recipeAvailable\":true", StringComparison.Ordinal)
+            .ShouldBe(before[1]);
     }
 
     /// <summary>A former member's recipe does not block the product, and keeps its ingredient and figures after the delete.</summary>
