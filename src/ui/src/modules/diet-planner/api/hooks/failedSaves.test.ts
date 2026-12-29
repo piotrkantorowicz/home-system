@@ -462,6 +462,7 @@ describe('a save or delete without a connection', () => {
     await expect(result.current.save()).rejects.toThrow();
 
     expect(loaded.toSorted()).toEqual(lists.toSorted());
+    expect(console.error).toHaveBeenCalledWith('Mutation error:', expect.any(Error));
   });
 
   it('keeps a save made online pending until the lists are loaded again', async () => {

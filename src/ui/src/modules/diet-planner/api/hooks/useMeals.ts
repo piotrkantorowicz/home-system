@@ -101,18 +101,11 @@ export function useCreateMeal() {
       if (!response.response.ok) throw httpError('Failed to create meal entry', response.response);
       return response.data as unknown as MealEntry;
     },
-    onSuccess: () => {
+    // Also after a failure: it can be saved although its answer was lost.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.meals.all() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.nutritionSummary.all() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.all() });
-    },
-    // It can be saved although its answer was lost. The message about the failure does not wait.
-    onError: () => {
-      void refreshAfterSave(queryClient, [
-        queryKeys.meals.all(),
-        queryKeys.nutritionSummary.all(),
-        queryKeys.shoppingList.all(),
-      ]);
     },
   });
 }
@@ -306,10 +299,11 @@ export function useRecordSnack() {
           unavailable: unavailableItem(error),
         });
     },
-    onSuccess: () => refreshAfterSnack(queryClient),
-    // As for a meal: it can be saved although its answer was lost.
-    onError: () => {
-      void refreshAfterSnack(queryClient);
+    // Also after a failure: it can be saved although its answer was lost. The message about the
+    // failure does not wait.
+    onSettled: async (_data, error) => {
+      const refreshed = refreshAfterSnack(queryClient);
+      if (error === null) await refreshed;
     },
   });
 }
