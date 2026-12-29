@@ -218,7 +218,12 @@ function MealRow({
           ) : (
             meal.recipeId !== null &&
             meal.recipeName !== null && (
-              <RecipeName id={meal.recipeId} name={meal.recipeName} hidden={meal.recipeHidden} />
+              <RecipeName
+                id={meal.recipeId}
+                name={meal.recipeName}
+                hidden={meal.recipeHidden}
+                available={meal.recipeAvailable}
+              />
             )
           )}
           {showPerson && meal.personName !== null && (
@@ -333,12 +338,15 @@ function MealRow({
 interface RecipeNameProps {
   id: string;
   name: string;
-  /** Another person's private recipe: there is no page to link to. */
+  /** Another person's private recipe: the name only says so. */
   hidden: boolean;
+  /** Whether there is a page to link to: not for a hidden or deleted recipe, or one of a former member. */
+  available: boolean;
 }
 
-function RecipeName({ id, name, hidden }: RecipeNameProps) {
+function RecipeName({ id, name, hidden, available }: RecipeNameProps) {
   if (hidden) return <span className="text-text-2 block font-medium italic">{name}</span>;
+  if (!available) return <span className="block font-medium break-words">{name}</span>;
   return (
     <Link
       to={`/diet-planner/recipes/${id}`}
