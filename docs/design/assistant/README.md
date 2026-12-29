@@ -210,6 +210,13 @@ sequenceDiagram
   and the card shows both. The values are read as the signed-in user and go to the card only, never
   to the model. A module tells it through an `IToolLossReader` in its `.Mcp` project. The values are
   from when the write was proposed; confirm does not compare them again.
+- **The model goes on from its own reasoning.** The token also carries the reasoning that came with the
+  call and a fingerprint of everything sent before it (tools, system lines, messages). Anthropic ties
+  reasoning to exactly that content and rejects the request when it differs, so confirm and cancel put
+  the reasoning back only when the fingerprint matches. An attached image, which is not kept, or a
+  date line that changed at midnight makes it differ; then the model answers without the reasoning.
+  History is cut (§8) before the held turn only, so the cut falls in the same place both times.
+- **A failure after a successful write** ends the turn with an error that says the change was saved.
 - **Cancel** returns a tool result telling the model the user declined; nothing runs.
 - Editing a pending action in the card is out of scope; the user corrects through chat.
 

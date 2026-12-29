@@ -24,9 +24,10 @@ internal sealed class PendingActions(IDataProtectionProvider protection, TimePro
     /// <param name="callId">The model's call id.</param>
     /// <param name="arguments">The arguments to run on confirm.</param>
     /// <param name="reasoning">Reasoning content that came with the call, if any.</param>
+    /// <param name="prefix">Fingerprint of what the model was sent before the call.</param>
     /// <returns>The token.</returns>
-    public string Hold(string subject, string tool, string callId, JsonElement arguments, JsonElement? reasoning)
-        => _protector.Protect(JsonSerializer.Serialize(new PendingAction(subject, tool, callId, arguments, reasoning, clock.GetUtcNow() + Lifetime)));
+    public string Hold(string subject, string tool, string callId, JsonElement arguments, JsonElement? reasoning, string prefix)
+        => _protector.Protect(JsonSerializer.Serialize(new PendingAction(subject, tool, callId, arguments, reasoning, prefix, clock.GetUtcNow() + Lifetime)));
 
     /// <summary>Opens a token for <paramref name="subject"/>.</summary>
     /// <param name="token">The token from the panel.</param>

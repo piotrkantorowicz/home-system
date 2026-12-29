@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.AI;
@@ -105,6 +106,9 @@ internal sealed partial class AssistantAgent(
     private sealed class TurnOutcome
     {
         public string? Value { get; set; }
+
+        // The confirmed write succeeded, so a later failure must not read as if it did not.
+        public bool Saved { get; set; }
     }
 
     private IAsyncEnumerable<SseItem<object>> Guarded(Func<TurnOutcome, IAsyncEnumerable<SseItem<object>>> turn, CancellationToken ct)
@@ -134,7 +138,12 @@ internal sealed partial class AssistantAgent(
                 {
                     LogTurnFailed(logger, ex);
                     outcome.Value = AssistantTelemetry.TurnFailed;
-                    next = Event("error", new { message = "The assistant is unavailable right now. Try again later." });
+                    next = Event("error", new
+                    {
+                        message = outcome.Saved
+                            ? "The change was saved, but the assistant could not reply. Do not repeat the change."
+                            : "The assistant is unavailable right now. Try again later.",
+                    });
                     failed = true;
                 }
 
@@ -181,11 +190,17 @@ internal sealed partial class AssistantAgent(
                     $"[The user attached the file \"{document.Name}\". It is not shown to you and is not kept after this message.]"));
         }
 
+        // On confirm or cancel the history ends with the held turn. Only the turns before it are cut, as they were
+        // when the call was held; the held turn itself must stay whole, or the result would answer a missing call.
+        List<ChatMessage> earlier = WithoutReasoning(history);
+        int heldTurn = action is null ? earlier.Count : Math.Max(0, earlier.FindLastIndex(StartsTurn));
+
         List<ChatMessage> messages =
         [
             new(ChatRole.System, Instructions),
             new(ChatRole.System, $"Today is {now:dddd, yyyy-MM-dd} in the user's time zone ({zone.Id})."),
-            .. Recent(WithoutReasoning(history), options.MaxHistoryTokens),
+            .. Recent(earlier[..heldTurn], options.MaxHistoryTokens),
+            .. earlier[heldTurn..],
             .. asked,
         ];
         var chatOptions = new ChatOptions { Tools = Offered, MaxOutputTokens = options.MaxOutputTokens };
@@ -194,10 +209,12 @@ internal sealed partial class AssistantAgent(
         // The user decided on the held call: its result answers that call, then the model continues.
         if (action is not null)
         {
-            // The browser's copy of the held call has no reasoning, but Anthropic rejects a tool result
-            // whose call lost its thinking block. The token carried it here; it is sent, never stored.
+            // The browser's copy of the held call has no reasoning. The token carried it here, so the model can
+            // go on from it; it is sent, never stored. Anthropic rejects it after any other content than the
+            // original (an image that was not kept, a new date line), so then the model goes on without it.
             int at = messages.FindIndex(m => m.Contents.OfType<FunctionCallContent>().Any(c => c.CallId == action.CallId));
-            if (at >= 0 && action.Reasoning?.Deserialize<List<AIContent>>(AIJsonUtilities.DefaultOptions) is { Count: > 0 } reasoning)
+            if (at >= 0 && action.Prefix == Fingerprint(messages[..at])
+                && action.Reasoning?.Deserialize<List<AIContent>>(AIJsonUtilities.DefaultOptions) is { Count: > 0 } reasoning)
                 messages[at] = new ChatMessage(messages[at].Role, [.. reasoning, .. messages[at].Contents]);
 
             string result = DeclinedResult;
@@ -205,6 +222,7 @@ internal sealed partial class AssistantAgent(
             {
                 yield return Event("tool_call", new { name = action.Tool, summary = Summary(Arguments(action.Arguments)) });
                 CallToolResult run = await RunHeldAsync(user, action, ct);
+                turnOutcome.Saved = run.IsError != true;
                 yield return ToolResult(action.Tool, run);
                 result = Text(run);
             }
@@ -258,6 +276,7 @@ internal sealed partial class AssistantAgent(
             long callInput = callUsage.InputTokenCount ?? 0, callOutput = callUsage.OutputTokenCount ?? 0;
             inputTokens += callInput;
             outputTokens += callOutput;
+            int sent = messages.Count;
             messages.AddRange(response.Messages);
             added.AddRange(response.Messages);
 
@@ -284,7 +303,7 @@ internal sealed partial class AssistantAgent(
                     JsonElement heldArguments = HeldArguments(call.Name, arguments);
                     yield return Event("pending_action", new
                     {
-                        token = pending.Hold(subject, call.Name, call.CallId, heldArguments, HeldReasoning(response)),
+                        token = pending.Hold(subject, call.Name, call.CallId, heldArguments, HeldReasoning(response), Fingerprint(messages[..sent])),
                         name = call.Name,
                         summary = Summary(Arguments(heldArguments)),
                         arguments = heldArguments,
@@ -347,11 +366,36 @@ internal sealed partial class AssistantAgent(
         return kept;
     }
 
+    // Null when the model also reasoned after its text: confirm puts reasoning first, which would be another place.
     private static JsonElement? HeldReasoning(ChatResponse response)
     {
-        List<AIContent> reasoning = [.. response.Messages.SelectMany(m => m.Contents).OfType<TextReasoningContent>()];
-        return reasoning.Count == 0 ? null : JsonSerializer.SerializeToElement(reasoning, AIJsonUtilities.DefaultOptions);
+        List<AIContent> contents = [.. response.Messages.SelectMany(m => m.Contents)];
+        List<AIContent> reasoning = [.. contents.TakeWhile(c => c is TextReasoningContent)];
+        return reasoning.Count == 0 || contents.Skip(reasoning.Count).Any(c => c is TextReasoningContent) ? null : JsonSerializer.SerializeToElement(reasoning, AIJsonUtilities.DefaultOptions);
     }
+
+    // Hashes what the provider compares before a reasoning block: the tools and every earlier message, without
+    // earlier reasoning and without marks such as cache breakpoints, which it does not compare.
+    private string Fingerprint(IReadOnlyList<ChatMessage> messages)
+    {
+        var offered = Offered.OfType<AIFunctionDeclaration>().Select(t => new { t.Name, t.Description, t.JsonSchema });
+        var contents = WithoutReasoning(messages).Select(m => new
+        {
+            Role = m.Role.Value,
+            Contents = m.Contents.Select(object? (c) => c switch
+            {
+                TextContent text => new { text.Text },
+                DataContent data => new { data.Uri },
+                FunctionCallContent call => new { call.CallId, call.Name, call.Arguments },
+                FunctionResultContent result => new { result.CallId, result.Result },
+                _ => c.GetType().Name,
+            }),
+        });
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { offered, contents }, AIJsonUtilities.DefaultOptions)));
+    }
+
+    private static bool StartsTurn(ChatMessage message)
+        => message.Role == ChatRole.User && message.Contents.All(c => c is TextContent);
 
     // Keeps the newest turns that fit the allowance. Cuts only at a user text message, so a tool call is
     // never separated from its result.
@@ -366,7 +410,7 @@ internal sealed partial class AssistantAgent(
             size += JsonSerializer.Serialize(history[i], AIJsonUtilities.DefaultOptions).Length / charsPerToken;
             if (size > maxTokens)
                 break;
-            if (history[i].Role == ChatRole.User && history[i].Contents.All(c => c is TextContent))
+            if (StartsTurn(history[i]))
                 start = i;
         }
 
