@@ -14,6 +14,7 @@ using Shared.Abstractions.Cqrs;
 /// <param name="MealTime">Optional time overriding the slot's default.</param>
 /// <param name="AuthSubject">Auth subject of the caller; resolves their household.</param>
 /// <param name="ForPersonId">Person who ate it; the caller when <see langword="null"/>.</param>
+/// <param name="OperationKey">Optional idempotency key: a retry with the same key and fields returns the original id instead of recording again; the same key with different fields is a conflict.</param>
 public sealed record RecordSnackCommand(
     Guid PersonId,
     DateOnly Date,
@@ -22,4 +23,5 @@ public sealed record RecordSnackCommand(
     string? Notes,
     TimeOnly? MealTime,
     string AuthSubject,
-    Guid? ForPersonId = null) : ICommand<Guid>;
+    Guid? ForPersonId = null,
+    string? OperationKey = null) : ICommand<Guid>;

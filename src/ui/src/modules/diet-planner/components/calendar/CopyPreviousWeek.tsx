@@ -5,6 +5,7 @@ import { loadFailed, saveErrorKey } from '@shared/api/httpError';
 import { LoadError } from '@shared/components/LoadError';
 import { Button, Card } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
+import { useRequestIds } from '@shared/hooks/useRequestIds';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { useIsMutating } from '@tanstack/react-query';
 import { Copy } from 'lucide-react';
@@ -24,6 +25,7 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
   const { t } = useTranslation();
   const toast = useToast();
   const singleFlight = useSingleFlight();
+  const requestIds = useRequestIds();
   const source = sevenDays(weekStart, -7);
   const copyKey = ['copy-week', source.from, personId ?? 'me'];
   const copyMeals = useCopyMeals(copyKey);
@@ -47,8 +49,15 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
 
   const copy = async () => {
     const { copied, failed, error } = await copyMeals.mutateAsync(
-      meals.map((meal) => mealCopy(meal, shiftDay(meal.date, 7), personId)),
+      meals.map((meal) => {
+        const request = mealCopy(meal, shiftDay(meal.date, 7), personId);
+        // With the meal's own id: two equal meals of a day are two copies.
+        const signature = JSON.stringify([meal.id, request]);
+        return { ...request, clientRequestId: requestIds.idFor(signature) };
+      }),
     );
+    // Until then every meal is sent again, also those that were copied.
+    if (failed.length === 0) requestIds.reset();
     if (failed.length === 0) toast.success(t('calendar.copy_week.success', { count: copied }));
     else
       toast.error(

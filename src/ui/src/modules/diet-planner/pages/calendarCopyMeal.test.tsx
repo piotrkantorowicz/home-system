@@ -76,6 +76,7 @@ const snack: ServedMeal = {
 
 interface Body {
   date: string;
+  clientRequestId: string;
 }
 let created: Body[];
 let refused: Set<string>;
@@ -122,6 +123,27 @@ function serveMeals(meals: ServedMeal[]) {
       return HttpResponse.json('new', { status: 201 });
     }),
   );
+}
+
+/** Saves like the server, once per request id, but no answer arrives until `restore` is called. */
+function loseAnswers() {
+  let lost = true;
+  const requests: Body[] = [];
+  server.use(
+    http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+      const body = (await request.json()) as Body;
+      requests.push(body);
+      if (created.every((saved) => saved.clientRequestId !== body.clientRequestId))
+        created.push(body);
+      return lost ? HttpResponse.error() : HttpResponse.json('new', { status: 201 });
+    }),
+  );
+  return {
+    requests,
+    restore: () => {
+      lost = false;
+    },
+  };
 }
 
 function renderCalendar(url: string) {
@@ -174,6 +196,7 @@ describe('copying a meal', () => {
       mealTime: '08:15:00',
       sequenceOrder: null,
       personId: null,
+      clientRequestId: expect.any(String) as unknown,
     });
   });
 
@@ -239,6 +262,44 @@ describe('copying a meal', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(dates()).toHaveLength(7);
+  });
+
+  it('plans each day once when it is tried again after lost answers', async () => {
+    serveMeals([oatmeal]);
+    const { requests, restore } = loseAnswers();
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Copy to days…');
+    await userEvent.click(dialog.getByRole('button', { name: /17 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: /18 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+    await waitFor(() => {
+      expect(requests).toHaveLength(2);
+      expect(dialog.getByRole('button', { name: 'Copy' })).toBeEnabled();
+    });
+    restore();
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    expect(await screen.findByText('Meal copied to 2 days')).toBeInTheDocument();
+    expect(requests).toHaveLength(4);
+    expect(dates()).toEqual(['2020-01-17', '2020-01-18']);
+  });
+
+  it('plans a day again that was copied and is picked once more', async () => {
+    serveMeals([oatmeal]);
+    refused.add('2020-01-18');
+    renderCalendar('/calendar?view=week&date=2020-01-15');
+    const dialog = await openAction('Copy to days…');
+    await userEvent.click(dialog.getByRole('button', { name: /17 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: /18 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByText(/Copied to 1 of 2 days/)).toBeInTheDocument();
+    refused.clear();
+    await userEvent.click(dialog.getByRole('button', { name: /17 January/ }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+    expect(await screen.findByText('Meal copied to 2 days')).toBeInTheDocument();
+    expect(dates()).toEqual(['2020-01-17', '2020-01-17', '2020-01-18']);
+    expect(new Set(created.map((body) => body.clientRequestId)).size).toBe(3);
   });
 
   it('shows a copy that was saved although its answer was lost', async () => {
@@ -361,6 +422,34 @@ describe('copying the week before', () => {
 
     expect(await screen.findByText('1 meal copied')).toBeInTheDocument();
     expect(dates()).toEqual(['2020-01-22']);
+  });
+
+  it('plans each meal once when it is tried again after lost answers, also two equal ones', async () => {
+    serveMeals([oatmeal, { ...oatmeal, id: 'meal-2' }]);
+    const { requests, restore } = loseAnswers();
+    // The plan is read again before the server is done saving, so the week still looks empty.
+    let early = true;
+    server.use(
+      http.get(`${BASE}/api/v1/meals`, ({ request }) =>
+        early && new URL(request.url).searchParams.get('From') === '2020-01-20'
+          ? HttpResponse.json([])
+          : undefined,
+      ),
+    );
+    renderCalendar('/calendar?view=week&date=2020-01-22');
+    const button = await screen.findByRole('button', { name: 'Copy the week before (2 meals)' });
+    await userEvent.click(button);
+    await waitFor(() => {
+      expect(requests).toHaveLength(2);
+      expect(button).toHaveAttribute('aria-disabled', 'false');
+    });
+    restore();
+    early = false;
+    await userEvent.click(button);
+
+    expect(await screen.findByText('2 meals copied')).toBeInTheDocument();
+    expect(requests).toHaveLength(4);
+    expect(dates()).toEqual(['2020-01-22', '2020-01-22']);
   });
 
   it('is not offered in a week that has a meal', async () => {

@@ -260,6 +260,7 @@ describe.each(['en', 'pl'] as const)('a snack (%s)', (language) => {
             notes: null,
             mealTime: null,
             personId: null,
+            clientRequestId: expect.any(String) as unknown,
           },
         },
       ]);
@@ -388,6 +389,49 @@ describe('what a snack offers', () => {
         }),
       ]);
     });
+  });
+});
+
+describe('saving a snack again', () => {
+  it('uses the same request id after a lost answer, and a new one for the next snack', async () => {
+    const ids: string[] = [];
+    let lost = true;
+    server.use(
+      http.post(`${BASE}/api/v1/meals/snacks`, async ({ request }) => {
+        ids.push(((await request.json()) as { clientRequestId: string }).clientRequestId);
+        return lost ? HttpResponse.error() : HttpResponse.json(snack.id, { status: 201 });
+      }),
+    );
+    renderAt('/today');
+    const fillIn = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a snack' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.selectOptions(
+        within(dialog).getByRole('combobox', { name: 'Meal Type' }),
+        await within(dialog).findByRole('option', { name: 'Breakfast' }),
+      );
+      await pickBanana(dialog, texts.en, '1');
+    };
+    const save = async (requests: number) => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Add snack' }));
+      await waitFor(() => {
+        expect(ids).toHaveLength(requests);
+      });
+    };
+
+    await fillIn();
+    await save(1);
+    lost = false;
+    await save(2);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await fillIn();
+    await save(3);
+
+    expect(ids[0]).toEqual(expect.any(String));
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
   });
 });
 
