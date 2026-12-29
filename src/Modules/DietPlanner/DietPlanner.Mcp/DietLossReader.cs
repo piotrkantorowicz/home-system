@@ -162,7 +162,8 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
         ["servings"] = meal.RecipeId is null ? null : meal.Servings,
         ["notes"] = meal.Notes,
         ["mealTime"] = meal.MealTime?.ToString("HH:mm", CultureInfo.InvariantCulture),
-        ["status"] = meal.Status == nameof(MealEntryStatus.Planned) ? null : meal.Status,
+        // A snack was never planned, so its status says nothing.
+        ["status"] = meal.RecipeId is null || meal.Status == nameof(MealEntryStatus.Planned) ? null : meal.Status,
         ["actualRecipeId"] = meal.ActualRecipe?.Name,
         ["actualProducts"] = Lines(meal.ActualProducts),
     };
@@ -205,7 +206,7 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
         IReadOnlyList<WeightEntryDto> found = await queries.SendAsync<GetWeightEntriesQuery, IReadOnlyList<WeightEntryDto>>(
             new GetWeightEntriesQuery(caller.PersonId(), date, date), ct);
         decimal? saved = found.SingleOrDefault()?.WeightKg;
-        decimal sent = StoredAmount.Round(arguments["weightKg"].GetDecimal(), WeightDecimals);
+        decimal sent = StoredAmount.Round(arguments["weightKg"].Deserialize<decimal>(JsonSerializerOptions.Web), WeightDecimals);
         return new() { ["weightKg"] = saved == sent ? null : saved };
     }
 

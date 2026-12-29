@@ -57,6 +57,21 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
         kept.Values.ShouldBeEmpty();
     }
 
+    /// <summary>Someone who is not sent again no longer shares the expense.</summary>
+    [Fact]
+    public async Task UpdateExpense_WithoutAParticipant_ListsThem()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var bea = await _scenario.MemberAsync(h, "Adult");
+        var id = await SharedExpenseAsync(h, bea);
+
+        var dropped = await LossAsync(h.Owner, "update_expense", Update(id, "Individual", null, h.OwnerPersonId));
+        var kept = await LossAsync(h.Owner, "update_expense", Update(id, "Individual", null, bea.PersonId, h.OwnerPersonId));
+
+        Json(dropped).ShouldBe("""{"participantIds":["Adult"]}""");
+        kept.Values.ShouldBeEmpty();
+    }
+
     /// <summary>Without a funding source the tool makes the expense an individual one, so household funds are listed.</summary>
     [Fact]
     public async Task UpdateExpense_LeavingTheFundingSourceOut_ListsHouseholdFunds()
@@ -163,7 +178,7 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
     private async Task RunAsync(HttpClient rest, string tool, object args)
         => (await Invoker.InvokeAsync(User(rest), tool, Args(args), Ct)).IsError.ShouldNotBe(true);
 
-    private static object Update(Guid id, string? fundingSource, string? description) => new
+    private static object Update(Guid id, string? fundingSource, string? description, params Guid[] participantIds) => new
     {
         expenseId = id,
         expectedRevision = 1,
@@ -172,6 +187,7 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
         occurredOn = "2026-10-01",
         category = "Groceries",
         fundingSource,
+        participantIds,
         description,
     };
 

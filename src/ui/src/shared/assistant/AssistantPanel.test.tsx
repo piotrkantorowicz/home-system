@@ -871,15 +871,19 @@ describe('AssistantPanel', () => {
         expect(within(card).queryByText('250.00 PLN')).not.toBeInTheDocument();
       });
 
-      it.each([[null], [undefined], [{ kind: 'something_new', values: { a: 1 } }]])(
-        'adds nothing to the card for %j',
-        async (loss) => {
-          const card = await holdLoss(loss);
+      it.each([[null], [undefined]])('adds nothing to the card for %j', async (loss) => {
+        const card = await holdLoss(loss);
 
-          expect(within(card).getAllByRole('term')).toHaveLength(1);
-          expect(card).not.toHaveTextContent(/cleared|deleted|could not be read/);
-        },
-      );
+        expect(within(card).getAllByRole('term')).toHaveLength(1);
+        expect(card).not.toHaveTextContent(/cleared|deleted|could not be read/);
+      });
+
+      it('warns about a kind it does not know, which a newer server may send', async () => {
+        const card = await holdLoss({ kind: 'something_new', values: { a: 1 } });
+
+        expect(within(card).getByText(/could not be read/)).toBeVisible();
+        expect(within(card).getAllByRole('term')).toHaveLength(1);
+      });
     });
 
     it.each([

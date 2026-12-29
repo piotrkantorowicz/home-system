@@ -205,9 +205,10 @@ sequenceDiagram
   remove: fields that a replacing tool clears because they were left out (`cleared`), the record a
   delete removes (`deleted`) or a void takes out of the totals (`voided`), and values that new ones
   overwrite (`replaced`). `loss` is `unreadable` when the read failed. The card has a wording for each.
-  An overwritten value is listed only when it changes. The values are read as the signed-in user and go to
-  the card only, never to the model. A module tells it through an `IToolLossReader` in its `.Mcp`
-  project. The values are from when the write was proposed; confirm does not compare them again.
+  An overwritten value is listed only when it changes. A field that a replacing tool sends with a
+  new value is not listed. The values are read as the signed-in user and go to the card only, never
+  to the model. A module tells it through an `IToolLossReader` in its `.Mcp` project. The values are
+  from when the write was proposed; confirm does not compare them again.
 - **Cancel** returns a tool result telling the model the user declined; nothing runs.
 - Editing a pending action in the card is out of scope; the user corrects through chat.
 

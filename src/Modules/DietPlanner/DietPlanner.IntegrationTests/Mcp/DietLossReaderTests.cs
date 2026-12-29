@@ -183,6 +183,36 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
             $$"""{"date":"2026-11-05","slotId":"Lunch","recipeId":"Stew {{_tag}}","servings":1,"status":"Modified","actualProducts":["Oats {{_tag}} 80 g"]}""");
     }
 
+    /// <summary>A snack was never planned, so it has no status that says how it differs from a plan.</summary>
+    [Fact]
+    public async Task DeletePlannedMeal_Snack_ListsNoStatus()
+    {
+        var me = $"loss-snack-{_tag}";
+        var slot = (await MealAsync(me)).MealSlotId;
+        var oats = await ProductAsync(me, "Oats", 380m, null);
+        (await _mcp.Rest(me).PostAsJsonAsync("/api/v1/meals/snacks",
+            new { date = "2025-10-05", mealSlotId = slot, products = new[] { Eaten(oats, 30m, "g") } }, Ct)).EnsureSuccessStatusCode();
+        var snack = (await _mcp.Rest(me).GetFromJsonAsync<IReadOnlyList<MealEntryDto>>("/api/v1/meals?from=2025-10-05&to=2025-10-05", Ct))!.Single();
+
+        var loss = await LossAsync(me, "delete_planned_meal", new { mealId = snack.Id });
+
+        Json(loss).ShouldBe($$"""{"date":"2025-10-05","slotId":"Lunch","actualProducts":["Oats {{_tag}} 30 g"]}""");
+    }
+
+    /// <summary>An adult may delete a meal of another household member, so the card describes that one too.</summary>
+    [Fact]
+    public async Task DeletePlannedMeal_OfAHouseholdMember_ListsTheMeal()
+    {
+        var (me, partner) = ($"loss-partner-me-{_tag}", $"loss-partner-{_tag}");
+        _mcp.Households.Join(me, partner);
+        var meal = await MealAsync(partner);
+
+        var loss = await LossAsync(me, "delete_planned_meal", new { mealId = meal.Id });
+
+        loss.Values["date"].ShouldBe(meal.Date);
+        loss.Values["slotId"].ShouldBe("Lunch");
+    }
+
     /// <summary>Slots are matched by id, as the tool does: a renamed slot stays, one sent without its id is removed.</summary>
     [Fact]
     public async Task UpdateMealSchedule_LeavingSlotsOut_ListsThem()
@@ -235,11 +265,13 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
 
         var changed = await LossAsync(me, "log_weight", new { date = "2025-10-05", weightKg = 79m });
         var same = await LossAsync(me, "log_weight", new { date = "2025-10-05", weightKg = 80.504m });
+        var asText = await LossAsync(me, "log_weight", new { date = "2025-10-05", weightKg = "79" });
         var deleted = await LossAsync(me, "delete_weight_entry", new { entryId = id });
 
         first.Values.ShouldBeEmpty();
         changed.Kind.ShouldBe(ToolLoss.Replaced);
         Json(changed).ShouldBe("""{"weightKg":80.5}""");
+        Json(asText).ShouldBe(Json(changed));
         same.Values.ShouldBeEmpty();
         deleted.Kind.ShouldBe(ToolLoss.Deleted);
         Json(deleted).ShouldBe("""{"date":"2025-10-05","weightKg":80.5}""");

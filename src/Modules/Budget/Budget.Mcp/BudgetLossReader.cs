@@ -46,7 +46,7 @@ internal sealed class BudgetLossReader(McpToolUser user, IQueryDispatcher querie
             // Left out, it becomes Individual.
             ["fundingSource"] = funding is null && expense.FundingSource == nameof(FundingSource.HouseholdFunds) ? expense.FundingSource : null,
             ["paidByPersonId"] = dropsPayer ? expense.PaidByDisplayName : null,
-            ["participantIds"] = dropsPayer ? Participants(expense) : null,
+            ["participantIds"] = dropsPayer ? Participants(expense.Shares) : Participants(NotSentAgain(expense, arguments)),
         };
     }
 
@@ -61,7 +61,7 @@ internal sealed class BudgetLossReader(McpToolUser user, IQueryDispatcher querie
                 ["description"] = expense.Description,
                 ["fundingSource"] = expense.FundingSource,
                 ["paidByPersonId"] = expense.PaidByDisplayName,
-                ["participantIds"] = Participants(expense),
+                ["participantIds"] = Participants(expense.Shares),
             };
 
     private async Task<Dictionary<string, object?>> RepaymentAsync(Guid id, CancellationToken ct)
@@ -90,8 +90,15 @@ internal sealed class BudgetLossReader(McpToolUser user, IQueryDispatcher querie
         return new() { ["amount"] = limits.SingleOrDefault(limit => limit.AccountId == account.Id)?.Amount };
     }
 
-    private static string[] Participants(ExpenseDto expense)
-        => [.. expense.Shares.Select(share => share.PersonDisplayName).Order(StringComparer.Ordinal)];
+    // Without anyone the tool refuses the call.
+    private static IEnumerable<ExpenseShareDto> NotSentAgain(ExpenseDto expense, IReadOnlyDictionary<string, JsonElement> arguments)
+    {
+        Guid[] sent = arguments.TryGetValue("participantIds", out JsonElement ids) ? ids.Deserialize<Guid[]>() ?? [] : [];
+        return sent.Length == 0 ? [] : expense.Shares.Where(share => !sent.Contains(share.PersonId));
+    }
+
+    private static string[] Participants(IEnumerable<ExpenseShareDto> shares)
+        => [.. shares.Select(share => share.PersonDisplayName).Order(StringComparer.Ordinal)];
 
     private static string? Text(IReadOnlyDictionary<string, JsonElement> arguments, string name)
         => arguments.TryGetValue(name, out JsonElement value) ? value.GetString() : null;
