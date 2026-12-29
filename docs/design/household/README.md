@@ -147,6 +147,9 @@ Household.Contracts/
     MemberJoinedHouseholdIntegrationEvent
     MemberLeftHouseholdIntegrationEvent
     MemberRoleChangedIntegrationEvent
+    HouseholdInvitationReceivedIntegrationEvent   # these three are consumed by Notifications
+    HouseholdInvitationAcceptedIntegrationEvent
+    HouseholdInvitationDeclinedIntegrationEvent
 
 Household.Infrastructure/
   Persistence/ (HouseholdDbContext, configurations, repositories, migrations)

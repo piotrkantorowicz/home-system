@@ -1,6 +1,7 @@
 namespace Notifications.IntegrationTests.EventHandlers;
 
 using DietPlanner.Contracts.Events;
+using Household.Contracts.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Notifications.Application.Templates;
 using Notifications.Infrastructure.Queries;
@@ -33,10 +34,13 @@ public sealed class StoredTextTests(NotificationsPostgresFixture fixture) : IDis
         await HandleAsync(new WeeklySummaryDueIntegrationEvent(Guid.NewGuid(), Noon, userId, language,
             new DateOnly(2026, 4, 24), new DateOnly(2026, 4, 30), 14000, 14700, 2.1m, -0.4m, 18, 21));
         await HandleAsync(new GoalMilestoneReachedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, "Weight", "70.5 kg", 70.5m));
+        await HandleAsync(new HouseholdInvitationReceivedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "Oak Street", "Ann"));
+        await HandleAsync(new HouseholdInvitationAcceptedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "Oak Street", "Ben"));
+        await HandleAsync(new HouseholdInvitationDeclinedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "Oak Street", "ben@example.com"));
 
         IReadOnlyList<NotificationListRow> stored = await StoredRowsAsync(userId);
 
-        stored.Count.ShouldBe(5);
+        stored.Count.ShouldBe(8);
         stored.ShouldAllBe(text => !text.Title.Contains("{{") && !text.Body.Contains("{{"));
         stored.ShouldContain(text => text.Title == waterTitle);
     }
@@ -59,6 +63,28 @@ public sealed class StoredTextTests(NotificationsPostgresFixture fixture) : IDis
         stored.Count.ShouldBe(2);
         stored.ShouldAllBe(row => row.Body.Contains("12:00"));
         stored.ShouldAllBe(row => localizer.Localize(row, language).Body == row.Body);
+    }
+
+    /// <summary>An invitation message reads the same when it is sent and when the inbox builds the text from what was stored.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("pl")]
+    public async Task HandleAsync_InvitationMessages_ReadTheSameInTheInbox(string language)
+    {
+        var userId = $"auth|{Guid.NewGuid():N}";
+
+        await HandleAsync(new HouseholdInvitationReceivedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "Oak Street", "Ann"));
+        await HandleAsync(new HouseholdInvitationAcceptedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "Oak Street", "Ben"));
+        await HandleAsync(new HouseholdInvitationDeclinedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "Oak Street", "ben@example.com"));
+
+        IReadOnlyList<NotificationListRow> stored = await StoredRowsAsync(userId);
+        var localizer = new NotificationTextLocalizer(new NotificationTemplateRegistry());
+
+        stored.Count.ShouldBe(3);
+        stored.ShouldAllBe(row => row.Body.Contains("Oak Street"));
+        // Without the stored text, so an unread payload cannot pass by returning the original.
+        foreach (var row in stored)
+            localizer.Localize(row with { Title = "", Body = "" }, language).Body.ShouldBe(row.Body);
     }
 
     private async Task HandleAsync<TEvent>(TEvent @event)

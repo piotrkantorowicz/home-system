@@ -45,6 +45,7 @@ function renderItem(
             }
           />
           <Route path="/diet-planner" element={<div>today-page</div>} />
+          <Route path="/household" element={<div>household-page</div>} />
         </Routes>
       </MemoryRouter>
     </NavigationAccessContext>,
@@ -107,5 +108,20 @@ describe('NotificationListItem', () => {
     await userEvent.click(button);
     expect(onActivate).toHaveBeenCalled();
     expect(screen.queryByText('today-page')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    'HouseholdInvitationReceived',
+    'HouseholdInvitationAccepted',
+    'HouseholdInvitationDeclined',
+  ])('opens the household page from %s, also without a household', async (type) => {
+    renderItem({ ...baseNotification, type }, vi.fn(), {
+      allowedPaths: ['/household'],
+      reason: 'Join a household first',
+    });
+    const button = screen.getByRole('button');
+    expect(button).toHaveTextContent('actions.open_household');
+    await userEvent.click(button);
+    expect(screen.getByText('household-page')).toBeInTheDocument();
   });
 });
