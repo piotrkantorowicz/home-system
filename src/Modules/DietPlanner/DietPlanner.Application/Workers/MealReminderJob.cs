@@ -24,6 +24,8 @@ internal sealed class MealReminderJob(
         IReadOnlyList<MealReminderCandidate> missed = await queries.GetMissedRemindersAsync(nowUtc, ct);
 
         var publishedAny = false;
+        // One person can have several meals in a run.
+        Dictionary<string, string> languages = [];
 
         foreach (var c in due)
         {
@@ -36,7 +38,7 @@ internal sealed class MealReminderJob(
                 EventId: Guid.CreateVersion7(),
                 OccurredAt: nowUtc,
                 UserId: authSubject,
-                Locale: await persons.GetMessageLanguageAsync(authSubject, ct),
+                Locale: await LanguageOfAsync(authSubject),
                 MealEntryId: c.MealEntryId,
                 MealSlotName: c.MealSlotName,
                 PlannedAt: c.PlannedAtUtc), ct);
@@ -56,7 +58,7 @@ internal sealed class MealReminderJob(
                 EventId: Guid.CreateVersion7(),
                 OccurredAt: nowUtc,
                 UserId: authSubject,
-                Locale: await persons.GetMessageLanguageAsync(authSubject, ct),
+                Locale: await LanguageOfAsync(authSubject),
                 MealEntryId: c.MealEntryId,
                 MealSlotName: c.MealSlotName,
                 PlannedAt: c.PlannedAtUtc), ct);
@@ -67,5 +69,16 @@ internal sealed class MealReminderJob(
 
         if (publishedAny)
             await unitOfWork.CommitAsync(ct);
+
+        async Task<string> LanguageOfAsync(string authSubject)
+        {
+            if (!languages.TryGetValue(authSubject, out string? language))
+            {
+                language = await persons.GetMessageLanguageAsync(authSubject, ct);
+                languages.Add(authSubject, language);
+            }
+
+            return language;
+        }
     }
 }

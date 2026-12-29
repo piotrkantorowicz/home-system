@@ -44,6 +44,8 @@ public sealed class NotificationTextLocalizerTests
     [Theory]
     [InlineData("MealReminder", """{"MealSlotName":"lunch","PlannedAt":"2026-05-01T12:00:00Z"}""",
         "Time for lunch", "Your lunch is planned at 12:00.")]
+    [InlineData("MealMissed", """{"MealSlotName":"lunch","PlannedAt":"2026-05-01T12:00:00Z"}""",
+        "Missed lunch", "You missed your lunch planned for 12:00.")]
     [InlineData("WaterReminder", "{}", "Water break", "Time to drink some water.")]
     [InlineData("WeeklySummary", """{"TotalKcal":12000,"TargetKcal":14000,"MealsCompleted":18,"MealsPlanned":21}""",
         "Weekly nutrition summary", "Last week: 12000 kcal of 14000 target, 18/21 meals.")]

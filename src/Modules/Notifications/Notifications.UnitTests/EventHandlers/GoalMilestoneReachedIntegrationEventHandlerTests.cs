@@ -1,5 +1,6 @@
 namespace Notifications.UnitTests.EventHandlers;
 
+using System.Globalization;
 using DietPlanner.Contracts.Events;
 #pragma warning disable IDE0005 // REASON: InternalsVisibleTo prevents Roslyn from resolving internal test types.
 using Notifications.Application.Dispatching;
@@ -40,7 +41,7 @@ public sealed class GoalMilestoneReachedIntegrationEventHandlerTests
             Arg.Any<CancellationToken>());
     }
 
-    /// <summary>The Polish text names the target itself, so the handler supplies it, with a point in every culture.</summary>
+    /// <summary>The Polish text names the target itself, so the handler supplies it, whatever the culture of the server.</summary>
     [Fact]
     public async Task HandleAsync_SuppliesTheTargetWeightOfThePolishText()
     {
@@ -50,8 +51,16 @@ public sealed class GoalMilestoneReachedIntegrationEventHandlerTests
             GoalKind: "WeightTarget",
             MilestoneLabel: "Reached target weight of 70.5 kg",
             Value: 70.5m);
-
-        await _sut.HandleAsync(@event, TestContext.Current.CancellationToken);
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pl-PL");
+        try
+        {
+            await _sut.HandleAsync(@event, TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
 
         await _dispatcher.Received(1).DispatchAsync(
             NotificationType.GoalMilestone,

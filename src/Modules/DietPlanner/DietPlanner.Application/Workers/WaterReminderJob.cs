@@ -35,6 +35,9 @@ internal sealed class WaterReminderJob(
 
             string? authSubject = await persons.GetAuthSubjectForPersonAsync(c.PersonId, ct);
             if (authSubject is null) continue;
+            // Before the state changes: the jobs of a tick share one context, so a later job would save a
+            // state that was changed for a message that never went out.
+            string language = await persons.GetMessageLanguageAsync(authSubject, ct);
 
             var existing = await stateRepo.GetByPersonIdAsync(c.PersonId, ct);
             if (existing is null)
@@ -46,7 +49,7 @@ internal sealed class WaterReminderJob(
                 EventId: Guid.CreateVersion7(),
                 OccurredAt: nowUtc,
                 UserId: authSubject,
-                Locale: await persons.GetMessageLanguageAsync(authSubject, ct)), ct);
+                Locale: language), ct);
 
             publishedAny = true;
         }

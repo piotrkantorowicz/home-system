@@ -54,6 +54,23 @@ public sealed class WeeklySummaryJobTests
         _sut = new WeeklySummaryJob(_queries, _stateRepo, _bus, _uow, _persons, NullLogger<WeeklySummaryJob>.Instance);
     }
 
+    /// <summary>A failed language lookup leaves the state alone, so that the summary does not count as sent.</summary>
+    [Fact]
+    public async Task RunAsync_WhenTheLanguageLookupFails_DoesNotRecordTheSummary()
+    {
+        var lastAt = Now.AddDays(-7);
+        var existing = WeeklySummaryState.Create(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), lastAt);
+        _stateRepo.GetByPersonIdAsync(Guid.Parse("db6cd388-0abf-538a-8503-dd3358d93458"), Arg.Any<CancellationToken>()).Returns(existing);
+        _persons.GetLanguageForAccountAsync("u1", Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
+        _queries.GetCandidatesAsync(Arg.Any<CancellationToken>()).Returns([MakeCandidate(lastAt: lastAt)]);
+        _queries.GetStatsAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(DefaultStats);
+
+        await Should.ThrowAsync<TimeoutException>(() => _sut.RunAsync(Now, TestContext.Current.CancellationToken));
+
+        existing.LastWeeklySummaryAt.ShouldBe(lastAt);
+    }
+
     /// <summary>The summary is written in the language saved with the account.</summary>
     [Fact]
     public async Task RunAsync_WithASavedLanguage_WritesInThatLanguage()

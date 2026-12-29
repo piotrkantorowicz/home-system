@@ -54,6 +54,8 @@ public sealed class MealReminderJobTests
                 Arg.Is<MealReminderDueIntegrationEvent>(e => e.UserId == subject && e.Locale == language), Arg.Any<CancellationToken>());
             await _bus.Received(1).PublishAsync(
                 Arg.Is<MealMissedIntegrationEvent>(e => e.UserId == subject && e.Locale == language), Arg.Any<CancellationToken>());
+            // One lookup for both messages of the account.
+            await _persons.Received(1).GetLanguageForAccountAsync(subject, Arg.Any<CancellationToken>());
         }
     }
 
