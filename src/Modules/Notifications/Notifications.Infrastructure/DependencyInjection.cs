@@ -1,6 +1,7 @@
 namespace Notifications.Infrastructure;
 
 using DietPlanner.Contracts.Events;
+using Household.Contracts.Events;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -92,6 +93,15 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<
             IIntegrationEventHandler<WeeklySummaryDueIntegrationEvent>,
             WeeklySummaryDueIntegrationEventHandler>();
+        services.AddScoped<
+            IIntegrationEventHandler<HouseholdInvitationReceivedIntegrationEvent>,
+            HouseholdInvitationReceivedIntegrationEventHandler>();
+        services.AddScoped<
+            IIntegrationEventHandler<HouseholdInvitationAcceptedIntegrationEvent>,
+            HouseholdInvitationAcceptedIntegrationEventHandler>();
+        services.AddScoped<
+            IIntegrationEventHandler<HouseholdInvitationDeclinedIntegrationEvent>,
+            HouseholdInvitationDeclinedIntegrationEventHandler>();
 
         return services;
     }
