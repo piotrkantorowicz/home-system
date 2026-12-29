@@ -167,6 +167,10 @@ internal sealed class DietLossReader(McpCaller caller, IQueryDispatcher queries)
 
     private static ToolLoss Planned(IReadOnlyDictionary<string, JsonElement> arguments, MealEntryDto meal)
     {
+        // The tool refuses a snack.
+        if (meal.RecipeId is null)
+            return Loss(ToolLoss.Cleared, []);
+
         string? time = meal.MealTime?.ToString("HH:mm", CultureInfo.InvariantCulture);
         return ToolLoss.Both(
             LeftOut(arguments, new() { ["notes"] = meal.Notes, ["mealTime"] = time, ["sequenceOrder"] = meal.SequenceOrder }),

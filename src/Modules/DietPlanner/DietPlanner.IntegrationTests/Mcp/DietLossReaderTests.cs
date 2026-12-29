@@ -349,9 +349,9 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
             $$"""{"date":"2026-11-05","slotId":"Lunch","recipeId":"Stew {{_tag}}","servings":1,"status":"Modified","actualProducts":["Oats {{_tag}} 80 g"]}""");
     }
 
-    /// <summary>A snack was never planned, so it has no status that says how it differs from a plan.</summary>
+    /// <summary>A snack was never planned: deleting it lists no status, and an update, which the tool refuses, loses nothing.</summary>
     [Fact]
-    public async Task DeletePlannedMeal_Snack_ListsNoStatus()
+    public async Task Snack_ListsNoStatusAndNoUpdate()
     {
         var me = $"loss-snack-{_tag}";
         var slot = (await MealAsync(me)).MealSlotId;
@@ -361,8 +361,12 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
         var snack = (await _mcp.Rest(me).GetFromJsonAsync<IReadOnlyList<MealEntryDto>>("/api/v1/meals?from=2025-10-05&to=2025-10-05", Ct))!.Single();
 
         var loss = await LossAsync(me, "delete_planned_meal", new { mealId = snack.Id });
+        var refused = await LossAsync(me, "update_planned_meal",
+            new { mealId = snack.Id, date = "2025-10-06", slotId = slot, recipeId = Guid.CreateVersion7(), servings = 2m });
 
         Json(loss).ShouldBe($$"""{"date":"2025-10-05","slotId":"Lunch","actualProducts":["Oats {{_tag}} 30 g"]}""");
+        refused.Values.ShouldBeEmpty();
+        refused.Also.ShouldBeNull();
     }
 
     /// <summary>An adult may delete a meal of another household member, so the card says whose it is.</summary>
