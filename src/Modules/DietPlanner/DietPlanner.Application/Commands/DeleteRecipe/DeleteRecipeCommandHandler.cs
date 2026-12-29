@@ -22,7 +22,9 @@ internal sealed class DeleteRecipeCommandHandler(
         var recipe = await repository.GetByIdAsync(RecipeId.From(command.Id), ct)
             ?? throw new NotFoundException("Recipe", command.Id);
 
-        HouseholdRoster roster = await households.GetAsync(command.PersonId, command.UserId, ct);
+        // Without a household there is no person id. The empty one matches no meal, and the library rules go by auth subject.
+        Guid callerId = command.PersonId ?? Guid.Empty;
+        HouseholdRoster roster = await households.GetAsync(callerId, command.UserId, ct);
         roster.LibraryAccessFor(command.UserId).DemandEdit(recipe.CreatedByUserId, recipe.Visibility, "Recipe", command.Id);
 
         // Past meals do not block: the diary, nutrition and shopping queries still resolve a
@@ -31,7 +33,7 @@ internal sealed class DeleteRecipeCommandHandler(
         // caller's zone.
         // ponytail: check-then-delete, a meal planned in between slips through; lock if it matters.
         var today = DateOnly.FromDateTime(now);
-        Guid[] people = [command.PersonId, .. roster.Members.Select(m => m.PersonId)];
+        Guid[] people = [callerId, .. roster.Members.Select(m => m.PersonId)];
         var planned = await db.MealEntries.AsNoTracking()
             .Where(e => people.Contains(e.PersonId)
                 && (e.RecipeId == recipe.Id || e.ActualRecipeId == recipe.Id)

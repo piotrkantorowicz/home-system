@@ -7,6 +7,7 @@ using System.Text.Json;
 using DietPlanner.Api;
 using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.Queries.GetMealEntries;
+using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.IntegrationTests.Infrastructure;
 using DietPlanner.Mcp;
@@ -138,6 +139,41 @@ public sealed class McpRecipeEditToolsTests(DatabaseFixture db) : IClassFixture<
         (await _mcp.Rest(owner).GetAsync($"/api/v1/recipes/{byAdult}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         refused.ShouldContain("adult of its household");
         (await GetAsync(owner, byGuest)).Name.ShouldBe($"Frittata {_tag}");
+    }
+
+    /// <summary>A person without a household may delete their own recipe.</summary>
+    [Fact]
+    public async Task DeleteRecipe_WithoutHousehold_DeletesOwn()
+    {
+        var me = $"{McpTestHouseholds.NoPersonPrefix}{_tag}";
+        var id = await RecipeAsync(me, $"Solo soup {_tag}", "Private", await ProductAsync(me, $"Leek {_tag}", 61m));
+        await using var client = await _mcp.ConnectAsync(me, WriteScopes);
+
+        var deleted = await McpTestHost.CallAsync<DeletedItemDto>(client, "delete_recipe", new() { ["recipeId"] = id });
+
+        deleted.Id.ShouldBe(id);
+        (await _mcp.Rest(me).GetAsync($"/api/v1/recipes/{id}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>A recipe that a housemate has planned for today is refused, and it stays.</summary>
+    [Fact]
+    public async Task DeleteRecipe_PlannedByHousemate_IsRefused()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (owner, partner) = ($"re-plan-owner-{_tag}", $"re-plan-partner-{_tag}");
+        _mcp.Households.Join(owner, partner);
+        var id = await RecipeAsync(owner, $"Stew {_tag}", "Household", await ProductAsync(owner, $"Beef {_tag}", 250m, "Household"));
+        var rest = _mcp.Rest(partner);
+        (await rest.PutAsJsonAsync("/api/v1/meal-schedule", new UpdateMealScheduleRequest([new MealSlotRequest(null, "Lunch", "12:00")]), ct)).EnsureSuccessStatusCode();
+        var schedule = await rest.GetFromJsonAsync<MealScheduleConfigDto>("/api/v1/meal-schedule", ct);
+        (await rest.PostAsJsonAsync("/api/v1/meals",
+            new CreateMealEntryRequest(TestClock.Today, schedule!.Slots.Single().Id, id, 1m, null, null, null), ct)).EnsureSuccessStatusCode();
+        await using var client = await _mcp.ConnectAsync(owner, WriteScopes);
+
+        var refused = await McpTestHost.CallExpectingErrorAsync(client, "delete_recipe", new() { ["recipeId"] = id });
+
+        refused.ShouldContain("planned for today or later");
+        (await GetAsync(owner, id)).Name.ShouldBe($"Stew {_tag}");
     }
 
     /// <summary>Another person cannot see, change or delete the caller's private recipe; it stays untouched.</summary>
