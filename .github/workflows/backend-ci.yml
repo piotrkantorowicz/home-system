@@ -15,17 +15,16 @@ permissions:
   pull-requests: read   # dorny/paths-filter lists PR files through the API
 
 jobs:
-  build-and-test:
-    name: Build & Test
+  # The workflow always starts and the last job always reports: a required check that is skipped
+  # through `on.paths` stays pending forever on unrelated PRs. This job decides whether the others run.
+  changes:
+    name: Changes
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
     steps:
-      # dorny/paths-filter needs the repo checked out (it shells out to local git for
-      # push events) — checkout always runs first, unconditionally, then the filter
-      # decides whether the rest of the job does real work. Required status check must
-      # always report, so the workflow always triggers instead of being skipped via
-      # `on.paths`, which leaves a required check stuck pending forever on unrelated PRs.
+      # dorny/paths-filter shells out to local git for push events.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -46,22 +45,49 @@ jobs:
               - '.editorconfig'
               - '.github/workflows/backend-ci.yml'
 
+  format:
+    name: Format
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Setup .NET 10
-        if: steps.filter.outputs.relevant == 'true'
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
       - name: Restore dependencies
-        if: steps.filter.outputs.relevant == 'true'
         run: dotnet restore HomeSystem.slnx
 
       - name: Format check
-        if: steps.filter.outputs.relevant == 'true'
         run: dotnet format HomeSystem.slnx --no-restore --verify-no-changes --verbosity minimal
 
+  test:
+    name: Build and tests
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the test selection compares with the base
+          persist-credentials: false
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore HomeSystem.slnx
+
       - name: Build
-        if: steps.filter.outputs.relevant == 'true'
         run: dotnet build HomeSystem.slnx --no-restore --configuration Release
 
       # PRs run only the test projects their change can affect (scripts/ci-affected-tests.sh);
@@ -69,7 +95,6 @@ jobs:
       # merge commit, so HEAD^1 is the base tip and the diff is exactly the PR's change.
       - name: Select test projects
         id: tests
-        if: steps.filter.outputs.relevant == 'true'
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -89,7 +114,6 @@ jobs:
 
       # Integration tests use Testcontainers — Docker is available on ubuntu-latest.
       - name: Run tests
-        if: steps.filter.outputs.relevant == 'true'
         env:
           TARGET: ${{ steps.tests.outputs.target }}
           # Console provider only: tests that capture logs through their own provider still see
@@ -103,9 +127,28 @@ jobs:
             --report-xunit-trx
 
       - name: Upload test results
-        if: always() && steps.filter.outputs.relevant == 'true'
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: backend-test-results
           path: TestResults/**/*.trx
           retention-days: 7
+
+  # The required check. Its name is part of the branch rules, so it stays as it is.
+  result:
+    name: Build & Test
+    needs: [changes, format, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "relevant: $RELEVANT, results: $RESULTS"
+          [[ "$CHANGES" == success ]] || exit 1
+          [[ "$RELEVANT" == true ]] || { echo "No relevant changes"; exit 0; }
+          for result in $RESULTS; do [[ "$result" == success ]] || exit 1; done
