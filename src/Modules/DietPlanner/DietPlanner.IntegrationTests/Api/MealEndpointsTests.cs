@@ -126,6 +126,23 @@ public sealed class MealEndpointsTests : IClassFixture<DatabaseFixture>
         }
     }
 
+    /// <summary>An empty request id names no request, so it is refused instead of matching every other meal sent with it.</summary>
+    [Fact]
+    public async Task POST_MealEntry_EmptyRequestId_Returns400()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = FreshClient($"meal-{Guid.NewGuid():N}");
+        var slotId = await EnsureBreakfastSlotAsync(client);
+        var recipeId = await CreateRecipeAsync(client, $"Test Recipe {Guid.NewGuid():N}");
+
+        var response = await client.PostAsJsonAsync("/api/v1/meals",
+            new CreateMealEntryRequest(TestClock.Today, slotId, recipeId, 1m, null, null, null, ClientRequestId: Guid.Empty), ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var meals = await client.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct);
+        meals.ShouldNotBeNull().ShouldBeEmpty();
+    }
+
     /// <summary>Deleting slot with entries: <c>PUT</c> meal schedule returns 422.</summary>
     [Fact]
     public async Task PUT_MealSchedule_DeletingSlotWithEntries_Returns422()

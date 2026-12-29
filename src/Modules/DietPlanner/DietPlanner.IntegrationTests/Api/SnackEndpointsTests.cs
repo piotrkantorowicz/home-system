@@ -109,6 +109,17 @@ public sealed class SnackEndpointsTests : IClassFixture<DatabaseFixture>, IAsync
         (await EatenCaloriesAsync()).ShouldBe(120m);
     }
 
+    /// <summary>An empty request id names no request, so it is refused instead of matching every other snack sent with it.</summary>
+    [Fact]
+    public async Task POST_Snack_EmptyRequestId_Returns400()
+    {
+        var response = await _client.PostAsJsonAsync("/api/v1/meals/snacks",
+            new RecordSnackRequest(Day, _slotId, [new(_banana, 120m, "g")], ClientRequestId: Guid.Empty), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await MealsAsync()).Keys.ShouldBe([_planned]);
+    }
+
     /// <summary>An edit replaces the snack and its figures; a product edited later does not change them.</summary>
     [Fact]
     public async Task PUT_Snack_ChangesIt_AndLaterProductEditsDoNot()
