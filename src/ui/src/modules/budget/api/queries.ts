@@ -1,11 +1,13 @@
 import { useHousehold } from '@modules/household';
 import { isForbidden, loadFailed } from '@shared/api/httpError';
 import {
+  onlineManager,
   queryOptions,
   useMutation,
   useQueries,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query';
 import { useAuth } from 'react-oidc-context';
 
@@ -20,6 +22,17 @@ import type {
   ImportRowInput,
   RepaymentInput,
 } from '../types';
+
+/**
+ * Refreshes everything after a save, which stays pending until then, so that the form shows what is
+ * stored now. Offline there is nothing to wait for, and the queries refetch by themselves on
+ * reconnect. Every save of this module has `networkMode: 'always'`: paused, it would be sent later
+ * without the person asking.
+ */
+function refreshAfterSave(client: QueryClient) {
+  if (!onlineManager.isOnline()) return undefined;
+  return client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
+}
 
 export function budgetOptions(subject: string | undefined, householdId: string | undefined) {
   return queryOptions({
@@ -245,11 +258,10 @@ async function mutateRepayment(action: RepaymentAction) {
 export function useRepaymentMutation() {
   const client = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: mutateRepayment,
     // Balances, suggestions and the history all hang off the budget key; a 409 refreshes them too.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
-    },
+    onSettled: () => refreshAfterSave(client),
   });
 }
 
@@ -351,11 +363,10 @@ async function mutateLimit(action: LimitAction) {
 export function useLimitMutation() {
   const client = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: mutateLimit,
     // The summary carries each limit and its revision; a 409 refreshes it too.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
-    },
+    onSettled: () => refreshAfterSave(client),
   });
 }
 
@@ -363,6 +374,7 @@ export function useLimitMutation() {
 export function useCopyLimitsMutation(onCopied: (count: number) => void) {
   const client = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (input: { month: string; scope: SummaryScope; owner: string | null }) => {
       const result = await api.POST('/api/budget/limits/{month}/copy-previous', {
         params: { path: { month: input.month } },
@@ -372,9 +384,7 @@ export function useCopyLimitsMutation(onCopied: (count: number) => void) {
       return result.data?.length ?? 0;
     },
     onSuccess: onCopied,
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
-    },
+    onSettled: () => refreshAfterSave(client),
   });
 }
 
@@ -433,11 +443,10 @@ async function mutateExpense(action: ExpenseAction) {
 export function useExpenseMutation() {
   const client = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: mutateExpense,
     // Lists, details and (later) summaries all hang off the budget key; a 409 refreshes them too.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
-    },
+    onSettled: () => refreshAfterSave(client),
   });
 }
 
@@ -484,17 +493,17 @@ async function mutateBudget(action: BudgetAction) {
 export function useBudgetMutation() {
   const client = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: mutateBudget,
     // A 409 means someone else changed the row: refetch either way so the next attempt is current.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
-    },
+    onSettled: () => refreshAfterSave(client),
   });
 }
 
 /** Parses a statement file on the server. A POST, but read-only: nothing is cached or invalidated. */
 export function useStatementPreviewMutation() {
   return useMutation({
+    networkMode: 'always',
     mutationFn: async ({ accountId, file }: { accountId: string; file: File }) => {
       const result = await api.POST('/api/budget/imports/preview', {
         // The generated body types the file as a string; the serializer sends the real File.
@@ -516,6 +525,7 @@ export function useStatementPreviewMutation() {
 export function useImportMutation() {
   const client = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (input: { requestId: string; accountId: string; rows: ImportRowInput[] }) => {
       const result = await api.POST('/api/budget/imports', {
         body: { clientRequestId: input.requestId, accountId: input.accountId, rows: input.rows },
@@ -524,8 +534,6 @@ export function useImportMutation() {
       if (!result.data) throw new Error('Missing import response');
       return result.data;
     },
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: budgetQueryKeys.all() });
-    },
+    onSuccess: () => refreshAfterSave(client),
   });
 }
