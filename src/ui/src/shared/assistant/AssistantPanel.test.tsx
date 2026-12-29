@@ -860,6 +860,44 @@ describe('AssistantPanel', () => {
         expect(within(card).getByText('100.00 PLN')).toBeVisible();
       });
 
+      it.each([
+        ['en', 'These saved values will be cleared:', 'These saved values will be replaced:'],
+        [
+          'pl',
+          'Te zapisane wartości zostaną usunięte:',
+          'Te zapisane wartości zostaną zastąpione:',
+        ],
+      ])('lists what is cleared and what is replaced in %s', async (lng, cleared, replaced) => {
+        const card = await holdLoss({
+          kind: 'cleared',
+          values: { ingredients: ['Milk 300 ml'] },
+          also: { kind: 'replaced', values: { ingredients: ['Oats 80 g'] } },
+        });
+        onTestFinished(async () => {
+          await i18n.changeLanguage('en');
+        });
+        await act(() => i18n.changeLanguage(lng));
+
+        const block = (heading: string) => within(card).getByText(heading).parentElement;
+        expect(block(cleared)).toHaveTextContent('Milk 300 ml');
+        expect(block(cleared)).not.toHaveTextContent('Oats 80 g');
+        expect(block(replaced)).toHaveTextContent('Oats 80 g');
+      });
+
+      it.each([
+        ['en', 'Planned for'],
+        ['pl', 'Dla kogo'],
+      ])('says in %s whose meal is deleted', async (lng, label) => {
+        const card = await holdLoss({ kind: 'deleted', values: { personId: 'Ann' } });
+        onTestFinished(async () => {
+          await i18n.changeLanguage('en');
+        });
+        await act(() => i18n.changeLanguage(lng));
+
+        expect(within(card).getByText(label)).toBeVisible();
+        expect(within(card).getByText('Ann')).toBeVisible();
+      });
+
       it('says it no longer once the change is cancelled', async () => {
         const card = await holdLoss({ kind: 'deleted', values: { amount: '250.00 PLN' } });
         expect(within(card).getByText('250.00 PLN')).toBeVisible();

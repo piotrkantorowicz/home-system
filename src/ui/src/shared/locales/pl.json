@@ -334,6 +334,7 @@
       "paidByPersonId": "Kto zapłacił",
       "paidOn": "Data płatności",
       "participantIds": "Dzielą się kosztem",
+      "personId": "Dla kogo",
       "plan": "Plan posiłków",
       "prepTimeMinutes": "Czas przygotowania (min)",
       "product": "Produkt",

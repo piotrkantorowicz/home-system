@@ -499,19 +499,22 @@ function LossBlock({ loss }: { loss: PendingLoss }) {
   const { t } = useTranslation();
 
   return (
-    <div className="border-destructive flex flex-col gap-1 border-s-2 ps-2 text-xs">
-      <p className="font-medium">{t(`assistant.loss.${loss.kind}`)}</p>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-        {Object.entries(loss.values).map(([key, value]) => (
-          <div key={key} className="contents">
-            <dt className="text-muted-foreground">{argumentLabel(t, key)}</dt>
-            <dd className="wrap-anywhere">
-              <ArgumentValue name={key} value={value} names={{}} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
+    <>
+      <div className="border-destructive flex flex-col gap-1 border-s-2 ps-2 text-xs">
+        <p className="font-medium">{t(`assistant.loss.${loss.kind}`)}</p>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+          {Object.entries(loss.values).map(([key, value]) => (
+            <div key={key} className="contents">
+              <dt className="text-muted-foreground">{argumentLabel(t, key)}</dt>
+              <dd className="wrap-anywhere">
+                <ArgumentValue name={key} value={value} names={{}} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      {loss.also && <LossBlock loss={loss.also} />}
+    </>
   );
 }
 

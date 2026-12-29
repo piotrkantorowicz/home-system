@@ -334,6 +334,7 @@
       "paidByPersonId": "Paid by",
       "paidOn": "Payment date",
       "participantIds": "Shared by",
+      "personId": "Planned for",
       "plan": "Meal plan",
       "prepTimeMinutes": "Preparation time (min)",
       "product": "Product",

@@ -287,6 +287,47 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         (await WalletsAsync()).ShouldBeEmpty();
     }
 
+    /// <summary>#1366 — the card gets what a correction clears and what it replaces, and only the part that is not empty.</summary>
+    /// <param name="amount">The amount the correction sends.</param>
+    /// <param name="description">The description the correction sends.</param>
+    /// <param name="expected">The loss on the card.</param>
+    [Theory]
+    [InlineData("43.00", null, """{"kind":"cleared","values":{"description":"Market"},"also":{"kind":"replaced","values":{"amount":"42.50"}}}""")]
+    [InlineData("43.00", "Market", """{"kind":"replaced","values":{"amount":"42.50"}}""")]
+    [InlineData("42.50", null, """{"kind":"cleared","values":{"description":"Market"}}""")]
+    [InlineData("42.50", "Market", "null")]
+    public async Task UpdateExpense_SendsWhatIsClearedAndReplaced(string amount, string? description, string expected)
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        Guid account = await AssistantApiFactory.CreateEnvelopeAsync(me);
+        HttpResponseMessage recorded = await me.PostAsJsonAsync("/api/budget/expenses", new
+        {
+            clientRequestId = Guid.CreateVersion7(),
+            accountId = account,
+            amount = "42.50",
+            occurredOn = "2026-10-01",
+            category = "Groceries",
+            fundingSource = "HouseholdFunds",
+            description = "Market",
+        }, Ct);
+        recorded.EnsureSuccessStatusCode();
+        _factory.Model.CallsTool("update_expense", new()
+        {
+            ["expenseId"] = (await recorded.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("expenseId").GetString(),
+            ["expectedRevision"] = 1,
+            ["reason"] = "typo",
+            ["amount"] = amount,
+            ["occurredOn"] = "2026-10-01",
+            ["category"] = "Groceries",
+            ["fundingSource"] = "HouseholdFunds",
+            ["description"] = description,
+        });
+
+        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "Correct it" });
+
+        JsonSerializer.Serialize(Data(held, "pending_action").GetProperty("loss")).ShouldBe(expected);
+    }
+
     private async Task ConfirmAsync(HttpClient me, List<SseItem<string>> held)
     {
         _factory.Model.Answers("Done.");

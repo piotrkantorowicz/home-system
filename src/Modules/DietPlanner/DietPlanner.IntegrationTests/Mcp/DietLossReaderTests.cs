@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shared.Abstractions.Core.Domain;
 using Shared.Infrastructure.Web;
 
-/// <summary>#1192, #1225 — which saved values a write would clear, delete or overwrite, read as the caller before the tool runs.</summary>
+/// <summary>#1192, #1225, #1366 — which saved values a write would clear, delete or overwrite, read as the caller before the tool runs.</summary>
 public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<DatabaseFixture>
 {
     private readonly McpTestHost _mcp = db.Mcp;
@@ -78,6 +78,50 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
             new { recipeId = id, name = "Porridge", servings = 1, instructions = "Stir.", ingredients = new[] { new { productId = oats, amount = 90m, unit = "g" } } });
 
         Json(loss).ShouldBe($$"""{"description":"Warm","prepTimeMinutes":5,"ingredients":["Milk {{_tag}} 300 ml"]}""");
+        Also(loss).ShouldBe($$"""{"name":"Porridge {{_tag}}","ingredients":["Oats {{_tag}} 80 g"]}""");
+    }
+
+    /// <summary>A recipe lists every saved value that a new one overwrites; a line is matched by its product, amount and unit.</summary>
+    [Fact]
+    public async Task UpdateRecipe_ListsTheValuesThatChange()
+    {
+        var me = $"loss-recipe-new-{_tag}";
+        var (oats, milk) = (await ProductAsync(me, "Oats", 380m, null), await ProductAsync(me, "Milk", 60m, null));
+        var eggs = await ProductAsync(me, "Eggs", 140m, null);
+        var name = $"Porridge {_tag}";
+        var response = await _mcp.Rest(me).PostAsJsonAsync("/api/v1/recipes", new CreateRecipeRequest(name, "Warm", "Stir.", 1, 5,
+            [new RecipeIngredientRequest(oats, 80m, "g"), new RecipeIngredientRequest(eggs, 20m, "g"), new RecipeIngredientRequest(milk, 300m, "ml")], "Private"), Ct);
+        response.EnsureSuccessStatusCode();
+        var id = await response.Content.ReadFromJsonAsync<Guid>(Ct);
+
+        var changed = await LossAsync(me, "update_recipe", new
+        {
+            recipeId = id,
+            name,
+            servings = 2,
+            description = "Cold",
+            instructions = "Shake.",
+            prepTimeMinutes = 6,
+            visibility = "Household",
+            ingredients = new[] { Eaten(eggs, 20m, "g"), Eaten(oats, 90m, "g"), Eaten(milk, 0.3m, "l") },
+        });
+        var same = await LossAsync(me, "update_recipe", new
+        {
+            recipeId = id,
+            name,
+            servings = 1,
+            description = "Warm",
+            instructions = "Stir.",
+            prepTimeMinutes = 5,
+            visibility = "private",
+            ingredients = new[] { Eaten(milk, 300.001m, "ML"), Eaten(oats, 80m, "g"), Eaten(eggs, 20m, "g") },
+        });
+
+        changed.Values.ShouldBeEmpty();
+        Also(changed).ShouldBe(
+            $$"""{"servings":1,"description":"Warm","instructions":"Stir.","prepTimeMinutes":5,"visibility":"Private","ingredients":["Milk {{_tag}} 300 ml","Oats {{_tag}} 80 g"]}""");
+        same.Values.ShouldBeEmpty();
+        same.Also.ShouldBeNull();
     }
 
     /// <summary>A meal's note and time are listed, also when the update moves it to another day.</summary>
@@ -199,7 +243,7 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
         Json(loss).ShouldBe($$"""{"date":"2025-10-05","slotId":"Lunch","actualProducts":["Oats {{_tag}} 30 g"]}""");
     }
 
-    /// <summary>An adult may delete a meal of another household member, so the card describes that one too.</summary>
+    /// <summary>An adult may delete a meal of another household member, so the card says whose it is.</summary>
     [Fact]
     public async Task DeletePlannedMeal_OfAHouseholdMember_ListsTheMeal()
     {
@@ -209,6 +253,9 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
 
         var loss = await LossAsync(me, "delete_planned_meal", new { mealId = meal.Id });
 
+        var shown = await _mcp.Rest(me).GetFromJsonAsync<IReadOnlyList<MealEntryDto>>(
+            $"/api/v1/meals?from=2026-11-05&to=2026-11-05&personId={meal.PersonId}", Ct);
+        loss.Values["personId"].ShouldBe(shown![0].PersonName.ShouldNotBeNull());
         loss.Values["date"].ShouldBe(meal.Date);
         loss.Values["slotId"].ShouldBe("Lunch");
     }
@@ -233,7 +280,58 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
         first.Values.ShouldBeEmpty();
         loss.Kind.ShouldBe(ToolLoss.Cleared);
         Json(loss).ShouldBe("""{"slots":["Lunch 12:00"]}""");
+        Also(loss).ShouldBe("""{"slots":["Breakfast 08:00"]}""");
         kept.Values.ShouldBeEmpty();
+        kept.Also.ShouldBeNull();
+    }
+
+    /// <summary>Hydration settings list only what changes, and a first save replaces nothing.</summary>
+    [Fact]
+    public async Task UpdateHydrationConfig_ListsTheValuesThatChange()
+    {
+        var me = $"loss-hydration-{_tag}";
+        var first = await LossAsync(me, "update_hydration_config", new { dailyWaterTargetMl = 2000, glassSizeMl = 250, trackWaterIntake = false });
+        await RunAsync(me, "update_hydration_config", new { dailyWaterTargetMl = 2000, glassSizeMl = 250, trackWaterIntake = false });
+
+        var loss = await LossAsync(me, "update_hydration_config", new { dailyWaterTargetMl = 2500, glassSizeMl = 250, trackWaterIntake = true });
+        var same = await LossAsync(me, "update_hydration_config", new { dailyWaterTargetMl = 2000, glassSizeMl = 250, trackWaterIntake = false });
+
+        first.Values.ShouldBeEmpty();
+        loss.Kind.ShouldBe(ToolLoss.Replaced);
+        Json(loss).ShouldBe("""{"dailyWaterTargetMl":2000,"trackWaterIntake":false}""");
+        same.Values.ShouldBeEmpty();
+    }
+
+    /// <summary>Reminder settings list only what changes, with times and the day as the tool takes them.</summary>
+    [Fact]
+    public async Task UpdateDietReminders_ListsTheValuesThatChange()
+    {
+        var me = $"loss-reminders-{_tag}";
+        static object Reminders(bool on, int minutes, string time, string end, string day) => new
+        {
+            mealRemindersEnabled = on,
+            mealReminderLeadTimeMinutes = minutes,
+            mealMissedGraceMinutes = minutes,
+            waterRemindersEnabled = on,
+            waterReminderIntervalMinutes = minutes,
+            waterWindowStart = time,
+            waterWindowEnd = end,
+            weeklySummaryEnabled = on,
+            weeklySummaryDayOfWeek = day,
+            weeklySummaryTimeOfDay = time,
+            goalAlertsEnabled = on,
+        };
+        var first = await LossAsync(me, "update_diet_reminders", Reminders(true, 30, "08:00", "20:00", "Sunday"));
+        await RunAsync(me, "update_diet_reminders", Reminders(true, 30, "08:00", "20:00", "Sunday"));
+
+        var loss = await LossAsync(me, "update_diet_reminders", Reminders(false, 45, "09:30", "21:00", "Monday"));
+        var same = await LossAsync(me, "update_diet_reminders", Reminders(true, 30, "08:00", "20:00", "Sunday"));
+
+        first.Values.ShouldBeEmpty();
+        loss.Kind.ShouldBe(ToolLoss.Replaced);
+        Json(loss).ShouldBe(
+            """{"mealRemindersEnabled":true,"mealReminderLeadTimeMinutes":30,"mealMissedGraceMinutes":30,"waterRemindersEnabled":true,"waterReminderIntervalMinutes":30,"waterWindowStart":"08:00","waterWindowEnd":"20:00","weeklySummaryEnabled":true,"weeklySummaryDayOfWeek":"Sunday","weeklySummaryTimeOfDay":"08:00","goalAlertsEnabled":true}""");
+        same.Values.ShouldBeEmpty();
     }
 
     /// <summary>A deleted drink is described by its day, amount and note.</summary>
@@ -270,11 +368,35 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
 
         first.Values.ShouldBeEmpty();
         changed.Kind.ShouldBe(ToolLoss.Replaced);
-        Json(changed).ShouldBe("""{"weightKg":80.5}""");
+        Json(changed).ShouldBe("""{"weightKg":80.5,"currentWeightKg":80.5}""");
         Json(asText).ShouldBe(Json(changed));
         same.Values.ShouldBeEmpty();
         deleted.Kind.ShouldBe(ToolLoss.Deleted);
         Json(deleted).ShouldBe("""{"date":"2025-10-05","weightKg":80.5}""");
+        Also(deleted).ShouldBe("""{"currentWeightKg":80.5}""");
+    }
+
+    /// <summary>The current weight of the profile is listed only when the weigh-in changes it, as the tools do.</summary>
+    [Fact]
+    public async Task WeightTools_ListTheCurrentWeightWhenItChanges()
+    {
+        var me = $"loss-current-{_tag}";
+        await RunAsync(me, "set_profile", new { heightCm = 180m });
+        await RunAsync(me, "log_weight", new { date = "2025-10-05", weightKg = 80m });
+        var only = (await WeighInsAsync(me)).Single().Id;
+
+        var last = await LossAsync(me, "delete_weight_entry", new { entryId = only });
+        var earlier = await LossAsync(me, "log_weight", new { date = "2025-10-04", weightKg = 82m });
+        var newer = await LossAsync(me, "log_weight", new { date = "2025-10-06", weightKg = 79m });
+        await RunAsync(me, "log_weight", new { date = "2025-10-04", weightKg = 82m });
+        var old = (await WeighInsAsync(me)).Single(e => e.WeightKg == 82m).Id;
+        var notCurrent = await LossAsync(me, "delete_weight_entry", new { entryId = old });
+
+        last.Also.ShouldNotBeNull().Kind.ShouldBe(ToolLoss.Cleared);
+        Json(last.Also).ShouldBe("""{"currentWeightKg":80}""");
+        earlier.Values.ShouldBeEmpty();
+        Json(newer).ShouldBe("""{"currentWeightKg":80}""");
+        notCurrent.Also.ShouldBeNull();
     }
 
     /// <summary>Another person's private product and a meal outside the caller's diary cannot be read through a preview.</summary>
@@ -304,6 +426,15 @@ public sealed class DietLossReaderTests(DatabaseFixture db) : IClassFixture<Data
 
         await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "delete_water_intake", new { intakeId = drink }));
         await Should.ThrowAsync<NotFoundException>(() => LossAsync(stranger, "delete_weight_entry", new { entryId = weight }));
+    }
+
+    private async Task<IReadOnlyList<WeightEntryDto>> WeighInsAsync(string subject)
+        => (await _mcp.Rest(subject).GetFromJsonAsync<IReadOnlyList<WeightEntryDto>>("/api/v1/weight-entries", Ct))!;
+
+    private static string Also(ToolLoss loss)
+    {
+        loss.Also.ShouldNotBeNull().Kind.ShouldBe(ToolLoss.Replaced);
+        return Json(loss.Also);
     }
 
     private static object Eaten(Guid productId, decimal amount, string unit) => new { productId, amount, unit };
