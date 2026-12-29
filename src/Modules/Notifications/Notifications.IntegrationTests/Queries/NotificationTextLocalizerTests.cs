@@ -109,6 +109,37 @@ public sealed class NotificationTextLocalizerTests
         _sut.Localize(row, "en").Body.ShouldBe("Text");
     }
 
+    /// <summary>A message about planned meals is shown in the language of the reader, whatever it was written in.</summary>
+    /// <param name="locale">Language of the reader.</param>
+    /// <param name="title">The title.</param>
+    /// <param name="body">The text.</param>
+    [Theory]
+    [InlineData("en", "Meals planned for you", "Planned by Ann. Number of meals: 2. Date: 4 May 2026 – 5 May 2026.")]
+    [InlineData("pl", "Zaplanowane dla Ciebie posiłki", "Planuje: Ann. Liczba posiłków: 2. Termin: 04.05.2026 – 05.05.2026.")]
+    public void Localize_PlannedMeals_RendersInTheReadersLanguage(string locale, string title, string body)
+    {
+        var row = new NotificationListRow(Guid.CreateVersion7(), "MealsPlanned", "Title", "Text",
+            """{"PlannedByName":"Ann","MealCount":2,"FirstDate":"2026-05-04","LastDate":"2026-05-05"}""", CreatedAt, null);
+
+        var result = _sut.Localize(row, locale);
+
+        result.Title.ShouldBe(title);
+        result.Body.ShouldBe(body);
+    }
+
+    /// <summary>A message about planned meals whose stored values are incomplete or unreadable keeps its text.</summary>
+    /// <param name="payload">What was stored with it.</param>
+    [Theory]
+    [InlineData("""{"PlannedByName":"Ann","MealCount":2,"FirstDate":"2026-05-04"}""")]
+    [InlineData("""{"PlannedByName":"Ann","MealCount":2,"FirstDate":"2026-05-04","LastDate":"soon"}""")]
+    [InlineData("""{"MealCount":2,"FirstDate":"2026-05-04","LastDate":"2026-05-05"}""")]
+    public void Localize_PlannedMealsWithoutAllValues_KeepsStoredText(string payload)
+    {
+        var row = new NotificationListRow(Guid.CreateVersion7(), "MealsPlanned", "Title", "Text", payload, CreatedAt, null);
+
+        _sut.Localize(row, "en").Body.ShouldBe("Text");
+    }
+
     /// <summary>Older notifications without complete payload retain stored text.</summary>
     [Fact]
     public void Localize_MissingPayload_KeepsStoredText()

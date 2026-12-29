@@ -28,6 +28,7 @@
   "types": {
     "meal_reminder": "Przypomnienie o posiłku",
     "meal_missed": "Pominięty posiłek",
+    "meals_planned": "Zaplanowane posiłki",
     "water_reminder": "Przypomnienie o nawodnieniu",
     "weekly_summary": "Podsumowanie tygodnia",
     "goal_milestone": "Kamień milowy celu",
@@ -61,6 +62,7 @@
     "open_today": "Otwórz dziś",
     "log_water": "Zapisz wodę",
     "see_nutrition": "Zobacz żywienie",
+    "open_calendar": "Otwórz kalendarz",
     "open_household": "Otwórz dom"
   }
 }

@@ -38,9 +38,11 @@ public sealed class StoredTextTests(NotificationsPostgresFixture fixture) : IDis
         await HandleAsync(new HouseholdInvitationAcceptedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "Oak Street", "Ben"));
         await HandleAsync(new HouseholdInvitationDeclinedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, Guid.NewGuid(), "Oak Street", "ben@example.com"));
 
+        await HandleAsync(new MealsPlannedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, "Ann", 3, new DateOnly(2026, 5, 4), new DateOnly(2026, 5, 10)));
+
         IReadOnlyList<NotificationListRow> stored = await StoredRowsAsync(userId);
 
-        stored.Count.ShouldBe(8);
+        stored.Count.ShouldBe(9);
         stored.ShouldAllBe(text => !text.Title.Contains("{{") && !text.Body.Contains("{{"));
         stored.ShouldContain(text => text.Title == waterTitle);
     }
@@ -85,6 +87,26 @@ public sealed class StoredTextTests(NotificationsPostgresFixture fixture) : IDis
         // Without the stored text, so an unread payload cannot pass by returning the original.
         foreach (var row in stored)
             localizer.Localize(row with { Title = "", Body = "" }, language).Body.ShouldBe(row.Body);
+    }
+
+    /// <summary>A message about planned meals reads the same when it is sent and in the inbox, and names a single day once.</summary>
+    [Theory]
+    [InlineData("en", 4, "Planned by Ann. Number of meals: 3. Date: 4 May 2026.")]
+    [InlineData("en", 10, "Planned by Ann. Number of meals: 3. Date: 4 May 2026 – 10 May 2026.")]
+    [InlineData("pl", 4, "Planuje: Ann. Liczba posiłków: 3. Termin: 04.05.2026.")]
+    [InlineData("pl", 10, "Planuje: Ann. Liczba posiłków: 3. Termin: 04.05.2026 – 10.05.2026.")]
+    public async Task HandleAsync_PlannedMeals_ReadsTheSameInTheInbox(string language, int lastDay, string body)
+    {
+        var userId = $"auth|{Guid.NewGuid():N}";
+
+        await HandleAsync(new MealsPlannedIntegrationEvent(Guid.NewGuid(), Noon, userId, language, "Ann", 3,
+            new DateOnly(2026, 5, 4), new DateOnly(2026, 5, lastDay)));
+
+        var stored = (await StoredRowsAsync(userId)).ShouldHaveSingleItem();
+        var localizer = new NotificationTextLocalizer(new NotificationTemplateRegistry());
+        stored.Body.ShouldBe(body);
+        // Without the stored text, so an unread payload cannot pass by returning the original.
+        localizer.Localize(stored with { Title = "", Body = "" }, language).Body.ShouldBe(body);
     }
 
     private async Task HandleAsync<TEvent>(TEvent @event)

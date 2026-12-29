@@ -22,4 +22,6 @@ public enum NotificationType
     HouseholdInvitationAccepted,
     /// <summary>An invitation the person sent was declined.</summary>
     HouseholdInvitationDeclined,
+    /// <summary>Another household member planned meals for the person.</summary>
+    MealsPlanned,
 }
