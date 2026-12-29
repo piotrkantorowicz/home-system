@@ -2,6 +2,7 @@ namespace DietPlanner.Application.Commands.OverrideMealEntry;
 
 using DietPlanner.Application.Households;
 using DietPlanner.Application.Nutrition;
+using DietPlanner.Domain.Aggregates;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
@@ -45,7 +46,12 @@ internal sealed class OverrideMealEntryCommandHandler : ICommandHandler<Override
         if (command.ActualRecipeId is { } rawRecipeId)
         {
             actualRecipeId = RecipeId.From(rawRecipeId);
-            library.DemandReadable(await _recipeRepository.GetByIdAsync(actualRecipeId, ct), rawRecipeId);
+            Recipe? recipe = await _recipeRepository.GetByIdAsync(actualRecipeId, ct);
+
+            // The recipe already on the entry stays valid although its author made it private since, like a recorded
+            // product (EatenProductReader). A deleted recipe is not found, so it is refused.
+            if (recipe is null || entry.ActualRecipeId != actualRecipeId)
+                library.DemandReadable(recipe, rawRecipeId);
         }
 
         var productInputs = await EatenProductReader.ReadAsync(

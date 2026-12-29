@@ -784,7 +784,7 @@
   {
     "name": "get_meal_entries",
     "title": null,
-    "description": "Lists the caller's planned and eaten meals between two dates (inclusive, at most 31 days), ordered by date and slot. Use it to find occupied slots before planning. A meal without a recipeId is a snack: products eaten without a plan, listed in actualProducts. A Modified meal lists what was eaten instead in actualRecipeId and actualProducts; send those back to override_meal to keep them when changing that meal. It refuses a deleted product or recipe, and a recipe the caller can no longer see.",
+    "description": "Lists the caller's planned and eaten meals between two dates (inclusive, at most 31 days), ordered by date and slot. Use it to find occupied slots before planning. A meal without a recipeId is a snack: products eaten without a plan, listed in actualProducts. A Modified meal lists what was eaten instead in actualRecipeId and actualProducts; send those back to override_meal to keep them when changing that meal. It refuses a deleted product or recipe.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1120,7 +1120,7 @@
   {
     "name": "override_meal",
     "title": null,
-    "description": "Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal: to change part of it, read the meal with get_meal_entries and send its actualRecipeId and every actualProducts line that should stay (productId, amount, unit) with the changes. The day's nutrition then counts what was actually eaten. Recipes and newly added products must be ones the caller can see; a product already recorded on the meal may be sent again, also one shown as \"Private product\", unless it was deleted. A snack (no recipeId) takes products only.",
+    "description": "Records that the caller ate something other than the plan for one meal (status Modified): a replacement recipe, individual products, or both, never neither. Replaces any earlier override of that meal: to change part of it, read the meal with get_meal_entries and send its actualRecipeId and every actualProducts line that should stay (productId, amount, unit) with the changes. The day's nutrition then counts what was actually eaten. A newly added recipe or product must be one the caller can see; one already recorded on the meal may be sent again, also when shown as \"Private recipe\" or \"Private product\", unless it was deleted. A snack (no recipeId) takes products only.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1130,7 +1130,7 @@
           "format": "uuid"
         },
         "actualRecipeId": {
-          "description": "Recipe eaten instead of the planned one, from search_recipes, or the actualRecipeId the meal already has if the caller can still see that recipe; omit when only products were eaten.",
+          "description": "Recipe eaten instead of the planned one, from search_recipes, or the actualRecipeId the meal already has, also when it is shown as \"Private recipe\"; omit when only products were eaten.",
           "type": [
             "string",
             "null"

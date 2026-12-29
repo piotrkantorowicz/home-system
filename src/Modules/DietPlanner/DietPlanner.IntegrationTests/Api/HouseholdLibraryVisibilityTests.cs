@@ -3,9 +3,11 @@ namespace DietPlanner.IntegrationTests.Api;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using DietPlanner.Api;
 using DietPlanner.Application.Commands.PreviewImport;
 using DietPlanner.Application.Commands.ValidateImport;
+using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetMealSchedule;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
@@ -414,12 +416,19 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         hidden.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    /// <summary>A recorded recipe that its creator made private blocks saving the entry again; the answer has its id but not its name.</summary>
+    /// <summary>
+    /// A recorded recipe that its creator made private stays on the meal when the meal is changed, without its name.
+    /// On a meal that does not have it, it is refused; the answer has its id but not its name.
+    /// </summary>
     [Fact]
-    public async Task PATCH_Override_WhenRecordedRecipeWentPrivate_NamesOnlyItsId()
+    public async Task PATCH_Override_WhenRecordedRecipeWentPrivate_KeepsItOnThatMealOnly()
     {
         var hh = await SetUpAsync();
-        var mealId = await PlanOwnMealAsync(hh.Adult);
+        var ownProductId = await CreateProductAsync(hh.Adult, null);
+        var ownRecipeId = await CreateRecipeAsync(hh.Adult, ownProductId, null);
+        var slotId = await PutScheduleAsync(hh.Adult);
+        var mealId = await PlanAsync(hh.Adult, slotId, ownRecipeId, TestClock.Today);
+        var otherMealId = await PlanAsync(hh.Adult, slotId, ownRecipeId, TestClock.Today.AddDays(1));
         var productId = await CreateProductAsync(hh.Owner, null);
         var recipeId = await CreateRecipeAsync(hh.Owner, productId, "Household");
         var body = new OverrideMealEntryRequest(recipeId, []);
@@ -429,10 +438,19 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
             new UpdateRecipeRequest(secretName, null, null, 1, null, [new RecipeIngredientRequest(productId, 200m, "g")], "Private"), Ct))
             .EnsureSuccessStatusCode();
 
-        var response = await hh.Adult.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override", body, Ct);
+        var kept = await hh.Adult.PatchAsJsonAsync($"/api/v1/meals/{mealId}/override",
+            new OverrideMealEntryRequest(recipeId, [new ActualProductRequest(ownProductId, 30m, "g")]), Ct);
+        var refused = await hh.Adult.PatchAsJsonAsync($"/api/v1/meals/{otherMealId}/override", body, Ct);
+        var diary = await hh.Adult.GetStringAsync("/api/v1/meals", Ct);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        var problem = await response.Content.ReadAsStringAsync(Ct);
+        kept.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var meal = JsonSerializer.Deserialize<IReadOnlyList<MealEntryDto>>(diary, JsonSerializerOptions.Web)!.Single(m => m.Id == mealId);
+        meal.ActualRecipe.ShouldNotBeNull().ShouldSatisfyAllConditions(
+            r => r.Id.ShouldBe(recipeId), r => r.Name.ShouldBe("Private recipe"), r => r.Hidden.ShouldBeTrue());
+        meal.ActualProducts.ShouldHaveSingleItem().Amount.ShouldBe(30m);
+        diary.ShouldNotContain(secretName);
+        refused.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var problem = await refused.Content.ReadAsStringAsync(Ct);
         problem.ShouldContain("diet_planner.recipe_unavailable");
         problem.ShouldContain(recipeId.ToString());
         problem.ShouldNotContain(secretName);

@@ -131,6 +131,41 @@ public sealed class McpMealConsumptionToolsTests(DatabaseFixture db) : IClassFix
         meal.ActualProducts.ShouldHaveSingleItem().Amount.ShouldBe(40m);
     }
 
+    /// <summary>
+    /// A replacement recipe whose author made it private stays on the meal when an agent adds a product, and keeps
+    /// its name to itself. On a meal that does not have it, it is refused.
+    /// </summary>
+    [Fact]
+    public async Task OverrideMeal_FromDiaryOutput_KeepsReplacementRecipeThatWentPrivate()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (me, author) = ($"mc-hidden-{_tag}", _mcp.Rest($"mc-cook-{_tag}"));
+        var (meals, product) = await SetUpAsync(me);
+        var ingredient = await PublicProductAsync(author, $"Flour {_tag}");
+        IReadOnlyList<RecipeIngredientRequest> ingredients = [new RecipeIngredientRequest(ingredient, 80m, "g")];
+        var created = await author.PostAsJsonAsync("/api/v1/recipes",
+            new CreateRecipeRequest($"Secret cake {_tag}", null, null, 1, null, ingredients, "Public"), ct);
+        created.EnsureSuccessStatusCode();
+        var recipe = await created.Content.ReadFromJsonAsync<Guid>(ct);
+        await using var client = await _mcp.ConnectAsync(me, WriteScopes);
+        await McpTestHost.CallAsync<MealStatusDto>(client, "override_meal", new() { ["mealId"] = meals[0], ["actualRecipeId"] = recipe });
+        (await author.PutAsJsonAsync($"/api/v1/recipes/{recipe}",
+            new UpdateRecipeRequest($"Secret cake {_tag}", null, null, 1, null, ingredients, "Private"), ct)).EnsureSuccessStatusCode();
+
+        var args = Override(meals[0], product, 40m);
+        args["actualRecipeId"] = (await DiaryMealAsync(client, meals[0])).ActualRecipeId;
+        await McpTestHost.CallAsync<MealStatusDto>(client, "override_meal", args);
+        var meal = await DiaryMealAsync(client, meals[0]);
+        var refused = await McpTestHost.CallExpectingErrorAsync(
+            client, "override_meal", new() { ["mealId"] = meals[1], ["actualRecipeId"] = recipe });
+
+        meal.ActualRecipeId.ShouldBe(recipe);
+        meal.ActualRecipeName.ShouldBe("Private recipe");
+        meal.ActualProducts.ShouldHaveSingleItem().Amount.ShouldBe(40m);
+        refused.ShouldContain("not found", Case.Insensitive);
+        refused.ShouldNotContain("Secret cake");
+    }
+
     /// <summary>Reset discards completion and override data; repeating it changes nothing.</summary>
     [Fact]
     public async Task ResetMeal_ClearsOverrideAndRepeatsHarmlessly()
