@@ -2,6 +2,8 @@
   "common": {
     "close": "Close",
     "pick_a_date": "Pick a date",
+    "open_calendar": "Open calendar",
+    "date_example": "e.g. 22/12/2026",
     "session": {
       "action_failed": "That did not work. Try again.",
       "signed_out": "You are signed out",

@@ -10,13 +10,14 @@ import {
   CardDescription,
   CardContent,
   Button,
+  DateInput,
   Input,
   Field,
 } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { Loader2, Save } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
@@ -105,6 +106,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isDirty },
@@ -229,14 +231,20 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
             error={translateError(t, errors.planStartDate)}
             className="max-w-xs"
           >
-            <Input
-              id="planStartDate"
-              type="date"
-              className="tnum"
-              // No min/max/required: native validation would pre-empt the translated messages.
-              // It stays on for the number fields, where only the browser sees unparsable input.
-              {...errorProps('planStartDate', errors.planStartDate)}
-              {...register('planStartDate')}
+            <Controller
+              name="planStartDate"
+              control={control}
+              render={({ field }) => (
+                <DateInput
+                  id="planStartDate"
+                  min={EARLIEST_START}
+                  max={latestStart()}
+                  // Not required: native validation would pre-empt the translated messages.
+                  // It stays on for the number fields, where only the browser sees unparsable input.
+                  {...errorProps('planStartDate', errors.planStartDate)}
+                  {...field}
+                />
+              )}
             />
           </Field>
         </CardContent>

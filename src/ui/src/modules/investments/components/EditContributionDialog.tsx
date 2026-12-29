@@ -1,6 +1,7 @@
 import {
   Banner,
   Button,
+  DateInput,
   Dialog,
   DialogClose,
   DialogContent,
@@ -112,16 +113,13 @@ export function EditContributionDialog({
         <form className="space-y-4" noValidate onSubmit={handleSubmit}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="edit-contribution-date" label={t('date')} error={dateError ?? undefined}>
-              <Input
+              <DateInput
                 id="edit-contribution-date"
-                type="date"
                 min={EARLIEST_AS_OF}
                 max={today}
                 value={date}
                 aria-invalid={dateError !== null}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setDate(e.target.value);
-                }}
+                onChange={setDate}
               />
             </Field>
             <Field id="edit-contribution-direction" label={t('direction')}>
