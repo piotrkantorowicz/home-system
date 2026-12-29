@@ -17,6 +17,7 @@
     <ProjectReference Include="..\..\..\Shared\Shared.Abstractions.Cqrs\Shared.Abstractions.Cqrs.csproj" />
     <ProjectReference Include="..\..\..\Shared\Shared.Abstractions.Messaging\Shared.Abstractions.Messaging.csproj" />
     <ProjectReference Include="..\..\DietPlanner\DietPlanner.Contracts\DietPlanner.Contracts.csproj" />
+    <ProjectReference Include="..\..\Household\Household.Contracts\Household.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

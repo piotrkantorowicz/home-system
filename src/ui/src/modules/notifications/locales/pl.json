@@ -31,6 +31,9 @@
     "water_reminder": "Przypomnienie o nawodnieniu",
     "weekly_summary": "Podsumowanie tygodnia",
     "goal_milestone": "Kamień milowy celu",
+    "household_invitation_received": "Zaproszenie do domu",
+    "household_invitation_accepted": "Zaproszenie przyjęte",
+    "household_invitation_declined": "Zaproszenie odrzucone",
     "unknown": "Powiadomienie"
   },
   "preferences": {
@@ -57,6 +60,7 @@
   "actions": {
     "open_today": "Otwórz dziś",
     "log_water": "Zapisz wodę",
-    "see_nutrition": "Zobacz żywienie"
+    "see_nutrition": "Zobacz żywienie",
+    "open_household": "Otwórz dom"
   }
 }

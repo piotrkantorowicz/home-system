@@ -1,4 +1,14 @@
-import { AlertCircle, BarChart3, Bell, Droplet, Trophy, Utensils } from 'lucide-react';
+import {
+  AlertCircle,
+  BarChart3,
+  Bell,
+  Droplet,
+  Mail,
+  Trophy,
+  UserCheck,
+  Utensils,
+  UserX,
+} from 'lucide-react';
 
 import type { LucideIcon } from 'lucide-react';
 
@@ -11,6 +21,7 @@ export interface TypeMeta {
 
 const TODAY = { href: '/diet-planner', actionKey: 'actions.open_today' };
 const NUTRITION = { href: '/diet-planner/nutrition', actionKey: 'actions.see_nutrition' };
+const HOUSEHOLD = { href: '/household', actionKey: 'actions.open_household' };
 
 const REGISTRY: Record<string, TypeMeta> = {
   MealReminder: { icon: Utensils, labelKey: 'types.meal_reminder', destination: TODAY },
@@ -22,6 +33,21 @@ const REGISTRY: Record<string, TypeMeta> = {
   },
   WeeklySummary: { icon: BarChart3, labelKey: 'types.weekly_summary', destination: NUTRITION },
   GoalMilestone: { icon: Trophy, labelKey: 'types.goal_milestone', destination: NUTRITION },
+  HouseholdInvitationReceived: {
+    icon: Mail,
+    labelKey: 'types.household_invitation_received',
+    destination: HOUSEHOLD,
+  },
+  HouseholdInvitationAccepted: {
+    icon: UserCheck,
+    labelKey: 'types.household_invitation_accepted',
+    destination: HOUSEHOLD,
+  },
+  HouseholdInvitationDeclined: {
+    icon: UserX,
+    labelKey: 'types.household_invitation_declined',
+    destination: HOUSEHOLD,
+  },
 };
 
 const FALLBACK: TypeMeta = { icon: Bell, labelKey: 'types.unknown' };

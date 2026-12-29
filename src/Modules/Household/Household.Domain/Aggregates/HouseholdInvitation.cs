@@ -62,7 +62,7 @@ public sealed class HouseholdInvitation : AggregateRoot<HouseholdInvitationId>
         };
 
         invitation.RaiseDomainEvent(new HouseholdInvitationCreatedDomainEvent(
-            id, householdId, email?.Value, targetPersonId, role));
+            id, householdId, email?.Value, targetPersonId, role, invitedByPersonId));
 
         return invitation;
     }
@@ -117,10 +117,12 @@ public sealed class HouseholdInvitation : AggregateRoot<HouseholdInvitationId>
     public bool HasExpired(DateTime utcNow) => utcNow >= ExpiresAt;
 
     /// <summary>Marks the invitation accepted. An expired-but-pending invitation is expired instead and the call fails.</summary>
+    /// <param name="acceptedByPersonId">The person who accepts; the caller has checked <see cref="IsAddressedTo"/>.</param>
     /// <param name="utcNow">The current time, UTC.</param>
     /// <exception cref="HouseholdDomainException">The invitation is not pending, or has expired.</exception>
-    public void Accept(DateTime utcNow)
+    public void Accept(PersonId acceptedByPersonId, DateTime utcNow)
     {
+        ArgumentNullException.ThrowIfNull(acceptedByPersonId);
         EnsurePending();
 
         if (HasExpired(utcNow))
@@ -131,6 +133,7 @@ public sealed class HouseholdInvitation : AggregateRoot<HouseholdInvitationId>
 
         Status = InvitationStatus.Accepted;
         ResolvedAt = utcNow;
+        RaiseDomainEvent(new HouseholdInvitationAcceptedDomainEvent(Id, HouseholdId, InvitedByPersonId, acceptedByPersonId));
     }
 
     /// <summary>Withdraws a pending invitation.</summary>
@@ -166,6 +169,8 @@ public sealed class HouseholdInvitation : AggregateRoot<HouseholdInvitationId>
         EnsurePending();
         Status = InvitationStatus.Declined;
         ResolvedAt = utcNow;
+        RaiseDomainEvent(new HouseholdInvitationDeclinedDomainEvent(
+            Id, HouseholdId, InvitedByPersonId, Email?.Value, TargetPersonId));
     }
 
     /// <summary>Marks a pending invitation expired; a no-op for any other status.</summary>

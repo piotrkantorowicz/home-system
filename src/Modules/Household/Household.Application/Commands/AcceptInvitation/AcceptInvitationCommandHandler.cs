@@ -46,7 +46,7 @@ internal sealed class AcceptInvitationCommandHandler(
             ?? throw new NotFoundException("Household", invitation.HouseholdId.Value) { Code = HouseholdErrorCodes.NotFound };
 
         household.AddMember(caller.Id, invitation.Role, now, invitation.Nickname);
-        invitation.Accept(now);
+        invitation.Accept(caller.Id, now);
         await persons.RecordHouseholdMembershipAsync(caller, now, ct);
 
         await unitOfWork.CommitOrThrowConflictAsync(ct);

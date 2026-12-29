@@ -54,6 +54,7 @@ public static partial class InfrastructureDependencyInjection
         services.AddScoped<IUserPreferencesRepository, UserPreferencesRepository>();
         services.AddScoped<HouseholdAccessService>();
         services.AddScoped<HouseholdInvitationIssuer>();
+        services.AddScoped<MessageRecipientResolver>();
 
         // Read-side query surface for other modules + the host claims transformer.
         services.AddScoped<IHouseholdQueryService, HouseholdQueryService>();

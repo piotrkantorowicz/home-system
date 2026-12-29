@@ -29,6 +29,9 @@
     "water_reminder": "Water reminder",
     "weekly_summary": "Weekly summary",
     "goal_milestone": "Goal milestone",
+    "household_invitation_received": "Household invitation",
+    "household_invitation_accepted": "Invitation accepted",
+    "household_invitation_declined": "Invitation declined",
     "unknown": "Notification"
   },
   "preferences": {
@@ -55,6 +58,7 @@
   "actions": {
     "open_today": "Open today",
     "log_water": "Log water",
-    "see_nutrition": "See nutrition"
+    "see_nutrition": "See nutrition",
+    "open_household": "Open household"
   }
 }
