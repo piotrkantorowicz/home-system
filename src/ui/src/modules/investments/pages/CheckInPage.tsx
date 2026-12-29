@@ -149,6 +149,10 @@ export default function CheckInPage() {
             value={asOf}
             aria-invalid={showDateError}
             className="w-44"
+            // Also heard for text that leaves the date the same, where `onChange` is not called.
+            onInput={() => {
+              setTypingDate(true);
+            }}
             onChange={(day) => {
               setAsOf(day);
               setTypingDate(true);

@@ -87,6 +87,41 @@ describe('DateInput', () => {
     expect(field()).toHaveValue('31.02.2026');
   });
 
+  it('does not report a change of the text that leaves the date the same', async () => {
+    render(<Form initial="2026-12-22" />);
+
+    await userEvent.type(field(), ' ');
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field()).toHaveValue('22 Dec 2026 ');
+  });
+
+  it('reports the date again after text that was none', async () => {
+    render(<Form initial="2026-12-22" />);
+
+    await userEvent.type(field(), '{Backspace}');
+    expect(onChange).toHaveBeenLastCalledWith('');
+    await userEvent.type(field(), '6');
+
+    expect(onChange.mock.calls).toEqual([[''], ['2026-12-22']]);
+  });
+
+  it.each([
+    ['en', 'Open calendar: Day'],
+    ['pl', 'Otwórz kalendarz: Day'],
+  ])('names the calendar button after its field (%s)', async (language, name) => {
+    await i18n.changeLanguage(language);
+    render(<Form initial="" />);
+
+    expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  });
+
+  it('names the calendar button plainly without a field around it', () => {
+    render(<DateInput aria-label="Day" value="" onChange={onChange} />);
+
+    expect(screen.getByRole('button', { name: 'Open calendar' })).toBeInTheDocument();
+  });
+
   it('shows the date the form sets, over what was typed', async () => {
     render(<Form initial="" />);
     await userEvent.type(field(), 'soon');
@@ -103,7 +138,7 @@ describe('DateInput', () => {
       result.current.set('weekStart', 'sunday');
     });
     render(<Form initial="2026-12-22" />);
-    const button = screen.getByRole('button', { name: 'Otwórz kalendarz' });
+    const button = screen.getByRole('button', { name: 'Otwórz kalendarz: Day' });
 
     await userEvent.click(button);
     expect(screen.getAllByRole('columnheader', { hidden: true })[0]).toHaveTextContent(/^n/);
@@ -118,7 +153,7 @@ describe('DateInput', () => {
   it('keeps the date when the chosen day is pressed again', async () => {
     render(<Form initial="2026-12-22" />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open calendar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open calendar: Day' }));
     await userEvent.click(screen.getByRole('button', { name: /22 December 2026/ }));
 
     expect(field()).toHaveValue('22 Dec 2026');
@@ -127,7 +162,7 @@ describe('DateInput', () => {
   it('offers no day after the last one', async () => {
     render(<Form initial="2026-12-22" max="2026-12-22" />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open calendar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open calendar: Day' }));
 
     expect(screen.getByRole('button', { name: /22 December 2026/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /23 December 2026/ })).toBeDisabled();

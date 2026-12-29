@@ -454,6 +454,35 @@ describe('CheckInPage', () => {
     expect(date).toHaveAccessibleDescription(screen.getByRole('alert').textContent);
   });
 
+  it('keeps the notes when the text of the date changes but the date does not', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    await userEvent.type(await screen.findByLabelText('XTB IKE'), '850');
+    const note = screen.getByLabelText('Note for XTB IKE');
+    await userEvent.type(note, 'after the fee');
+    const date = screen.getByLabelText('Date');
+
+    await userEvent.type(date, ' ');
+
+    expect((date as HTMLInputElement).value.endsWith(' ')).toBe(true);
+    expect(note).toHaveValue('after the fee');
+  });
+
+  it('hides the date error again while wrong text is typed further', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    await screen.findByLabelText('XTB IKE');
+    const date = screen.getByLabelText('Date');
+    await userEvent.clear(date);
+    await userEvent.type(date, '31.02');
+    await userEvent.tab();
+    expect(date).toHaveAttribute('aria-invalid', 'true');
+
+    await userEvent.type(date, '.');
+
+    expect(date).toHaveAttribute('aria-invalid', 'false');
+  });
+
   it.each(['2026-08-31', '2026-08-01'])(
     'says there is no earlier balance, not none at all, on %s',
     async (date) => {

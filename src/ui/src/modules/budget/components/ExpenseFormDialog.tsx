@@ -566,11 +566,18 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
             error={errors.reason?.message}
             hint={t('reason_hint')}
           >
-            <Input
-              id="expense-reason"
-              maxLength={MAX_REASON}
-              {...register('reason')}
-              aria-invalid={!!errors.reason}
+            {/* Registered after the date: the form puts the focus on the first invalid field as registered. */}
+            <Controller
+              name="reason"
+              control={control}
+              render={({ field }) => (
+                <Input
+                  id="expense-reason"
+                  maxLength={MAX_REASON}
+                  {...field}
+                  aria-invalid={!!errors.reason}
+                />
+              )}
             />
           </Field>
         )}

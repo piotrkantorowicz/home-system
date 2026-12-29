@@ -1,6 +1,6 @@
 import { cn } from '@shared/lib/utils';
 
-import { FieldMessageContext } from './fieldMessage';
+import { FieldLabelContext, FieldMessageContext } from './fieldMessage';
 
 import type { ReactNode } from 'react';
 
@@ -34,7 +34,7 @@ export function Field({ id, label, error, hint, labelClassName, className, child
         {label}
       </label>
       <FieldMessageContext value={messageId === null ? null : { controlId: id, messageId }}>
-        {children}
+        <FieldLabelContext value={{ controlId: id, label }}>{children}</FieldLabelContext>
       </FieldMessageContext>
       {/* The keys keep them apart: an alert made out of the hint's element may stay silent. */}
       {error ? (
