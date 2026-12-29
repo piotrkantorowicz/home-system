@@ -5,6 +5,8 @@ import { api } from '../client';
 import { queryKeys } from '../queryKeys';
 import { refreshAfterSave } from '../refreshAfterSave';
 
+import type { components } from '../generated/schema';
+
 export interface Goal {
   id: string;
   dailyCalorieTarget: number | null;
@@ -18,34 +20,34 @@ export interface Goal {
   updatedAt: string | null;
 }
 
-export interface GoalData {
-  dailyCalorieTarget: number | null;
-  proteinGrams: number | null;
-  carbsGrams: number | null;
-  fatGrams: number | null;
-  fiberGrams: number | null;
-  /** Omitted or `null`: today on create, unchanged on update. */
-  planStartDate?: string | null;
-}
+/** `planStartDate` omitted or `null`: today on create, unchanged on update. */
+export type GoalData = components['schemas']['GoalRequest'];
 
-interface GoalApiResponse {
-  data?: Goal;
-  response: Response;
+/** The API types let a number be written as a string too; the app counts with numbers. */
+function toGoal(goal: components['schemas']['GoalDto']): Goal {
+  const toNumber = (value: number | string | null) =>
+    typeof value === 'string' ? Number(value) : value;
+  return {
+    ...goal,
+    dailyCalorieTarget: toNumber(goal.dailyCalorieTarget),
+    proteinGrams: toNumber(goal.proteinGrams),
+    carbsGrams: toNumber(goal.carbsGrams),
+    fatGrams: toNumber(goal.fatGrams),
+    fiberGrams: toNumber(goal.fiberGrams),
+  };
 }
 
 export function goalsOptions() {
   return queryOptions({
     queryKey: queryKeys.goals.detail(),
     queryFn: async (): Promise<Goal | null> => {
-      // REASON: /api/v1/goals is not yet in the generated openapi schema — regenerate schema to remove this cast
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      const response = (await (api as any).GET('/api/v1/goals')) as GoalApiResponse;
+      const response = await api.GET('/api/v1/goals');
 
       // An error answer may have no body, and then no `error`: it must not pass for "no goals".
       if (!response.response.ok) throw httpError('Failed to fetch goals', response.response);
 
       // Server returns null body when no goals have been set yet — that is a valid success state
-      return response.data ?? null;
+      return response.data ? toGoal(response.data) : null;
     },
   });
 }
@@ -60,18 +62,11 @@ export function useCreateGoals() {
   return useMutation({
     networkMode: 'always',
     mutationFn: async (data: GoalData) => {
-      // REASON: /api/v1/goals is not yet in the generated openapi schema — regenerate schema to remove this cast
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      const response = (await (api as any).POST('/api/v1/goals', {
-        body: data,
-      })) as GoalApiResponse;
+      const response = await api.POST('/api/v1/goals', { body: data });
 
       if (!response.response.ok) {
         throw httpError('Failed to create goals', response.response);
       }
-
-      // POST returns 201 Created with a Location header and no response body.
-      return response.data ?? null;
     },
     onSuccess: async () => {
       await refreshAfterSave(queryClient, [queryKeys.goals.detail()]);
@@ -85,18 +80,11 @@ export function useUpdateGoals() {
   return useMutation({
     networkMode: 'always',
     mutationFn: async (data: GoalData) => {
-      // REASON: /api/v1/goals is not yet in the generated openapi schema — regenerate schema to remove this cast
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      const response = (await (api as any).PUT('/api/v1/goals', {
-        body: data,
-      })) as GoalApiResponse;
+      const response = await api.PUT('/api/v1/goals', { body: data });
 
       if (!response.response.ok) {
         throw httpError('Failed to update goals', response.response);
       }
-
-      // PUT returns 204 No Content — no body is a success
-      return response.data ?? null;
     },
     onSuccess: async () => {
       await refreshAfterSave(queryClient, [queryKeys.goals.detail()]);

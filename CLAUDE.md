@@ -103,7 +103,8 @@ npm run test:coverage # Vitest (single run + coverage)
 # Run a single Vitest test file
 npx vitest run src/modules/diet-planner/components/ProductCard.test.tsx
 
-# Regenerate API types from running backend
+# Regenerate API types after `scripts/stack.sh up api`; a plain `dotnet run` leaves out the assistant's routes.
+# Every module has its own copy of the types: run generate:api:<module> for each
 npm run generate:api:diet-planner
 ```
 

@@ -391,18 +391,28 @@ export function useDeleteMeal() {
   });
 }
 
+/** The API types let a number be written as a string too; the app counts with numbers. */
+function toDailyNutrition(day: components['schemas']['DailyNutritionDto']): DailyNutrition {
+  return {
+    date: day.date,
+    calories: Number(day.calories),
+    protein: Number(day.protein),
+    carbs: Number(day.carbs),
+    fat: Number(day.fat),
+    fiber: Number(day.fiber),
+  };
+}
+
 export function nutritionSummaryOptions(params: { from: string; to: string }) {
   return queryOptions({
     queryKey: queryKeys.nutritionSummary.detail(params),
     queryFn: async (): Promise<DailyNutrition[]> => {
-      // REASON: /api/v1/meals/nutrition-summary is not yet in the generated openapi schema — regenerate schema to remove this cast
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      const response = (await (api as any).GET('/api/v1/meals/nutrition-summary', {
-        params: { query: params },
-      })) as { data?: DailyNutrition[]; response: Response };
+      const response = await api.GET('/api/v1/meals/nutrition-summary', {
+        params: { query: { From: params.from, To: params.to } },
+      });
       if (!response.response.ok)
         throw httpError('Failed to fetch nutrition summary', response.response);
-      return response.data ?? [];
+      return (response.data ?? []).map(toDailyNutrition);
     },
   });
 }
