@@ -100,6 +100,49 @@ public sealed class MealEndpointsTests : IClassFixture<DatabaseFixture>
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    /// <summary>A repeated request returns the meal already planned; the same meal under a new request id is planned again.</summary>
+    [Fact]
+    public async Task POST_MealEntry_RepeatedWithSameRequestId_PlansItOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = FreshClient($"meal-{Guid.NewGuid():N}");
+        var slotId = await EnsureBreakfastSlotAsync(client);
+        var recipeId = await CreateRecipeAsync(client, $"Test Recipe {Guid.NewGuid():N}");
+        var request = new CreateMealEntryRequest(TestClock.Today, slotId, recipeId, 1m, null, null, null, ClientRequestId: Guid.NewGuid());
+
+        Guid first = await PlanAsync(request);
+        Guid repeated = await PlanAsync(request);
+        Guid onPurpose = await PlanAsync(request with { ClientRequestId = Guid.NewGuid() });
+
+        repeated.ShouldBe(first);
+        var meals = await client.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct);
+        meals.ShouldNotBeNull().Select(m => m.Id).ShouldBe([first, onPurpose], ignoreOrder: true);
+
+        async Task<Guid> PlanAsync(CreateMealEntryRequest body)
+        {
+            var response = await client.PostAsJsonAsync("/api/v1/meals", body, ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.Created);
+            return await response.Content.ReadFromJsonAsync<Guid>(ct);
+        }
+    }
+
+    /// <summary>An empty request id names no request, so it is refused instead of matching every other meal sent with it.</summary>
+    [Fact]
+    public async Task POST_MealEntry_EmptyRequestId_Returns400()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = FreshClient($"meal-{Guid.NewGuid():N}");
+        var slotId = await EnsureBreakfastSlotAsync(client);
+        var recipeId = await CreateRecipeAsync(client, $"Test Recipe {Guid.NewGuid():N}");
+
+        var response = await client.PostAsJsonAsync("/api/v1/meals",
+            new CreateMealEntryRequest(TestClock.Today, slotId, recipeId, 1m, null, null, null, ClientRequestId: Guid.Empty), ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var meals = await client.GetFromJsonAsync<List<MealEntryDto>>("/api/v1/meals", ct);
+        meals.ShouldNotBeNull().ShouldBeEmpty();
+    }
+
     /// <summary>Deleting slot with entries: <c>PUT</c> meal schedule returns 422.</summary>
     [Fact]
     public async Task PUT_MealSchedule_DeletingSlotWithEntries_Returns422()

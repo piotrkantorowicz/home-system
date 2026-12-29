@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@shared/components/ui/Dialog';
 import { useToast } from '@shared/context/ToastContext';
+import { useRequestIds } from '@shared/hooks/useRequestIds';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { format, parseISO } from 'date-fns';
 import { useState } from 'react';
@@ -30,15 +31,22 @@ export function CopyMealDialog({ meal, personId, onClose }: CopyMealDialogProps)
   const { t } = useTranslation();
   const toast = useToast();
   const singleFlight = useSingleFlight();
+  const requestIds = useRequestIds();
   const copyMeals = useCopyMeals();
   const from = meal.date.slice(0, 10);
   const [days, setDays] = useState<string[]>([]);
 
   const save = async () => {
-    const { copied, failed, error } = await copyMeals.mutateAsync(
+    const requests = days.toSorted().map((day) => {
       // The position among the meals of its own day means nothing on another one.
-      days.toSorted().map((day) => ({ ...mealCopy(meal, day, personId), sequenceOrder: null })),
-    );
+      const copy = { ...mealCopy(meal, day, personId), sequenceOrder: null };
+      const signature = JSON.stringify(copy);
+      return { signature, body: { ...copy, clientRequestId: requestIds.idFor(signature) } };
+    });
+    const { copied, failed, error } = await copyMeals.mutateAsync(requests.map(({ body }) => body));
+    // A day that was copied and is chosen again is meant to get the meal twice.
+    for (const { signature, body } of requests)
+      if (!failed.includes(body)) requestIds.forget(signature);
     if (failed.length === 0) {
       toast.success(t('calendar.copy_meal.success', { count: copied }));
       onClose();

@@ -22,6 +22,7 @@ import { Input } from '@shared/components/ui/Input';
 import { Label } from '@shared/components/ui/Label';
 import { Select } from '@shared/components/ui/Select';
 import { useToast } from '@shared/context/ToastContext';
+import { useRequestId } from '@shared/hooks/useRequestId';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
 import { useId, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,6 +57,7 @@ export function SnackDialog({
   const toast = useToast();
   const id = useId();
   const singleFlight = useSingleFlight();
+  const requestId = useRequestId();
   const record = useRecordSnack();
   const update = useUpdateSnack();
   const isSaving = record.isPending || update.isPending;
@@ -91,7 +93,13 @@ export function SnackDialog({
     };
     try {
       if (snack) await update.mutateAsync({ id: snack.id, data });
-      else await record.mutateAsync({ ...data, personId: personId ?? null });
+      else {
+        const request = { ...data, personId: personId ?? null };
+        await record.mutateAsync({
+          ...request,
+          clientRequestId: requestId.idFor(JSON.stringify(request)),
+        });
+      }
       toast.success(t(snack ? 'snack_form.edit_success' : 'snack_form.add_success'));
       onClose();
     } catch (error) {
