@@ -711,6 +711,29 @@ namespace DietPlanner.Infrastructure.Migrations
                     b.ToTable("operation_receipts", (string)null);
                 });
 
+            modelBuilder.Entity("DietPlanner.Domain.Ledgers.PlannedMealNotice", b =>
+                {
+                    b.Property<Guid>("MealEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("meal_entry_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<Guid>("PlannedByPersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("planned_by_person_id");
+
+                    b.HasKey("MealEntryId");
+
+                    b.ToTable("planned_meal_notices", (string)null);
+                });
+
             modelBuilder.Entity("DietPlanner.Domain.Ledgers.RecipeImageRevision", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1116,6 +1139,15 @@ namespace DietPlanner.Infrastructure.Migrations
                         .WithMany("Ingredients")
                         .HasForeignKey("RecipeId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("DietPlanner.Domain.Ledgers.PlannedMealNotice", b =>
+                {
+                    b.HasOne("DietPlanner.Domain.Aggregates.MealEntry", null)
+                        .WithOne()
+                        .HasForeignKey("DietPlanner.Domain.Ledgers.PlannedMealNotice", "MealEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DietPlanner.Domain.Aggregates.MealEntry", b =>

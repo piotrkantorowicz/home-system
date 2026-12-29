@@ -36,6 +36,10 @@ internal sealed record HouseholdRoster(
     public string? NameOf(Guid personId)
         => Members.FirstOrDefault(m => m.PersonId == personId)?.DisplayName;
 
+    /// <summary>Whether a household member can sign in, and so can read a message.</summary>
+    public bool HasLogin(Guid personId)
+        => Members.Any(m => m.PersonId == personId && m.AuthSubject is not null);
+
     /// <summary>The caller's library access from this same lookup, for a handler that needs both.</summary>
     public LibraryAccess LibraryAccessFor(string callerSubject)
         => new(callerSubject, CallerRole, [.. Members.Select(m => m.AuthSubject).OfType<string>()]);

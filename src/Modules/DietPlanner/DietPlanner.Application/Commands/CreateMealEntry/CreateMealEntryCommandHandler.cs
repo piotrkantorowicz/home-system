@@ -3,6 +3,7 @@ namespace DietPlanner.Application.Commands.CreateMealEntry;
 using DietPlanner.Application.Households;
 using DietPlanner.Application.OperationReceipts;
 using DietPlanner.Domain.Aggregates;
+using DietPlanner.Domain.Ledgers;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
 using Shared.Abstractions.Core.Domain;
@@ -12,6 +13,7 @@ internal sealed class CreateMealEntryCommandHandler(
     IMealEntryRepository repository,
     IMealScheduleConfigRepository scheduleRepository,
     IRecipeRepository recipeRepository,
+    IPlannedMealNoticeRepository notices,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     HouseholdRosterProvider households,
@@ -61,6 +63,9 @@ internal sealed class CreateMealEntryCommandHandler(
             command.MealTime, command.SequenceOrder, now);
 
         await repository.AddAsync(entry, ct);
+        if (personId != command.PersonId && roster.HasLogin(personId))
+            await notices.AddAsync(PlannedMealNotice.Create(id, personId, command.PersonId, now), ct);
+
         await unitOfWork.CommitAsync(ct);
 
         return id.Value;

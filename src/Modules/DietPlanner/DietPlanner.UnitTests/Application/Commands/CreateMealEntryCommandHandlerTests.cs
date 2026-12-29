@@ -1,10 +1,13 @@
 namespace DietPlanner.UnitTests.Application.Commands;
 
 using DietPlanner.Application.Commands.CreateMealEntry;
+using DietPlanner.Application.Households;
 using DietPlanner.Application.OperationReceipts;
 using DietPlanner.Domain.Aggregates;
+using DietPlanner.Domain.Ledgers;
 using DietPlanner.Domain.Repositories;
 using DietPlanner.Domain.ValueObjects;
+using Household.Contracts.Interfaces;
 using Microsoft.Extensions.Time.Testing;
 using Shared.Abstractions.Core.Domain;
 
@@ -15,6 +18,7 @@ public sealed class CreateMealEntryCommandHandlerTests
     private readonly IMealScheduleConfigRepository _scheduleRepository =
         Substitute.For<IMealScheduleConfigRepository>();
     private readonly IRecipeRepository _recipeRepository = Substitute.For<IRecipeRepository>();
+    private readonly IPlannedMealNoticeRepository _notices = Substitute.For<IPlannedMealNoticeRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly FakeTimeProvider _clock = TestClock.Create();
     private readonly CreateMealEntryCommandHandler _sut;
@@ -24,9 +28,43 @@ public sealed class CreateMealEntryCommandHandlerTests
     {
         _recipeRepository.GetByIdAsync(Arg.Any<RecipeId>(), Arg.Any<CancellationToken>())
             .Returns(ci => Recipe.Create(ci.Arg<RecipeId>(), "Oats", null, null, 1, null, "user-1", TestClock.UtcNow));
-        _sut = new CreateMealEntryCommandHandler(
-            _repository, _scheduleRepository, _recipeRepository, _unitOfWork, _clock, TestHouseholds.Solo(),
+        _sut = CreateHandler(TestHouseholds.Solo());
+    }
+
+    private CreateMealEntryCommandHandler CreateHandler(HouseholdRosterProvider households)
+        => new(_repository, _scheduleRepository, _recipeRepository, _notices, _unitOfWork, _clock, households,
             new OperationReplay(Substitute.For<IOperationReceiptRepository>()));
+
+    /// <summary>Only a member with a login, other than the planner, has to be told about the meal.</summary>
+    /// <param name="forSelf">Whether the planner names themselves.</param>
+    /// <param name="subject">The login of the person the meal is for.</param>
+    /// <param name="notices">How many notices are stored.</param>
+    [Theory]
+    [InlineData(false, "user-2", 1)]
+    [InlineData(false, null, 0)]
+    [InlineData(true, "user-1", 0)]
+    public async Task HandleAsync_ForAPersonInTheHousehold_StoresANoticeOnlyWhenSomebodyElseCanReadIt(
+        bool forSelf, string? subject, int notices)
+    {
+        var planner = Guid.NewGuid();
+        var person = forSelf ? planner : Guid.NewGuid();
+        List<HouseholdContextMember> members = [new(planner, "Ann", "Owner", false, "user-1")];
+        if (!forSelf)
+            members.Add(new(person, "Ben", "Adult", subject is null, subject));
+        var schedule = MealScheduleConfig.Create(MealScheduleConfigId.New(), person, [("Lunch", new TimeOnly(12, 0))], TestClock.UtcNow);
+        _scheduleRepository.GetByPersonIdAsync(person, Arg.Any<CancellationToken>()).Returns(schedule);
+        var sut = CreateHandler(TestHouseholds.With(new HouseholdContext(Guid.NewGuid(), planner, "Owner", members)));
+
+        var id = await sut.HandleAsync(
+            new CreateMealEntryCommand(planner, new DateOnly(2024, 3, 15), schedule.Slots.Single().Id.Value, Guid.NewGuid(),
+                1m, null, null, null, "user-1", ForPersonId: person),
+            TestContext.Current.CancellationToken);
+
+        await _notices.Received(notices).AddAsync(
+            Arg.Is<PlannedMealNotice>(n => n.MealEntryId.Value == id && n.PersonId == person
+                && n.PlannedByPersonId == planner && n.CreatedAt == TestClock.UtcNow),
+            Arg.Any<CancellationToken>());
+        _notices.ReceivedCalls().Count().ShouldBe(notices);
     }
 
     /// <summary>With valid command: <c>HandleAsync</c> adds meal entry and commits.</summary>

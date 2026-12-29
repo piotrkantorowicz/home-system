@@ -45,6 +45,7 @@ function renderItem(
             }
           />
           <Route path="/diet-planner" element={<div>today-page</div>} />
+          <Route path="/diet-planner/calendar" element={<div>calendar-page</div>} />
           <Route path="/household" element={<div>household-page</div>} />
         </Routes>
       </MemoryRouter>
@@ -123,5 +124,13 @@ describe('NotificationListItem', () => {
     expect(button).toHaveTextContent('actions.open_household');
     await userEvent.click(button);
     expect(screen.getByText('household-page')).toBeInTheDocument();
+  });
+
+  it('opens the calendar from a message about planned meals', async () => {
+    renderItem({ ...baseNotification, type: 'MealsPlanned' });
+    const button = screen.getByRole('button');
+    expect(button).toHaveTextContent('actions.open_calendar');
+    await userEvent.click(button);
+    expect(screen.getByText('calendar-page')).toBeInTheDocument();
   });
 });
