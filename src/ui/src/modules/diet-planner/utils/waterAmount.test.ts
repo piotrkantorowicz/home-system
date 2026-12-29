@@ -35,4 +35,10 @@ describe('waterField', () => {
     expect(field.inUnit(5000)).toBe(field.max);
     expect(Number(field.toText(field.step(5000, 1)))).toBe(field.max);
   });
+
+  it.each(['ml', 'L', 'oz'] as const)('never shows less in %s than the field takes', (unit) => {
+    const field = waterField(unit);
+
+    expect(Number(field.toText(field.step(1, -1)))).toBe(field.min);
+  });
 });
