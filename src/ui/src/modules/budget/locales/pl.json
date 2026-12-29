@@ -367,6 +367,7 @@
   "payment_undone": "Cofnięto płatność.",
   "undo_reason": "Cofnięto zaraz po zapisaniu",
   "undo_error": "Nie udało się cofnąć płatności. Mogła się zmienić; odświeżyliśmy listę.",
+  "undo_not_sent": "Nie udało się cofnąć płatności. Spróbuj ponownie.",
   "repayment_stale": "Salda zmieniły się od czasu tej sugestii. Sprawdź kwotę przed potwierdzeniem.",
   "show_all": "Pokaż wszystkie ({{count}})",
   "show_recent": "Pokaż tylko ostatnie",

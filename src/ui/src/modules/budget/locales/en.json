@@ -349,6 +349,7 @@
   "payment_undone": "Payment undone.",
   "undo_reason": "Undone right after recording",
   "undo_error": "Could not undo that payment. It may have changed; the list was refreshed.",
+  "undo_not_sent": "Could not undo that payment. Try again.",
   "repayment_stale": "The balances changed since this suggestion was made. Check the amount before confirming.",
   "show_all": "Show all ({{count}})",
   "show_recent": "Show recent only",
