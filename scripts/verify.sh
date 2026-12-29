@@ -16,6 +16,9 @@
 # Otherwise only the touched modules — their test projects are built (deps come along) and
 # `dotnet format` sees only the changed .cs files.
 #
+# UI scope: --staged runs only the tests related to the staged files and no production build.
+# --branch, --all and CI run every UI test and the build.
+#
 # Exit 0 = everything selected passed. Prints a summary table at the end.
 set -uo pipefail
 
@@ -153,6 +156,26 @@ lint_cached() {
   "${lint[@]}"
 }
 
+# The UI tests that the staged files can affect. Vitest finds them through imports, so everything it
+# cannot follow runs the whole suite: styles, texts, configuration, test setup, a deleted file and the
+# backend's tool catalogs. Tests that read source files themselves import nothing, so they always run.
+vitest_staged() {              # run in src/ui
+  local changed file related=()
+  changed=$(grep -E "$FRONTEND_RE" <<< "$FILES")
+  while IFS= read -r file; do
+    if [[ ! "$file" =~ ^src/ui/src/.+\.tsx?$ || "$file" == src/ui/src/test/* || ! -f "$ROOT/$file" ]]; then
+      echo "Running every test because of $file"
+      npx vitest run --reporter=dot
+      return
+    fi
+    related+=("$ROOT/$file")
+  done <<< "$changed"
+  while IFS= read -r file; do
+    [[ -z "$file" ]] || related+=("$ROOT/$file")
+  done <<< "$(git -C "$ROOT" grep -lE 'readFileSync|\?raw|import\.meta\.glob' -- 'src/ui/src/*.test.ts' 'src/ui/src/*.test.tsx')"
+  npx vitest related --run --passWithNoTests --reporter=dot "${related[@]}"
+}
+
 # WebApplicationFactory-based integration tests each open inotify watchers; a dev box with an
 # IDE + Vite running hits the 128-instance user limit fast. Polling avoids it entirely.
 export DOTNET_USE_POLLING_FILE_WATCHER=1
@@ -236,17 +259,22 @@ fi
 if matches "$FRONTEND_RE"; then
   pushd src/ui >/dev/null
   LINT=(npm run -s lint)
+  VITEST=(npx vitest run --reporter=dot)
   # The hook lints with a cache (minutes → seconds). It can miss a type-aware finding in a file that did
   # not change itself, so --branch, --all and CI lint without it.
-  if [[ "$MODE" == staged ]]; then LINT=(lint_cached); fi
+  if [[ "$MODE" == staged ]]; then LINT=(lint_cached); VITEST=(vitest_staged); fi
   echo
   bg_step "ui format:check" npm run -s format:check
   bg_step "ui lint" "${LINT[@]}"
   bg_step "ui type-check" npm run -s type-check
-  bg_step "ui vitest" npx vitest run --reporter=dot
+  bg_step "ui vitest" "${VITEST[@]}"
   bg_wait
   # Not in parallel: it writes the same tsc build files as the type-check.
-  step "ui build" npm run -s build
+  if [[ "$MODE" == staged ]]; then
+    record "ui build" "⏭ skipped (--branch and CI run it)"
+  else
+    step "ui build" npm run -s build
+  fi
   popd >/dev/null
 fi
 

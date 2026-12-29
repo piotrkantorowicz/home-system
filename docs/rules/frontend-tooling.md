@@ -72,7 +72,7 @@ Single quotes. Tailwind classes are sorted by the plugin — never hand-order th
 | `format` / `format:check` | Prettier over `src/**/*.{ts,tsx,css,json}` |
 | `type-check` | `tsc -b` — the root `tsconfig.json` is references-only, so `tsc --noEmit` on it checks nothing |
 | `test` / `test:ui` / `test:coverage` | Vitest watch / UI / single run + v8 coverage |
-| `check` | type-check + lint + test:coverage — what CI runs |
+| `check` | type-check + lint + a single Vitest run |
 | `generate:api:<module>` | `openapi-typescript` from the running backend → `modules/<module>/api/generated/schema.ts` |
 | `prepare` | points `core.hooksPath` at `.husky` |
 
@@ -80,7 +80,7 @@ Single quotes. Tailwind classes are sorted by the plugin — never hand-order th
 
 | Hook | What it does |
 |---|---|
-| `pre-commit` | `lint-staged` in `src/ui` (ESLint `--fix` + Prettier on staged `ts/tsx`, Prettier on `json/css/md`), then `scripts/verify.sh --staged --no-integration` — path-aware backend/frontend/e2e checks; integration tests run in `scripts/verify.sh --branch` and CI. ESLint uses a cache here only; the first commit in a new worktree fills it |
+| `pre-commit` | `lint-staged` in `src/ui` (ESLint `--fix` + Prettier on staged `ts/tsx`, Prettier on `json/css/md`), then `scripts/verify.sh --staged --no-integration` — path-aware backend/frontend/e2e checks; integration tests run in `scripts/verify.sh --branch` and CI. Of the UI tests it runs those related to the staged files, and all of them when Vitest cannot tell (styles, texts, configuration, test setup, a deleted file); the production build is left to `--branch` and CI. ESLint uses a cache here only; the first commit in a new worktree fills it |
 | `commit-msg` | `commitlint` (`@commitlint/config-conventional`, lower-case subject, header ≤ 72) |
 | `pre-push` | branch name must match `<type>/<issue>-<kebab-slug>` |
 
@@ -89,8 +89,9 @@ Hooks need `src/ui/node_modules` — a fresh clone or a new git worktree must ru
 
 ## CI (`.github/workflows/`)
 
-- `frontend-ci.yml` — type-check, lint, format:check, test:coverage, build (on `src/ui/**` changes)
-- `backend-ci.yml` — restore, `dotnet format --verify-no-changes`, build, `dotnet test` on the whole solution
+- `frontend-ci.yml` — on `src/ui/**` changes, in parallel: lint; Vitest in two shards; type-check, format:check and build
+- `backend-ci.yml` — in parallel: `dotnet format --verify-no-changes`; build and `dotnet test` (a PR runs the test projects it can affect, a push all of them)
+- In both, the last job carries the name of the required check and fails unless every job before it passed. A new job goes into its `needs`
 - `pr-hygiene.yml` — every PR: commitlint on commits + PR title (with the PR number that a squash adds), branch name, linked issue, `CLAUDE.md` ↔ `AGENTS.md` sync
 - `e2e-nightly.yml` — nightly (03:00 UTC) + `workflow_dispatch` + PRs targeting `main`: the Playwright suite against the real stack (Docker infra, backend, Vite); the PR run is report-only, not yet a required check — see `docs/e2e/README.md` § Nightly CI
 

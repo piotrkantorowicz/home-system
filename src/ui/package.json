@@ -22,7 +22,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "prepare": "cd ../.. && git config core.hooksPath .husky",
-    "check": "npm run type-check && npm run lint && npm run test:coverage"
+    "check": "npm run type-check && npm run lint && vitest run"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.22",
