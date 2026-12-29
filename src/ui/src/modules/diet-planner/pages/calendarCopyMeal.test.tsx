@@ -580,8 +580,8 @@ describe('copying the week before', () => {
       finish();
     });
 
-    it('names none after a reload before anything was saved, and offers the copy again', async () => {
-      serveMeals([oatmeal, lunch]);
+    /** No meal is saved until `finish` is called. */
+    function stopAtFirstMeal() {
       let finish: () => void = () => undefined;
       const held = new Promise<void>((resolve) => {
         finish = resolve;
@@ -592,18 +592,52 @@ describe('copying the week before', () => {
           return HttpResponse.json({}, { status: 500 });
         }),
       );
-      const { unmount } = await copyWeek();
-      expect(window.localStorage).toHaveLength(1);
-      unmount();
-      renderCalendar('/calendar?view=week&date=2020-01-22');
+      return () => {
+        finish();
+      };
+    }
 
+    /** The week as a reload finds it before anything was saved: empty, with the offer. */
+    async function reopenEmpty({ unmount }: { unmount: () => void }) {
+      unmount();
+      const page = renderCalendar('/calendar?view=week&date=2020-01-22');
       expect(
         await screen.findByRole('button', { name: 'Copy the week before (2 meals)' }),
       ).toHaveAttribute('aria-disabled', 'false');
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+      return page;
+    }
+
+    it('names them when the first meal is saved only after the reload', async () => {
+      serveMeals([oatmeal, lunch]);
+      const finish = stopAtFirstMeal();
+      const empty = await reopenEmpty(await copyWeek());
+      created.push({ ...oatmeal, date: '2020-01-22', clientRequestId: 'late' });
+
+      await reopen(empty);
+
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+      expect(screen.getByText('Fri 24 Jan · Lunch · Tomato soup')).toBeInTheDocument();
+      finish();
+    });
+
+    it('forgets a copy that had saved nothing ten minutes after it started', async () => {
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      vi.useFakeTimers({ toFake: ['Date'] });
+      serveMeals([oatmeal, lunch]);
+      const finish = stopAtFirstMeal();
+      const page = await copyWeek();
+      const empty = await reopenEmpty(page);
+      expect(window.localStorage).toHaveLength(1);
+
+      vi.setSystemTime(Date.now() + 11 * 60 * 1000);
+      await reopenEmpty(empty);
+
       await waitFor(() => {
         expect(window.localStorage).toHaveLength(0);
       });
-      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
       finish();
     });
 

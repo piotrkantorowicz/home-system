@@ -28,7 +28,7 @@ interface CopyPreviousWeekProps {
    * Gets every meal of a copy twice: as missing when it starts, in case the page is closed before it
    * ends, and with what is known once it has finished, also when every answer was lost.
    */
-  onCopied: (meals: WeekCopyMeal[]) => void;
+  onCopied: (meals: WeekCopyMeal[], unfinished: boolean) => void;
 }
 
 /** Fills an empty week with the meals of the week before. Nothing when that one is empty too. */
@@ -67,7 +67,10 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
       const signature = JSON.stringify([meal.id, request]);
       return { meal, body: { ...request, clientRequestId: requestIds.idFor(signature) } };
     });
-    const report = (isCopied: (body: (typeof copies)[number]['body']) => boolean) => {
+    const report = (
+      isCopied: (body: (typeof copies)[number]['body']) => boolean,
+      unfinished: boolean,
+    ) => {
       onCopied(
         copies.map(({ meal, body }) => ({
           id: meal.id,
@@ -78,9 +81,10 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
           recipeName: meal.recipeName,
           copied: isCopied(body),
         })),
+        unfinished,
       );
     };
-    report(() => false);
+    report(() => false, true);
     const { copied, failed, error } = await copyMeals.mutateAsync(copies.map(({ body }) => body));
     // Until then every meal is sent again, also those that were copied.
     if (failed.length === 0) requestIds.reset();
@@ -91,7 +95,7 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
           ? t(saveErrorKey(error, 'calendar.copy_week.error'))
           : t('calendar.copy_week.partial', { copied, total: meals.length }),
       );
-    report((body) => !failed.includes(body));
+    report((body) => !failed.includes(body), false);
   };
 
   return (
