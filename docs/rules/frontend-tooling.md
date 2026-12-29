@@ -11,7 +11,7 @@ typescript-eslint  strictTypeChecked + stylisticTypeChecked   (projectService: t
 react-hooks v7     recommended  + exhaustive-deps: error      (includes React Compiler rules)
 react-refresh      only-export-components: warn (allowConstantExport)
 jsx-a11y           recommended
-import             no-cycle: error, no-duplicates: error, order: warn (alphabetised, groups, newlines)
+import             no-duplicates: error, order: warn (alphabetised, groups, newlines)
 project rules      no-explicit-any, consistent-type-imports, no-non-null-assertion,
                    prefer-nullish-coalescing, prefer-optional-chain, no-floating-promises,
                    await-thenable, no-unused-vars (^_ ignored), no-console (warn/error allowed),
@@ -33,6 +33,12 @@ Rules that bite most often and how to satisfy them:
 | `react-refresh/only-export-components` | keep non-component exports (schemas, constants) in separate files |
 
 `eslint-disable` is allowed only with `// REASON:` on the same or previous line.
+
+## Import cycles (`src/ui/.oxlintrc.json`)
+
+`oxlint` finds import cycles, and nothing else: one through an alias, a re-export or an `import type` counts too. It does
+not follow a dynamic `import()`. To fix a cycle, move what both files need to a third one. `npm run lint` runs it before
+ESLint; `src/test/importCycles.test.ts` checks that it still reports a cycle.
 
 ## Modern JavaScript
 
@@ -68,7 +74,8 @@ Single quotes. Tailwind classes are sorted by the plugin — never hand-order th
 |---|---|
 | `dev` | Vite dev server on `:5173`, proxies `/authentik` to `:9000` |
 | `build` | `tsc -b && vite build` |
-| `lint` / `lint:fix` | ESLint |
+| `lint` / `lint:fix` | `lint:cycles`, then ESLint / ESLint with `--fix` |
+| `lint:cycles` | oxlint, import cycles only |
 | `format` / `format:check` | Prettier over `src/**/*.{ts,tsx,css,json}` |
 | `type-check` | `tsc -b` — the root `tsconfig.json` is references-only, so `tsc --noEmit` on it checks nothing |
 | `test` / `test:ui` / `test:coverage` | Vitest watch / UI / single run + v8 coverage |
@@ -86,6 +93,21 @@ Single quotes. Tailwind classes are sorted by the plugin — never hand-order th
 
 Hooks need `src/ui/node_modules` — a fresh clone or a new git worktree must run
 `cd src/ui && npm ci` before the first commit.
+
+## What `scripts/verify.sh` skips
+
+A check that passed is skipped until something it can depend on changes. The summary says so, and `--fresh` runs everything.
+
+- What counts, staged or not: the files of its area (backend, UI or e2e), ignored settings files, `verify.sh`, the installed
+  packages and the versions of .NET or Node. `area_files` lists what an area does not read; everything else counts.
+- A check is remembered only after it passed and when no file changed during the run. Backend tests also need a build in the
+  same run, so `--no-build` proves nothing for later.
+- A full check covers the smaller one of the hook, not the other way round: a commit right after a green `--branch` runs
+  nothing again.
+- Not noticed: a change outside the repo, such as another Docker image under the same tag. Use `--fresh`.
+- What passed is kept per checkout in its git folder (`verify-passed/`), for 14 days. CI does not use the script.
+
+Backend test projects run three at a time, each with its own output. `VERIFY_TEST_JOBS=1` runs them one after another.
 
 ## CI (`.github/workflows/`)
 

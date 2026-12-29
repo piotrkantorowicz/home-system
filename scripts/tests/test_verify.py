@@ -62,7 +62,6 @@ class VerifyTests(unittest.TestCase):
                             ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                              "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={root}/hooks", *command],
                             cwd=cwd, env=env, capture_output=True, text=True)
-                    (root / "e2e").mkdir()
                     (root / "e2e/other.spec.ts").write_text("before\n")
                     git("add", "e2e")
                     self.assertEqual(0, git("commit", "-m", "test: fixture").returncode)
@@ -164,6 +163,7 @@ class VerifyTests(unittest.TestCase):
         shutil.copy(SCRIPT, root / "scripts/verify.sh")
         (root / "src/ui").mkdir(parents=True)
         (root / "src/ui/changed.ts").write_text("changed\n")
+        (root / "e2e").mkdir()
         git("add", ".")
         stubs = root / "stubs"
         stubs.mkdir()
@@ -449,6 +449,227 @@ class VerifyTests(unittest.TestCase):
             for args in (["--base", "origin/missing"], ["--base"], ["--staged", "--base", "origin/main"]):
                 with self.subTest(args=args):
                     self.assertEqual(64, self.run_branch(root, *args).returncode)
+
+
+class SkipTests(unittest.TestCase):
+    """What passed is skipped until something it depends on changes. Stubs and their log are outside the repo."""
+
+    UNIT = "src/Modules/Demo/Demo.UnitTests/Demo.UnitTests.csproj"
+    INTEGRATION = "src/Modules/Demo/Demo.IntegrationTests/Demo.IntegrationTests.csproj"
+    CODE = "src/Modules/Demo/Demo.Domain/Thing.cs"
+    BACKEND = {"dotnet build (Demo)", "dotnet format", "Demo.UnitTests", "Demo.IntegrationTests"}
+    UI = {"ui format:check", "ui lint", "ui type-check", "ui vitest", "ui build"}
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root, self.stubs, self.log = (Path(temp.name) / name for name in ("repo", "stubs", "calls.log"))
+        self.root.mkdir()
+        self.stubs.mkdir()
+        self.env = {**os.environ, "PATH": f"{self.stubs}:{os.environ['PATH']}", "LOG": str(self.log)}
+        self.stub()
+        self.git("init", "-b", "main")
+        (self.root / "scripts").mkdir()
+        shutil.copy(SCRIPT, self.root / "scripts/verify.sh")
+        self.write(".gitignore", "node_modules\n.env.local\nbin/\n")
+        for path in (self.UNIT, self.INTEGRATION, self.CODE, "src/Modules/Demo/Demo.Domain/Old.cs", "src/ui/src/a.ts", "src/ui/src/b.ts", "e2e/a.spec.ts",
+                     "src/Modules/Other/Other.UnitTests/Other.UnitTests.csproj"):
+            self.write(path, "before\n")
+        self.git("add", ".")
+        self.git("commit", "-m", "test: fixture")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("switch", "-c", "fix/1-example")
+
+    def git(self, *args):
+        result = subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "core.hooksPath=/dev/null",
+             "-c", "commit.gpgsign=false", *args], cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+        return result.stdout
+
+    def write(self, path, text):
+        (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / path).write_text(text)
+
+    def stub(self, body=""):
+        for name in ("npm", "npx", "dotnet", "docker"):
+            tool = self.stubs / name
+            tool.write_text(f'#!/bin/sh\ncase "$*" in --version|info) echo "${{TOOL_VERSION:-1}}"; exit 0 ;; esac\n'
+                            f'echo "{name} $*" >> "$LOG"\n{body}\nexit 0\n')
+            tool.chmod(0o755)
+
+    def verify(self, *args, expected=0, **env):
+        """Runs the script; returns the checks that ran, those skipped as unchanged, and the output."""
+        result = subprocess.run(["bash", "scripts/verify.sh", *args], cwd=self.root, env={**self.env, **env},
+                                capture_output=True, text=True)
+        output = result.stdout + result.stderr
+        self.assertEqual(expected, result.returncode, output)
+        ran, unchanged = set(), set()
+        for line in result.stdout.split("════════ verify")[1].splitlines()[1:]:
+            name = line[:40].strip()
+            if "✅" in line or "❌" in line:
+                ran.add(name)
+            elif "nothing changed" in line:
+                unchanged.add(name)
+        return ran, unchanged, output
+
+    def test_a_commit_after_a_green_branch_run_skips_everything(self):
+        self.write(self.CODE, "after\n")
+        self.write("src/ui/src/a.ts", "after\n")
+        self.write("src/ui/src/b.ts", "after\n")
+        self.write("e2e/a.spec.ts", "after\n")
+        ran, unchanged, _ = self.verify("--branch")
+        self.assertEqual((self.BACKEND | self.UI | {"e2e tsc"}, set()), (ran, unchanged))
+        self.assertEqual("", self.git("diff", "--cached", "--name-only"), "the index of the user must not change")
+        self.log.unlink()
+
+        self.git("add", self.CODE, "src/ui/src/a.ts", "e2e/a.spec.ts")
+        ran, unchanged, _ = self.verify("--staged", "--no-integration")
+        self.assertEqual(set(), ran)
+        self.assertEqual(self.BACKEND | self.UI | {"e2e tsc"} - {"ui build"},
+                         unchanged | {"Demo.IntegrationTests", "ui build"})
+        self.assertFalse(self.log.exists(), "no tool may run")
+
+        self.git("add", ".")
+        self.git("commit", "-m", "test: change")
+        self.assertEqual(set(), self.verify("--branch")[0])
+
+    def test_a_new_change_runs_only_the_checks_of_its_area_again(self):
+        changes = {
+            "unstaged": (self.BACKEND, lambda: self.write(self.CODE, "newer\n")),
+            "staged": (self.BACKEND, lambda: (self.write(self.CODE, "staged\n"), self.git("add", self.CODE))),
+            "untracked": (self.BACKEND, lambda: self.write("src/Modules/Demo/Demo.Domain/New.cs", "new\n")),
+            "deleted": (self.BACKEND, lambda: (self.root / "src/Modules/Demo/Demo.Domain/Old.cs").unlink()),
+            "tool version": (self.BACKEND, lambda: self.env.update(TOOL_VERSION="2")),
+            "file mode": (self.BACKEND, lambda: (self.root / self.CODE).chmod(0o755)),
+            "ui": (self.UI, lambda: self.write("src/ui/src/b.ts", "newer\n")),
+            "ignored settings": (self.UI, lambda: self.write("src/ui/.env.local", "A=1\n")),
+            "installed package": (self.UI, lambda: self.write("src/ui/node_modules/.package-lock.json", "{}\n")),
+            "e2e package": ({"e2e tsc"}, lambda: self.write("e2e/node_modules/.package-lock.json", "{}\n")),
+            "value object that a UI test reads": (
+                self.BACKEND | self.UI, lambda: self.write("src/Modules/Demo/Demo.Domain/ValueObjects/Code.cs", "x\n")),
+            "documentation": (set(), lambda: self.write("docs/page.md", "text\n")),
+            "a root settings file": (self.BACKEND | self.UI | {"e2e tsc"}, lambda: self.write("global.json", "{}\n")),
+            "verify.sh": (self.BACKEND | self.UI | {"e2e tsc"}, lambda: self.write(
+                "scripts/verify.sh", SCRIPT.read_text() + "# changed\n")),
+        }
+        for path in (self.CODE, "src/ui/src/a.ts", "e2e/a.spec.ts"):
+            self.write(path, "after\n")
+        self.verify("--branch")
+        for name, (expected, change) in changes.items():
+            with self.subTest(change=name):
+                change()
+                self.assertEqual(expected, self.verify("--branch")[0])
+        self.assertEqual(set(), self.verify("--branch")[0])
+
+    def test_a_failed_check_is_not_remembered(self):
+        for path in (self.CODE, "src/ui/src/a.ts"):
+            self.write(path, "after\n")
+        self.stub('case "$*" in *UnitTests*|*lint*) exit 1 ;; esac')
+        self.verify("--branch", expected=1)
+        self.assertEqual({"Demo.UnitTests", "ui lint", "dotnet build (Demo)"}, self.verify("--branch", expected=1)[0])
+        self.stub()
+        self.assertEqual({"Demo.UnitTests", "ui lint", "dotnet build (Demo)"}, self.verify("--branch")[0])
+        self.assertEqual(set(), self.verify("--branch")[0])
+
+    def test_an_interrupted_check_is_not_remembered(self):
+        self.write("src/ui/src/a.ts", "after\n")
+        self.stub('sleep 30 & wait')
+        process = subprocess.Popen(["bash", "scripts/verify.sh", "--branch"], cwd=self.root, env=self.env,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.monotonic() + 10
+        while not self.log.exists() or len(self.log.read_text().splitlines()) < 4:
+            self.assertLess(time.monotonic(), deadline, "timed out")
+            time.sleep(0.05)
+        process.send_signal(signal.SIGTERM)
+        self.assertEqual(143, process.wait(timeout=10))
+        self.stub()
+        self.assertEqual(self.UI, self.verify("--branch")[0])
+
+    def test_tests_prove_nothing_without_a_build_of_the_same_run(self):
+        self.write(self.CODE, "after\n")
+        self.stub('case "$1" in build) exit 1 ;; esac')
+        self.verify("--branch", expected=1)
+        self.stub()
+        self.assertEqual(self.BACKEND - {"dotnet format"}, self.verify("--branch")[0])
+        self.write(self.CODE, "newer\n")
+        self.verify("--branch", "--no-build")
+        self.assertEqual(self.BACKEND - {"dotnet format"}, self.verify("--branch")[0])
+
+    def test_a_change_during_the_run_is_not_remembered(self):
+        self.write(self.CODE, "after\n")
+        self.stub(f'case "$*" in *UnitTests*) echo "$$" > "{self.root / self.CODE}" ;; esac')
+        output = self.verify("--branch")[2]
+        self.assertIn("files changed during the run", output)
+        self.stub()
+        self.assertEqual(self.BACKEND, self.verify("--branch")[0])
+
+    def test_a_run_without_integration_tests_does_not_count_as_one_with_them(self):
+        self.write(self.CODE, "after\n")
+        self.verify("--branch", "--no-integration")
+        self.assertEqual(set(), self.verify("--branch", "--no-integration")[0])
+        ran, unchanged, _ = self.verify("--branch")
+        self.assertEqual({"dotnet build (Demo)", "Demo.IntegrationTests"}, ran)
+        self.assertEqual({"dotnet format", "Demo.UnitTests"}, unchanged)
+
+    def test_the_smaller_checks_of_the_hook_do_not_cover_the_full_ones(self):
+        self.write("src/ui/src/a.ts", "after\n")
+        self.write("src/ui/src/b.ts", "after\n")
+        self.git("add", "src/ui/src/a.ts")
+        self.verify("--staged")
+        self.assertEqual(set(), self.verify("--staged")[0])
+        # The same files on disk, but other tests are related to them.
+        self.git("add", "src/ui/src/b.ts")
+        self.assertEqual({"ui vitest"}, self.verify("--staged")[0])
+        self.assertEqual({"ui lint", "ui vitest", "ui build"}, self.verify("--branch")[0])
+
+    def test_format_covers_only_the_files_it_saw(self):
+        other = "src/Modules/Other/Other.Domain/Thing.cs"
+        self.write(self.CODE, "after\n")
+        self.write(other, "after\n")
+        self.git("add", self.CODE)
+        self.verify("--staged")
+        self.git("add", other)
+        self.assertIn("dotnet format", self.verify("--staged")[0])
+        # Both files passed in one run, then only the format of one more file is missing.
+        self.git("reset", "-q", other)
+        self.write("src/Modules/Demo/Demo.Domain/Old.cs", "after\n")
+        self.git("add", self.CODE)
+        self.verify("--staged")
+        self.git("add", "src/Modules/Demo/Demo.Domain/Old.cs")
+        self.assertEqual({"dotnet build (Demo)", "dotnet format"}, self.verify("--staged")[0],
+                         "the format reads the output of the build")
+
+    def test_fresh_runs_everything(self):
+        self.write(self.CODE, "after\n")
+        self.write("src/ui/src/a.ts", "after\n")
+        self.verify("--branch")
+        self.assertEqual((self.BACKEND | self.UI, set()), self.verify("--branch", "--fresh")[:2])
+
+    def test_projects_run_in_parallel_up_to_the_limit(self):
+        for number in range(4):
+            self.write(f"src/Modules/Demo/Demo{number}.UnitTests/Demo{number}.UnitTests.csproj", "new\n")
+        running = self.stubs / "running"
+        running.mkdir()
+        self.stub(f'case "$1" in test) touch "{running}/$$"; ls "{running}" | wc -l >> "{self.stubs}/counts"\n'
+                  f'echo "first $3"; sleep 0.5; echo "last $3"; rm "{running}/$$"\n'
+                  'case "$*" in *Demo2*) exit 1 ;; esac ;; esac')
+        for limit in (1, 3):
+            with self.subTest(limit=limit):
+                (self.stubs / "counts").unlink(missing_ok=True)
+                output = self.verify("--branch", "--fresh", expected=1, VERIFY_TEST_JOBS=str(limit))[2]
+                self.assertEqual(limit, max(map(int, (self.stubs / "counts").read_text().split())))
+                lines = output.splitlines()
+                firsts = [i for i, line in enumerate(lines) if line.startswith("first ")]
+                self.assertEqual(6, len(firsts))
+                for i in firsts:
+                    self.assertEqual(lines[i].replace("first", "last", 1), lines[i + 1])
+                self.assertRegex(output, r"Demo2\.UnitTests +❌ FAIL")
+                self.assertRegex(output, r"Demo3\.UnitTests +✅ pass")
+        for limit in ("0", "many"):
+            result = subprocess.run(["bash", "scripts/verify.sh"], cwd=self.root,
+                                    env={**self.env, "VERIFY_TEST_JOBS": limit}, capture_output=True)
+            self.assertEqual(64, result.returncode)
 
 
 if __name__ == "__main__":
