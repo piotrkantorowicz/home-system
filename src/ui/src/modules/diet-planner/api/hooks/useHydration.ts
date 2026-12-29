@@ -35,7 +35,11 @@ export interface WaterIntakeListDto {
   entries: WaterIntakeEntryDto[];
 }
 
-export type UpdateHydrationConfigData = components['schemas']['UpdateHydrationConfigRequest'];
+export interface UpdateHydrationConfigData {
+  dailyWaterTargetMl: number;
+  glassSizeMl: number;
+  trackWaterIntake: boolean;
+}
 
 export interface LogWaterIntakeData {
   date: string;

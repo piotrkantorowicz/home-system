@@ -62,6 +62,44 @@ describe('useHydrationConfig', () => {
   });
 });
 
+it('turns water amounts that arrive as strings into numbers', async () => {
+  server.use(
+    http.get(`${BASE}/api/v1/hydration/config`, () =>
+      HttpResponse.json({
+        id: 'config',
+        personId: 'person',
+        dailyWaterTargetMl: '2500',
+        glassSizeMl: '250',
+        trackWaterIntake: true,
+        createdAt: '',
+        updatedAt: '',
+      }),
+    ),
+    http.get(`${BASE}/api/v1/hydration/intake`, () =>
+      HttpResponse.json({
+        date: '2024-01-15',
+        totalMl: '300',
+        entries: [{ id: 'drink', amountMl: '300', timestamp: '', note: null }],
+      }),
+    ),
+  );
+  const { result } = renderHook(
+    () => ({ config: useHydrationConfig(), intake: useWaterIntake('2024-01-15') }),
+    { wrapper: createWrapper() },
+  );
+
+  await waitFor(() => {
+    expect(result.current.config.data).toMatchObject({
+      dailyWaterTargetMl: 2500,
+      glassSizeMl: 250,
+    });
+    expect(result.current.intake.data).toMatchObject({
+      totalMl: 300,
+      entries: [{ amountMl: 300 }],
+    });
+  });
+});
+
 describe('useUpdateHydrationConfig', () => {
   it('calls PUT /api/v1/hydration/config and resolves', async () => {
     const { result } = renderHook(() => useUpdateHydrationConfig(), { wrapper: createWrapper() });
