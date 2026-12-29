@@ -232,6 +232,7 @@
       "create_wallet": "Add a wallet",
       "delete_contribution": "Delete a deposit or withdrawal",
       "delete_snapshot": "Delete a recorded balance",
+      "delete_wallet": "Delete a wallet",
       "get_net_worth": "Read net worth",
       "get_net_worth_history": "Read net worth history",
       "get_wallet": "Read a wallet",
@@ -242,6 +243,7 @@
       "record_contribution": "Record a deposit or withdrawal",
       "record_snapshot": "Record a balance",
       "restore_wallet": "Restore a wallet",
+      "update_contribution": "Change a deposit or withdrawal",
       "update_wallet": "Change a wallet",
       "archive_account": "Archive an envelope",
       "clear_limit": "Remove a spending limit",
@@ -398,6 +400,15 @@
       "gender": {
         "Male": "Male",
         "Female": "Female",
+        "Other": "Other"
+      },
+      "institution": {
+        "XTB": "XTB",
+        "Saxo": "Saxo",
+        "Bossa": "Bossa",
+        "MBank": "mBank",
+        "PKOBP": "PKO BP",
+        "Allianz": "Allianz",
         "Other": "Other"
       },
       "kind": {

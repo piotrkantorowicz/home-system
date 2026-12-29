@@ -50,6 +50,7 @@ const CODES: Record<string, readonly string[]> = {
   direction: ['Deposit', 'Withdrawal'],
   fundingSource: ['Individual', 'HouseholdFunds'],
   gender: ['Male', 'Female', 'Other'],
+  institution: ['XTB', 'Saxo', 'Bossa', 'MBank', 'PKOBP', 'Allianz', 'Other'],
   kind: ['Brokerage', 'IKE', 'IKZE', 'PPK', 'TreasuryBonds', 'Savings', 'Cash'],
   scope: ['shared', 'personal'],
   status: ['Planned', 'Done', 'Modified'],

@@ -62,7 +62,7 @@ internal sealed class WalletTools
     }
 
     [McpServerTool(Name = "list_contributions", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Pages a wallet's deposits and withdrawals, newest first. Amounts are positive decimal strings in the wallet's currency; direction says which way the money moved.")]
+    [Description("Pages a wallet's deposits and withdrawals, newest first. Amounts are positive decimal strings in the wallet's currency; direction says which way the money moved, and update_contribution needs the version.")]
     public static async Task<PagedList<ContributionDto>> ListContributions(
         McpToolUser user,
         IQueryDispatcher dispatcher,

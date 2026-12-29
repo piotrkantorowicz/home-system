@@ -6,6 +6,7 @@ using global::Investments.Application.Queries.ListContributions;
 using global::Investments.Mcp;
 using Investments.IntegrationTests.Infrastructure;
 using ModelContextProtocol;
+using ModelContextProtocol.Client;
 using Shared.Abstractions.Core.Pagination;
 
 /// <summary>#798 — contribution tools: same results as REST, other adults' private wallets stay out of reach, scope enforced.</summary>
@@ -85,6 +86,71 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
         (await ContributionsAsync(h.Owner, wallet.Id)).TotalCount.ShouldBe(1);
     }
 
+    /// <summary>Every field can be corrected; a note that is left out stays and an empty one is cleared.</summary>
+    /// <param name="note">The note that is sent, or <see langword="null"/> to leave it out.</param>
+    /// <param name="expected">The note afterwards.</param>
+    [Theory]
+    [InlineData(null, "payday")]
+    [InlineData("", null)]
+    [InlineData("bonus", "bonus")]
+    public async Task UpdateContribution_CorrectsTheEntry(string? note, string? expected)
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Broker", "Shared");
+        await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
+        var recorded = await RecordAsync(client, wallet.Id);
+        var args = Correction(wallet.Id, recorded, "499.99");
+        if (note is not null)
+            args["note"] = note;
+
+        var updated = JsonSerializer.Deserialize<ContributionDto>(
+            await InvestmentsMcpHost.CallAsync(client, "update_contribution", args), JsonSerializerOptions.Web)!;
+
+        var stored = (await ContributionsAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem();
+        stored.ShouldBe(updated);
+        (stored.Id, stored.Date, stored.Direction, stored.Amount, stored.Note)
+            .ShouldBe((recorded.Id, new DateOnly(2026, 8, 31), "Withdrawal", "499.99", expected));
+    }
+
+    /// <summary>A correction based on an old version is refused, and the newer values stay.</summary>
+    [Fact]
+    public async Task UpdateContribution_WithStaleVersion_IsRefused()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var wallet = await InvestmentsScenario.CreateWalletAsync(h.Owner, "Broker", "Shared");
+        await using var client = await _mcp.ConnectAsync(InvestmentsMcpHost.Subject(h.Owner), Scopes);
+        var recorded = await RecordAsync(client, wallet.Id);
+        await InvestmentsMcpHost.CallAsync(client, "update_contribution", Correction(wallet.Id, recorded, "1"));
+
+        var stale = await InvestmentsMcpHost.CallExpectingErrorAsync(client, "update_contribution", Correction(wallet.Id, recorded, "2"));
+
+        stale.ShouldContain("changed by someone else");
+        (await ContributionsAsync(h.Owner, wallet.Id)).Items.ShouldHaveSingleItem().Amount.ShouldBe("1.00");
+    }
+
+    private static async Task<ContributionDto> RecordAsync(McpClient client, Guid walletId)
+        => JsonSerializer.Deserialize<ContributionDto>(
+            await InvestmentsMcpHost.CallAsync(client, "record_contribution", new()
+            {
+                ["operationKey"] = Guid.CreateVersion7(),
+                ["walletId"] = walletId,
+                ["date"] = "2026-09-01",
+                ["direction"] = "Deposit",
+                ["amount"] = "500",
+                ["note"] = "payday",
+            }),
+            JsonSerializerOptions.Web)!;
+
+    private static Dictionary<string, object?> Correction(Guid walletId, ContributionDto entry, string amount) => new()
+    {
+        ["walletId"] = walletId,
+        ["contributionId"] = entry.Id,
+        ["date"] = "2026-08-31",
+        ["direction"] = "Withdrawal",
+        ["amount"] = amount,
+        ["version"] = entry.Version,
+    };
+
     /// <summary>Deleting removes the contribution; a repeat reports it as gone.</summary>
     [Fact]
     public async Task DeleteContribution_WhenRepeated_ReportsNotFound()
@@ -111,7 +177,7 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
         repeat.ShouldContain("not found", Case.Insensitive);
     }
 
-    /// <summary>Another adult's private wallet fails like a missing one for list, record and delete, and nothing changes.</summary>
+    /// <summary>Another adult's private wallet fails like a missing one for list, record, update and delete, and nothing changes.</summary>
     [Fact]
     public async Task ContributionTools_WithAnotherAdultsPrivateWallet_FailLikeMissing()
     {
@@ -138,7 +204,9 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
         (await MaskedErrorAsync("list_contributions", theirs.Id, [])).ShouldBe(await MaskedErrorAsync("list_contributions", absent, []));
         (await MaskedErrorAsync("record_contribution", theirs.Id, Record())).ShouldBe(await MaskedErrorAsync("record_contribution", absent, Record()));
         (await MaskedErrorAsync("delete_contribution", theirs.Id, Delete())).ShouldBe(await MaskedErrorAsync("delete_contribution", absent, Delete()));
-        (await ContributionsAsync(adult.Client, theirs.Id)).Items.ShouldHaveSingleItem().Id.ShouldBe(theirEntry.Id);
+        (await MaskedErrorAsync("update_contribution", theirs.Id, Correction(theirs.Id, theirEntry, "1")))
+            .ShouldBe(await MaskedErrorAsync("update_contribution", absent, Correction(absent, theirEntry, "1")));
+        (await ContributionsAsync(adult.Client, theirs.Id)).Items.ShouldHaveSingleItem().ShouldBe(theirEntry);
     }
 
     /// <summary>A token with only the read scope lists contributions but neither lists nor runs the write tools.</summary>
@@ -156,7 +224,7 @@ public sealed class InvestmentsContributionToolsTests : IClassFixture<Investment
             cancellationToken: Ct).AsTask());
 
         tools.ShouldContain(t => t.Name == "list_contributions");
-        tools.ShouldNotContain(t => t.Name == "record_contribution" || t.Name == "delete_contribution");
+        tools.ShouldNotContain(t => t.Name == "record_contribution" || t.Name == "update_contribution" || t.Name == "delete_contribution");
         call.Message.ShouldContain("forbidden", Case.Insensitive);
         (await ContributionsAsync(h.Owner, wallet.Id)).TotalCount.ShouldBe(0);
     }

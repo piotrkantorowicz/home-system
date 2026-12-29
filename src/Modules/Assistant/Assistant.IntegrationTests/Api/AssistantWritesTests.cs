@@ -234,6 +234,67 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         string.Concat(events.Select(e => e.Data)).ShouldNotContain($"Car {_tag}");
     }
 
+    /// <summary>#1300 — a corrected withdrawal shows what it replaces and is saved only after Confirm.</summary>
+    [Fact]
+    public async Task UpdateContribution_IsHeldWithTheOldValuesAndSavedOnConfirm()
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        (string wallet, string contribution) = await ContributionAsync(me);
+        string url = $"/api/investments/wallets/{wallet}/contributions";
+        async Task<JsonElement> StoredAsync() => (await me.GetFromJsonAsync<JsonElement>(url, Ct)).GetProperty("items")
+            .EnumerateArray().Single(item => item.GetProperty("id").GetString() == contribution);
+        _factory.Model.CallsTool("update_contribution", new()
+        {
+            ["walletId"] = wallet,
+            ["contributionId"] = contribution,
+            ["date"] = "2026-10-20",
+            ["direction"] = "Withdrawal",
+            ["amount"] = "205.00",
+            ["version"] = (await StoredAsync()).GetProperty("version").GetUInt32(),
+        });
+
+        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "It was 205" });
+
+        JsonElement action = Data(held, "pending_action");
+        action.GetProperty("loss").GetProperty("kind").GetString().ShouldBe("replaced");
+        action.GetProperty("loss").GetProperty("values").ToString().ShouldBe("""{"amount":"250.00 PLN"}""");
+        (await StoredAsync()).GetProperty("amount").GetString().ShouldBe("250.00");
+
+        await ConfirmAsync(me, held);
+        (await StoredAsync()).GetProperty("amount").GetString().ShouldBe("205.00");
+    }
+
+    /// <summary>#1300 — an empty wallet is described on a destructive card and deleted only after Confirm.</summary>
+    [Fact]
+    public async Task DeleteWallet_IsHeldWithTheWalletAndDeletedOnConfirm()
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        await AssistantApiFactory.CreateWalletAsync(me, $"Mistake {_tag}");
+        async Task<JsonElement[]> WalletsAsync()
+            => [.. (await me.GetFromJsonAsync<JsonElement>("/api/investments/wallets", Ct)).GetProperty("items").EnumerateArray()];
+        string wallet = (await WalletsAsync()).Single().GetProperty("id").GetString()!;
+        _factory.Model.CallsTool("delete_wallet", new() { ["walletId"] = wallet });
+
+        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "Delete it" });
+
+        JsonElement action = Data(held, "pending_action");
+        action.GetProperty("destructive").GetBoolean().ShouldBeTrue();
+        action.GetProperty("loss").GetProperty("kind").GetString().ShouldBe("deleted");
+        action.GetProperty("loss").GetProperty("values").GetProperty("name").GetString().ShouldBe($"Mistake {_tag}");
+        (await WalletsAsync()).Length.ShouldBe(1);
+
+        await ConfirmAsync(me, held);
+        (await WalletsAsync()).ShouldBeEmpty();
+    }
+
+    private async Task ConfirmAsync(HttpClient me, List<SseItem<string>> held)
+    {
+        _factory.Model.Answers("Done.");
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(
+            me, new { confirm = Data(held, "pending_action").GetProperty("token").GetString(), messages = Data(held, "history").GetProperty("messages") });
+        Data(events, "tool_result").GetProperty("ok").GetBoolean().ShouldBeTrue();
+    }
+
     /// <summary>#1225 — a balance that a new one overwrites is on the card; recording the same one again is not.</summary>
     [Fact]
     public async Task SendMessage_RecordSnapshotOverASavedBalance_SendsTheOldOne()

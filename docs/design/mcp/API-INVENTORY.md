@@ -172,8 +172,8 @@ existing admin policy, never the everyday write grant).
 | GET | `/api/investments/wallets` | ListInvestmentWallets | read | `list_wallets` | Investments epic (#665) |
 | POST | `/api/investments/wallets` | CreateInvestmentWallet | write | `create_wallet` | Investments epic (#667) |
 | GET | `/api/investments/wallets/{id:guid}` | GetInvestmentWallet | read | `get_wallet` | Investments epic (#665) |
-| PUT | `/api/investments/wallets/{id:guid}` | UpdateInvestmentWallet | write | `update_wallet` | Investments epic (#667) |
-| DELETE | `/api/investments/wallets/{id:guid}` | DeleteInvestmentWallet | destructive | tbd | #1300 |
+| PUT | `/api/investments/wallets/{id:guid}` | UpdateInvestmentWallet | write | `update_wallet` | Investments epic (#667), institution and kind #1300 |
+| DELETE | `/api/investments/wallets/{id:guid}` | DeleteInvestmentWallet | destructive | `delete_wallet` | #1300 |
 | POST | `/api/investments/wallets/{id:guid}/archive` | ArchiveInvestmentWallet | destructive | `archive_wallet` | Investments epic (#667) |
 | POST | `/api/investments/wallets/{id:guid}/restore` | RestoreInvestmentWallet | write | `restore_wallet` | Investments epic (#667) |
 | GET | `/api/investments/wallets/{id:guid}/snapshots` | ListInvestmentSnapshots | read | `list_snapshots` | Investments epic (#665) |
@@ -181,7 +181,7 @@ existing admin policy, never the everyday write grant).
 | DELETE | `/api/investments/wallets/{id:guid}/snapshots/{asOf}` | DeleteInvestmentSnapshot | destructive | `delete_snapshot` | Investments epic (#666) |
 | GET | `/api/investments/wallets/{id:guid}/contributions` | ListInvestmentContributions | read | `list_contributions` | Investments epic (#811) |
 | POST | `/api/investments/wallets/{id:guid}/contributions` | RecordInvestmentContribution | write | `record_contribution` | Investments epic (#811) |
-| PUT | `/api/investments/wallets/{id:guid}/contributions/{contributionId:guid}` | UpdateInvestmentContribution | write | tbd | #1300 |
+| PUT | `/api/investments/wallets/{id:guid}/contributions/{contributionId:guid}` | UpdateInvestmentContribution | write | `update_contribution` | #1300 |
 | DELETE | `/api/investments/wallets/{id:guid}/contributions/{contributionId:guid}` | DeleteInvestmentContribution | destructive | `delete_contribution` | Investments epic (#811) |
 | PUT | `/api/investments/snapshots` | RecordInvestmentsCheckIn | write | `record_check_in` | Investments epic (#666) |
 | GET | `/api/investments/net-worth` | GetInvestmentsNetWorth | read | `get_net_worth` | Investments epic (#665) |
