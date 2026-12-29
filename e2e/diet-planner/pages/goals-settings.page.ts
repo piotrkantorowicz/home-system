@@ -10,7 +10,7 @@ export class GoalsSettingsPage extends BasePage {
 
   constructor(page: Page) {
     super(page);
-    this.startDateInput = page.getByLabel(/plan start date/i);
+    this.startDateInput = page.getByRole('textbox', { name: /plan start date/i });
     this.saveButton = page.getByRole('button', { name: /save goals/i });
     this.savedToast = page.getByText(/goals saved successfully/i);
   }

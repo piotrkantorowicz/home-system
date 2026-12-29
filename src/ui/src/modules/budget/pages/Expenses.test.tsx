@@ -1472,6 +1472,24 @@ describe('Expense detail', () => {
     });
   });
 
+  it.each([
+    ['the date, above the reason', 'Purchase date', ['Purchase date']],
+    ['the amount, above the date', 'Amount (PLN)', ['Amount (PLN)', 'Purchase date']],
+  ])('puts the focus on the first invalid field of a correction: %s', async (_, first, cleared) => {
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = await screen.findByRole('dialog');
+    for (const label of cleared) await userEvent.clear(within(dialog).getByLabelText(label));
+    const save = within(dialog).getByRole('button', { name: /^Save/ });
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+    await userEvent.click(save);
+
+    await within(dialog).findByText('Enter a reason.');
+    expect(within(dialog).getByLabelText(first)).toHaveFocus();
+  });
+
   it('keeps the changed fields on a correction conflict and shows the latest of the others', async () => {
     let stored: Record<string, unknown> = expense;
     const update = vi.fn();

@@ -4,6 +4,7 @@ import { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18next from 'i18next';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -96,7 +97,7 @@ describe('GoalsForm', () => {
   it('saves the edited plan start date', async () => {
     const { save } = await renderLoadedForm();
 
-    const date = screen.getByLabelText(/plan start date/i);
+    const date = screen.getByRole('textbox', { name: /plan start date/i });
     await userEvent.clear(date);
     await userEvent.type(date, '2026-01-05');
     await userEvent.click(save);
@@ -107,18 +108,51 @@ describe('GoalsForm', () => {
   });
 
   it.each([
-    ['', /enter the date your plan started/i],
+    ['', /enter a valid plan start date/i],
+    ['31.02.2026', /enter a valid plan start date/i],
     ['0202-01-05', /enter a date from 2000/i],
     ['2999-01-05', /enter a date from 2000/i],
   ])('shows an error and saves nothing for the start date "%s"', async (value, message) => {
     const { save } = await renderLoadedForm();
 
-    fireEvent.change(screen.getByLabelText(/plan start date/i), { target: { value } });
+    fireEvent.change(screen.getByRole('textbox', { name: /plan start date/i }), {
+      target: { value },
+    });
     await userEvent.click(save);
 
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(stored).not.toHaveProperty('planStartDate');
   });
+
+  it.each(['', '31.02.2026'])(
+    'asks for a valid date in Polish for the start date "%s"',
+    async (value) => {
+      await i18next.changeLanguage('pl');
+      try {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const Wrapper = createWrapper(client);
+        render(
+          <Wrapper>
+            <ToastProvider>
+              <GoalsForm />
+            </ToastProvider>
+          </Wrapper>,
+        );
+        await screen.findByDisplayValue('2000');
+
+        fireEvent.change(screen.getByRole('textbox', { name: /data rozpoczęcia planu/i }), {
+          target: { value },
+        });
+        await userEvent.click(screen.getByRole('button', { name: 'Zapisz cele' }));
+
+        expect(
+          await screen.findByText('Podaj poprawną datę rozpoczęcia planu.'),
+        ).toBeInTheDocument();
+      } finally {
+        await i18next.changeLanguage('en');
+      }
+    },
+  );
 
   it('asks for a calorie target instead of saving a cleared one as zero', async () => {
     const { input, save } = await renderLoadedForm();
