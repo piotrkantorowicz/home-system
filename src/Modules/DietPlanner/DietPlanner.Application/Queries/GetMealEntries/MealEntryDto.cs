@@ -31,7 +31,7 @@ using DietPlanner.Application.Images;
 /// <param name="RecipeImage">Photo metadata of the planned recipe; <see langword="null"/> without a photo or when the caller may not see the recipe.</param>
 /// <param name="RecipeHidden">The planned recipe is another person's private one, so the caller gets no name and cannot open it.</param>
 /// <param name="RecipeDeleted">The planned recipe was deleted since, so nobody can plan it again; the meal keeps its name and figures.</param>
-/// <param name="RecipeAvailable">Whether the caller can plan the recipe again: it is not deleted, and it is shared with them. False for a snack.</param>
+/// <param name="RecipeAvailable">Whether the caller can open the recipe and plan it again: it is not deleted, and it is shared with them. False for a snack.</param>
 /// <param name="PlannedCalories">Energy of the meal as planned, kcal; differs from <paramref name="Calories"/> only when modified, and is zero for a snack.</param>
 public sealed record MealEntryDto(
     Guid Id,
@@ -70,7 +70,8 @@ public sealed record MealEntryDto(
 /// <param name="Name">Display name; "Private recipe" when <paramref name="Hidden"/>.</param>
 /// <param name="Image">Photo metadata; <see langword="null"/> without a photo or when the caller may not see the recipe.</param>
 /// <param name="Hidden">Another person's private recipe, so the caller gets no name and cannot open it.</param>
-public sealed record ActualRecipeDto(Guid Id, string Name, RecipeImageDto? Image, bool Hidden);
+/// <param name="Available">Whether the caller can open the recipe: it is not deleted, and it is shared with them.</param>
+public sealed record ActualRecipeDto(Guid Id, string Name, RecipeImageDto? Image, bool Hidden, bool Available);
 
 /// <summary>
 /// A product actually eaten as part of a modified meal.

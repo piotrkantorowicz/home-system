@@ -40,7 +40,7 @@ function product(id: string, productName: string, hidden = false) {
 const meal: MealOverrideDialogProps['meal'] = {
   id: 'm1',
   status: 'Modified',
-  actualRecipe: { id: 'r1', name: 'Pancakes', image: null, hidden: false },
+  actualRecipe: { id: 'r1', name: 'Pancakes', image: null, hidden: false, available: true },
   actualProducts: [product('p1', 'Banana'), product('p2', 'Honey')],
 };
 
@@ -113,7 +113,13 @@ describe('MealOverrideDialog with an item that is no longer available', () => {
     refuse('recipe', 'r1');
     open({
       ...meal,
-      actualRecipe: { id: 'r1', name: 'Private recipe', image: null, hidden: true },
+      actualRecipe: {
+        id: 'r1',
+        name: 'Private recipe',
+        image: null,
+        hidden: true,
+        available: false,
+      },
     });
 
     await userEvent.click(screen.getByRole('button', { name: 'Save override' }));
@@ -171,7 +177,13 @@ describe('MealOverrideDialog with an item that is no longer available', () => {
     );
     open({
       ...meal,
-      actualRecipe: { id: 'r1', name: 'Private recipe', image: null, hidden: true },
+      actualRecipe: {
+        id: 'r1',
+        name: 'Private recipe',
+        image: null,
+        hidden: true,
+        available: false,
+      },
     });
 
     const recipe = screen.getByDisplayValue('Private recipe');

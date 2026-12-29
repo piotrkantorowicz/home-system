@@ -1880,6 +1880,7 @@ export interface components {
             name: string;
             image: null | components["schemas"]["RecipeImageDto"];
             hidden: boolean;
+            available: boolean;
         };
         AssistantDocument: {
             name: string;
