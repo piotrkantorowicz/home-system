@@ -489,6 +489,21 @@ describe('CheckInPage', () => {
     expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('after the fee');
   });
 
+  it('brings the notes up again after another whole date on the way to the same one', async () => {
+    serveHistory(vi.fn());
+    renderPage();
+    await chooseDate('22 Dec 2025');
+    await userEvent.type(screen.getByLabelText('XTB IKE'), '850');
+    await userEvent.type(screen.getByLabelText('Note for XTB IKE'), 'after the fee');
+
+    // One digit of the day deleted leaves a real date.
+    await chooseDate('2 Dec 2025');
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('');
+    await chooseDate('22 Dec 2025');
+
+    expect(screen.getByLabelText('Note for XTB IKE')).toHaveValue('after the fee');
+  });
+
   it('shows and sends no note of another date', async () => {
     const sent = vi.fn();
     serveHistory(sent);
