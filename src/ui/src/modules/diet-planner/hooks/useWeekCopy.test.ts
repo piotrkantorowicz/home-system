@@ -79,7 +79,27 @@ describe('useWeekCopy', () => {
     expect(window.localStorage.getItem('other')).toBe('stays');
   });
 
-  it.each(['{', 'null', '{"savedAt":1}', '[]'])('ignores and removes a broken list: %s', (raw) => {
+  it('follows a list that is closed in another tab', () => {
+    const hook = open();
+    keep(hook, [soup]);
+
+    act(() => {
+      window.localStorage.clear();
+      window.dispatchEvent(new StorageEvent('storage'));
+    });
+
+    expect(meals(hook)).toEqual([]);
+  });
+
+  it.each([
+    '{',
+    'null',
+    '{"savedAt":1}',
+    '[]',
+    // In the future, so that they are not removed for their age.
+    '{"savedAt":99999999999999,"meals":[null]}',
+    '{"savedAt":99999999999999,"meals":[{"id":"meal-1"}]}',
+  ])('ignores and removes a broken list: %s', (raw) => {
     keep(open(), [soup]);
     const key = window.localStorage.key(0) ?? '';
     window.localStorage.setItem(key, raw);

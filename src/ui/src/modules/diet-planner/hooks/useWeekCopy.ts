@@ -36,11 +36,23 @@ function readRaw(key: string): string | null {
   }
 }
 
+/** What the calendar compares and shows of a meal; the storage can hold anything. */
+function isCopyMeal(value: unknown): value is WeekCopyMeal {
+  const meal = value as Partial<WeekCopyMeal> | null;
+  return (
+    [meal?.id, meal?.date, meal?.mealSlotId, meal?.slotName, meal?.recipeId].every(
+      (field) => typeof field === 'string',
+    ) && typeof meal?.copied === 'boolean'
+  );
+}
+
 function parse(raw: string | null): KeptCopy | null {
   if (raw === null) return null;
   try {
     const kept = JSON.parse(raw) as Partial<KeptCopy> | null;
-    return typeof kept?.savedAt === 'number' && Array.isArray(kept.meals)
+    return typeof kept?.savedAt === 'number' &&
+      Array.isArray(kept.meals) &&
+      kept.meals.every(isCopyMeal)
       ? { savedAt: kept.savedAt, meals: kept.meals }
       : null;
   } catch {
@@ -85,15 +97,16 @@ function save(key: string, meals: WeekCopyMeal[]) {
 export function useWeekCopy(
   weekFrom: string,
   personId: string | undefined,
-): [meals: WeekCopyMeal[], keep: (meals: WeekCopyMeal[]) => void] {
+): [meals: WeekCopyMeal[], keep: (meals: WeekCopyMeal[]) => void, savedAt: number] {
   const subject = useAuth().user?.profile.sub ?? '';
   const key = `${PREFIX}${subject}:${weekFrom}:${personId ?? 'me'}`;
-  const raw = useSyncExternalStore(subscribe, () => readRaw(key));
+  const kept = parse(useSyncExternalStore(subscribe, () => readRaw(key)));
 
   return [
-    parse(raw)?.meals ?? [],
+    kept?.meals ?? [],
     (meals) => {
       save(key, meals);
     },
+    kept?.savedAt ?? 0,
   ];
 }

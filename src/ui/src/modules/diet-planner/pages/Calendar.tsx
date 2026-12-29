@@ -193,11 +193,20 @@ export default function Calendar() {
   });
 
   // Kept here: the offer to copy goes away once the week has meals.
-  const [weekCopy, keepWeekCopy] = useWeekCopy(weekRange.from, personId);
+  const [weekCopy, keepWeekCopy, weekCopiedAt] = useWeekCopy(weekRange.from, personId);
   // Until the week has a planned meal, the offer to copy stands instead of the list.
   const plan =
     !weekQuery.isPlaceholderData && weekQuery.data?.some(isPlanned) ? weekQuery.data : undefined;
   const missedMeals = plan ? missingMeals(weekCopy, plan) : [];
+  // Read again after the copy and still empty: nothing was saved, also not without an answer.
+  const nothingCopied =
+    weekCopy.length > 0 &&
+    !weekQuery.isPlaceholderData &&
+    weekQuery.dataUpdatedAt > weekCopiedAt &&
+    !weekQuery.data?.some(isPlanned);
+  useEffect(() => {
+    if (nothingCopied) keepWeekCopy([]);
+  });
   // A meal that was found once stays found, also when it is deleted or moved later.
   useEffect(() => {
     if (plan && weekCopy.some((meal) => !meal.copied && !missedMeals.includes(meal)))

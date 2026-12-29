@@ -701,6 +701,20 @@ describe('copying the week before', () => {
       expect(button).toHaveFocus();
     });
 
+    it('does not name them after a meal was added by hand to a week where nothing was copied', async () => {
+      serveMeals([oatmeal, lunch]);
+      dropDuringFirstMeal({ saved: false });
+      const page = await copyWeek();
+      expect(await screen.findByText('Failed to copy the week')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(window.localStorage).toHaveLength(0);
+      });
+
+      created.push({ ...oatmeal, date: '2020-01-22', clientRequestId: 'by-hand' });
+      await reopen(page);
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+    });
+
     it('keeps naming one of two equal meals after the other was added by hand', async () => {
       const equal = { ...oatmeal, date: '2020-01-17' };
       serveMeals([oatmeal, { ...equal, id: 'meal-2' }, { ...equal, id: 'meal-3' }]);
