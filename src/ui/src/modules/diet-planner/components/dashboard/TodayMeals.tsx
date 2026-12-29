@@ -29,6 +29,8 @@ import { DeleteMealDialog } from '../diet-plans/DeleteMealDialog';
 import { SnackDialog } from '../diet-plans/SnackDialog';
 import { MealThumbnail } from '../recipes/MealThumbnail';
 
+import type { TFunction } from 'i18next';
+
 interface TodayMealsProps {
   meals: MealEntryDto[];
   /** Daily calorie target; `null` when no goal is set. */
@@ -42,6 +44,14 @@ interface TodayMealsProps {
 }
 
 const UNDO_WINDOW_MS = 6000;
+
+/** The slot's name, marked as a snack unless the name says so itself. */
+function snackSlot(slot: string, t: TFunction): string {
+  const word = t('snack_form.word');
+  return slot.trim().toLowerCase() === word.toLowerCase()
+    ? slot
+    : t('snack_form.slot', { slot, word });
+}
 
 function mealTime(meal: MealEntryDto): string {
   return (meal.mealTime ?? meal.mealSlotDefaultTime).slice(0, 5);
@@ -230,7 +240,7 @@ export function TodayMeals({
                         {isNext
                           ? t('dashboard.meal_slot_next', { slot: meal.mealSlotName })
                           : isSnack
-                            ? t('snack_form.slot', { slot: meal.mealSlotName })
+                            ? snackSlot(meal.mealSlotName, t)
                             : meal.mealSlotName}
                       </p>
                       <h3 className="text-sm font-semibold break-words">

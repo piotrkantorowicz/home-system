@@ -701,7 +701,8 @@
     "delete_title": "Usuń przekąskę",
     "delete_success": "Przekąska usunięta",
     "delete_error": "Nie udało się usunąć przekąski",
-    "slot": "{{slot}} · przekąska"
+    "slot": "{{slot}} · {{word}}",
+    "word": "przekąska"
   },
   "profile": {
     "nav": "Profil",
