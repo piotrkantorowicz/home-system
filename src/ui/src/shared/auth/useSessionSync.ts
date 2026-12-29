@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { hasAuthParams } from 'react-oidc-context';
 
 import { setSessionLost } from './sessionLost';
 import { userManager } from './userManager';
@@ -32,7 +33,13 @@ export function useSessionSync(): void {
     const onLoaded = (user: { profile: { sub: string } }) => {
       setSessionLost(false);
       // Someone signed in again after a sign-out, or a different person did: start clean.
-      if (signedOut || (subject && subject !== user.profile.sub)) window.location.reload();
+      if (signedOut || (subject && subject !== user.profile.sub)) {
+        // The code and state in a sign-in's address work once, so a reload there fails. That page
+        // has just loaded: the cache is all it can hold of the previous person.
+        if (hasAuthParams()) queryClient.clear();
+        else window.location.reload();
+      }
+      signedOut = false;
       subject = user.profile.sub;
     };
     const onUnloaded = () => {
