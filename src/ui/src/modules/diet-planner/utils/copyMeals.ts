@@ -52,21 +52,15 @@ export interface WeekCopyMeal {
   slotName: string;
   recipeId: string;
   recipeName: string | null;
-  /** The server said that it was saved. */
+  /** The server said that it was saved, or it was found in the plan later. */
   copied: boolean;
 }
 
 /**
- * The meals of a week copy that are not in the plan. The plan decides, once it is loaded: a meal can
- * be saved although its answer was lost, and a missing one can be added by hand.
+ * The meals of a week copy that are not in the plan. The plan decides: a meal can be saved although
+ * its answer was lost, and a missing one can be added by hand.
  */
-export function missingMeals(
-  meals: WeekCopyMeal[],
-  plan: MealEntryDto[] | undefined,
-): WeekCopyMeal[] {
-  const notCopied = meals.filter((meal) => !meal.copied);
-  if (plan === undefined) return notCopied;
-
+export function missingMeals(meals: WeekCopyMeal[], plan: MealEntryDto[]): WeekCopyMeal[] {
   const left = [...plan];
   const missing = (meal: WeekCopyMeal) => {
     const index = left.findIndex(
@@ -80,5 +74,5 @@ export function missingMeals(
   };
   // The copied ones take their place first, so that one of two equal meals still counts as missing.
   meals.filter((meal) => meal.copied).forEach(missing);
-  return notCopied.filter(missing);
+  return meals.filter((meal) => !meal.copied).filter(missing);
 }
