@@ -281,7 +281,12 @@
       "success_few": "Skopiowano {{count}} posiłki",
       "success_many": "Skopiowano {{count}} posiłków",
       "success_other": "Skopiowano {{count}} posiłku",
-      "partial": "Skopiowano {{copied}} z {{total}} posiłków. Brakujące dodaj ręcznie.",
+      "partial": "Skopiowano {{copied}} z {{total}} posiłków.",
+      "missing_one": "Nie skopiowano {{count}} posiłku",
+      "missing_few": "Nie skopiowano {{count}} posiłków",
+      "missing_many": "Nie skopiowano {{count}} posiłków",
+      "missing_other": "Nie skopiowano {{count}} posiłku",
+      "missing_hint": "Dodaj brakujące ręcznie:",
       "error": "Nie udało się skopiować tygodnia"
     },
     "move_meal": {
