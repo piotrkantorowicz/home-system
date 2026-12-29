@@ -155,6 +155,7 @@
     "action_cancelled": "Cancelled",
     "confirm_limit": "You have reached the assistant limit, so the change did not run. You can confirm it later.",
     "confirm_signed_out": "Your sign-in has expired, so the change did not run. Sign in and confirm again.",
+    "cancel_signed_out": "Your sign-in has expired. Sign in and try cancelling again.",
     "attach_image": "Attach image",
     "remove_image": "Remove image",
     "image_preview": "Image to send",

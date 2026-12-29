@@ -452,6 +452,11 @@ function PendingCard({ action, busy, onDecide }: PendingCardProps) {
       {action.loss && (action.status === 'waiting' || action.status === 'running') && (
         <LossBlock loss={action.loss} />
       )}
+      {action.retryError && (
+        <p role="alert" className="text-destructive text-sm wrap-anywhere">
+          {action.retryError}
+        </p>
+      )}
       {action.status === 'waiting' ? (
         <div className="flex justify-end gap-2">
           <Button

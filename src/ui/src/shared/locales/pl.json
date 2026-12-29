@@ -155,6 +155,7 @@
     "action_cancelled": "Anulowano",
     "confirm_limit": "Osiągnięto limit asystenta, więc zmiana nie została wykonana. Możesz ją potwierdzić później.",
     "confirm_signed_out": "Sesja logowania wygasła, więc zmiana nie została wykonana. Zaloguj się i potwierdź ją ponownie.",
+    "cancel_signed_out": "Sesja logowania wygasła. Zaloguj się i spróbuj ponownie anulować zmianę.",
     "attach_image": "Dołącz zdjęcie",
     "remove_image": "Usuń zdjęcie",
     "image_preview": "Zdjęcie do wysłania",
