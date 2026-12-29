@@ -1,22 +1,8 @@
 import { ToastContainer } from '@shared/components/ui/Toast';
 import { createContext, useContext, useReducer, useRef } from 'react';
 
+import type { ToastAction, ToastItem, ToastVariant } from '@shared/context/toastTypes';
 import type { ReactNode } from 'react';
-
-export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
-
-export interface ToastAction {
-  label: string;
-  onClick: () => void;
-}
-
-export interface ToastItem {
-  id: string;
-  variant: ToastVariant;
-  message: string;
-  duration: number;
-  action?: ToastAction;
-}
 
 type ToastReducerAction = { type: 'ADD'; toast: ToastItem } | { type: 'REMOVE'; id: string };
 

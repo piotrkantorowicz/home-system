@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import type { ToastItem, ToastVariant } from '@shared/context/ToastContext';
+import type { ToastItem, ToastVariant } from '@shared/context/toastTypes';
 import type { LucideIcon } from 'lucide-react';
 
 interface VariantConfig {
