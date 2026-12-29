@@ -10,6 +10,7 @@ import { useModuleLabels } from '@shared/context/ModuleLabelsContext';
 import { useNavigationAccess } from '@shared/context/NavigationAccessContext';
 import { isSubmitEnter } from '@shared/lib/keyboard';
 import { getModules } from '@shared/lib/module-registry';
+import { cn } from '@shared/lib/utils';
 import { Search } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,9 +29,14 @@ interface Destination {
   moduleLabel: string;
   href: string;
   label: string;
-  /** Parts of the page that find it as well. Their names are not shown. */
+  /** Parts of the page that find it as well. */
   searchTargets: readonly { label: string; href: string }[];
   Icon: LucideIcon;
+}
+
+/** A destination in the list, with the name of the part that found it. */
+interface Match extends Destination {
+  matchedPart?: string;
 }
 
 function collectDestinations(
@@ -58,14 +64,14 @@ function collectDestinations(
 }
 
 /** The destinations that match. One found only by a part of its page leads to that part. */
-function filterDestinations(destinations: Destination[], query: string): Destination[] {
+function filterDestinations(destinations: Destination[], query: string): Match[] {
   const q = query.trim().toLowerCase();
   if (!q) return destinations;
   const matches = (text: string) => text.toLowerCase().includes(q);
   return destinations.flatMap((d) => {
     if (matches(d.label)) return [d];
     const target = d.searchTargets.find((s) => matches(s.label));
-    if (target) return [{ ...d, href: target.href }];
+    if (target) return [{ ...d, href: target.href, matchedPart: target.label }];
     return matches(d.moduleLabel) ? [d] : [];
   });
 }
@@ -211,8 +217,13 @@ export function CommandPalette() {
                 <span className="bg-tint size-30px grid shrink-0 place-items-center rounded-sm">
                   <d.Icon className="size-4" strokeWidth={1.9} />
                 </span>
-                <span className="min-w-0 flex-1 truncate">{d.label}</span>
-                <span className="text-muted-foreground text-11px shrink-0 font-medium">
+                {/* A matched part comes last, so the name wraps instead of losing it. */}
+                <span
+                  className={cn('min-w-0 flex-1', d.matchedPart ? 'wrap-break-word' : 'truncate')}
+                >
+                  {d.matchedPart ? `${d.label} · ${d.matchedPart}` : d.label}
+                </span>
+                <span className="text-muted-foreground text-11px max-w-2/5 shrink-0 truncate font-medium">
                   {d.moduleLabel}
                 </span>
               </button>

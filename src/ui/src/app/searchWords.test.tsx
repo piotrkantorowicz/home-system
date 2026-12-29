@@ -30,6 +30,11 @@ async function search(words: string, householdRole: string | null = 'Adult') {
   return user;
 }
 
+/** The option's name ends with the name of its module. */
+function startsWith(name: string) {
+  return (accessibleName: string) => accessibleName.startsWith(name);
+}
+
 describe('searching for a tab of Diet settings', () => {
   beforeAll(() => {
     registerModule(dietPlannerModule);
@@ -40,24 +45,39 @@ describe('searching for a tab of Diet settings', () => {
     await i18n.changeLanguage('en');
   });
 
-  it.each(['Goals', 'goal', 'Profile', 'Meal times', 'Water', 'Reminders'])(
-    'finds the page by "%s", under its own name',
-    async (words) => {
+  it.each([
+    ['en', 'Profile', 'Diet settings · Profile'],
+    ['en', 'Goals', 'Diet settings · Goals'],
+    ['en', 'goal', 'Diet settings · Goals'],
+    ['en', 'Meal times', 'Diet settings · Meal times'],
+    ['en', 'Water', 'Diet settings · Water'],
+    ['en', 'Reminders', 'Diet settings · Reminders'],
+    ['pl', 'Profil', 'Ustawienia diety · Profil'],
+    ['pl', 'Cele', 'Ustawienia diety · Cele'],
+    ['pl', 'Pory posiłków', 'Ustawienia diety · Pory posiłków'],
+    ['pl', 'Woda', 'Ustawienia diety · Woda'],
+    ['pl', 'Przypomnienia', 'Ustawienia diety · Przypomnienia'],
+  ])('names the page and the tab that matched (%s, "%s")', async (language, words, name) => {
+    await i18n.changeLanguage(language);
+    await search(words);
+
+    expect(screen.getByRole('option', { name: startsWith(name) })).toBeInTheDocument();
+    expect(screen.getByText(name)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', 'Diet settings', 'Diet settings'],
+    ['pl', 'Ustawienia diety', 'Ustawienia diety'],
+    ['en', 'Diet Planner', 'Diet settings'],
+    ['en', ' ', 'Diet settings'],
+  ])(
+    'names only the page when no tab was searched for (%s, "%s")',
+    async (language, words, name) => {
+      await i18n.changeLanguage(language);
       await search(words);
 
-      expect(screen.getByRole('option', { name: /^Diet settings/ })).toBeInTheDocument();
-      expect(screen.queryByRole('option', { name: /^Goals/ })).not.toBeInTheDocument();
-    },
-  );
-
-  it.each(['Cele', 'Profil', 'Pory posiłków', 'Woda', 'Przypomnienia'])(
-    'finds the page in Polish by "%s", under its own name',
-    async (words) => {
-      await i18n.changeLanguage('pl');
-      await search(words);
-
-      expect(screen.getByRole('option', { name: /^Ustawienia diety/ })).toBeInTheDocument();
-      expect(screen.queryByRole('option', { name: /^Cele/ })).not.toBeInTheDocument();
+      expect(screen.getByText(name)).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: / · / })).not.toBeInTheDocument();
     },
   );
 
