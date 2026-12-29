@@ -12,7 +12,7 @@ using Shared.Abstractions.Messaging;
 /// <param name="Locale">The user's locale (e.g. <c>en</c>, <c>pl</c>) for rendering the notification text.</param>
 /// <param name="MealEntryId">The meal entry that was missed.</param>
 /// <param name="MealSlotName">Display name of the slot, e.g. "Lunch".</param>
-/// <param name="PlannedAt">When the meal was planned, with the offset of the time zone it was planned in, so it reads as local time.</param>
+/// <param name="PlannedAt">When the meal was planned, with the offset of the time zone the reminders are calculated in, so it reads as local time.</param>
 public sealed record MealMissedIntegrationEvent(
     Guid EventId,
     DateTime OccurredAt,
