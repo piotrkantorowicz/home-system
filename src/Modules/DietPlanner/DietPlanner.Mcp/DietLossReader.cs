@@ -24,8 +24,8 @@ using Shared.Infrastructure.Web;
 
 /// <summary>
 /// The saved values that the diet tools clear because the caller left them out, delete, or overwrite.
-/// Required arguments of a replacing tool are not listed: the tool refuses a call without them. Neither is
-/// visibility, which is kept.
+/// A required argument that is left out is not listed, because the tool refuses the call. Neither is a
+/// visibility that is left out, which is kept.
 /// </summary>
 /// <param name="caller">The caller bound to this call.</param>
 /// <param name="queries">Reads the current record with the caller's access.</param>
