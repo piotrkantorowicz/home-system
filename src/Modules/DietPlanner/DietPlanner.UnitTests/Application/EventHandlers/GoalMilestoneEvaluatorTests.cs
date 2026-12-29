@@ -1,6 +1,7 @@
 namespace DietPlanner.UnitTests.Application.EventHandlers;
 
 #pragma warning disable IDE0005 // REASON: InternalsVisibleTo prevents Roslyn from resolving internal test types.
+using System.Globalization;
 using DietPlanner.Application.EventHandlers;
 #pragma warning restore IDE0005
 using DietPlanner.Contracts.Events;
@@ -56,6 +57,32 @@ public sealed class GoalMilestoneEvaluatorTests
             Arg.Any<CancellationToken>());
         _profiles.Received(1).Update(_profile);
         _profile.TargetWeightReachedAt.ShouldBe(_clock.GetUtcNow().UtcDateTime);
+    }
+
+    /// <summary>The label is English, without the zeros that the database adds, whatever the culture of the server.</summary>
+    /// <param name="stored">The target weight as the database returns it.</param>
+    /// <param name="expected">The label.</param>
+    [Theory]
+    [InlineData("70.50", "Reached target weight of 70.5 kg")]
+    [InlineData("70.00", "Reached target weight of 70 kg")]
+    public async Task HandleAsync_WritesTheTargetWithoutZerosAtTheEnd(string stored, string expected)
+    {
+        var target = decimal.Parse(stored, CultureInfo.InvariantCulture);
+        _profiles.GetByPersonIdAsync(PersonId, Arg.Any<CancellationToken>()).Returns(
+            UserProfile.Create(UserProfileId.New(), PersonId, null, null, null, null, target, null, TestClock.UtcNow));
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pl-PL");
+        try
+        {
+            await HandleAsync(69.5m);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+
+        await _bus.Received(1).PublishAsync(
+            Arg.Is<GoalMilestoneReachedIntegrationEvent>(e => e.MilestoneLabel == expected), Arg.Any<CancellationToken>());
     }
 
     /// <summary>The message is written in the language saved with the account.</summary>

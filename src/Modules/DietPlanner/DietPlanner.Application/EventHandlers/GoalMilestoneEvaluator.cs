@@ -1,5 +1,6 @@
 namespace DietPlanner.Application.EventHandlers;
 
+using System.Globalization;
 using DietPlanner.Application.Households;
 using DietPlanner.Contracts.Events;
 using DietPlanner.Domain.Events;
@@ -49,7 +50,7 @@ internal sealed class GoalMilestoneEvaluator(
             UserId: authSubject,
             Locale: await persons.GetMessageLanguageAsync(authSubject, ct),
             GoalKind: GoalKind,
-            MilestoneLabel: $"Reached target weight of {profile.TargetWeightKg} kg",
+            MilestoneLabel: string.Create(CultureInfo.InvariantCulture, $"Reached target weight of {profile.TargetWeightKg:0.##} kg"),
             Value: profile.TargetWeightKg);
 
         await integrationEventBus.PublishAsync(integrationEvent, ct);
