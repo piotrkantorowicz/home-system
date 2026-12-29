@@ -15,20 +15,16 @@ permissions:
   pull-requests: read   # dorny/paths-filter lists PR files through the API
 
 jobs:
-  ci:
-    name: Type Check, Lint, Test & Build
+  # The workflow always starts and the last job always reports: a required check that is skipped
+  # through `on.paths` stays pending forever on unrelated PRs. This job decides whether the others run.
+  changes:
+    name: Changes
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: src/ui
-
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
     steps:
-      # dorny/paths-filter needs the repo checked out (it shells out to local git for
-      # push events) — checkout always runs first, unconditionally, then the filter
-      # decides whether the rest of the job does real work. Required status check must
-      # always report, so the workflow always triggers instead of being skipped via
-      # `on.paths`, which leaves a required check stuck pending forever on unrelated PRs.
+      # dorny/paths-filter shells out to local git for push events.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -46,8 +42,21 @@ jobs:
               - 'src/Modules/*/*.Mcp/*.csproj'
               - '.github/workflows/frontend-ci.yml'
 
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/ui
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Setup Node.js
-        if: steps.filter.outputs.relevant == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -55,25 +64,90 @@ jobs:
           cache-dependency-path: src/ui/package-lock.json
 
       - name: Install dependencies
-        if: steps.filter.outputs.relevant == 'true'
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+  test:
+    name: Tests (${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    defaults:
+      run:
+        working-directory: src/ui
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: src/ui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npx vitest run --shard=${{ matrix.shard }}/2
+
+  build:
+    name: Types, format and build
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/ui
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: src/ui/package-lock.json
+
+      - name: Install dependencies
         run: npm ci
 
       - name: Type check
-        if: steps.filter.outputs.relevant == 'true'
         run: npm run type-check
 
-      - name: Lint
-        if: steps.filter.outputs.relevant == 'true'
-        run: npm run lint
-
       - name: Format check
-        if: steps.filter.outputs.relevant == 'true'
         run: npm run format:check
 
-      - name: Test with coverage
-        if: steps.filter.outputs.relevant == 'true'
-        run: npm run test:coverage
-
       - name: Build
-        if: steps.filter.outputs.relevant == 'true'
         run: npm run build
+
+  # The required check. Its name is part of the branch rules, so it stays as it is.
+  result:
+    name: Type Check, Lint, Test & Build
+    needs: [changes, lint, test, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "relevant: $RELEVANT, results: $RESULTS"
+          [[ "$CHANGES" == success ]] || exit 1
+          [[ "$RELEVANT" == true ]] || { echo "No relevant changes"; exit 0; }
+          for result in $RESULTS; do [[ "$result" == success ]] || exit 1; done
