@@ -1,5 +1,6 @@
 namespace Shared.Messaging.IntegrationTests.Fixtures;
 
+using Shared.Testing.Postgres;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -10,9 +11,7 @@ using Xunit;
 public sealed class PostgresContainerFixture : IAsyncLifetime
 {
     /// <summary>The Testcontainers instance, exposed for tests that need more than the connection string.</summary>
-    public PostgreSqlContainer Container { get; } = new PostgreSqlBuilder("postgres:17-alpine")
-        .WithDatabase("messaging_tests")
-        .Build();
+    public PostgreSqlContainer Container { get; } = PostgresServer.BuildContainer("messaging_tests");
 
     /// <summary>Connection string of the running container.</summary>
     public string ConnectionString => Container.GetConnectionString();

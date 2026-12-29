@@ -4,24 +4,21 @@ using DietPlanner.Infrastructure.Persistence;
 using global::Household.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>
 /// Stands up separate DietPlanner and Household databases so a test can exercise the
 /// cross-module shopping-list aggregation (#223), plus one host shared by every test of the class.
 /// Tests act as different users through <see cref="ClientFor"/> instead of booting a host per user.
 /// </summary>
-public sealed class HouseholdShoppingListFixture : IAsyncLifetime
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class HouseholdShoppingListFixture(PostgresServer server) : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _dietPlanner = new PostgreSqlBuilder("postgres:17-alpine").WithDatabase("dp_hh_test").WithUsername("test").WithPassword("test").Build();
+    /// <summary>Connection string of the DietPlanner database.</summary>
+    public string DietPlannerConnectionString { get; private set; } = "";
 
-    private readonly PostgreSqlContainer _household = new PostgreSqlBuilder("postgres:17-alpine").WithDatabase("hh_test").WithUsername("test").WithPassword("test").Build();
-
-    /// <summary>Connection string of the DietPlanner container.</summary>
-    public string DietPlannerConnectionString => _dietPlanner.GetConnectionString();
-
-    /// <summary>Connection string of the Household container.</summary>
-    public string HouseholdConnectionString => _household.GetConnectionString();
+    /// <summary>Connection string of the Household database.</summary>
+    public string HouseholdConnectionString { get; private set; } = "";
 
     private DietPlannerWebApplicationFactory? _factory;
 
@@ -38,10 +35,11 @@ public sealed class HouseholdShoppingListFixture : IAsyncLifetime
         return client;
     }
 
-    /// <summary>Starts both containers, creates the DietPlanner schema, boots the shared host and migrates Household.</summary>
+    /// <summary>Creates both databases and the DietPlanner schema, boots the shared host and migrates Household.</summary>
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_dietPlanner.StartAsync(), _household.StartAsync());
+        DietPlannerConnectionString = await server.CreateDatabaseAsync("dietplanner");
+        HouseholdConnectionString = await server.CreateDatabaseAsync("household");
 
         await using (var dp = new DietPlannerDbContext(
             new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(DietPlannerConnectionString).Options))
@@ -56,12 +54,12 @@ public sealed class HouseholdShoppingListFixture : IAsyncLifetime
         await _factory.Services.MigrateHouseholdDatabaseAsync(NullLogger.Instance, CancellationToken.None);
     }
 
-    /// <summary>Disposes the shared host, then stops and removes both containers.</summary>
+    /// <summary>Disposes the shared host, then drops both databases.</summary>
     public async ValueTask DisposeAsync()
     {
         if (_factory is not null)
             await _factory.DisposeAsync();
-        await _dietPlanner.DisposeAsync();
-        await _household.DisposeAsync();
+        await server.DropDatabaseAsync(DietPlannerConnectionString);
+        await server.DropDatabaseAsync(HouseholdConnectionString);
     }
 }

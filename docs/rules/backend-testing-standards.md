@@ -76,20 +76,24 @@ public sealed class HouseholdEndpointsTests(HouseholdWebApplicationFactory facto
 ```
 
 ```csharp
-public sealed class HouseholdWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public sealed class HouseholdWebApplicationFactory(PostgresServer server) : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder().WithDatabase("household_test").Build();
+    private string _connectionString = "";
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 9, 12, 10, 0, 0, TimeSpan.Zero));
 
-    public ValueTask InitializeAsync() => new(_postgres.StartAsync());
-    public new ValueTask DisposeAsync() => _postgres.DisposeAsync();
+    public async ValueTask InitializeAsync() => _connectionString = await server.CreateDatabaseAsync("household");
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await server.DropDatabaseAsync(_connectionString);
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<HouseholdDbContext>>();
-            services.AddDbContext<HouseholdDbContext>(o => o.UseNpgsql(_postgres.GetConnectionString()));
+            services.AddDbContext<HouseholdDbContext>(o => o.UseNpgsql(_connectionString));
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
             services.AddTestAuthentication();          // header-driven ClaimsPrincipal, no Authentik
@@ -103,7 +107,13 @@ public sealed class HouseholdWebApplicationFactory : WebApplicationFactory<Progr
 - Never fake the dispatcher, and never assert on log output.
 - Auth: a test authentication handler reads the subject from a header, and `factory.CreateClientFor(...)` gives a client for it.
 - Truncate the tables in the fixture when a test needs an empty world.
-- Cross-module tests (e.g. shopping list + household) spin up **one container per module DB**.
+- A test project has **one PostgreSQL container**: `PostgresServer` (`Shared.Testing.Postgres`), registered with
+  `[assembly: AssemblyFixture(typeof(PostgresServer))]`. Each class fixture creates its databases there and drops them, so
+  classes stay isolated and run in parallel. Cross-module tests (e.g. shopping list + household) use **one database per module**.
+- A query on server-wide views (`pg_stat_activity`, `pg_locks`) filters by `current_database()`: other classes use the same server.
+- A test that restarts PostgreSQL gets a container of its own. Build every PostgreSQL container with
+  `PostgresServer.BuildContainer()`: it waits until the port can be reached from outside the container, which a check inside
+  it does not prove.
 - Locally, `WebApplicationFactory` opens file watchers; `scripts/verify.sh` sets
   `DOTNET_USE_POLLING_FILE_WATCHER=1` so the inotify limit is not hit.
 

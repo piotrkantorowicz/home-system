@@ -209,7 +209,7 @@ public sealed class BudgetLimitCopyTests : IClassFixture<BudgetDatabaseFixture>
     {
         await using var database = new NpgsqlConnection(_fixture.BudgetConnectionString);
         await database.OpenAsync(Ct);
-        await using var count = new NpgsqlCommand("SELECT count(*) FROM pg_locks WHERE NOT granted", database);
+        await using var count = new NpgsqlCommand("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'", database);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         while ((long)(await count.ExecuteScalarAsync(timeout.Token))! < sessions)

@@ -12,10 +12,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>Upgrades a database from before the figures of eaten meals were kept, through the real <c>migrate</c> path.</summary>
-public sealed class EatenNutritionBackfillTests
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class EatenNutritionBackfillTests(PostgresServer server)
 {
     private const string Subject = "backfill-user";
 
@@ -30,9 +31,8 @@ public sealed class EatenNutritionBackfillTests
     [Fact]
     public async Task Migrate_EatenMealsFromBefore_KeepTheFiguresTheyShowed()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await postgres.StartAsync(Ct);
-        await using var db = Context(postgres);
+        string connectionString = await server.CreateDatabaseAsync("dietplanner", Ct);
+        await using var db = Context(connectionString);
         string[] migrations = [.. db.Database.GetMigrations()];
         int target = Array.FindIndex(migrations, m => m.EndsWith("_KeepEatenMealNutrition", StringComparison.Ordinal));
         var migrator = db.GetService<IMigrator>();
@@ -45,7 +45,7 @@ public sealed class EatenNutritionBackfillTests
 
         // The app needs the newest schema; the figures are filled in later, by its own start.
         await db.Database.MigrateAsync(Ct);
-        var factory = new DietPlannerWebApplicationFactory(postgres.GetConnectionString(), Subject);
+        var factory = new DietPlannerWebApplicationFactory(connectionString, Subject);
         var client = factory.CreateClient();
         var calculated = await ReadAsync(client);
         (await factory.Services.MigrateDietPlannerDatabaseAsync(NullLogger.Instance, Ct)).ShouldBeTrue();
@@ -88,9 +88,8 @@ public sealed class EatenNutritionBackfillTests
     [Fact]
     public async Task Run_WithSeveralBatches_FillsEveryMeal()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await postgres.StartAsync(Ct);
-        await using var db = Context(postgres);
+        string connectionString = await server.CreateDatabaseAsync("dietplanner", Ct);
+        await using var db = Context(connectionString);
         await db.Database.MigrateAsync(Ct);
         var (slot, recipe, _) = await SeedLibraryAsync(db);
         for (int i = 0; i < 5; i++)
@@ -105,9 +104,8 @@ public sealed class EatenNutritionBackfillTests
     [Fact]
     public async Task Run_WithFiguresOutOfRange_SkipsOnlyThatMeal()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await postgres.StartAsync(Ct);
-        await using var db = Context(postgres);
+        string connectionString = await server.CreateDatabaseAsync("dietplanner", Ct);
+        await using var db = Context(connectionString);
         await db.Database.MigrateAsync(Ct);
         var (slot, recipe, _) = await SeedLibraryAsync(db);
         var huge = Product.Create(ProductId.New(), "Huge", new(1m, decimal.MaxValue, 1m, 1m, 1m), "g", null, null, Subject, DateTime.UnixEpoch);
@@ -131,22 +129,21 @@ public sealed class EatenNutritionBackfillTests
     [Fact]
     public async Task Run_WhileMealsChange_UsesTheirNewState()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await postgres.StartAsync(Ct);
-        await using var db = Context(postgres);
+        string connectionString = await server.CreateDatabaseAsync("dietplanner", Ct);
+        await using var db = Context(connectionString);
         await db.Database.MigrateAsync(Ct);
         var (slot, recipe, oil) = await SeedLibraryAsync(db);
         Guid deleted = await OldVersionMealAsync(db, slot, recipe, "Done", 1m);
         Guid edited = await OldVersionMealAsync(db, slot, recipe, "Modified", 1m, null, (oil, 10m, "g"));
         Guid reset = await OldVersionMealAsync(db, slot, recipe, "Done", 1m);
-        await using var other = Context(postgres);
+        await using var other = Context(connectionString);
         await using var change = await other.Database.BeginTransactionAsync(Ct);
         await other.Database.ExecuteSqlAsync($"DELETE FROM meal_entries WHERE id = {deleted}", Ct);
         await other.Database.ExecuteSqlAsync($"UPDATE meal_entries SET notes = 'edited' WHERE id = {edited}", Ct);
         await other.Database.ExecuteSqlAsync($"UPDATE meal_entry_actual_products SET amount = 100 WHERE meal_entry_id = {edited}", Ct);
         await other.Database.ExecuteSqlAsync($"UPDATE meal_entries SET status = 'Planned' WHERE id = {reset}", Ct);
 
-        await using var running = Context(postgres);
+        await using var running = Context(connectionString);
         Task run = new EatenNutritionBackfill(running, new MealNutritionService(running), NullLogger<EatenNutritionBackfill>.Instance).RunAsync(Ct);
         await WaitForBlockedSessionAsync(db, run);
         await change.CommitAsync(Ct);
@@ -158,8 +155,8 @@ public sealed class EatenNutritionBackfillTests
         meals.Single(m => m.Id.Value == reset).EatenNutrition.ShouldBeNull();
     }
 
-    private static DietPlannerDbContext Context(PostgreSqlContainer postgres)
-        => new(new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(postgres.GetConnectionString()).Options);
+    private static DietPlannerDbContext Context(string connectionString)
+        => new(new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(connectionString).Options);
 
     // The run must reach the locked rows before the other transaction commits.
     private static async Task WaitForBlockedSessionAsync(DietPlannerDbContext db, Task run)
@@ -167,7 +164,7 @@ public sealed class EatenNutritionBackfillTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
         while (!run.IsCompleted
-            && await db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_locks WHERE NOT granted").SingleAsync(deadline.Token) == 0)
+            && await db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(deadline.Token) == 0)
         {
             await Task.Yield();
         }

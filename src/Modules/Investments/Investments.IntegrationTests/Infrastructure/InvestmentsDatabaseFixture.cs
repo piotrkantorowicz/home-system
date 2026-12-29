@@ -3,23 +3,21 @@ namespace Investments.IntegrationTests.Infrastructure;
 using global::Household.Infrastructure.Persistence;
 using global::Investments.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>
-/// Two PostgreSQL containers per test class — one per module database, since Investments resolves
+/// Two databases per test class — one per module, since Investments resolves
 /// the caller's household through Household Contracts — each migrated once. Classes therefore run
 /// against isolated databases and may execute in parallel.
 /// </summary>
-public sealed class InvestmentsDatabaseFixture : IAsyncLifetime
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class InvestmentsDatabaseFixture(PostgresServer server) : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _investments = Build("investments_test");
-    private readonly PostgreSqlContainer _household = Build("household_test");
-
     /// <summary>Connection string of the Investments database.</summary>
-    public string ConnectionString => _investments.GetConnectionString();
+    public string ConnectionString { get; private set; } = "";
 
     /// <summary>Connection string of the Household database.</summary>
-    public string HouseholdConnectionString => _household.GetConnectionString();
+    public string HouseholdConnectionString { get; private set; } = "";
 
     private InvestmentsApiFactory? _factory;
 
@@ -34,10 +32,11 @@ public sealed class InvestmentsDatabaseFixture : IAsyncLifetime
     /// <summary>The MCP-enabled host shared by the class's tests, built on <see cref="Factory"/> on first use.</summary>
     internal InvestmentsMcpHost Mcp => _mcp ??= new InvestmentsMcpHost(Factory);
 
-    /// <summary>Starts both containers and applies both modules' EF migrations; runs once per test class.</summary>
+    /// <summary>Creates both databases and applies both modules' EF migrations; runs once per test class.</summary>
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_investments.StartAsync(), _household.StartAsync());
+        ConnectionString = await server.CreateDatabaseAsync("investments");
+        HouseholdConnectionString = await server.CreateDatabaseAsync("household");
 
         await using var investments = new InvestmentsDbContext(
             new DbContextOptionsBuilder<InvestmentsDbContext>().UseNpgsql(ConnectionString).Options);
@@ -48,20 +47,13 @@ public sealed class InvestmentsDatabaseFixture : IAsyncLifetime
         await household.Database.MigrateAsync();
     }
 
-    /// <summary>Disposes the shared host, then stops and removes both containers.</summary>
+    /// <summary>Disposes the shared host, then drops both databases.</summary>
     public async ValueTask DisposeAsync()
     {
         _mcp?.Dispose();
         if (_factory is not null)
             await _factory.DisposeAsync();
-        await _investments.DisposeAsync();
-        await _household.DisposeAsync();
+        await server.DropDatabaseAsync(ConnectionString);
+        await server.DropDatabaseAsync(HouseholdConnectionString);
     }
-
-    private static PostgreSqlContainer Build(string database)
-        => new PostgreSqlBuilder("postgres:17-alpine")
-            .WithDatabase(database)
-            .WithUsername("test")
-            .WithPassword("test")
-            .Build();
 }

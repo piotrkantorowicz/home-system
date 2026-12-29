@@ -4,32 +4,31 @@ using Budget.Infrastructure;
 using Household.Infrastructure;
 using Investments.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>
 /// The databases behind the tools these tests drive: Investments (wallets), Budget (expenses) and
-/// Household (who the caller is and what they may see), one container each per test class.
+/// Household (who the caller is and what they may see), one database each per test class.
 /// They are migrated through the modules' own migration entry points before the first test.
 /// </summary>
-public sealed class AssistantDatabaseFixture : IAsyncLifetime
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class AssistantDatabaseFixture(PostgresServer server) : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _investments = Build("investments_test");
-    private readonly PostgreSqlContainer _budget = Build("budget_test");
-    private readonly PostgreSqlContainer _household = Build("household_test");
-
     /// <summary>Connection string of the Investments database.</summary>
-    public string InvestmentsConnectionString => _investments.GetConnectionString();
+    public string InvestmentsConnectionString { get; private set; } = "";
 
     /// <summary>Connection string of the Budget database.</summary>
-    public string BudgetConnectionString => _budget.GetConnectionString();
+    public string BudgetConnectionString { get; private set; } = "";
 
     /// <summary>Connection string of the Household database.</summary>
-    public string HouseholdConnectionString => _household.GetConnectionString();
+    public string HouseholdConnectionString { get; private set; } = "";
 
-    /// <summary>Starts the containers and migrates the databases.</summary>
+    /// <summary>Creates and migrates the databases.</summary>
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_investments.StartAsync(), _budget.StartAsync(), _household.StartAsync());
+        InvestmentsConnectionString = await server.CreateDatabaseAsync("investments");
+        BudgetConnectionString = await server.CreateDatabaseAsync("budget");
+        HouseholdConnectionString = await server.CreateDatabaseAsync("household");
 
         await using var host = new AssistantApiFactory(this);
         await host.Services.MigrateHouseholdDatabaseAsync(NullLogger.Instance, CancellationToken.None);
@@ -37,18 +36,11 @@ public sealed class AssistantDatabaseFixture : IAsyncLifetime
         await host.Services.MigrateBudgetDatabaseAsync(NullLogger.Instance, CancellationToken.None);
     }
 
-    /// <summary>Stops and removes the containers.</summary>
+    /// <summary>Drops the databases.</summary>
     public async ValueTask DisposeAsync()
     {
-        await _investments.DisposeAsync();
-        await _budget.DisposeAsync();
-        await _household.DisposeAsync();
+        await server.DropDatabaseAsync(InvestmentsConnectionString);
+        await server.DropDatabaseAsync(BudgetConnectionString);
+        await server.DropDatabaseAsync(HouseholdConnectionString);
     }
-
-    private static PostgreSqlContainer Build(string database)
-        => new PostgreSqlBuilder("postgres:17-alpine")
-            .WithDatabase(database)
-            .WithUsername("test")
-            .WithPassword("test")
-            .Build();
 }

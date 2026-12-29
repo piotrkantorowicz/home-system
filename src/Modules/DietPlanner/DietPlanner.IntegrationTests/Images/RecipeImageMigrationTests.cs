@@ -6,19 +6,19 @@ using DietPlanner.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>Upgrade checks against the actual migration chain rather than EnsureCreated.</summary>
-public sealed class RecipeImageMigrationTests
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class RecipeImageMigrationTests(PostgresServer server)
 {
     /// <summary>Existing recipes survive the photo migration with no image; upload intents persist across contexts.</summary>
     [Fact]
     public async Task Migrate_ExistingRecipe_PreservesDataAndAddsDurableIntents()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await postgres.StartAsync(ct);
-        var options = new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(postgres.GetConnectionString()).Options;
+        string connectionString = await server.CreateDatabaseAsync("dietplanner", ct);
+        var options = new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(connectionString).Options;
         var recipeId = Guid.CreateVersion7();
         var revisionId = Guid.CreateVersion7();
         await using (var db = new DietPlannerDbContext(options))

@@ -25,9 +25,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 /// <summary>Real PostgreSQL/S3 API lifecycle, permissions, failures and cleanup races.</summary>
-[Collection(DatabaseCollectionDefinition.Name)]
-public sealed class RecipeImageApiTests(DatabaseFixture database, ImageStorageFixture objects)
-    : IClassFixture<ImageStorageFixture>, IDisposable
+public sealed class RecipeImageApiTests(RestartableDatabaseFixture database, ImageStorageFixture objects)
+    : IClassFixture<RestartableDatabaseFixture>, IClassFixture<ImageStorageFixture>, IDisposable
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly List<WebApplicationFactory<Program>> _hosts = [];

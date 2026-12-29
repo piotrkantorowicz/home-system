@@ -3,21 +3,16 @@ namespace DietPlanner.IntegrationTests.Infrastructure;
 using DietPlanner.Infrastructure.Persistence;
 using DietPlanner.IntegrationTests.Mcp;
 using Microsoft.EntityFrameworkCore;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>
-/// A PostgreSQL container with the schema created from the EF model. Most classes take it as an
-/// <c>IClassFixture</c> — one container per class, so classes run in parallel without sharing data;
+/// A PostgreSQL database with the schema created from the EF model. Most classes take it as an
+/// <c>IClassFixture</c> — one database per class, so classes run in parallel without sharing data;
 /// <see cref="DatabaseCollectionDefinition"/> shares one for the classes that need it alongside another fixture.
 /// </summary>
-public sealed class DatabaseFixture : IAsyncLifetime
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class DatabaseFixture(PostgresServer server) : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
-        .WithDatabase("dietplanner_test")
-        .WithUsername("test")
-        .WithPassword("test")
-        .Build();
-
     private readonly Lock _hostLock = new();
     private DietPlannerWebApplicationFactory? _host;
 
@@ -46,21 +41,13 @@ public sealed class DatabaseFixture : IAsyncLifetime
     /// </summary>
     internal McpTestHost Mcp => _mcp ??= new McpTestHost(ConnectionString, disposeAfterTest: false);
 
-    /// <summary>Connection string of the running container, handed to the application factory.</summary>
-    public string ConnectionString => _container.GetConnectionString();
+    /// <summary>Connection string of the database, handed to the application factory.</summary>
+    public string ConnectionString { get; private set; } = "";
 
-    /// <summary>Restarts PostgreSQL while retaining its data for persistence checks.</summary>
-    /// <param name="ct">Cancellation.</param>
-    public async Task RestartAsync(CancellationToken ct)
-    {
-        await _container.StopAsync(ct);
-        await _container.StartAsync(ct);
-    }
-
-    /// <summary>Starts the PostgreSQL container and prepares the schema; runs once per class (or collection).</summary>
+    /// <summary>Creates the database and prepares the schema; runs once per class (or collection).</summary>
     public async ValueTask InitializeAsync()
     {
-        await _container.StartAsync();
+        ConnectionString = await server.CreateDatabaseAsync("dietplanner");
 
         var options = new DbContextOptionsBuilder<DietPlannerDbContext>()
             .UseNpgsql(ConnectionString)
@@ -70,12 +57,12 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await db.Database.EnsureCreatedAsync();
     }
 
-    /// <summary>Disposes the shared host, then stops and removes the container.</summary>
+    /// <summary>Disposes the shared host, then drops the database.</summary>
     public async ValueTask DisposeAsync()
     {
         _mcp?.Dispose();
         if (_host is not null)
             await _host.DisposeAsync();
-        await _container.DisposeAsync();
+        await server.DropDatabaseAsync(ConnectionString);
     }
 }

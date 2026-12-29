@@ -3,23 +3,21 @@ namespace Budget.IntegrationTests.Infrastructure;
 using global::Budget.Infrastructure.Persistence;
 using global::Household.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>
-/// Two PostgreSQL containers per test class — one per module database, since Budget resolves
+/// Two databases per test class — one per module, since Budget resolves
 /// the caller's household through Household Contracts — each migrated once. Classes therefore
 /// run against isolated databases and may execute in parallel.
 /// </summary>
-public sealed class BudgetDatabaseFixture : IAsyncLifetime
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class BudgetDatabaseFixture(PostgresServer server) : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _budget = Build("budget_test");
-    private readonly PostgreSqlContainer _household = Build("household_test");
-
     /// <summary>Connection string of the Budget database.</summary>
-    public string BudgetConnectionString => _budget.GetConnectionString();
+    public string BudgetConnectionString { get; private set; } = "";
 
     /// <summary>Connection string of the Household database.</summary>
-    public string HouseholdConnectionString => _household.GetConnectionString();
+    public string HouseholdConnectionString { get; private set; } = "";
 
     private BudgetApiFactory? _factory;
 
@@ -34,10 +32,11 @@ public sealed class BudgetDatabaseFixture : IAsyncLifetime
     /// <summary>The MCP-enabled host shared by the class's tests, built on <see cref="Factory"/> on first use.</summary>
     internal BudgetMcpHost Mcp => _mcp ??= new BudgetMcpHost(Factory);
 
-    /// <summary>Starts both containers and applies both modules' EF migrations; runs once per test class.</summary>
+    /// <summary>Creates both databases and applies both modules' EF migrations; runs once per test class.</summary>
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_budget.StartAsync(), _household.StartAsync());
+        BudgetConnectionString = await server.CreateDatabaseAsync("budget");
+        HouseholdConnectionString = await server.CreateDatabaseAsync("household");
 
         await using var budget = new BudgetDbContext(
             new DbContextOptionsBuilder<BudgetDbContext>().UseNpgsql(BudgetConnectionString).Options);
@@ -48,20 +47,13 @@ public sealed class BudgetDatabaseFixture : IAsyncLifetime
         await household.Database.MigrateAsync();
     }
 
-    /// <summary>Disposes the shared host, then stops and removes both containers.</summary>
+    /// <summary>Disposes the shared host, then drops both databases.</summary>
     public async ValueTask DisposeAsync()
     {
         _mcp?.Dispose();
         if (_factory is not null)
             await _factory.DisposeAsync();
-        await _budget.DisposeAsync();
-        await _household.DisposeAsync();
+        await server.DropDatabaseAsync(BudgetConnectionString);
+        await server.DropDatabaseAsync(HouseholdConnectionString);
     }
-
-    private static PostgreSqlContainer Build(string database)
-        => new PostgreSqlBuilder("postgres:17-alpine")
-            .WithDatabase(database)
-            .WithUsername("test")
-            .WithPassword("test")
-            .Build();
 }

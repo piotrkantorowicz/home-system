@@ -4,10 +4,11 @@ using DietPlanner.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Testcontainers.PostgreSql;
+using Shared.Testing.Postgres;
 
 /// <summary>Upgrades eaten products saved before their order was stored.</summary>
-public sealed class EatenProductOrderMigrationTests
+/// <param name="server">The PostgreSQL server of the test project.</param>
+public sealed class EatenProductOrderMigrationTests(PostgresServer server)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -15,10 +16,9 @@ public sealed class EatenProductOrderMigrationTests
     [Fact]
     public async Task Migrate_ProductsWithoutPosition_NumbersThemWithinTheirMeal()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await postgres.StartAsync(Ct);
+        string connectionString = await server.CreateDatabaseAsync("dietplanner", Ct);
         await using var db = new DietPlannerDbContext(
-            new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(postgres.GetConnectionString()).Options);
+            new DbContextOptionsBuilder<DietPlannerDbContext>().UseNpgsql(connectionString).Options);
         string[] migrations = [.. db.Database.GetMigrations()];
         int target = Array.FindIndex(migrations, m => m.EndsWith("_KeepEatenProductOrder", StringComparison.Ordinal));
         var migrator = db.GetService<IMigrator>();

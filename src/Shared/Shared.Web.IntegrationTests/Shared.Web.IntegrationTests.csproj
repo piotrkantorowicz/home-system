@@ -17,7 +17,6 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="Shouldly" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -28,6 +27,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Apis\HomeSystem.REST\HomeSystem.REST.csproj" />
     <ProjectReference Include="..\Shared.Infrastructure.Web\Shared.Infrastructure.Web.csproj" />
+    <ProjectReference Include="..\Shared.Testing.Postgres\Shared.Testing.Postgres.csproj" />
   </ItemGroup>
 
   <ItemGroup>

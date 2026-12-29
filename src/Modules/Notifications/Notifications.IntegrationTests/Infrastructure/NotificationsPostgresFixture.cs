@@ -1,6 +1,7 @@
 namespace Notifications.IntegrationTests.Infrastructure;
 
 using Notifications.Infrastructure.Persistence.Migrations;
+using Shared.Testing.Postgres;
 using Testcontainers.PostgreSql;
 
 /// <summary>
@@ -9,11 +10,7 @@ using Testcontainers.PostgreSql;
 /// </summary>
 public sealed class NotificationsPostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
-        .WithDatabase("notifications_test")
-        .WithUsername("notifications")
-        .WithPassword("notifications")
-        .Build();
+    private readonly PostgreSqlContainer _container = PostgresServer.BuildContainer();
 
     /// <summary>Connection string of the running container.</summary>
     public string ConnectionString => _container.GetConnectionString();
