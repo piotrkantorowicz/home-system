@@ -13,6 +13,7 @@ import { Button, Card } from '@shared/components/ui';
 import { useToast } from '@shared/context/ToastContext';
 import { useRequestIds } from '@shared/hooks/useRequestIds';
 import { useSingleFlight } from '@shared/hooks/useSingleFlight';
+import { focusHeadingWhenGone } from '@shared/lib/focusHeadingWhenGone';
 import { useIsMutating } from '@tanstack/react-query';
 import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -23,8 +24,8 @@ interface CopyPreviousWeekProps {
   /** Whose plan is shown; `undefined` = the caller's. */
   personId: string | undefined;
   /**
-   * The week has meals now, so this offer is gone and the focus needs another place. Gets every meal
-   * of the copy, also those that failed.
+   * Gets every meal of a copy once it has finished, also when every answer was lost. Gets none when
+   * a copy starts: what is known about the one before is then out of date.
    */
   onCopied: (meals: WeekCopyMeal[]) => void;
 }
@@ -65,6 +66,7 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
       const signature = JSON.stringify([meal.id, request]);
       return { meal, body: { ...request, clientRequestId: requestIds.idFor(signature) } };
     });
+    onCopied([]);
     const { copied, failed, error } = await copyMeals.mutateAsync(copies.map(({ body }) => body));
     // Until then every meal is sent again, also those that were copied.
     if (failed.length === 0) requestIds.reset();
@@ -75,18 +77,17 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
           ? t(saveErrorKey(error, 'calendar.copy_week.error'))
           : t('calendar.copy_week.partial', { copied, total: meals.length }),
       );
-    if (copied > 0)
-      onCopied(
-        copies.map(({ meal, body }) => ({
-          id: meal.id,
-          date: body.date,
-          mealSlotId: meal.mealSlotId,
-          slotName: meal.mealSlotName,
-          recipeId: meal.recipeId,
-          recipeName: meal.recipeName,
-          copied: !failed.includes(body),
-        })),
-      );
+    onCopied(
+      copies.map(({ meal, body }) => ({
+        id: meal.id,
+        date: body.date,
+        mealSlotId: meal.mealSlotId,
+        slotName: meal.mealSlotName,
+        recipeId: meal.recipeId,
+        recipeName: meal.recipeName,
+        copied: !failed.includes(body),
+      })),
+    );
   };
 
   return (
@@ -108,6 +109,8 @@ export function CopyPreviousWeek({ weekStart, personId, onCopied }: CopyPrevious
         )}
       </div>
       <Button
+        // The offer goes once the week has meals, which can be after the copy gave up on an answer.
+        ref={focusHeadingWhenGone}
         variant="outline"
         className="gap-2 aria-disabled:pointer-events-none aria-disabled:opacity-50 max-md:min-h-11"
         // Not `disabled`, which drops keyboard focus; a second press is ignored anyway.

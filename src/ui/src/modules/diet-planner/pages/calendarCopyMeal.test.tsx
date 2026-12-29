@@ -527,6 +527,166 @@ describe('copying the week before', () => {
       expect(await screen.findByText('Copied 1 of 2 meals.')).toBeInTheDocument();
       expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
     });
+
+    /** The connection drops during the first meal: it is saved, and no answer arrives. */
+    function dropDuringFirstMeal({ saved }: { saved: boolean }) {
+      let posts = 0;
+      server.use(
+        http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+          const body = (await request.json()) as Body;
+          posts += 1;
+          if (saved && posts === 1) created.push(body);
+          return HttpResponse.error();
+        }),
+      );
+    }
+
+    /** Counts the answers for the copied week; `hold` keeps them back until `release`. */
+    function watchWeek({ hold = false } = {}) {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const reads = { count: 0, release };
+      server.use(
+        http.get(`${BASE}/api/v1/meals`, async ({ request }) => {
+          if (new URL(request.url).searchParams.get('From') === '2020-01-20') {
+            reads.count += 1;
+            if (hold && reads.count > 1) await held;
+          }
+          return undefined;
+        }),
+      );
+      return reads;
+    }
+
+    it('names them when every answer was lost but a meal was saved', async () => {
+      serveMeals([oatmeal, lunch]);
+      dropDuringFirstMeal({ saved: true });
+      const week = watchWeek({ hold: true });
+      await copyWeek();
+
+      expect(await screen.findByText('Failed to copy the week')).toBeInTheDocument();
+      // The plan that was read before the copy is still empty: nothing is known yet.
+      await waitFor(() => {
+        expect(week.count).toBe(2);
+      });
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+      week.release();
+
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+      expect(screen.getByText('Fri 24 Jan · Lunch · Tomato soup')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /week before/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Week of/ })).toHaveFocus();
+    });
+
+    it('keeps the offer and the focus when nothing was saved', async () => {
+      serveMeals([oatmeal, lunch]);
+      dropDuringFirstMeal({ saved: false });
+      const week = watchWeek();
+      await copyWeek();
+      const button = screen.getByRole('button', { name: 'Copy the week before (2 meals)' });
+
+      expect(await screen.findByText('Failed to copy the week')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(week.count).toBe(2);
+        expect(button).toHaveAttribute('aria-disabled', 'false');
+      });
+      // Time for the answer to reach the page.
+      await delay(50);
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+      expect(button).toHaveFocus();
+    });
+
+    it('keeps naming one of two equal meals after the other was added by hand', async () => {
+      const equal = { ...oatmeal, date: '2020-01-17' };
+      serveMeals([oatmeal, { ...equal, id: 'meal-2' }, { ...equal, id: 'meal-3' }]);
+      refused.add('2020-01-24');
+      await copyWeek('Copy the week before (3 meals)');
+      expect(await screen.findByText('2 meals were not copied')).toBeInTheDocument();
+
+      refused.clear();
+      const dialog = await openAction('Copy to days…');
+      await userEvent.click(dialog.getByRole('button', { name: /24 January/ }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+
+      expect(await screen.findByText('Meal copied to 1 day')).toBeInTheDocument();
+      expect(screen.getByText('1 meal was not copied')).toBeInTheDocument();
+    });
+
+    it('does not name the meals of the try before while it copies again', async () => {
+      serveMeals([oatmeal, lunch]);
+      dropDuringFirstMeal({ saved: false });
+      const week = watchWeek({ hold: true });
+      await copyWeek();
+      const button = screen.getByRole('button', { name: 'Copy the week before (2 meals)' });
+      await waitFor(() => {
+        expect(week.count).toBe(2);
+        expect(button).toHaveAttribute('aria-disabled', 'false');
+      });
+
+      // The second try saves its first meal and is still on the second one.
+      let finish: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      server.use(
+        http.post(`${BASE}/api/v1/meals`, async ({ request }) => {
+          const body = (await request.json()) as Body;
+          if (body.date === '2020-01-24') await held;
+          created.push(body);
+          return HttpResponse.json('new', { status: 201 });
+        }),
+      );
+      await userEvent.click(button);
+      await waitFor(() => {
+        expect(created).toHaveLength(1);
+      });
+      // Now the plan of the first try arrives, with the meal that the second one saved.
+      week.release();
+
+      expect(await screen.findByRole('button', { name: /Oatmeal/ })).toBeInTheDocument();
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+      finish();
+      expect(await screen.findByText('2 meals copied')).toBeInTheDocument();
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+    });
+
+    it('does not name a meal again that was added by hand and deleted', async () => {
+      const meals = [oatmeal, { ...oatmeal, id: 'meal-2', date: '2020-01-17' }];
+      serveMeals(meals);
+      server.use(
+        http.delete(`${BASE}/api/v1/meals/:id`, ({ params }) => {
+          created.splice(Number(String(params.id).slice(1)), 1);
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      refused.add('2020-01-24');
+      await copyWeek();
+      expect(await screen.findByText('1 meal was not copied')).toBeInTheDocument();
+
+      // By hand: the meal that was copied, once more on the missing day.
+      refused.clear();
+      const dialog = await openAction('Copy to days…');
+      await userEvent.click(dialog.getByRole('button', { name: /24 January/ }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Copy' }));
+      await waitFor(() => {
+        expect(screen.queryByText('1 meal was not copied')).not.toBeInTheDocument();
+      });
+
+      const cards = screen.getAllByRole('button', { name: /Oatmeal/ });
+      expect(cards).toHaveLength(2);
+      for (const added of cards.slice(1)) await userEvent.click(added);
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+      );
+
+      await waitFor(() => {
+        expect(screen.getAllByRole('button', { name: /Oatmeal/ })).toHaveLength(1);
+      });
+      expect(screen.queryByText(/not copied/)).not.toBeInTheDocument();
+    });
   });
 
   it('is not offered in a week that has a meal', async () => {
