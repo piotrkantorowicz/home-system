@@ -12,6 +12,10 @@ describe('formatTimeAgo', () => {
     expect(formatTimeAgo('2026-05-01T11:59:30Z', locale, NOW)).toBe(text);
   });
 
+  it('counts in minutes from exactly 60 seconds', () => {
+    expect(formatTimeAgo('2026-05-01T11:59:00Z', 'en', NOW)).toBe('1 min. ago');
+  });
+
   it('returns minutes for sub-hour differences', () => {
     const result = formatTimeAgo('2026-05-01T11:55:00Z', 'en', NOW);
     expect(result).toContain('5');
