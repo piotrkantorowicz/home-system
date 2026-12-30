@@ -1,9 +1,9 @@
 # Builds the API and UI images from any branch and deploys them to staging, for testing by hand
 # without a merge. Actions → Deploy branch → Run workflow, on main, with the branch as input.
 #
-# It runs on main because the staging environment gives its token to main only. The branch
-# supplies the code to build, never the workflow. The images get a pre-release tag, which home-lab
-# refuses to promote. See docs/rules/git-workflow.md, "Deploy a branch to staging".
+# It runs on main because the staging environment gives its token to main only. The workflows come
+# from main; the code, the smoke tests and .trivyignore come from the branch, so read its diff
+# first. The images get a pre-release tag, which home-lab refuses to promote. See docs/rules/git-workflow.md, "Deploy a branch to staging".
 name: Deploy branch
 
 on:
@@ -90,16 +90,14 @@ jobs:
     environment: staging       # holds the token; only main may use it
     permissions: {}
     steps:
-      - name: Send deploy-staging to home-lab
+      - name: Start deploy-staging in home-lab
         env:
           GH_TOKEN: ${{ secrets.HOME_LAB_DISPATCH_TOKEN }}
           TAG: ${{ needs.prepare.outputs.tag }}
           BRANCH: ${{ inputs.branch }}
-          SHA: ${{ needs.prepare.outputs.sha }}
         run: |
-          gh api repos/piotrkantorowicz/home-lab/dispatches \
-            -f event_type=deploy-staging \
-            -f "client_payload[tag]=$TAG" \
-            -f "client_payload[ref]=$BRANCH" \
-            -f "client_payload[sha]=$SHA"
+          gh api repos/piotrkantorowicz/home-lab/actions/workflows/deploy-staging.yml/dispatches \
+            -f ref=main \
+            -f "inputs[tag]=$TAG" \
+            -f "inputs[source]=$BRANCH"
           echo "Asked home-lab to deploy \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
