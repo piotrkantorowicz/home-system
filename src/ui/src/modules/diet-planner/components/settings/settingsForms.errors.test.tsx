@@ -1,6 +1,8 @@
+import { queryKeys } from '@modules/diet-planner/api/queryKeys';
 import { ToastProvider } from '@shared/context/ToastContext';
 import i18n, { initI18n } from '@shared/lib/i18n';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -50,8 +52,8 @@ function mealScheduleServer(inUse: string[]) {
   return sent;
 }
 
-function renderWithToasts(element: React.ReactElement) {
-  const Wrapper = createWrapper();
+function renderWithToasts(element: React.ReactElement, client?: QueryClient) {
+  const Wrapper = createWrapper(client);
   render(
     <Wrapper>
       <ToastProvider>{element}</ToastProvider>
@@ -478,5 +480,87 @@ describe('reminders: errors next to the field', () => {
     await userEvent.click(screen.getByRole('button', { name: /^save/i }));
 
     expect(await screen.findAllByText('This field is required.')).toHaveLength(2);
+  });
+});
+
+describe('reminders: errors when newer settings arrive', () => {
+  async function renderReloadable() {
+    let stored = REMINDERS;
+    server.use(
+      http.get(`${API}/diet-reminder-settings`, () => HttpResponse.json(stored)),
+      http.put(`${API}/diet-reminder-settings`, async ({ request }) => {
+        stored = (await request.json()) as typeof REMINDERS;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderWithToasts(<DietReminderSettingsForm />, client);
+    await screen.findByDisplayValue('07:00');
+    return {
+      start: screen.getByLabelText('Active from'),
+      end: screen.getByLabelText('Active until'),
+      save: screen.getByRole('button', { name: /^save/i }),
+      changeElsewhere: async (change: Partial<typeof REMINDERS>) => {
+        stored = { ...stored, ...change };
+        await client.invalidateQueries({ queryKey: queryKeys.dietReminderSettings.detail() });
+      },
+    };
+  }
+
+  it('keeps the error of an invalid value until it is corrected', async () => {
+    const { start, save, changeElsewhere } = await renderReloadable();
+    type(start, '08:00');
+    await userEvent.click(save);
+    await screen.findByText(/saved/i);
+    type(start, '');
+    await userEvent.click(save);
+    await screen.findByRole('alert');
+
+    await changeElsewhere({ weeklySummaryTimeOfDay: '10:15:00' });
+
+    // The untouched field picking up the refetch proves the form re-synced.
+    await screen.findByDisplayValue('10:15');
+    expect(start).toHaveDisplayValue('');
+    expect(screen.getByRole('alert')).toHaveTextContent('This field is required.');
+
+    type(start, '09:00');
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('drops the error of an untouched field when the server sends a valid value', async () => {
+    const { start, end, save, changeElsewhere } = await renderReloadable();
+    type(start, '21:00');
+    await userEvent.click(save);
+    await screen.findByRole('alert');
+    expect(end).toHaveAttribute('aria-invalid', 'true');
+
+    await changeElsewhere({ waterWindowEnd: '22:00:00' });
+
+    await screen.findByDisplayValue('22:00');
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+    expect(start).toHaveDisplayValue('21:00');
+  });
+
+  it('shows no error while editing after an invalid save was corrected and saved', async () => {
+    const { start, save, changeElsewhere } = await renderReloadable();
+    type(start, '');
+    await userEvent.click(save);
+    await screen.findByRole('alert');
+    type(start, '08:00');
+    await userEvent.click(save);
+    await screen.findByText(/saved/i);
+    await changeElsewhere({ weeklySummaryTimeOfDay: '10:15:00' });
+    await screen.findByDisplayValue('10:15');
+
+    type(start, '');
+    // Validation is asynchronous: an error would show up a moment later.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    expect(start).toHaveDisplayValue('');
+    expect(start).not.toHaveAttribute('aria-invalid');
   });
 });

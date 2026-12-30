@@ -26,6 +26,8 @@ import { z } from 'zod';
 import { errorProps } from '../errorProps';
 import { translateError } from '../translateError';
 
+import { useRecheckErrors } from './useRecheckErrors';
+
 const MEAL_LEAD_TIME_OPTIONS = [5, 10, 15, 30, 60] as const;
 const MEAL_GRACE_OPTIONS = [10, 15, 30, 45, 60, 90] as const;
 const WATER_INTERVAL_OPTIONS = [15, 30, 60, 90, 120] as const;
@@ -144,6 +146,9 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
     handleSubmit,
     reset,
     control,
+    getValues,
+    getFieldState,
+    trigger,
     formState: { defaultValues, errors, isDirty },
   } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(dietReminderSettingsSchema),
@@ -163,7 +168,8 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
       const inOptions = <T extends number>(opts: readonly T[], v: number, fallback: T): T =>
         (opts as readonly number[]).includes(v) ? (v as T) : fallback;
 
-      // keepDirtyValues: a background refetch must not wipe an edit in progress.
+      // A background refetch must not wipe an edit in progress.
+      // The error of such an edit stays too; isSubmitted makes it go away once the value is corrected.
       const next: FormInput = {
         mealRemindersEnabled: settings.mealRemindersEnabled,
         mealReminderLeadTimeMinutes: inOptions<MealLeadTime>(
@@ -189,9 +195,10 @@ export function DietReminderSettingsForm({ onSuccess }: DietReminderSettingsForm
         weeklySummaryTimeOfDayLocal: toHHmm(settings.weeklySummaryTimeOfDay),
         goalAlertsEnabled: settings.goalAlertsEnabled,
       };
-      reset(next, { keepDirtyValues: true });
+      reset(next, { keepDirtyValues: true, keepErrors: true, keepIsSubmitted: true });
     }
   }, [settings, reset]);
+  useRecheckErrors(settings, { getValues, getFieldState, trigger });
 
   useUnsavedInput(isDirty && !updateMutation.isPending);
   const onSubmit = async (values: FormData) => {
