@@ -12,8 +12,6 @@ export function formatTimeAgo(
   const diffMs = new Date(isoTimestamp).getTime() - now.getTime();
   const absMs = Math.abs(diffMs);
 
-  if (absMs < 60_000) return 'now';
-
   let formatter: Intl.RelativeTimeFormat;
   try {
     formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
@@ -21,6 +19,7 @@ export function formatTimeAgo(
     formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' });
   }
 
+  // Units run from large to small, so anything under a minute falls through to "now".
   for (const { unit, ms } of UNITS) {
     if (absMs >= ms) {
       const value = Math.round(diffMs / ms);
@@ -28,5 +27,5 @@ export function formatTimeAgo(
     }
   }
 
-  return 'now';
+  return formatter.format(0, 'second');
 }
