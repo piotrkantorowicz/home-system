@@ -33,6 +33,7 @@ import { errorProps } from '../errorProps';
 import { translateError } from '../translateError';
 
 import { optionalNumber } from './optionalNumber';
+import { useRecheckErrors } from './useRecheckErrors';
 
 const HEIGHT_RANGE = { min: 1, max: 300 };
 
@@ -108,6 +109,9 @@ function BodyStatsFields({
     register,
     handleSubmit,
     reset,
+    getValues,
+    getFieldState,
+    trigger,
     control,
     formState: { errors, isDirty },
   } = useForm<BodyStatsFormInput, unknown, BodyStatsFormData>({
@@ -122,7 +126,8 @@ function BodyStatsFields({
     },
     // Untouched fields follow the server (a logged weight changes the current one, #952), but a
     // background refetch must never wipe an in-progress edit (#374).
-    resetOptions: { keepDirtyValues: true },
+    // The error of such an edit stays too; isSubmitted makes it go away once the value is corrected.
+    resetOptions: { keepDirtyValues: true, keepErrors: true, keepIsSubmitted: true },
     ...(profile && {
       values: {
         dateOfBirth: profile.dateOfBirth ?? null,
@@ -135,6 +140,7 @@ function BodyStatsFields({
     }),
   });
 
+  useRecheckErrors(profile, { getValues, getFieldState, trigger });
   useUnsavedInput(isDirty && !saveMutation.isPending);
   const onSubmit = async (data: BodyStatsFormData) => {
     const request = {
@@ -160,7 +166,7 @@ function BodyStatsFields({
         currentWeight: inField(currentWeightKg),
         targetWeight: inField(targetWeightKg),
       },
-      { keepDirtyValues: false },
+      { keepDirtyValues: false, keepErrors: false, keepIsSubmitted: false },
     );
     toast.success(t('profile.save_success'));
     onSuccess?.();

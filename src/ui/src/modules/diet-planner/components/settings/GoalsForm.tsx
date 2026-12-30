@@ -25,6 +25,7 @@ import { errorProps } from '../errorProps';
 import { translateError } from '../translateError';
 
 import { optionalNumber } from './optionalNumber';
+import { useRecheckErrors } from './useRecheckErrors';
 
 // The server's range (PlanStartDateRule), in the user's local days.
 const EARLIEST_START = '2000-01-01';
@@ -109,6 +110,9 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
     control,
     handleSubmit,
     reset,
+    getValues,
+    getFieldState,
+    trigger,
     formState: { errors, isDirty },
   } = useForm<GoalFormInput, unknown, GoalFormData>({
     resolver: zodResolver(goalSchema),
@@ -122,7 +126,8 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
       planStartDate: iso(new Date()),
     },
     // A background refetch must not wipe what the user is typing.
-    resetOptions: { keepDirtyValues: true },
+    // The error of such an edit stays too; isSubmitted makes it go away once the value is corrected.
+    resetOptions: { keepDirtyValues: true, keepErrors: true, keepIsSubmitted: true },
     ...(goals && {
       values: {
         dailyCalorieTarget: goals.dailyCalorieTarget,
@@ -135,6 +140,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
     }),
   });
 
+  useRecheckErrors(goals, { getValues, getFieldState, trigger });
   useUnsavedInput(isDirty && !saveMutation.isPending);
   const onSubmit = async (data: GoalFormData) => {
     const request = {
@@ -153,7 +159,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
     }
     // Inputs hold strings, so keepDirtyValues would keep the saved field dirty
     // against the refetched number. RHF merges resetOptions into reset(); override.
-    reset(data, { keepDirtyValues: false });
+    reset(data, { keepDirtyValues: false, keepErrors: false, keepIsSubmitted: false });
     toast.success(t('goals.save_success'));
     onSuccess?.();
   };
