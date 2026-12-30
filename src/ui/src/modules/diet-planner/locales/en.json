@@ -1034,7 +1034,7 @@
     "create_error": "Failed to create recipe. Check your inputs and try again.",
     "update_success": "Recipe updated successfully",
     "update_error": "Failed to update recipe. Check your inputs and try again.",
-    "private_product_error": "This recipe uses a private product, so it cannot be shared. Share the product, or make the recipe private."
+    "private_product_error": "This recipe uses a private product, so it cannot be shared. Share the product if it is yours, remove it from the recipe, or make the recipe private."
   },
   "weightHistory": {
     "weight_range": "Weight must be between {{min}} and {{max}} {{unit}}.",
