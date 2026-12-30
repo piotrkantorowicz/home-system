@@ -158,6 +158,7 @@
     "confirm_request_rate": "Too many assistant requests. The change did not run. Wait a minute and try again if the card is still valid.",
     "confirm_limit_reached": "You have reached the assistant limit, so the change did not run. If this card expires, ask for the change again when the assistant is available.",
     "confirm_signed_out": "Your sign-in has expired, so the change did not run. Sign in and confirm again.",
+    "cancel_signed_out": "Your sign-in has expired. Sign in and try cancelling again.",
     "attach_image": "Attach image",
     "remove_image": "Remove image",
     "image_preview": "Image to send",

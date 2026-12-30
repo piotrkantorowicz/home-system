@@ -209,24 +209,29 @@ export function useAssistantChat(subject: string): AssistantChat {
       });
 
       if (!response.ok || !response.body) {
+        // These responses leave the held token available for another attempt.
         const limited = response.status === 429;
-        const retry = decision && (limited || response.status === 401);
         const limitReason = limited ? text(await response.json().catch(() => null), 'reason') : '';
         const limitKey =
           limitReason === 'request_rate' || limitReason === 'daily_budget'
             ? limitReason
             : 'limit_reached';
-        // A 4xx ran nothing. After a 5xx or an empty answer the result is unknown.
-        if (retry) {
+        if (decision && (limited || response.status === 401)) {
+          const confirming = decision.status === 'running';
           status = 'waiting';
-          retryError = limited
-            ? t(
-                limitReason === 'request_rate'
-                  ? 'assistant.confirm_request_rate'
-                  : 'assistant.confirm_limit_reached',
-              )
-            : t('assistant.confirm_signed_out');
+          if (!limited) {
+            retryError = t(
+              confirming ? 'assistant.confirm_signed_out' : 'assistant.cancel_signed_out',
+            );
+          } else if (limitReason === 'request_rate') {
+            retryError = t('assistant.confirm_request_rate');
+          } else {
+            retryError = t(
+              confirming ? 'assistant.confirm_limit_reached' : 'assistant.limit_reached',
+            );
+          }
         } else if (status === 'running') {
+          // Other 4xx responses refused the action. After a server failure, the result is unknown.
           status = response.status >= 400 && response.status < 500 ? 'not_run' : 'unknown';
         } else {
           const error = t(

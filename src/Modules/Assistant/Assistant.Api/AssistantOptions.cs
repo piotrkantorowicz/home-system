@@ -29,7 +29,10 @@ public sealed class AssistantOptions
     /// <summary>Output tokens per model call.</summary>
     public int MaxOutputTokens { get; set; } = 4096;
 
-    /// <summary>Input plus output tokens one user may use per server day; the in-app fairness cap (the provider console spend limit is the bill cap).</summary>
+    /// <summary>
+    /// Weighted budget tokens per user per server day. Cache reads count at one tenth.
+    /// See <c>docs/design/assistant/README.md</c> §8.
+    /// </summary>
     public long DailyTokenBudget { get; set; } = 500_000;
 
     /// <summary>Assistant requests one user may start per minute.</summary>

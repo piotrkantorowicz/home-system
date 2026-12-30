@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Assistant.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.AI;
 
@@ -92,6 +93,167 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         ChatMessage call = _factory.Model.Calls.Last().Messages.Single(m => m.Contents.OfType<FunctionCallContent>().Any());
         call.Contents[0].ShouldBeOfType<TextReasoningContent>().Text.ShouldBe($"thought {_tag}");
         Data(events, "history").GetProperty("messages").ToString().ShouldNotContain($"thought {_tag}");
+    }
+
+    /// <summary>#1388 — after a read in the same turn, confirm and cancel resend exactly what the model saw when it proposed the write.</summary>
+    /// <param name="decision">Which button was pressed.</param>
+    [Theory]
+    [InlineData("confirm")]
+    [InlineData("cancel")]
+    public async Task Decide_AfterReadsInTheSameTurn_ResendsTheSamePrefixWithReasoning(string decision)
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        await AssistantApiFactory.CreateWalletAsync(me, $"Żółty {_tag}");
+        _factory.Model.ThinksThenCallsTool($"first {_tag}", "list_wallets");
+        _factory.Model.ThinksThenCallsTool($"second {_tag}", "list_wallets");
+        List<SseItem<string>> held = await HoldThinkingAsync(me, new { message = "Create a wallet" });
+
+        List<ChatMessage> sent = await DecideAsync(me, held, decision, Data(held, "history").GetProperty("messages"));
+
+        SentBeforeHeldCall(sent).ShouldBe(SentWhenHeld());
+        HeldReasoning(sent).ShouldBe([$"held {_tag}"]);
+    }
+
+    /// <summary>
+    /// #1388 — the same on the wire: the request body the Anthropic client builds after the decision repeats the body
+    /// it built when the write was held, then the held call with its signed thinking.
+    /// </summary>
+    /// <param name="decision">Which button was pressed.</param>
+    [Theory]
+    [InlineData("confirm")]
+    [InlineData("cancel")]
+    public async Task Decide_AnthropicClient_RepeatsTheHeldRequestBody(string decision)
+    {
+        using var factory = new AssistantApiFactory(databases, realProvider: true);
+        var me = await factory.HouseholdOwnerAsync();
+        await AssistantApiFactory.CreateWalletAsync(me, $"Żółty \"{_tag}\"");
+        factory.Provider.AnthropicThinksThenCallsTool("first", "list_wallets", new());
+        factory.Provider.AnthropicThinksThenCallsTool("held", "create_wallet", Wallet($"Held {_tag}"));
+        factory.Provider.AnthropicAnswers("Done.");
+        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new Dictionary<string, object?>
+        {
+            [decision] = Data(held, "pending_action").GetProperty("token").GetString(),
+            ["messages"] = Data(held, "history").GetProperty("messages"),
+        });
+
+        Data(events, "text").GetProperty("text").GetString().ShouldBe("Done.");
+        JsonNode[] bodies = [.. factory.Provider.Requests.Select(r => JsonNode.Parse(r.Body)!)];
+        bodies.Length.ShouldBe(3);
+        JsonArray before = bodies[1]["messages"]!.AsArray(), after = bodies[2]["messages"]!.AsArray();
+        Compared(bodies[2]["tools"]!).ShouldBe(Compared(bodies[1]["tools"]!));
+        Compared(bodies[2]["system"]!).ShouldBe(Compared(bodies[1]["system"]!));
+        after.Count.ShouldBe(before.Count + 2);
+        after.Take(before.Count).Select(m => Compared(m!)).ShouldBe(before.Select(m => Compared(m!)));
+        JsonArray call = after[before.Count]!["content"]!.AsArray();
+        call.Select(block => block!["type"]!.GetValue<string>()).ShouldBe(["thinking", "tool_use"]);
+        call[0]!["thinking"]!.GetValue<string>().ShouldBe("held");
+        call[0]!["signature"]!.GetValue<string>().ShouldBe("signature of held");
+    }
+
+    /// <summary>#1388 — older turns are cut at the same place on confirm, although the held turn has grown the history past the allowance.</summary>
+    /// <param name="decision">Which button was pressed.</param>
+    [Theory]
+    [InlineData("confirm")]
+    [InlineData("cancel")]
+    public async Task Decide_WhenOlderHistoryIsCut_CutsAtTheSamePlace(string decision)
+    {
+        using var factory = new AssistantApiFactory(databases, new Dictionary<string, string?> { ["Assistant:MaxHistoryTokens"] = "150" });
+        var me = await factory.HouseholdOwnerAsync();
+        await AssistantApiFactory.CreateWalletAsync(me, $"Listed {_tag}");
+        ChatMessage[] older =
+        [
+            new(ChatRole.User, $"oldest {_tag} {new string('x', 600)}"), new(ChatRole.Assistant, "a"),
+            new(ChatRole.User, $"recent {_tag}"), new(ChatRole.Assistant, "b"),
+        ];
+        JsonElement stored = JsonSerializer.SerializeToElement(older, AIJsonUtilities.DefaultOptions);
+        factory.Model.CallsTool("list_wallets");
+        factory.Model.CallsTool("list_wallets");
+        List<SseItem<string>> held = await HoldThinkingAsync(me, new { message = "Create a wallet", messages = stored }, factory.Model);
+        JsonElement[] history = [.. stored.EnumerateArray(), .. Data(held, "history").GetProperty("messages").EnumerateArray()];
+
+        List<ChatMessage> sent = await DecideAsync(me, held, decision, history, factory.Model);
+
+        string prefix = SentBeforeHeldCall(sent);
+        prefix.ShouldBe(SentWhenHeld(factory.Model));
+        prefix.ShouldContain($"recent {_tag}");
+        prefix.ShouldNotContain($"oldest {_tag}");
+        HeldReasoning(sent).ShouldBe([$"held {_tag}"]);
+    }
+
+    /// <summary>
+    /// #1388 — when the messages before the held call cannot be the same again (an image is not kept, the date
+    /// line changed at midnight), its reasoning is left out: the provider would reject the request with it.
+    /// </summary>
+    /// <param name="case">What differs.</param>
+    /// <param name="decision">Which button was pressed.</param>
+    [Theory]
+    [InlineData("image", "confirm")]
+    [InlineData("image", "cancel")]
+    [InlineData("midnight", "confirm")]
+    public async Task Decide_WhenThePrefixChanged_LeavesReasoningOut(string @case, string decision)
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        if (@case == "midnight")
+            _factory.Clock.Advance(TimeSpan.FromMinutes(140));
+        object? image = @case == "image" ? new { mediaType = "image/jpeg", data = Convert.ToBase64String([0xFF, 0xD8, 0xFF, 0xE0]) } : null;
+        List<SseItem<string>> held = await HoldThinkingAsync(me, new { message = "Create a wallet", image });
+        if (@case == "midnight")
+            _factory.Clock.Advance(TimeSpan.FromMinutes(20));
+
+        List<ChatMessage> sent = await DecideAsync(me, held, decision, Data(held, "history").GetProperty("messages"));
+
+        SentBeforeHeldCall(sent).ShouldNotBe(SentWhenHeld());
+        HeldReasoning(sent).ShouldBeEmpty();
+        sent.SelectMany(m => m.Contents).OfType<FunctionCallContent>().Single().Name.ShouldBe("create_wallet");
+    }
+
+    /// <summary>#1388 — an attached file leaves the same note in both requests, so the reasoning still fits.</summary>
+    [Fact]
+    public async Task Confirm_WriteFromMessageWithFile_KeepsReasoning()
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        List<SseItem<string>> held = await HoldThinkingAsync(
+            me, new { message = "Create a wallet", document = new { name = "note.txt", text = "a wallet" } });
+
+        List<ChatMessage> sent = await DecideAsync(me, held, "confirm", Data(held, "history").GetProperty("messages"));
+
+        SentBeforeHeldCall(sent).ShouldBe(SentWhenHeld());
+        HeldReasoning(sent).ShouldBe([$"held {_tag}"]);
+    }
+
+    /// <summary>#1388 — when the model fails after the confirmed write, the error says the change was saved, but only if it was.</summary>
+    /// <param name="currency">The currency of the wallet; an unknown one makes the write fail.</param>
+    /// <param name="timeout">Whether the provider times out instead of failing.</param>
+    /// <param name="saved">Whether the write is saved.</param>
+    [Theory]
+    [InlineData("PLN", false, true)]
+    [InlineData("PLN", true, true)]
+    [InlineData("NOPE", false, false)]
+    [InlineData("NOPE", true, false)]
+    public async Task Confirm_ProviderFailsAfterTheWrite_SaysWhetherItWasSaved(string currency, bool timeout, bool saved)
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        Dictionary<string, object?> wallet = Wallet($"Kept {_tag}");
+        wallet["currency"] = currency;
+        _factory.Model.CallsTool("create_wallet", wallet);
+        List<SseItem<string>> held = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
+        if (timeout)
+            _factory.Model.TimesOut();
+        else
+            _factory.Model.Fails();
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new
+        {
+            confirm = Data(held, "pending_action").GetProperty("token").GetString(),
+            messages = Data(held, "history").GetProperty("messages"),
+        });
+
+        Data(events, "tool_result").GetProperty("ok").GetBoolean().ShouldBe(saved);
+        Data(events, "error").GetProperty("message").GetString()!.Contains("change was saved", StringComparison.Ordinal).ShouldBe(saved);
+        events[^1].EventType.ShouldBe("done");
+        (await me.GetStringAsync("/api/investments/wallets", Ct)).Contains($"Kept {_tag}", StringComparison.Ordinal).ShouldBe(saved);
     }
 
     /// <summary>Cancel writes nothing and tells the model the user declined.</summary>
@@ -431,6 +593,57 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         (await me.PostAsJsonAsync($"/api/investments/wallets/{wallet}/contributions",
             new { clientRequestId = Guid.CreateVersion7(), date = "2026-10-21", direction = "Deposit", amount = "10.00", note = $"Other {_tag}" }, Ct)).EnsureSuccessStatusCode();
         return (wallet, (await recorded.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetString()!);
+    }
+
+    // The model thinks and proposes a wallet as its last answer in the turn; reads queued before run first.
+    private async Task<List<SseItem<string>>> HoldThinkingAsync(HttpClient me, object request, ScriptedChatClient? model = null)
+    {
+        (model ?? _factory.Model).ThinksThenCallsTool($"held {_tag}", "create_wallet", Wallet($"Held {_tag}"));
+        return await AssistantApiFactory.SendAsync(me, request);
+    }
+
+    // Presses the button and returns what the model was sent.
+    private async Task<List<ChatMessage>> DecideAsync(
+        HttpClient me, List<SseItem<string>> held, string decision, object history, ScriptedChatClient? model = null)
+    {
+        await AssistantApiFactory.SendAsync(me, new Dictionary<string, object?>
+        {
+            [decision] = Data(held, "pending_action").GetProperty("token").GetString(),
+            ["messages"] = history,
+        });
+        return [.. (model ?? _factory.Model).Calls.Last().Messages];
+    }
+
+    // The second last call: the last one is the answer to the decision.
+    private string SentWhenHeld(ScriptedChatClient? model = null) => Wire((model ?? _factory.Model).Calls.SkipLast(1).Last().Messages);
+
+    private static string SentBeforeHeldCall(List<ChatMessage> sent)
+        => Wire(sent.TakeWhile(m => !m.Contents.OfType<FunctionCallContent>().Any(c => c.Name == "create_wallet")));
+
+    private static List<string> HeldReasoning(List<ChatMessage> sent)
+        => [.. sent.SelectMany(m => m.Contents).OfType<TextReasoningContent>().Select(r => r.Text)];
+
+    // Results keep their .NET type here: the provider client encodes a string and a JSON string differently.
+    private static string Wire(IEnumerable<ChatMessage> messages)
+        => string.Join('\n', messages.SelectMany(m => m.Contents.Select(c => c switch
+        {
+            TextReasoningContent => null,
+            FunctionResultContent r => $"{m.Role} result {r.CallId} {r.Result?.GetType().Name} {r.Result}",
+            FunctionCallContent f => $"{m.Role} call {f.CallId} {f.Name} {JsonSerializer.Serialize(f.Arguments)}",
+            DataContent d => $"{m.Role} data {d.Uri}",
+            _ => $"{m.Role} text {c}",
+        })).Where(line => line is not null));
+
+    // What Anthropic compares before a thinking block: not the cache marks, and not earlier thinking.
+    private static string Compared(JsonNode node)
+    {
+        JsonNode copy = node.DeepClone();
+        JsonArray blocks = copy as JsonArray ?? copy["content"]!.AsArray();
+        blocks.RemoveAll(block => block?["type"]?.GetValue<string>() == "thinking");
+        foreach (JsonObject block in blocks.OfType<JsonObject>())
+            block.Remove("cache_control");
+
+        return copy.ToJsonString();
     }
 
     private static string HeldCallId(JsonElement history)

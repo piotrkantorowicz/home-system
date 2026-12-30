@@ -158,6 +158,7 @@
     "confirm_request_rate": "Wysłano za dużo żądań do asystenta. Zmiana nie została wykonana. Odczekaj minutę i spróbuj ponownie, jeśli karta jest nadal ważna.",
     "confirm_limit_reached": "Osiągnięto limit asystenta, więc zmiana nie została wykonana. Jeśli karta wygaśnie, poproś o tę zmianę ponownie, gdy asystent będzie dostępny.",
     "confirm_signed_out": "Sesja logowania wygasła, więc zmiana nie została wykonana. Zaloguj się i potwierdź ją ponownie.",
+    "cancel_signed_out": "Sesja logowania wygasła. Zaloguj się i spróbuj ponownie anulować zmianę.",
     "attach_image": "Dołącz zdjęcie",
     "remove_image": "Usuń zdjęcie",
     "image_preview": "Zdjęcie do wysłania",
