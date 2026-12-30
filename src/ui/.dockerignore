@@ -1,8 +1,19 @@
-# Build context is src/ui (see Dockerfile); the image installs its own node_modules.
-node_modules
-dist
-coverage
-playwright
-playwright-report
-test-results
-.env*
+# Build context is src/ui (see Dockerfile): send only what `npm run build` and nginx need. A new config
+# file that the build reads has to be added here.
+**
+!package.json
+!package-lock.json
+!index.html
+!nginx.conf
+!postcss.config.js
+!tailwind.config.js
+!tsconfig*.json
+!vite.config.ts
+!public/**
+!src/**
+
+# Tests are type-checked and run by CI, not by the image build: a change here must not rebuild it.
+src/test
+**/*.test.ts
+**/*.test.tsx
+**/.DS_Store
