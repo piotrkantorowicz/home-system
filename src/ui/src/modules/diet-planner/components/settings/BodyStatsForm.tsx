@@ -122,7 +122,8 @@ function BodyStatsFields({
     },
     // Untouched fields follow the server (a logged weight changes the current one, #952), but a
     // background refetch must never wipe an in-progress edit (#374).
-    resetOptions: { keepDirtyValues: true },
+    // The error of such an edit stays too; isSubmitted makes it go away once the value is corrected.
+    resetOptions: { keepDirtyValues: true, keepErrors: true, keepIsSubmitted: true },
     ...(profile && {
       values: {
         dateOfBirth: profile.dateOfBirth ?? null,
@@ -160,7 +161,7 @@ function BodyStatsFields({
         currentWeight: inField(currentWeightKg),
         targetWeight: inField(targetWeightKg),
       },
-      { keepDirtyValues: false },
+      { keepDirtyValues: false, keepErrors: false, keepIsSubmitted: false },
     );
     toast.success(t('profile.save_success'));
     onSuccess?.();

@@ -76,7 +76,8 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
       trackWaterIntake: true,
     },
     // A background refetch must not wipe what the user is typing.
-    resetOptions: { keepDirtyValues: true },
+    // The error of such an edit stays too; isSubmitted makes it go away once the value is corrected.
+    resetOptions: { keepDirtyValues: true, keepErrors: true, keepIsSubmitted: true },
     ...(config && {
       values: {
         dailyWaterTargetMl: config.dailyWaterTargetMl,
@@ -94,7 +95,7 @@ export function HydrationConfigForm({ onSuccess }: HydrationConfigFormProps) {
       toast.error(t('hydration.settings_save_error'));
       return;
     }
-    reset(data, { keepDirtyValues: false });
+    reset(data, { keepDirtyValues: false, keepErrors: false, keepIsSubmitted: false });
     toast.success(t('hydration.settings_saved'));
     onSuccess?.();
   };

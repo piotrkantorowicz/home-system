@@ -78,6 +78,34 @@ describe('GoalsForm', () => {
     });
   });
 
+  it('keeps the error of an invalid value when newer data arrives, until it is corrected', async () => {
+    const { client, input, save } = await renderLoadedForm();
+
+    fireEvent.change(input, { target: { value: '1500' } });
+    await userEvent.click(save);
+    await screen.findByText('Goals saved successfully!');
+    expect(stored.dailyCalorieTarget).toBe(1500);
+
+    fireEvent.change(input, { target: { value: '' } });
+    await userEvent.click(save);
+    const message = 'Enter your daily calorie target.';
+    await screen.findByText(message);
+
+    stored = { ...stored, proteinGrams: 120 };
+    await client.invalidateQueries({ queryKey: queryKeys.goals.detail() });
+
+    // The untouched field picking up the refetch proves the form re-synced.
+    await screen.findByDisplayValue('120');
+    expect(input).toHaveDisplayValue('');
+    expect(screen.getByText(message)).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: '1600' } });
+    await waitFor(() => {
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+    expect(stored.dailyCalorieTarget).toBe(1500);
+  });
+
   it('is clean again once a save lands and the goals query refetches', async () => {
     const { input, save } = await renderLoadedForm();
 

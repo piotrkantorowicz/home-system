@@ -122,7 +122,8 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
       planStartDate: iso(new Date()),
     },
     // A background refetch must not wipe what the user is typing.
-    resetOptions: { keepDirtyValues: true },
+    // The error of such an edit stays too; isSubmitted makes it go away once the value is corrected.
+    resetOptions: { keepDirtyValues: true, keepErrors: true, keepIsSubmitted: true },
     ...(goals && {
       values: {
         dailyCalorieTarget: goals.dailyCalorieTarget,
@@ -153,7 +154,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
     }
     // Inputs hold strings, so keepDirtyValues would keep the saved field dirty
     // against the refetched number. RHF merges resetOptions into reset(); override.
-    reset(data, { keepDirtyValues: false });
+    reset(data, { keepDirtyValues: false, keepErrors: false, keepIsSubmitted: false });
     toast.success(t('goals.save_success'));
     onSuccess?.();
   };

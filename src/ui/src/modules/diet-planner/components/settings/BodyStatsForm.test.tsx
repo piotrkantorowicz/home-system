@@ -1,3 +1,4 @@
+import { queryKeys } from '@modules/diet-planner/api/queryKeys';
 import { ToastProvider } from '@shared/context/ToastContext';
 import { __resetPreferences, usePreferences } from '@shared/hooks/usePreferences';
 import i18n, { initI18n } from '@shared/lib/i18n';
@@ -71,7 +72,8 @@ beforeEach(() => {
 afterEach(__resetPreferences);
 
 async function renderProfile() {
-  const Wrapper = createWrapper(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Wrapper = createWrapper(client);
   render(
     <Wrapper>
       <ToastProvider>
@@ -84,6 +86,7 @@ async function renderProfile() {
     </Wrapper>,
   );
   await screen.findByDisplayValue('180');
+  return { client };
 }
 
 async function logWeight(value: string) {
@@ -141,6 +144,39 @@ describe('BodyStatsForm', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /save profile/i })).toBeEnabled();
     });
+  });
+
+  it('keeps the error of an invalid value when newer data arrives, until it is corrected', async () => {
+    const { client } = await renderProfile();
+    const save = screen.getByRole('button', { name: /save profile/i });
+
+    fireEvent.change(height(), { target: { value: '181' } });
+    await userEvent.click(save);
+    await screen.findByText('Profile saved successfully!');
+    expect(profile.heightCm).toBe(181);
+
+    fireEvent.change(height(), { target: { value: '301' } });
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(height()).toBeInvalid();
+    });
+
+    profile = { ...profile, targetWeightKg: 70 };
+    await client.invalidateQueries({ queryKey: queryKeys.profile.detail() });
+
+    // The untouched field picking up the refetch proves the form re-synced.
+    await waitFor(() => {
+      expect(screen.getByLabelText(/target weight/i)).toHaveDisplayValue('70');
+    });
+    expect(height()).toHaveDisplayValue('301');
+    expect(height()).toBeInvalid();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    fireEvent.change(height(), { target: { value: '182' } });
+    await waitFor(() => {
+      expect(height()).toBeValid();
+    });
+    expect(profile.heightCm).toBe(181);
   });
 
   it('saves cleared measurements as null', async () => {
