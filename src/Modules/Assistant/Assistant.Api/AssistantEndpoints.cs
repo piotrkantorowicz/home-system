@@ -146,7 +146,16 @@ internal static class AssistantEndpoints
 
         try
         {
-            return messages.Value.Deserialize<List<ChatMessage>>(AIJsonUtilities.DefaultOptions);
+            List<ChatMessage>? history = messages.Value.Deserialize<List<ChatMessage>>(AIJsonUtilities.DefaultOptions);
+            // A tool result was a string when the model first saw it and comes back as a JSON string, which the
+            // provider client would encode a second time: other content than before, so the thinking after it is refused.
+            foreach (FunctionResultContent result in (history ?? []).Where(m => m is not null).SelectMany(m => m.Contents).OfType<FunctionResultContent>())
+            {
+                if (result.Result is JsonElement { ValueKind: JsonValueKind.String } text)
+                    result.Result = text.GetString();
+            }
+
+            return history;
         }
         catch (JsonException)
         {

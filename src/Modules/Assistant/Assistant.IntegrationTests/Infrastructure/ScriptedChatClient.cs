@@ -66,6 +66,9 @@ public sealed class ScriptedChatClient : IChatClient
     /// <summary>Queues a model turn that fails like an unreachable provider.</summary>
     public void Fails() => _script.Enqueue(() => throw new HttpRequestException("provider down"));
 
+    /// <summary>Queues a model turn that fails like a provider client whose own timeout ran out; the request itself is not cancelled.</summary>
+    public void TimesOut() => _script.Enqueue(() => throw new TaskCanceledException("provider timeout", new TimeoutException()));
+
     /// <inheritdoc />
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
         => Task.FromResult(Next(messages, options));

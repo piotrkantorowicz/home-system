@@ -3,6 +3,7 @@ namespace Assistant.IntegrationTests.Infrastructure;
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
+using Anthropic;
 using Assistant.Api;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -111,6 +112,8 @@ public sealed class AssistantApiFactory(
             if (realProvider)
             {
                 services.AddHttpClient(AssistantModule.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Provider);
+                services.RemoveAll<IAnthropicClient>();
+                services.AddSingleton<IAnthropicClient>(_ => new AnthropicClient { ApiKey = "test-key", HttpClient = new HttpClient(Provider) });
             }
             else
             {
