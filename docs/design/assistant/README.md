@@ -293,10 +293,11 @@ Configuration (`Assistant` section):
 - **Runaway guards:** `MaxToolRounds` per request, `MaxOutputTokens` per call, request body
   size cap, history trimmed to the most recent turns that fit a fixed token allowance (older
   turns are dropped server-side before the model call).
-- A new message over the daily allowance returns 429. Confirm and Cancel may still finish.
-  Confirm streams the held tool's actual result and Cancel records the decline in conversation
-  history. At the daily limit both skip the model follow-up. All three request types count
-  toward the per-minute limit and return 429 when it is reached.
+- A new message over the daily allowance returns HTTP 429 with `reason: "daily_budget"` in
+  the problem response. Confirm and Cancel may still finish. Confirm streams the held tool's
+  actual result and Cancel records the decline in conversation history. At the daily limit both
+  skip the model follow-up. All three request types count toward the per-minute limit and return
+  HTTP 429 with `reason: "request_rate"` when it is reached.
 - **The budget is re-checked before every model call inside the loop**, not only once per
   request: one request can make up to `MaxToolRounds` calls, each resending the growing
   history. When the counter is exceeded mid-request, the loop stops and streams `error`

@@ -23,8 +23,7 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
 
         var refused = await PostAsync(me, "Second");
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
-        (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("allowance");
+        await ShouldRefuseAsync(refused, "daily_budget");
         factory.Model.Calls.Count.ShouldBe(1);
         (await PostAsync(other, "Mine is fresh")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -69,8 +68,7 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
 
         var refused = await PostAsync(me, "Three");
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
-        (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("Too many");
+        await ShouldRefuseAsync(refused, "request_rate");
         factory.Clock.Advance(TimeSpan.FromMinutes(1));
         (await PostAsync(me, "Four")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -114,15 +112,14 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
 
         using var refused = await me.PostAsJsonAsync("/api/assistant/messages", decision, Ct);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
-        (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("Too many");
+        await ShouldRefuseAsync(refused, "request_rate");
         (await me.GetStringAsync("/api/investments/wallets", Ct)).ShouldNotContain("Limit test wallet");
         factory.Model.Calls.Count.ShouldBe(1);
 
         factory.Clock.Advance(TimeSpan.FromMinutes(1));
         await AssistantApiFactory.SendAsync(me, decision);
         using var refusedAgain = await me.PostAsJsonAsync("/api/assistant/messages", decision, Ct);
-        refusedAgain.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        await ShouldRefuseAsync(refusedAgain, "request_rate");
         factory.Model.Calls.Count.ShouldBe(1);
     }
 
@@ -213,6 +210,13 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
             [confirm ? "confirm" : "cancel"] = Data(events, "pending_action").GetProperty("token").GetString(),
             ["messages"] = Data(events, "history").GetProperty("messages"),
         };
+    }
+
+    private static async Task ShouldRefuseAsync(HttpResponseMessage response, string reason)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        problem.GetProperty("reason").GetString().ShouldBe(reason);
     }
 
     private AssistantApiFactory Factory(params (string Key, string? Value)[] settings)

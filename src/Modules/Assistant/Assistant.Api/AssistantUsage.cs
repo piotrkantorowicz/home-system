@@ -30,16 +30,16 @@ internal sealed class AssistantUsage(AssistantOptions options, TimeProvider cloc
     /// <param name="subject">Auth subject.</param>
     /// <param name="isDecision">A held action can finish without spending model tokens.</param>
     /// <returns>Why the request is refused, or null when it may go ahead.</returns>
-    public string? TryStartRequest(string subject, bool isDecision)
+    public (string Reason, string Detail)? TryStartRequest(string subject, bool isDecision)
     {
         UsageCounter counter = _users.GetOrAdd(subject, _ => new UsageCounter());
         lock (counter)
         {
             Roll(counter);
             if (!isDecision && counter.Tokens >= options.DailyTokenBudget)
-                return "You have used today's assistant allowance. It resets tomorrow.";
+                return ("daily_budget", "You have used today's assistant allowance. It resets tomorrow.");
             if (counter.Requests >= options.RequestsPerMinute)
-                return "Too many assistant requests. Wait a minute and try again.";
+                return ("request_rate", "Too many assistant requests. Wait a minute and try again.");
 
             counter.Requests++;
             return null;

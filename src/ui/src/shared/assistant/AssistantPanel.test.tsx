@@ -212,10 +212,17 @@ describe('AssistantPanel', () => {
     expect(window.localStorage.getItem('home-system-assistant:alex')).toBeNull();
   });
 
-  it('shows a readable message when the limit is reached', async () => {
+  it.each([
+    ['request_rate', 'Too many assistant requests. Wait a minute and try again.'],
+    [
+      'daily_budget',
+      'You have used today’s assistant allowance. Try again when it resets tomorrow.',
+    ],
+    ['unknown', 'You have reached the assistant limit. Try again later.'],
+  ])('shows a readable message for limit reason %s', async (reason, error) => {
     server.use(
       http.post(`${BASE}/messages`, () =>
-        HttpResponse.json({ title: 'Assistant limit reached' }, { status: 429 }),
+        HttpResponse.json({ reason, detail: 'Server detail' }, { status: 429 }),
       ),
     );
     renderPanel();
@@ -223,9 +230,7 @@ describe('AssistantPanel', () => {
 
     await ask('Hi');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You have reached the assistant limit. Try again later.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(error);
   });
 
   it('starts empty for the next user after sign-out', async () => {
@@ -563,6 +568,48 @@ describe('AssistantPanel', () => {
       expect(bodies[2]).toMatchObject({ confirm: 'signed-token' });
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
+
+    it.each([
+      ['Confirm', 'confirm', 'Confirmed'],
+      ['Cancel', 'cancel', 'Cancelled'],
+    ])(
+      'replaces the warning on repeated %s refusals at the minute limit',
+      async (button, decision, outcome) => {
+        const bodies: unknown[] = [];
+        const error =
+          'Too many assistant requests. The change did not run. Wait a minute and try again if the card is still valid.';
+        holdThen(
+          () =>
+            bodies.length <= 4
+              ? HttpResponse.json(
+                  { reason: 'request_rate', detail: 'Server detail' },
+                  { status: 429 },
+                )
+              : decision === 'confirm'
+                ? eventStream(HELD_CALL, HELD_OK, sse('done', {}))
+                : eventStream(sse('done', {})),
+          bodies,
+        );
+        renderPanel();
+        await openPanel();
+        await ask('Create a wallet');
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          await userEvent.click(await screen.findByRole('button', { name: button }));
+          expect(await within(card()).findByRole('alert')).toHaveTextContent(error);
+          expect(screen.getAllByRole('alert')).toHaveLength(1);
+          expect(stored()).toContain('"status":"waiting"');
+        }
+
+        await userEvent.click(screen.getByRole('button', { name: button }));
+        await vi.waitFor(() => {
+          expect(bodies).toHaveLength(5);
+        });
+        expect(bodies[4]).toMatchObject({ [decision]: 'signed-token' });
+        expect(await within(card()).findByText(outcome)).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      },
+    );
 
     it('says an expired action did not run and does not offer Confirm', async () => {
       holdThen(() =>

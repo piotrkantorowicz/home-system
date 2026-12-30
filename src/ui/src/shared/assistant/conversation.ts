@@ -46,7 +46,7 @@ export interface PendingAction {
   loss?: PendingLoss;
   destructive: boolean;
   status: PendingStatus;
-  /** Error shown on the card until the next decision attempt. */
+  /** The latest refusal while this card is waiting for a decision. */
   retryError?: string | undefined;
   /** Code for why the confirmed write failed. */
   reason?: string;
