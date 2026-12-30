@@ -36,6 +36,13 @@ Releases are **tags on `main`**, created by `.github/workflows/release.yml` (sem
 
 - A release is the tag `vX.Y.Z`, a GitHub Release with notes grouped by type, and a "released in vX.Y.Z" comment on each closed
   issue and merged PR. Nothing is committed back: no `CHANGELOG.md`, no version in `package.json` or `Directory.Build.props`.
+- When both images are published, the job `staging` asks home-lab to deploy them to staging: `vX.Y.Z` if the push released a
+  version, otherwise `sha-<commit>`. The request needs the secret `HOME_LAB_DISPATCH_TOKEN`, a fine-grained token for home-lab
+  only with *Actions: write* and nothing more. It is a secret of the environment `staging`, which only workflow runs on `main` can
+  use, and never a repository secret.
+- If an image job fails, staging stays where it is. Repair it with *Re-run failed jobs* on the Release run, which also deploys.
+  Running an image workflow by hand only publishes the image. The re-run of a commit that is no longer the head of `main` does not
+  deploy, so it cannot move staging back.
 - A squash-merged PR contributes its title, so **the PR title decides the bump**. A rebase-merged epic contributes every child
   commit.
 - Preview the next version: `GITHUB_TOKEN=$(gh auth token) npm run release:preview`, in the repo root.
