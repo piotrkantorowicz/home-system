@@ -80,3 +80,25 @@ jobs:
     uses: ./.github/workflows/ui-image.yml
     with:
       tag: ${{ needs.release.outputs.tag }}
+
+  # Asks home-lab to move staging to this build. Skipped when an image job fails, so staging is
+  # never pointed at a tag that is missing one of the two images.
+  staging:
+    name: Deploy to staging
+    needs: [release, image, ui-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging       # holds the token; only main may use it
+    permissions: {}
+    steps:
+      - name: Send deploy-staging to home-lab
+        env:
+          GH_TOKEN: ${{ secrets.HOME_LAB_DISPATCH_TOKEN }}
+          TAG: ${{ needs.release.outputs.tag || format('sha-{0}', github.sha) }}
+        run: |
+          gh api repos/piotrkantorowicz/home-lab/dispatches \
+            -f event_type=deploy-staging \
+            -f "client_payload[tag]=$TAG" \
+            -f "client_payload[ref]=main" \
+            -f "client_payload[sha]=$GITHUB_SHA"
+          echo "Asked home-lab to deploy \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
