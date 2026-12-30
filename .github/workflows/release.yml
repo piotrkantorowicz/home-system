@@ -81,11 +81,12 @@ jobs:
     with:
       tag: ${{ needs.release.outputs.tag }}
 
-  # Asks home-lab to move staging to this build. Skipped when an image job fails, so staging is
-  # never pointed at a tag that is missing one of the two images.
+  # Asks home-lab to move staging to this release. Skipped when the push released nothing. Also
+  # skipped when an image job fails, so staging never gets a tag that is missing an image.
   staging:
     name: Deploy to staging
     needs: [release, image, ui-image]
+    if: needs.release.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: staging       # holds the token; only main may use it
@@ -94,15 +95,16 @@ jobs:
       - name: Start deploy-staging in home-lab
         env:
           GH_TOKEN: ${{ secrets.HOME_LAB_DISPATCH_TOKEN }}
-          TAG: ${{ needs.release.outputs.tag || format('sha-{0}', github.sha) }}
+          TAG: ${{ needs.release.outputs.tag }}
         run: |
-          # A re-run keeps its old commit and would move staging back. A first run always deploys,
-          # also when the next push is already there, so that no release misses staging.
+          # A re-run of an older release would move staging back. A first run always deploys, also
+          # when the next version is already there, so that no release misses staging.
           if (( GITHUB_RUN_ATTEMPT > 1 )); then
-            head=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
-            [[ -n $head ]] || { echo "::error::could not read the head of main"; exit 1; }
-            if [[ $head != "$GITHUB_SHA" ]]; then
-              echo "Re-run of an older commit: staging is left alone" >> "$GITHUB_STEP_SUMMARY"
+            newest=$(git ls-remote --tags --refs --sort=-v:refname "https://github.com/$GITHUB_REPOSITORY" 'v*' \
+              | sed -nE 's#^.*refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+)$#\1#p' | sed -n 1p)
+            [[ -n $newest ]] || { echo "::error::could not read the newest version"; exit 1; }
+            if [[ $newest != "$TAG" ]]; then
+              echo "Re-run of $TAG, but $newest is newer: staging is left alone" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
           fi
