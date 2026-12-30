@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 
 import { NotificationsPanel } from './NotificationsPanel';
 
@@ -116,5 +116,40 @@ describe('NotificationsPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'panel.open_aria' }));
     await userEvent.click(screen.getByRole('button', { name: /Time for lunch/ }));
     expect(mutateMock).toHaveBeenCalledWith(sampleItem.id);
+  });
+
+  describe('the time of a notification', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime('2026-05-01T10:30:00Z');
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('is right as soon as the panel opens, however long ago the app loaded', () => {
+      renderPanel();
+      act(() => {
+        vi.advanceTimersByTime(30 * 60_000);
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'panel.open_aria' }));
+
+      expect(screen.getByText('now')).toBeInTheDocument();
+    });
+
+    it('moves on while the panel stays open', () => {
+      vi.setSystemTime('2026-05-01T11:00:00Z');
+      renderPanel();
+      fireEvent.click(screen.getByRole('button', { name: 'panel.open_aria' }));
+      expect(screen.getByText('now')).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(2 * 60_000);
+      });
+
+      expect(screen.getByText('2 min. ago')).toBeInTheDocument();
+    });
   });
 });
