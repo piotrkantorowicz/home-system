@@ -435,6 +435,42 @@ describe('AssistantPanel', () => {
     const card = () => screen.getByRole('region', { name: 'Confirm this change' });
     const message = () => screen.getByRole('textbox', { name: 'Message to the assistant' });
 
+    it('replaces the error on a refused cancellation and clears it after a retry succeeds', async () => {
+      const bodies: unknown[] = [];
+      holdThen(() => {
+        if (bodies.length === 2) return new HttpResponse(null, { status: 429 });
+        if (bodies.length === 3) return new HttpResponse(null, { status: 401 });
+        return eventStream(sse('done', {}));
+      }, bodies);
+      renderPanel();
+      await openPanel();
+      await ask('Create a wallet');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      expect(await within(card()).findByRole('alert')).toHaveTextContent(
+        'You have reached the assistant limit. Try again later.',
+      );
+      expect(stored()).toContain('"status":"waiting"');
+
+      await userEvent.click(within(card()).getByRole('button', { name: 'Cancel' }));
+      expect(await within(card()).findByRole('alert')).toHaveTextContent(
+        'Your sign-in has expired. Sign in and try cancelling again.',
+      );
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+      await userEvent.click(within(card()).getByRole('button', { name: 'Cancel' }));
+      await vi.waitFor(() => {
+        expect(bodies).toHaveLength(4);
+      });
+      expect(bodies.slice(1)).toMatchObject([
+        { cancel: 'signed-token' },
+        { cancel: 'signed-token' },
+        { cancel: 'signed-token' },
+      ]);
+      expect(await within(card()).findByText('Cancelled')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     it('stores the decision before the request is sent', async () => {
       let atRequest = '';
       holdThen(() => {
@@ -518,13 +554,14 @@ describe('AssistantPanel', () => {
       );
       await confirmHeld();
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(error);
+      expect(await within(card()).findByRole('alert')).toHaveTextContent(error);
       expect(stored()).toContain('"status":"waiting"');
 
       await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
       expect(await within(card()).findByText('Confirmed')).toBeInTheDocument();
       expect(bodies[2]).toMatchObject({ confirm: 'signed-token' });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('says an expired action did not run and does not offer Confirm', async () => {

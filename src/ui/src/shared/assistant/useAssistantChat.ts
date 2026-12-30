@@ -131,10 +131,14 @@ function withStatus(
   index: number,
   status: PendingStatus,
   reason: string,
+  retryError: string | undefined,
 ): AssistantEntry[] {
   return entries.map((entry, i) =>
     i === index && entry.role === 'assistant' && entry.pending
-      ? { ...entry, pending: { ...entry.pending, status, ...(reason ? { reason } : {}) } }
+      ? {
+          ...entry,
+          pending: { ...entry.pending, status, retryError, ...(reason ? { reason } : {}) },
+        }
       : entry,
   );
 }
@@ -175,11 +179,14 @@ export function useAssistantChat(subject: string): AssistantChat {
     let history = base;
     let status: PendingStatus | undefined = decision?.status;
     let reason = '';
+    let retryError: string | undefined;
     const current = (): Conversation => ({
       history,
       entries: [
-        ...(decision && status ? withStatus(shown, decision.index, status, reason) : shown),
-        reply,
+        ...(decision && status
+          ? withStatus(shown, decision.index, status, reason, retryError)
+          : shown),
+        ...(retryError ? [] : [reply]),
       ],
     });
     const show = () => {
@@ -202,29 +209,36 @@ export function useAssistantChat(subject: string): AssistantChat {
       });
 
       if (!response.ok || !response.body) {
-        // These two are refused before anything runs, and the same token can work later.
-        const retry = status === 'running' && (response.status === 429 || response.status === 401);
-        // Any other 4xx also ran nothing; after a 5xx or an empty answer nobody knows.
-        if (status === 'running')
-          status = retry
-            ? 'waiting'
-            : response.status >= 400 && response.status < 500
-              ? 'not_run'
-              : 'unknown';
-        const error = retry
-          ? t(response.status === 429 ? 'assistant.confirm_limit' : 'assistant.confirm_signed_out')
-          : status === 'not_run' || status === 'unknown'
-            ? null
+        // These responses leave the held token available for another attempt.
+        const limited = response.status === 429;
+        if (decision && (limited || response.status === 401)) {
+          status = 'waiting';
+          retryError = limited
+            ? t(
+                decision.status === 'running'
+                  ? 'assistant.confirm_limit'
+                  : 'assistant.limit_reached',
+              )
             : t(
-                response.status === 429
-                  ? 'assistant.limit_reached'
-                  : response.status === 400 && 'image' in request
-                    ? 'assistant.image_rejected'
-                    : response.status === 400 && 'document' in request
-                      ? 'assistant.document_rejected'
-                      : 'assistant.failed',
+                decision.status === 'running'
+                  ? 'assistant.confirm_signed_out'
+                  : 'assistant.cancel_signed_out',
               );
-        if (error !== null) reply = { ...reply, error };
+        } else if (status === 'running') {
+          // Other 4xx responses refused the action. After a server failure, the result is unknown.
+          status = response.status >= 400 && response.status < 500 ? 'not_run' : 'unknown';
+        } else {
+          const error = t(
+            limited
+              ? 'assistant.limit_reached'
+              : response.status === 400 && 'image' in request
+                ? 'assistant.image_rejected'
+                : response.status === 400 && 'document' in request
+                  ? 'assistant.document_rejected'
+                  : 'assistant.failed',
+          );
+          reply = { ...reply, error };
+        }
       } else {
         for await (const event of readEvents(response.body)) {
           // Cleared while streaming: nothing more may reach the screen or storage.
