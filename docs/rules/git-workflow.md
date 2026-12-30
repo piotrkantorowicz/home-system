@@ -47,6 +47,27 @@ Releases are **tags on `main`**, created by `.github/workflows/release.yml` (sem
   commit.
 - Preview the next version: `GITHUB_TOKEN=$(gh auth token) npm run release:preview`, in the repo root.
 
+### Deploy a branch to staging
+
+To try a branch on staging without merging it, start `deploy-branch.yml` on `main` with the branch as input:
+
+```bash
+gh workflow run deploy-branch.yml --ref main -f branch=feat/762-assistant-floating-panel
+```
+
+- It builds, smoke-tests and scans both images from the branch's head and publishes them as
+  `<latest release>-<branch>.<short sha>`, for example `v1.42.0-feat-762-assistant-floating-panel.06f7707`. Then it asks
+  home-lab to deploy that tag to staging.
+- The tag can never be promoted to prod. Merge first.
+- Read the branch's diff first: its own smoke tests and `.trivyignore` are used. Rebase it onto `main` too, because old code may
+  not work with the newer schema on staging.
+- The next push to `main` moves staging back to `main`. To go back without one, re-run the job *Deploy to staging* of the newest
+  Release run. When a push and a branch deployment overlap, the last request wins.
+- **The branch's migrations stay in the staging database** when staging moves back, and `main` has to work with them.
+- **Never edit, rename or regenerate a migration that was deployed this way**; add a new one. Staging remembers the old one, so
+  the changed one fails or is skipped, also after the merge, until the database is repaired.
+- Runs queue one at a time. In a burst, only the newest waiting one is kept.
+
 ## Hotfixes
 
 A hotfix is a temporary mitigation of an urgent production problem. If the real fix is easy and safe, skip the hotfix and make
