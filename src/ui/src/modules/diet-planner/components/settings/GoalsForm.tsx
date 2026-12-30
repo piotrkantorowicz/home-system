@@ -25,6 +25,7 @@ import { errorProps } from '../errorProps';
 import { translateError } from '../translateError';
 
 import { optionalNumber } from './optionalNumber';
+import { useRecheckErrors } from './useRecheckErrors';
 
 // The server's range (PlanStartDateRule), in the user's local days.
 const EARLIEST_START = '2000-01-01';
@@ -109,6 +110,9 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
     control,
     handleSubmit,
     reset,
+    getValues,
+    getFieldState,
+    trigger,
     formState: { errors, isDirty },
   } = useForm<GoalFormInput, unknown, GoalFormData>({
     resolver: zodResolver(goalSchema),
@@ -136,6 +140,7 @@ export function GoalsForm({ onSuccess }: GoalsFormProps) {
     }),
   });
 
+  useRecheckErrors(goals, { getValues, getFieldState, trigger });
   useUnsavedInput(isDirty && !saveMutation.isPending);
   const onSubmit = async (data: GoalFormData) => {
     const request = {

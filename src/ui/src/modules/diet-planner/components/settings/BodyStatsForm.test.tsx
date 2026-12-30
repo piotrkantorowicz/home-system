@@ -179,6 +179,49 @@ describe('BodyStatsForm', () => {
     expect(profile.heightCm).toBe(181);
   });
 
+  it('drops the error of an untouched field when the server sends a valid value', async () => {
+    const { client } = await renderProfile();
+    const target = screen.getByLabelText(/target weight/i);
+    profile = { ...profile, heightCm: 1800 };
+    await client.invalidateQueries({ queryKey: queryKeys.profile.detail() });
+    await waitFor(() => {
+      expect(height()).toHaveDisplayValue('1800');
+    });
+
+    fireEvent.change(target, { target: { value: '70' } });
+    await userEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    await screen.findByRole('alert');
+
+    profile = { ...profile, heightCm: 180 };
+    await client.invalidateQueries({ queryKey: queryKeys.profile.detail() });
+
+    await waitFor(() => {
+      expect(height()).toHaveDisplayValue('180');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+    expect(target).toHaveDisplayValue('70');
+  });
+
+  it('shows no error while typing after an invalid save was corrected and saved', async () => {
+    await renderProfile();
+    const save = screen.getByRole('button', { name: /save profile/i });
+
+    fireEvent.change(height(), { target: { value: '301' } });
+    await userEvent.click(save);
+    await screen.findByRole('alert');
+    fireEvent.change(height(), { target: { value: '181' } });
+    await userEvent.click(save);
+    await screen.findByText('Profile saved successfully!');
+
+    await userEvent.clear(height());
+    await userEvent.type(height(), '301');
+
+    expect(height()).toHaveDisplayValue('301');
+    expect(height()).toBeValid();
+  });
+
   it('saves cleared measurements as null', async () => {
     await renderProfile();
 

@@ -15,6 +15,34 @@ import { createWrapper } from '@/test/utils/queryWrapper';
 
 const API = 'http://localhost:5050/api/v1';
 
+let stored: { dailyWaterTargetMl: number; glassSizeMl: number; trackWaterIntake: boolean };
+
+async function renderSavableForm() {
+  stored = { dailyWaterTargetMl: 2100, glassSizeMl: 250, trackWaterIntake: true };
+  server.use(
+    http.get(`${API}/hydration/config`, () => HttpResponse.json(stored)),
+    http.put(`${API}/hydration/config`, async ({ request }) => {
+      stored = (await request.json()) as typeof stored;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Wrapper = createWrapper(client);
+  render(
+    <Wrapper>
+      <ToastProvider>
+        <HydrationConfigForm />
+      </ToastProvider>
+    </Wrapper>,
+  );
+  const target = await screen.findByLabelText(/daily water target/i);
+  const save = screen.getByRole('button', { name: /save/i });
+  await waitFor(() => {
+    expect(target).toHaveValue(2100);
+  });
+  return { client, target, save };
+}
+
 describe('HydrationConfigForm', () => {
   beforeEach(() => {
     initI18n([dietPlannerModule]);
@@ -47,28 +75,7 @@ describe('HydrationConfigForm', () => {
   });
 
   it('keeps the error of an invalid value when newer data arrives, until it is corrected', async () => {
-    let stored = { dailyWaterTargetMl: 2100, glassSizeMl: 250, trackWaterIntake: true };
-    server.use(
-      http.get(`${API}/hydration/config`, () => HttpResponse.json(stored)),
-      http.put(`${API}/hydration/config`, async ({ request }) => {
-        stored = (await request.json()) as typeof stored;
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const Wrapper = createWrapper(client);
-    render(
-      <Wrapper>
-        <ToastProvider>
-          <HydrationConfigForm />
-        </ToastProvider>
-      </Wrapper>,
-    );
-    const target = await screen.findByLabelText(/daily water target/i);
-    const save = screen.getByRole('button', { name: /save/i });
-    await waitFor(() => {
-      expect(target).toHaveValue(2100);
-    });
+    const { client, target, save } = await renderSavableForm();
 
     fireEvent.change(target, { target: { value: '2200' } });
     await userEvent.click(save);
@@ -92,5 +99,22 @@ describe('HydrationConfigForm', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
     expect(stored.dailyWaterTargetMl).toBe(2200);
+  });
+
+  it('shows no error while typing after an invalid save was corrected and saved', async () => {
+    const { target, save } = await renderSavableForm();
+
+    fireEvent.change(target, { target: { value: '10050' } });
+    await userEvent.click(save);
+    await screen.findByRole('alert');
+    fireEvent.change(target, { target: { value: '2200' } });
+    await userEvent.click(save);
+    await screen.findByText('Settings saved successfully!');
+
+    await userEvent.clear(target);
+    await userEvent.type(target, '10050');
+
+    expect(target).toHaveDisplayValue('10050');
+    expect(target).toBeValid();
   });
 });

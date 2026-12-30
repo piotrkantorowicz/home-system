@@ -33,6 +33,7 @@ import { errorProps } from '../errorProps';
 import { translateError } from '../translateError';
 
 import { optionalNumber } from './optionalNumber';
+import { useRecheckErrors } from './useRecheckErrors';
 
 const HEIGHT_RANGE = { min: 1, max: 300 };
 
@@ -108,6 +109,9 @@ function BodyStatsFields({
     register,
     handleSubmit,
     reset,
+    getValues,
+    getFieldState,
+    trigger,
     control,
     formState: { errors, isDirty },
   } = useForm<BodyStatsFormInput, unknown, BodyStatsFormData>({
@@ -136,6 +140,7 @@ function BodyStatsFields({
     }),
   });
 
+  useRecheckErrors(profile, { getValues, getFieldState, trigger });
   useUnsavedInput(isDirty && !saveMutation.isPending);
   const onSubmit = async (data: BodyStatsFormData) => {
     const request = {

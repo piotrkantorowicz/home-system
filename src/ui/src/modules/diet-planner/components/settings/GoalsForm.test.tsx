@@ -106,6 +106,49 @@ describe('GoalsForm', () => {
     expect(stored.dailyCalorieTarget).toBe(1500);
   });
 
+  it('drops the error of an untouched field when the server sends a valid value', async () => {
+    const { client, input, save } = await renderLoadedForm();
+    const protein = screen.getByLabelText(/protein/i);
+    stored = { ...stored, dailyCalorieTarget: null };
+    await client.invalidateQueries({ queryKey: queryKeys.goals.detail() });
+    await waitFor(() => {
+      expect(input).toHaveDisplayValue('');
+    });
+
+    fireEvent.change(protein, { target: { value: '130' } });
+    await userEvent.click(save);
+    const message = 'Enter your daily calorie target.';
+    await screen.findByText(message);
+
+    stored = { ...stored, dailyCalorieTarget: 2000 };
+    await client.invalidateQueries({ queryKey: queryKeys.goals.detail() });
+
+    await waitFor(() => {
+      expect(input).toHaveDisplayValue('2000');
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+    expect(protein).toHaveDisplayValue('130');
+  });
+
+  it('shows no error while typing after an invalid save was corrected and saved', async () => {
+    const { input, save } = await renderLoadedForm();
+
+    fireEvent.change(input, { target: { value: '20001' } });
+    await userEvent.click(save);
+    await screen.findByRole('alert');
+    fireEvent.change(input, { target: { value: '1500' } });
+    await userEvent.click(save);
+    await screen.findByText('Goals saved successfully!');
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '20001');
+
+    expect(input).toHaveDisplayValue('20001');
+    expect(input).toBeValid();
+  });
+
   it('is clean again once a save lands and the goals query refetches', async () => {
     const { input, save } = await renderLoadedForm();
 
