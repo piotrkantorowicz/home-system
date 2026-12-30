@@ -15,7 +15,6 @@ internal sealed class GetMealEntriesQueryHandler(
     IMealNutritionService nutrition) : IQueryHandler<GetMealEntriesQuery, IReadOnlyList<MealEntryDto>>
 {
     private const string HiddenRecipeName = "Private recipe";
-    private const string HiddenProductName = "Private product";
 
     public async Task<IReadOnlyList<MealEntryDto>> HandleAsync(
         GetMealEntriesQuery query, CancellationToken ct = default)
@@ -212,7 +211,7 @@ internal sealed class GetMealEntriesQueryHandler(
                 .Select(ap => new ActualProductDto(
                     ap.Id.Value,
                     ap.ProductId.Value,
-                    ap.Hidden ? HiddenProductName : ap.ProductName,
+                    ap.Hidden ? LibraryAccess.HiddenProductName : ap.ProductName,
                     ap.Amount,
                     ap.Unit,
                     ap.Hidden))

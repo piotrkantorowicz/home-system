@@ -9,6 +9,7 @@ using DietPlanner.Application.Commands.PreviewImport;
 using DietPlanner.Application.Commands.ValidateImport;
 using DietPlanner.Application.Queries.GetMealEntries;
 using DietPlanner.Application.Queries.GetMealSchedule;
+using DietPlanner.Application.Queries.GetShoppingList;
 using DietPlanner.Application.Queries.SearchProducts;
 using DietPlanner.Application.Queries.SearchRecipes;
 using DietPlanner.IntegrationTests.Infrastructure;
@@ -136,6 +137,30 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         listed.Ingredients.Single().ProductName.ShouldBe("Private product");
         edit.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
+
+    /// <summary>The shopping list names a housemate's private product, because somebody has to buy it, but not an outsider's.</summary>
+    [Fact]
+    public async Task ShoppingList_WhenProductGoesPrivate_HidesItsNameOutsideTheHousehold()
+    {
+        var hh = await SetUpAsync();
+        var productId = await CreateProductAsync(hh.Owner, "Public");
+        foreach (var client in new[] { hh.Adult, hh.Outsider })
+            await PlanAsync(client, await PutScheduleAsync(client), await CreateRecipeAsync(client, productId, "Private"), TestClock.Today);
+        (await SetProductVisibilityAsync(hh.Owner, productId, "Private")).EnsureSuccessStatusCode();
+        var name = (await GetAsync<ProductDto>(hh.Owner, $"/api/v1/products/{productId}")).Name;
+
+        var forHousehold = await ShoppingItemAsync(hh.Adult, productId);
+        var forOutsider = await ShoppingItemAsync(hh.Outsider, productId);
+
+        forHousehold.ProductName.ShouldBe(name);
+        forOutsider.ProductName.ShouldBe("Private product");
+        forOutsider.TotalAmount.ShouldBe(forHousehold.TotalAmount);
+    }
+
+    private static async Task<ShoppingListItemDto> ShoppingItemAsync(HttpClient client, Guid productId)
+        => (await GetAsync<List<ShoppingListItemDto>>(
+            client, $"/api/v1/meals/shopping-list?From={TestClock.Today:yyyy-MM-dd}&To={TestClock.Today:yyyy-MM-dd}"))
+            .Single(i => i.ProductId == productId);
 
     /// <summary>An imported recipe that uses the caller's private product is created private.</summary>
     [Fact]

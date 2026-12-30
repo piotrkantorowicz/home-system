@@ -49,7 +49,7 @@ internal static class RecipeDtoMapper
         => product switch
         {
             null => "Unknown",
-            { Visibility: Visibility.Private } when product.CreatedByUserId != callerSubject => "Private product",
+            { Visibility: Visibility.Private } when product.CreatedByUserId != callerSubject => LibraryAccess.HiddenProductName,
             _ => product.Name,
         };
 }
