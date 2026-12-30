@@ -91,14 +91,23 @@ jobs:
     environment: staging       # holds the token; only main may use it
     permissions: {}
     steps:
-      - name: Send deploy-staging to home-lab
+      - name: Start deploy-staging in home-lab
         env:
           GH_TOKEN: ${{ secrets.HOME_LAB_DISPATCH_TOKEN }}
           TAG: ${{ needs.release.outputs.tag || format('sha-{0}', github.sha) }}
         run: |
-          gh api repos/piotrkantorowicz/home-lab/dispatches \
-            -f event_type=deploy-staging \
-            -f "client_payload[tag]=$TAG" \
-            -f "client_payload[ref]=main" \
-            -f "client_payload[sha]=$GITHUB_SHA"
+          # A re-run keeps its old commit and would move staging back. A first run always deploys,
+          # also when the next push is already there, so that no release misses staging.
+          if (( GITHUB_RUN_ATTEMPT > 1 )); then
+            head=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+            [[ -n $head ]] || { echo "::error::could not read the head of main"; exit 1; }
+            if [[ $head != "$GITHUB_SHA" ]]; then
+              echo "Re-run of an older commit: staging is left alone" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          gh api repos/piotrkantorowicz/home-lab/actions/workflows/deploy-staging.yml/dispatches \
+            -f ref=main \
+            -f "inputs[tag]=$TAG" \
+            -f "inputs[source]=main"
           echo "Asked home-lab to deploy \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
