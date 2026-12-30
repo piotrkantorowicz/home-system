@@ -104,6 +104,29 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         allowed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
+    /// <summary>The refusal names the caller's own private products, but only counts those of somebody else.</summary>
+    [Fact]
+    public async Task PUT_Recipe_SharingWithHousematesPrivateProduct_IsRefusedWithoutItsName()
+    {
+        var hh = await SetUpAsync();
+        var theirs = await CreateProductAsync(hh.Owner, null);
+        var own = await CreateProductAsync(hh.Adult, "Private");
+        var recipeId = await CreateRecipeAsync(hh.Adult, theirs, "Private");
+        (await SetProductVisibilityAsync(hh.Owner, theirs, "Private")).EnsureSuccessStatusCode();
+        var theirName = (await GetAsync<ProductDto>(hh.Owner, $"/api/v1/products/{theirs}")).Name;
+        var ownName = (await GetAsync<ProductDto>(hh.Adult, $"/api/v1/products/{own}")).Name;
+        UpdateRecipeRequest update = UpdateOf(theirs, "Household");
+
+        var refused = await hh.Adult.PutAsJsonAsync($"/api/v1/recipes/{recipeId}",
+            update with { Ingredients = [.. update.Ingredients, new RecipeIngredientRequest(own, 50m, "g")] }, Ct);
+        var body = await refused.Content.ReadAsStringAsync(Ct);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        body.ShouldNotContain(theirName);
+        body.ShouldContain(ownName);
+        body.ShouldContain("1 product of someone else");
+    }
+
     /// <summary>A private product cannot be added to a recipe that is already shared.</summary>
     [Fact]
     public async Task PUT_SharedRecipe_AddingPrivateProduct_IsRefused()
