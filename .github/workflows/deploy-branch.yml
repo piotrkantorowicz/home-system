@@ -1,0 +1,105 @@
+# Builds the API and UI images from any branch and deploys them to staging, for testing by hand
+# without a merge. Actions → Deploy branch → Run workflow, on main, with the branch as input.
+#
+# It runs on main because the staging environment gives its token to main only. The branch
+# supplies the code to build, never the workflow. The images get a pre-release tag, which home-lab
+# refuses to promote. See docs/rules/git-workflow.md, "Deploy a branch to staging".
+name: Deploy branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to build and deploy, e.g. feat/762-assistant-floating-panel'
+        type: string
+        required: true
+
+permissions: {}
+
+# One at a time. GitHub keeps only the newest waiting run, so in a burst the ones between are cancelled.
+concurrency:
+  group: deploy-branch
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Resolve branch and tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - name: Refuse any ref but main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::run this workflow on main and give the branch as input"
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Only a branch of this repository: no commit SHA, tag or pull request ref. The commit is
+      # resolved once, so both images and the deployment agree when the branch moves meanwhile.
+      - name: Resolve commit and tag
+        id: resolve
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          sha=$(git show-ref --verify --hash "refs/remotes/origin/$BRANCH") \
+            || { echo "::error::there is no such branch on origin"; exit 1; }
+          tag=$(scripts/prerelease-tag.sh "$BRANCH" "$sha")
+          { echo "sha=$sha"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
+          echo "Building \`$tag\` from $sha" >> "$GITHUB_STEP_SUMMARY"
+
+  image:
+    name: API image
+    needs: prepare
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read      # api-image.yml's build job declares it for paths-filter
+      security-events: write   # api-image.yml's build job declares it for the Trivy upload
+    uses: ./.github/workflows/api-image.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      prerelease-tag: ${{ needs.prepare.outputs.tag }}
+
+  ui-image:
+    name: UI image
+    needs: prepare
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read      # ui-image.yml's build job declares it for paths-filter
+      security-events: write   # ui-image.yml's build job declares it for the Trivy upload
+    uses: ./.github/workflows/ui-image.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      prerelease-tag: ${{ needs.prepare.outputs.tag }}
+
+  staging:
+    name: Deploy to staging
+    needs: [prepare, image, ui-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging       # holds the token; only main may use it
+    permissions: {}
+    steps:
+      - name: Send deploy-staging to home-lab
+        env:
+          GH_TOKEN: ${{ secrets.HOME_LAB_DISPATCH_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          BRANCH: ${{ inputs.branch }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          gh api repos/piotrkantorowicz/home-lab/dispatches \
+            -f event_type=deploy-staging \
+            -f "client_payload[tag]=$TAG" \
+            -f "client_payload[ref]=$BRANCH" \
+            -f "client_payload[sha]=$SHA"
+          echo "Asked home-lab to deploy \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"

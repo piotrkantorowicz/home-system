@@ -333,6 +333,7 @@ CI publishes the API (`src/Apis/HomeSystem.REST/Dockerfile`, linux/amd64) to
 |---|---|
 | `sha-<40-char commit>` | every commit on `main` |
 | `vX.Y.Z` | each semantic-release, built from the tagged commit |
+| `vX.Y.Z-<branch>.<short sha>` | a branch deployed to staging by hand (`deploy-branch.yml`) |
 
 Pull requests only build and smoke-test the image; they never push. If a release
 publish fails, re-run it without cutting a new release: **Actions → API image → Run
