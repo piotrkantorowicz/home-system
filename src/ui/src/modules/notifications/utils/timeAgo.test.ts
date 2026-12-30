@@ -5,8 +5,11 @@ import { formatTimeAgo } from './timeAgo';
 const NOW = new Date('2026-05-01T12:00:00Z');
 
 describe('formatTimeAgo', () => {
-  it('returns "now" for sub-minute differences', () => {
-    expect(formatTimeAgo('2026-05-01T11:59:30Z', 'en', NOW)).toBe('now');
+  it.each([
+    ['en', 'now'],
+    ['pl', 'teraz'],
+  ])('says "now" in the language of the app for sub-minute differences (%s)', (locale, text) => {
+    expect(formatTimeAgo('2026-05-01T11:59:30Z', locale, NOW)).toBe(text);
   });
 
   it('returns minutes for sub-hour differences', () => {
