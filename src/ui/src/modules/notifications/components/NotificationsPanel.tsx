@@ -50,12 +50,18 @@ export function NotificationsPanel() {
 
   const items = data?.items ?? [];
 
+  function handleOpenChange(next: boolean) {
+    // The interval stands still while the panel is closed, so `now` is old by the time it opens.
+    if (next) setNow(new Date());
+    setOpen(next);
+  }
+
   function close() {
     setOpen(false);
   }
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger
         aria-label={bellLabel}
         className="text-muted-foreground hover:text-foreground hover:bg-tint focus-visible:ring-primary relative inline-flex size-11 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
