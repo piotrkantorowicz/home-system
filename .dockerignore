@@ -1,10 +1,10 @@
 # Build context is the repo root (see src/Apis/HomeSystem.REST/Dockerfile) — send only what the API build needs.
 **
 !global.json
+!nuget.config
 !Directory.Build.props
 !Directory.Packages.props
 !.editorconfig
-!HomeSystem.slnx
 !src/Apis/**
 !src/Modules/**
 !src/Shared/**
@@ -16,3 +16,10 @@
 **/obj
 **/*.user
 **/launchSettings.json
+**/appsettings.Development.json
+**/.DS_Store
+
+# Not part of the image: a change here must not rebuild it.
+**/Dockerfile
+**/*.*Tests
+**/Shared.Testing.*
