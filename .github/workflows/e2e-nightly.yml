@@ -7,17 +7,16 @@
 # Runs nightly, on demand, and on PRs targeting main — the last one report-only (not a
 # required status check yet) while we watch the flake rate. See issue #379.
 #
-# PRs from forks never see repo secrets, so the job skips itself there instead of
-# failing on a missing TEST_USER_PASSWORD.
+# PRs from forks skip the job.
 #
 # Failure notification: on main, a failed run opens the tracking issue "Nightly e2e
 # failed" (labels bug + ci + e2e) or comments the run URL on it if one is already open; the
 # next green run on main comments and closes it. A workflow_dispatch or pull_request run
 # on any other ref never touches issues — it only uploads the report.
 #
-# Secrets: TEST_USER_PASSWORD — shared password for E2eWorker0..3. Everything else the
-# compose file needs (Authentik secret key, DB / Redis passwords, bootstrap account) is
-# generated per run — the stack is ephemeral. See docs/e2e/README.md § Nightly CI.
+# Secrets: none. Everything the compose file needs (Authentik secret key, DB / Redis
+# passwords, bootstrap account, the password of the E2E users) is generated per run — the
+# stack is ephemeral. See docs/e2e/README.md § Nightly CI.
 name: E2E Nightly
 
 on:
@@ -83,17 +82,10 @@ jobs:
 
       # ── Infrastructure ────────────────────────────────────────────────────────
       # docker compose reads infrastructure/.env; the runner is throwaway, so every
-      # value except the E2E user password is generated here. E2E_USER_PASSWORD is
-      # what the Authentik blueprint (!Env) provisions E2eWorker0..3 with — it must
-      # equal the TEST_USER_PASSWORD Playwright logs in with.
+      # value is generated here. E2E_USER_PASSWORD is what the Authentik blueprint
+      # (!Env) provisions the E2E users with; the Playwright step reads it from this file.
       - name: Write infrastructure/.env
-        env:
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
         run: |
-          if [[ -z "$TEST_USER_PASSWORD" ]]; then
-            echo "::error::Repository secret TEST_USER_PASSWORD is not set — see docs/e2e/README.md § Nightly CI"
-            exit 1
-          fi
           cat > infrastructure/.env <<EOF
           AUTHENTIK_SECRET_KEY=$(openssl rand -hex 32)
           AUTHENTIK_DB_PASSWORD=$(openssl rand -hex 16)
@@ -106,7 +98,7 @@ jobs:
           AUTHENTIK_BOOTSTRAP_PASSWORD=$(openssl rand -hex 16)
           AUTHENTIK_BOOTSTRAP_EMAIL=akadmin@e2e.invalid
           AUTHENTIK_BOOTSTRAP_TOKEN=
-          E2E_USER_PASSWORD=$TEST_USER_PASSWORD
+          E2E_USER_PASSWORD=$(openssl rand -hex 16)
           RECIPE_IMAGE_STORAGE_ACCESS_KEY=$(openssl rand -hex 10)
           RECIPE_IMAGE_STORAGE_SECRET_KEY=$(openssl rand -hex 20)
           EOF
@@ -213,13 +205,14 @@ jobs:
 
       # CI=true → Playwright starts Vite itself, retries: 2, forbidOnly. The suite
       # needs no e2e/.env: base / API URLs default to localhost and the password
-      # comes from the environment.
+      # is the one generated above.
       - name: Run Playwright suite
         working-directory: e2e
         env:
           CI: 'true'
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
-        run: npx playwright test
+        run: |
+          . ../infrastructure/.env
+          TEST_USER_PASSWORD="$E2E_USER_PASSWORD" npx playwright test
 
       # Every spec deletes its recipes and the global teardown purges the rest, so the
       # backend's cleanup worker (1-minute tick) must leave the bucket empty: no orphaned
@@ -245,12 +238,9 @@ jobs:
           echo "bucket empty after ${waited}s"
 
       # ── Diagnostics ─────────────────────────────────────────────────────────
-      # Uploaded only on failure, 14-day retention, repo-read visibility. GitHub masks
-      # secrets in step logs but NOT inside artifacts: a retry trace holds the login
-      # POST body and the stack logs hold whatever the containers printed, so both can
-      # expose TEST_USER_PASSWORD — which is why that secret must be a throwaway value
-      # used only by E2eWorker0..3 (docs/e2e/README.md § Nightly CI). Every other
-      # credential in the run is generated above and dies with the runner.
+      # Uploaded only on failure, 14-day retention, repo-read visibility. Artifacts are not
+      # masked, so no repository secret may reach the suite or the stack: every credential
+      # in the run is generated above and dies with the runner.
       - name: Collect stack logs
         if: failure()
         run: |

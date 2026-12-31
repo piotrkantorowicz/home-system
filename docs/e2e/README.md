@@ -191,15 +191,15 @@ TEST_USER_PASSWORD=<must match E2E_USER_PASSWORD above>
 → E2E Nightly → Run workflow*, any branch), and on every PR targeting `main`. The PR run
 is **report-only** — it is not in required status checks yet, while the flake rate is
 being watched (issue #379); a red check does not block merge. A PR from a fork skips the
-job entirely (no `TEST_USER_PASSWORD` secret). `scripts/verify.sh` still only
+job entirely. `scripts/verify.sh` still only
 type-checks `e2e/` — it does not run the suite. Run the suite locally before shipping a
 UI flow.
 
 What the job does, in order:
 
 1. Writes `infrastructure/.env` with **generated** values for everything the compose
-   file interpolates (`AUTHENTIK_SECRET_KEY`, DB / Redis passwords, bootstrap account) —
-   the runner is throwaway, so nothing but the E2E password needs to be a real secret.
+   file interpolates (`AUTHENTIK_SECRET_KEY`, DB / Redis passwords, bootstrap account,
+   `E2E_USER_PASSWORD`) — the runner is throwaway, so nothing needs to be a real secret.
 2. `docker compose -f docker-compose.yml -f docker-compose.image-storage.yml --profile diet-planner --profile notifications --profile household --profile budget --profile investments up -d --wait`
    in `infrastructure/` (generated RustFS keys; the bucket is created with a pinned
    `amazon/aws-cli` container), then polls `/-/health/ready/` and the
@@ -211,18 +211,17 @@ What the job does, in order:
    auto-migrate, the `test-support` purge route is mapped) and the generated passwords
    injected as `ConnectionStrings__*` and image storage enabled, then waits for `/health`.
 4. `npm ci` in `src/ui` and `e2e`, `playwright install --with-deps chromium`,
-   `npx playwright test` with `CI=true` — every project, including the chained
+   `npx playwright test` with `CI=true` and the generated password as
+   `TEST_USER_PASSWORD` — every project, including the chained
    `chromium-invitee-*` ones. Playwright starts Vite itself (`reuseExistingServer` is off
    on CI), retries twice, and `test.only` is an error.
 5. Polls the image bucket until it is empty (≤ 4 min): specs delete their recipes, the
    teardown purges the rest, and the backend cleanup worker must remove every photo object.
 6. On failure: uploads `e2e/playwright-report` + `e2e/test-results` (artifact
    `playwright-report`) and `backend.log` + `docker compose logs` (artifact `stack-logs`),
-   14-day retention. **These artifacts can contain the e2e password** — a retry trace
-   records the login form POST, and the stack logs echo whatever the containers print —
-   so `TEST_USER_PASSWORD` must be a throwaway value used only by `E2eWorker0..3`, never
-   a password reused anywhere else. Artifacts are visible to everyone with read access
-   to the repository.
+   14-day retention. Artifacts are visible to everyone with read access to the
+   repository and are not masked, so never pass a repository secret to the suite or the
+   stack. The generated values stop working when the runner is gone.
 
 ### Failure notification
 
@@ -238,15 +237,7 @@ itself and its artifacts. Scheduled / dispatch runs share one queue and never ov
 (nothing is cancelled), so a manual run during the nightly simply queues. A PR run gets
 its own queue keyed by PR number, and a new push cancels the one it supersedes.
 
-### Repository secrets (owner action)
-
-| Secret | Value | Used for |
-|---|---|---|
-| `TEST_USER_PASSWORD` | Any string without `$` (compose interpolates `.env`); alphanumeric is safest. It does **not** have to match your local `infrastructure/.env`. | Written to `infrastructure/.env` as `E2E_USER_PASSWORD` so the Authentik blueprint provisions `E2eWorker0..3` with it, and passed to Playwright as `TEST_USER_PASSWORD`. |
-
-The job fails fast with a `::error::` annotation when the secret is missing. No other
-secret is required — the Authentik bootstrap password, secret key and every database
-password are generated per run and never leave the runner.
+The job needs no repository secret.
 
 ---
 
