@@ -89,6 +89,7 @@ jobs:
               - 'Directory.Packages.props'
               - 'global.json'
               - 'nuget.config'
+              - '.editorconfig'
               - '.dockerignore'
               - '.trivyignore'
               - 'scripts/smoke-api-image.sh'
