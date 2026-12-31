@@ -278,7 +278,8 @@ Configuration (`Assistant` section):
 - **Fixed input estimate.** Compact JSON for `name`, `description` and `input_schema` from the
   Budget, DietPlanner and Investments tool snapshots is about 14,600 tokens for the 75 tools
   with default write/import settings, or 15,600 with all 77 tools. The fixed system instructions
-  add about 350 tokens. The estimate uses `@anthropic-ai/tokenizer@0.0.4` locally. For a count
+  add about 350 tokens. The estimate uses `@anthropic-ai/tokenizer@0.0.4` locally and is low:
+  Haiku 5.5 reported about 26,000 input tokens for a short first message. For a count
   that uses the deployed model's tokenizer and formatting, compare the same minimal synthetic
   request with and without tools using the provider's counting endpoint.
   [Anthropic token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting)
@@ -303,7 +304,7 @@ Configuration (`Assistant` section):
 - **The allowance lowers the chance of a very large request; it is not a guarantee.** Above 100,000
   input tokens Haiku 5.5 charges a higher rate for the whole request. Each Confirm or Cancel starts
   with a full allowance, while the held turn is sent whole with its earlier results. The estimate
-  is also low for JSON with many ids.
+  is also low for JSON with many ids, so a full history with full results can pass that size.
 - A new message over the daily allowance returns HTTP 429 with `reason: "daily_budget"` in
   the problem response. Confirm and Cancel may still finish. Confirm streams the held tool's
   actual result and Cancel records the decline in conversation history. At the daily limit both
