@@ -232,6 +232,23 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
         results[1].ShouldContain("too large");
     }
 
+    /// <summary>A tool error reaches the model whatever its length, so it can react to it.</summary>
+    [Fact]
+    public async Task SendMessage_ToolErrorOverAllowance_IsPassedOn()
+    {
+        using var factory = Factory(("Assistant:MaxToolResultTokens", "1"));
+        factory.ExtraTools.Add(LargeResultTool.Create());
+        var me = await factory.HouseholdOwnerAsync();
+        factory.Model.CallsTool(LargeResultTool.Name, LargeResult('a', -1));
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Fail" });
+
+        Data(events, "tool_result").GetProperty("ok").GetBoolean().ShouldBeFalse();
+        string result = ToolResults(factory).Single();
+        result.Length.ShouldBeGreaterThan(4);
+        result.ShouldNotContain("ran successfully");
+    }
+
     /// <summary>A confirmed change whose result does not fit is still reported to the model as made.</summary>
     [Fact]
     public async Task Decide_ResultOverAllowance_TellsModelTheChangeWasMade()
@@ -262,13 +279,13 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
     {
         using var factory = Factory();
         var me = await factory.HouseholdOwnerAsync();
-        factory.Model.CallsTool("list_wallets");
+        factory.Model.CallsTool("list_wallets", usage: new UsageDetails { InputTokenCount = 100, CachedInputTokenCount = 40, OutputTokenCount = 10 });
         factory.Model.Answers("None", new UsageDetails { InputTokenCount = 200, CachedInputTokenCount = 73, OutputTokenCount = 10 });
 
         await AssistantApiFactory.SendAsync(me, new { message = "Wallets?" });
 
         factory.Services.GetFakeLogCollector().GetSnapshot().Select(r => r.Message)
-            .ShouldContain("Assistant turn used 300 input (73 cached) and 20 output tokens");
+            .ShouldContain("Assistant turn used 300 input (113 cached) and 20 output tokens");
     }
 
     private static Dictionary<string, object?> LargeResult(char letter, int length) => new() { ["letter"] = letter, ["length"] = length };
