@@ -16,7 +16,7 @@ internal sealed class GetShoppingListQueryHandler(
         GetShoppingListQuery query, CancellationToken ct = default)
     {
         HouseholdRoster roster = await households.GetAsync(query.PersonId, query.AuthSubject, ct);
-        var needs = await shoppingNeeds.LoadAsync(roster, query.PersonId, query.From, query.To, ct);
+        var needs = await shoppingNeeds.LoadAsync(roster, query.PersonId, query.AuthSubject, query.From, query.To, ct);
         if (needs.Count == 0) return [];
 
         var scopeId = roster.ScopeId;
@@ -46,6 +46,7 @@ internal sealed class GetShoppingListQueryHandler(
             })
             .OrderBy(item => item.ProductName, NameText.Order)
             .ThenBy(item => item.Unit)
+            .ThenBy(item => item.ProductId)
             .ToList();
     }
 }

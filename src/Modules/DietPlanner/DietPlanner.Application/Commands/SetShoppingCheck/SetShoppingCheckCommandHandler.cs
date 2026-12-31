@@ -32,7 +32,7 @@ internal sealed class SetShoppingCheckCommandHandler(
 
         async Task<decimal> CoveredAsync(decimal ticked)
         {
-            var needs = await shoppingNeeds.LoadAsync(roster, command.PersonId, command.From, command.To, ct);
+            var needs = await shoppingNeeds.LoadAsync(roster, command.PersonId, command.AuthSubject, command.From, command.To, ct);
             return needs.TryGetValue((productId, unit), out var need) ? need.CoveredBy(ticked, command.EatenAmount) : Math.Round(ticked + (command.EatenAmount ?? 0m), 2);
         }
     }

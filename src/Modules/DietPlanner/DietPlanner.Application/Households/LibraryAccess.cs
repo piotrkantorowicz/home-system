@@ -21,6 +21,9 @@ internal sealed record LibraryAccess(
     string? CallerRole,
     IReadOnlyList<string> HouseholdSubjects)
 {
+    /// <summary>Shown instead of the name of a product that the caller may not know.</summary>
+    public const string HiddenProductName = "Private product";
+
     private bool CallerIsAdult => CallerRole is "Owner" or "Adult";
 
     /// <summary>Whether the caller may add to the library at all; a Guest only reads.</summary>
@@ -31,6 +34,13 @@ internal sealed record LibraryAccess(
         => createdBy == CallerSubject
             || visibility == Visibility.Public
             || (visibility == Visibility.Household && HouseholdSubjects.Contains(createdBy));
+
+    /// <summary>
+    /// Whether the shopping list may name a product by <paramref name="createdBy"/>: every product but the private one of
+    /// somebody outside the household. A housemate's private product is named, because somebody has to buy it.
+    /// </summary>
+    public bool CanNameOnShoppingList(string createdBy, Visibility visibility)
+        => visibility != Visibility.Private || createdBy == CallerSubject || HouseholdSubjects.Contains(createdBy);
 
     /// <summary>Whether the caller can edit or delete an item by <paramref name="createdBy"/>.</summary>
     public bool CanEdit(string createdBy, Visibility visibility)
