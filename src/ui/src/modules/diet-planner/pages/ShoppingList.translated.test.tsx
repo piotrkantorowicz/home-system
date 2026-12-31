@@ -1,7 +1,7 @@
 import { dietPlannerModule } from '@modules/diet-planner';
 import { ToastProvider } from '@shared/context/ToastContext';
 import i18n, { initI18n } from '@shared/lib/i18n';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -56,6 +56,7 @@ describe('ShoppingList in Polish, with a product whose name is hidden', () => {
   });
 
   afterEach(async () => {
+    cleanup();
     vi.unstubAllGlobals();
     await i18n.changeLanguage('en');
   });
@@ -65,6 +66,17 @@ describe('ShoppingList in Polish, with a product whose name is hidden', () => {
 
     expect(await screen.findByText('Prywatny produkt')).toBeInTheDocument();
     expect(screen.getByText('Mleko')).toBeInTheDocument();
+  });
+
+  it('puts the row where its Polish name belongs', async () => {
+    renderList([row('Private product', true), row('Proszek do pieczenia'), row('Śmietana')]);
+    await screen.findByText('Śmietana');
+
+    expect(screen.getAllByTestId('shopping-list-row').map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Proszek do pieczenia'),
+      expect.stringContaining('Prywatny produkt'),
+      expect.stringContaining('Śmietana'),
+    ]);
   });
 
   it('copies the Polish name', async () => {

@@ -74,9 +74,18 @@ export function applyCheck(
   return { ...item, isChecked: Number(item.totalAmount) <= bought, checkedAmount: bought };
 }
 
-/** The server names a hidden product in English only; show it in the app's language. */
+/** The server sorts names by Polish rules, whatever the language of the app. */
+const byName = new Intl.Collator('pl');
+
+/**
+ * The server names a hidden product in English only, and sorts by that name; show it in the app's
+ * language, where that name belongs. Rows with the same name keep the server's order.
+ */
 function nameHidden(items: ShoppingListItemDto[], productName: string): ShoppingListItemDto[] {
-  return items.map((item) => (item.hidden ? { ...item, productName } : item));
+  if (!items.some((item) => item.hidden)) return items;
+  return items
+    .map((item) => (item.hidden ? { ...item, productName } : item))
+    .toSorted((a, b) => byName.compare(a.productName, b.productName));
 }
 
 export function useShoppingList(params: ShoppingListParams) {
