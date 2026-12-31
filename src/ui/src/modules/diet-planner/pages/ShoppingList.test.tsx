@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 
+import { captureDownloads } from '../../../test/utils/captureDownloads';
 import { HouseholdWrapper } from '../../../test/utils/householdWrapper';
 import { createWrapper } from '../../../test/utils/queryWrapper';
 import { ShoppingCheckSync } from '../components/ShoppingCheckSync';
@@ -96,23 +97,6 @@ function setWeekStart(day: 'monday' | 'sunday') {
     result.current.set('weekStart', day);
   });
   unmount();
-}
-
-/** Collects the files the page offers for download. */
-function captureDownloads() {
-  const files: Blob[] = [];
-  vi.stubGlobal(
-    'URL',
-    Object.assign(URL, {
-      createObjectURL: (blob: Blob) => {
-        files.push(blob);
-        return 'blob:csv';
-      },
-      revokeObjectURL: vi.fn(),
-    }),
-  );
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-  return files;
 }
 
 /** Collects the date ranges the page asks the server for. */
