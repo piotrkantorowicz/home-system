@@ -55,4 +55,7 @@ public sealed class AssistantOptions
 
     /// <summary>Rough token allowance for the browser history; older turns beyond it are dropped before the model call.</summary>
     public int MaxHistoryTokens { get; set; } = 20_000;
+
+    /// <summary>Rough token allowance for all tool results of one turn; a result that no longer fits is replaced by a note.</summary>
+    public int MaxToolResultTokens { get; set; } = 20_000;
 }

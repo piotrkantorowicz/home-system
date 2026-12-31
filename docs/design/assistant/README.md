@@ -258,6 +258,7 @@ Configuration (`Assistant` section):
 | `MaxToolRounds` | `10` | Model ↔ tool round trips per request |
 | `MaxOutputTokens` | `4096` | Per model call |
 | `MaxHistoryTokens` | `20000` | Allowance for browser history (estimated as JSON length / 4); older turns are dropped |
+| `MaxToolResultTokens` | `20000` | Allowance for all tool results of one turn (estimated as text length / 4); a result that no longer fits is replaced by a note |
 | `ImagesEnabled` | `true` | The configured model accepts image attachments (§10) |
 | `MaxImageBytes` | `2000000` | Largest accepted image after decoding |
 
@@ -293,6 +294,11 @@ Configuration (`Assistant` section):
 - **Runaway guards:** `MaxToolRounds` per request, `MaxOutputTokens` per call, request body
   size cap, history trimmed to the most recent turns that fit a fixed token allowance (older
   turns are dropped server-side before the model call).
+- **Tool results share an allowance per turn** (`MaxToolResultTokens`). A result that does not
+  fit is left out as a whole, because cut JSON would read as if it were complete. The model gets
+  a note instead: the tool ran, a change must not be repeated, a read should ask for less. Tool
+  errors are always passed on. This keeps a normal request below the size where the provider
+  charges a higher rate for all its tokens.
 - A new message over the daily allowance returns HTTP 429 with `reason: "daily_budget"` in
   the problem response. Confirm and Cancel may still finish. Confirm streams the held tool's
   actual result and Cancel records the decline in conversation history. At the daily limit both
@@ -305,7 +311,7 @@ Configuration (`Assistant` section):
   call that is aborted or fails mid-stream is still charged for the usage the provider had reported.
 - **Cost estimate** (recorded at planning, 2026-10-25): about $3–6 per month for 4 active
   users on Haiku. Not re-checked against today's price list. #646 measures the real figure:
-  one log line per request with raw token counts, summed per day.
+  one log line per turn with raw input, cached input and output token counts, summed per day.
 
 ## 9. Panel (#647)
 

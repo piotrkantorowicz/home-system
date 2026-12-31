@@ -194,6 +194,89 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
         factory.Model.Calls.Count.ShouldBe(1);
     }
 
+    /// <summary>A result over the allowance reaches the model as a note, and the turn goes on.</summary>
+    [Fact]
+    public async Task SendMessage_ToolResultOverAllowance_SendsNoteInstead()
+    {
+        using var factory = Factory(("Assistant:MaxToolResultTokens", "100"));
+        factory.ExtraTools.Add(LargeResultTool.Create());
+        var me = await factory.HouseholdOwnerAsync();
+        factory.Model.CallsTool(LargeResultTool.Name, LargeResult('a', 401));
+        factory.Model.Answers("Which month?");
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Everything" });
+
+        string result = ToolResults(factory).Single();
+        result.ShouldNotContain("aaa");
+        result.ShouldContain("too large");
+        events.Select(e => e.EventType).ShouldBe(["tool_call", "tool_result", "text", "history", "usage", "done"]);
+        Data(events, "tool_result").GetProperty("ok").GetBoolean().ShouldBeTrue();
+    }
+
+    /// <summary>The results of one turn share the allowance: the first fits, the second no longer does.</summary>
+    [Fact]
+    public async Task SendMessage_ToolResultsTogetherOverAllowance_KeepsOnlyWhatFits()
+    {
+        using var factory = Factory(("Assistant:MaxToolResultTokens", "100"));
+        factory.ExtraTools.Add(LargeResultTool.Create());
+        var me = await factory.HouseholdOwnerAsync();
+        factory.Model.CallsTool(LargeResultTool.Name, LargeResult('a', 240));
+        factory.Model.CallsTool(LargeResultTool.Name, LargeResult('b', 240));
+
+        await AssistantApiFactory.SendAsync(me, new { message = "Both" });
+
+        List<string> results = ToolResults(factory);
+        results.Count.ShouldBe(2);
+        results[0].ShouldContain(new string('a', 240));
+        results[1].ShouldNotContain("bbb");
+        results[1].ShouldContain("too large");
+    }
+
+    /// <summary>A confirmed change whose result does not fit is still reported to the model as made.</summary>
+    [Fact]
+    public async Task Decide_ResultOverAllowance_TellsModelTheChangeWasMade()
+    {
+        using var factory = Factory(("Assistant:MaxToolResultTokens", "1"));
+        var me = await factory.HouseholdOwnerAsync();
+        Dictionary<string, object?> decision = await HoldWalletAsync(factory, me, confirm: true);
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, decision);
+
+        Data(events, "tool_result").GetProperty("ok").GetBoolean().ShouldBeTrue();
+        ToolResults(factory).Single().ShouldContain("ran successfully");
+        (await me.GetStringAsync("/api/investments/wallets", Ct)).ShouldContain("Limit test wallet");
+    }
+
+    /// <summary>An allowance of zero would hide every result, so the host refuses to start with it.</summary>
+    [Fact]
+    public void Startup_ToolResultAllowanceNotPositive_Throws()
+    {
+        using var factory = Factory(("Assistant:MaxToolResultTokens", "0"));
+
+        Should.Throw<InvalidOperationException>(() => factory.CreateClient()).Message.ShouldContain("MaxToolResultTokens");
+    }
+
+    /// <summary>The log line of a turn says how much of the input came from the prompt cache, summed over its model calls.</summary>
+    [Fact]
+    public async Task SendMessage_CachedInput_IsLoggedForTheTurn()
+    {
+        using var factory = Factory();
+        var me = await factory.HouseholdOwnerAsync();
+        factory.Model.CallsTool("list_wallets");
+        factory.Model.Answers("None", new UsageDetails { InputTokenCount = 200, CachedInputTokenCount = 73, OutputTokenCount = 10 });
+
+        await AssistantApiFactory.SendAsync(me, new { message = "Wallets?" });
+
+        factory.Services.GetFakeLogCollector().GetSnapshot().Select(r => r.Message)
+            .ShouldContain("Assistant turn used 300 input (73 cached) and 20 output tokens");
+    }
+
+    private static Dictionary<string, object?> LargeResult(char letter, int length) => new() { ["letter"] = letter, ["length"] = length };
+
+    // What the model was given in its last call.
+    private static List<string> ToolResults(AssistantApiFactory factory)
+        => [.. factory.Model.Calls.Last().Messages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Select(r => $"{r.Result}")];
+
     private static async Task<Dictionary<string, object?>> HoldWalletAsync(AssistantApiFactory factory, HttpClient client, bool confirm)
     {
         factory.Model.CallsTool("create_wallet", new Dictionary<string, object?>
