@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 import { api } from '../client';
 import { queryKeys } from '../queryKeys';
@@ -73,9 +74,25 @@ export function applyCheck(
   return { ...item, isChecked: Number(item.totalAmount) <= bought, checkedAmount: bought };
 }
 
+/** The server sorts names by Polish rules, whatever the language of the app. */
+const byName = new Intl.Collator('pl');
+
+/**
+ * The server names a hidden product in English only, and sorts by that name; show it in the app's
+ * language, where that name belongs. Rows with the same name keep the server's order.
+ */
+function nameHidden(items: ShoppingListItemDto[], productName: string): ShoppingListItemDto[] {
+  if (!items.some((item) => item.hidden)) return items;
+  return items
+    .map((item) => (item.hidden ? { ...item, productName } : item))
+    .toSorted((a, b) => byName.compare(a.productName, b.productName));
+}
+
 export function useShoppingList(params: ShoppingListParams) {
+  const { t } = useTranslation();
   const query = useQuery({
     ...shoppingListOptions(params),
+    select: (items) => nameHidden(items, t('calendar.private_product')),
     refetchInterval: POLL_MS,
   });
   // A refetch that started before the server saved a tick must not undo it on screen, so

@@ -42,7 +42,8 @@ internal sealed class GetShoppingListQueryHandler(
                     row.Key.Unit,
                     isTicked && (covered is null || need.IsCoveredBy(covered.Value)),
                     covered is { } amount ? need.LeftOf(amount) : null,
-                    need.EatenTotal);
+                    need.EatenTotal,
+                    need.Hidden);
             })
             .OrderBy(item => item.ProductName, NameText.Order)
             .ThenBy(item => item.Unit)

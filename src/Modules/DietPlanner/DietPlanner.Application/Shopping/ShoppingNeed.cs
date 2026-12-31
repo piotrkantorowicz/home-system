@@ -3,10 +3,11 @@ namespace DietPlanner.Application.Shopping;
 using DietPlanner.Domain.Services;
 
 /// <summary>What the meals of a date range need of one product, in the unit of its shopping-list row.</summary>
-/// <param name="ProductName">Display name of the product.</param>
+/// <param name="ProductName">Display name of the product; "Private product" when <paramref name="Hidden"/>.</param>
 /// <param name="ToEat">Unrounded amount for the meals still to be eaten.</param>
 /// <param name="Eaten">Unrounded amount planned for the meals already eaten, as planned or replaced.</param>
-internal sealed record ShoppingNeed(string ProductName, decimal ToEat, decimal Eaten)
+/// <param name="Hidden">Whether the caller may not see the name of the product.</param>
+internal sealed record ShoppingNeed(string ProductName, decimal ToEat, decimal Eaten, bool Hidden = false)
 {
     /// <summary>Decimals of an amount on the list and in a tick.</summary>
     private const int Decimals = 2;

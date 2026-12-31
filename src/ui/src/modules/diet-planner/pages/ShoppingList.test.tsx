@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 
+import { captureDownloads } from '../../../test/utils/captureDownloads';
 import { HouseholdWrapper } from '../../../test/utils/householdWrapper';
 import { createWrapper } from '../../../test/utils/queryWrapper';
 import { ShoppingCheckSync } from '../components/ShoppingCheckSync';
@@ -35,15 +36,32 @@ vi.mock('@shared/api/tokenInterceptor', () => ({
   redirectToLogin: vi.fn(),
 }));
 
-const seed = [
-  { productId: 'p-1', productName: 'Flour', totalAmount: 1200, unit: 'g', isChecked: false },
-  {
-    productId: 'p-2',
-    productName: 'Milk',
-    totalAmount: 1000,
-    unit: 'ml',
-    isChecked: false,
-  },
+interface Row {
+  productId: string;
+  productName: string;
+  totalAmount: number;
+  unit: string;
+  isChecked: boolean;
+  hidden?: boolean;
+}
+
+const flour: Row = {
+  productId: 'p-1',
+  productName: 'Flour',
+  totalAmount: 1200,
+  unit: 'g',
+  isChecked: false,
+};
+const milk: Row = {
+  productId: 'p-2',
+  productName: 'Milk',
+  totalAmount: 1000,
+  unit: 'ml',
+  isChecked: false,
+};
+const seed: Row[] = [
+  flour,
+  milk,
   { productId: 'p-3', productName: 'Eggs', totalAmount: 8, unit: 'piece', isChecked: true },
 ];
 
@@ -167,18 +185,7 @@ describe('ShoppingList', () => {
   });
 
   it('exports the same rows and amounts as CSV', async () => {
-    const files: Blob[] = [];
-    vi.stubGlobal(
-      'URL',
-      Object.assign(URL, {
-        createObjectURL: (blob: Blob) => {
-          files.push(blob);
-          return 'blob:csv';
-        },
-        revokeObjectURL: vi.fn(),
-      }),
-    );
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const files = captureDownloads();
     renderPage();
     await screen.findByText('Flour');
     await userEvent.click(screen.getByTestId('shopping-list-more'));
@@ -188,6 +195,43 @@ describe('ShoppingList', () => {
       'shopping_list.product,shopping_list.amount,shopping_list.unit\nFlour,1.2,kg\nMilk,1,L',
     );
     vi.unstubAllGlobals();
+  });
+
+  describe('with a product whose name is hidden', () => {
+    beforeEach(() => {
+      items = [
+        { ...flour, productName: 'Private product', hidden: true },
+        { ...milk, hidden: false },
+      ];
+    });
+
+    it('names it in the language of the app', async () => {
+      renderPage();
+      expect(await screen.findByText('calendar.private_product')).toBeInTheDocument();
+      expect(screen.getByText('Milk')).toBeInTheDocument();
+      expect(screen.queryByText('Private product')).toBeNull();
+    });
+
+    it('copies the translated name', async () => {
+      const user = userEvent.setup();
+      const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      renderPage();
+      await screen.findByText('Milk');
+      await user.click(screen.getByTestId('shopping-list-copy'));
+      expect(write).toHaveBeenCalledWith('calendar.private_product — 1.2 kg\nMilk — 1 L');
+    });
+
+    it('exports the translated name as CSV', async () => {
+      const files = captureDownloads();
+      renderPage();
+      await screen.findByText('Milk');
+      await userEvent.click(screen.getByTestId('shopping-list-more'));
+      await userEvent.click(await screen.findByTestId('shopping-list-export-csv'));
+      expect(await files[0]?.text()).toBe(
+        'shopping_list.product,shopping_list.amount,shopping_list.unit\ncalendar.private_product,1.2,kg\nMilk,1,L',
+      );
+      vi.unstubAllGlobals();
+    });
   });
 
   it('has nothing to copy once everything is bought', async () => {
