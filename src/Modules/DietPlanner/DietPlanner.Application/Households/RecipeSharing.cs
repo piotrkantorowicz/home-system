@@ -32,10 +32,11 @@ internal static class RecipeSharing
         var hidden = privateProducts.Count - readable.Count;
         if (hidden > 0)
         {
-            listed.Add(hidden == 1 ? "1 product of someone else" : $"{hidden} products of someone else");
+            var (count, them) = hidden == 1 ? ("1 product", "it") : ($"{hidden} products", "them");
+            listed.Add($"{count} of someone else");
             advice = readable.Count == 0
-                ? "Remove them or make the recipe private."
-                : "Share your own products and remove the others, or make the recipe private.";
+                ? $"Remove {them} or make the recipe private."
+                : "Share what is yours and remove the rest, or make the recipe private.";
         }
 
         throw new CommandValidationException(commandName,
