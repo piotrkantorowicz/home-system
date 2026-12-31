@@ -225,6 +225,39 @@ public sealed class StatementParserTests
         exception.Message.ShouldContain(count.ToString(CultureInfo.InvariantCulture));
     }
 
+    /// <summary>A cell of exactly the limit is read; one character more rejects the file and names the line (§8).</summary>
+    [Fact]
+    public void Parse_CellOverMaxLength_ThrowsWithLineNumber()
+    {
+        static string File(int titleLength) => MbankFile(
+            "2026-10-19;2026-10-19;ZAKUP;A;;'';-1,00;0,00;",
+            $"2026-10-19;2026-10-19;ZAKUP;{new string('A', titleLength)};;'';-1,00;0,00;");
+
+        ParseText(File(StatementParser.MaxCellLength)).Transactions.Count.ShouldBe(2);
+        Should.Throw<BudgetDomainException>(() => ParseText(File(StatementParser.MaxCellLength + 1)))
+            .Message.ShouldBe("Line 5 of the statement file has a cell longer than 1000 characters.");
+    }
+
+    /// <summary>The lines above the header hold the account number, so the same limit applies there.</summary>
+    [Fact]
+    public void Parse_PreambleCellOverMaxLength_ThrowsWithLineNumber()
+    {
+        var file = $"#Numer rachunku;\n{new string('1', StatementParser.MaxCellLength + 1)};\n{MbankFile("2026-10-19;2026-10-19;ZAKUP;A;;'';-1,00;0,00;")}";
+
+        Should.Throw<BudgetDomainException>(() => ParseText(file))
+            .Message.ShouldBe("Line 2 of the statement file has a cell longer than 1000 characters.");
+    }
+
+    /// <summary>The limit is per cell, and text after the end of the data is never read.</summary>
+    [Fact]
+    public void Parse_LongLineOfShortCellsAndLongFooter_IsRead()
+    {
+        var cells = string.Join(';', Enumerable.Repeat(new string('A', 100), 20));
+
+        ParseText(MbankFile($"2026-10-19;2026-10-19;ZAKUP;A;;'';-1,00;0,00;{cells}", "", new string('A', StatementParser.MaxCellLength + 1)))
+            .Transactions.ShouldHaveSingleItem();
+    }
+
     /// <summary>The count ends where parsing ends: a footer after the blank line is not a row.</summary>
     [Fact]
     public void Parse_MoreThanMaxRows_DoesNotCountTheFooter()

@@ -162,6 +162,23 @@ public sealed class BudgetStatementImportToolsTests : IClassFixture<BudgetDataba
         empty.ShouldContain("operationKey");
     }
 
+    /// <summary>The tool applies the same cell length limit as REST and names the line.</summary>
+    [Fact]
+    public async Task Preview_CellTooLong_IsAToolErrorNamingTheLine()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var header = "#Data księgowania;#Data operacji;#Opis operacji;#Tytuł;#Nadawca/Odbiorca;#Numer konta;#Kwota;#Saldo po operacji;";
+        var statement = $"{header}\n2026-10-19;2026-10-19;ZAKUP;{new string('A', 1001)};;'';-1,00;0,00;";
+
+        await using var client = await _mcp.ConnectAsync(BudgetMcpHost.Subject(h.Owner), string.Join(' ', BudgetMcp.Scopes));
+        var call = await client.CallToolAsync("preview_expense_import",
+            new Dictionary<string, object?> { ["accountId"] = account, ["statement"] = statement }, cancellationToken: Ct);
+
+        call.IsError.ShouldBe(true);
+        JsonSerializer.Serialize(call.Content).ShouldContain("Line 2 of the statement file");
+    }
+
     /// <summary>With imports switched off, the tool is hidden and rejected even for a token holding every grant.</summary>
     [Fact]
     public async Task Execute_WithImportsSwitchedOff_IsHiddenAndRejected()

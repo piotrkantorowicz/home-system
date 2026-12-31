@@ -17,13 +17,16 @@ internal static class StatementParser
     /// <summary>Most data rows in one file (§8).</summary>
     public const int MaxDataRows = 1000;
 
+    /// <summary>Most characters in one cell (§8).</summary>
+    public const int MaxCellLength = 1000;
+
     /// <summary>How far into the file the header row may sit; the mBank preamble alone is ~37 lines (§8).</summary>
     public const int HeaderSearchLines = 60;
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>Parses <paramref name="content"/>; rows in another currency than <paramref name="budgetCurrency"/> are flagged.</summary>
-    /// <exception cref="BudgetDomainException">Too large, too many rows, not a supported bank export, or not valid UTF-8 for a UTF-8-only bank.</exception>
+    /// <exception cref="BudgetDomainException">Too large, too many rows, a cell that is too long, not a supported bank export, or not valid UTF-8 for a UTF-8-only bank.</exception>
     public static StatementParseResult Parse(byte[] content, BudgetCurrency budgetCurrency)
     {
         if (content.Length > MaxFileBytes)
@@ -47,7 +50,7 @@ internal static class StatementParser
 
         foreach (var (line, raw) in dataRows)
         {
-            var fields = CsvLine.Split(raw, profile.Delimiter);
+            var fields = SplitLine(raw, line, profile.Delimiter);
             var row = new StatementRow(line, fields, columns, preamble);
             try
             {
@@ -135,13 +138,13 @@ internal static class StatementParser
         Dictionary<string, string[]> preamble = [];
         for (var i = 0; i < lines.Length; i++)
         {
-            string[] key = Cells(lines[i], delimiter);
+            string[] key = Cells(lines[i], i + 1, delimiter);
             if (key.Length == 0)
                 continue;
             if (key.Length > 1 && key[0].EndsWith(':'))
                 preamble.TryAdd(key[0], key[1..]);
             else if (key[0].StartsWith('#') || key[0].EndsWith(':'))
-                preamble.TryAdd(key[0], i + 1 < lines.Length ? Cells(lines[i + 1], delimiter) : []);
+                preamble.TryAdd(key[0], i + 1 < lines.Length ? Cells(lines[i + 1], i + 2, delimiter) : []);
             else if (key[0].IndexOf(':', StringComparison.Ordinal) is > 0 and var colon)
                 preamble.TryAdd(key[0][..(colon + 1)], [key[0][(colon + 1)..].Trim()]);
         }
@@ -149,8 +152,17 @@ internal static class StatementParser
         return preamble;
     }
 
-    private static string[] Cells(string line, char delimiter)
-        => [.. CsvLine.Split(line.TrimEnd('\r'), delimiter).Select(StatementText.Collapse).Where(c => c.Length > 0)];
+    private static string[] Cells(string line, int lineNumber, char delimiter)
+        => [.. SplitLine(line.TrimEnd('\r'), lineNumber, delimiter).Select(StatementText.Collapse).Where(c => c.Length > 0)];
+
+    /// <summary>The line's fields; one over <see cref="MaxCellLength"/> rejects the file.</summary>
+    private static string[] SplitLine(string line, int lineNumber, char delimiter)
+    {
+        string[] fields = CsvLine.Split(line, delimiter);
+        return fields.All(f => f.Length <= MaxCellLength)
+            ? fields
+            : throw new BudgetDomainException($"Line {lineNumber} of the statement file has a cell longer than {MaxCellLength} characters.");
+    }
 
     /// <summary>Header name to index; a repeated name keeps its first position (read ING's repeated <c>Waluta</c> with <see cref="StatementRow.TextAfter"/>).</summary>
     private static Dictionary<string, int> ReadColumns(string[] header)

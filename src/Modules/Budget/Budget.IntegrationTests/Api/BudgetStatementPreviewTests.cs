@@ -191,6 +191,21 @@ public sealed class BudgetStatementPreviewTests : IClassFixture<BudgetDatabaseFi
         problem.MaxRows.ShouldBe(1000);
     }
 
+    /// <summary>A cell over the length limit rejects the file and names its line.</summary>
+    [Fact]
+    public async Task Preview_CellTooLong_IsUnprocessableAndNamesTheLine()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var header = "#Data księgowania;#Data operacji;#Opis operacji;#Tytuł;#Nadawca/Odbiorca;#Numer konta;#Kwota;#Saldo po operacji;";
+        var file = $"{header}\n2026-10-19;2026-10-19;ZAKUP;{new string('A', 1001)};;'';-1,00;0,00;";
+
+        var response = await PreviewAsync(h.Owner, account, Encoding.UTF8.GetBytes(file));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("Line 2 of the statement file");
+    }
+
     private sealed record RowLimitBody(string Code, int RowCount, int MaxRows);
     private sealed record IdBody(Guid ExpenseId);
     private sealed record AccountBody(Guid Id, int Revision);
