@@ -29,6 +29,21 @@ public sealed class LibraryAccessTests
         access.CanRead(Outsider, visibility).ShouldBe(outsider);
     }
 
+    /// <summary>The shopping list names everything but the private products of people outside the household.</summary>
+    [Theory]
+    [InlineData(Visibility.Private, true, true, false)]
+    [InlineData(Visibility.Household, true, true, true)]
+    [InlineData(Visibility.Public, true, true, true)]
+    public void CanNameOnShoppingList_PerVisibility_MatchesRules(Visibility visibility, bool own, bool housemate, bool outsider)
+    {
+        var access = As("Guest");
+
+        access.CanNameOnShoppingList(Me, visibility).ShouldBe(own);
+        access.CanNameOnShoppingList(Housemate, visibility).ShouldBe(housemate);
+        access.CanNameOnShoppingList(Outsider, visibility).ShouldBe(outsider);
+        As(null).CanNameOnShoppingList(Me, visibility).ShouldBe(own);
+    }
+
     /// <summary>Edit a housemate's non-private item: Owner/Adult only.</summary>
     [Theory]
     [InlineData("Owner", true)]

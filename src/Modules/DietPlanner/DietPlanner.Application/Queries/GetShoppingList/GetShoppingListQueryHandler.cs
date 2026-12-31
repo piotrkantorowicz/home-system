@@ -46,6 +46,7 @@ internal sealed class GetShoppingListQueryHandler(
             })
             .OrderBy(item => item.ProductName, NameText.Order)
             .ThenBy(item => item.Unit)
+            .ThenBy(item => item.ProductId)
             .ToList();
     }
 }

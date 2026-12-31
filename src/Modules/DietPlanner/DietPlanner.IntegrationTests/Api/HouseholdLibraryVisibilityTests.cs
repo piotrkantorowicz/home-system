@@ -157,10 +157,30 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         forOutsider.TotalAmount.ShouldBe(forHousehold.TotalAmount);
     }
 
+    /// <summary>Rows with the same shown name keep one order, whatever the order of the ingredients.</summary>
+    [Fact]
+    public async Task ShoppingList_WithSeveralHiddenNames_IsOrderedByProduct()
+    {
+        var hh = await SetUpAsync();
+        Guid[] products = [await CreateProductAsync(hh.Owner, "Public"), await CreateProductAsync(hh.Owner, "Public"), await CreateProductAsync(hh.Owner, "Public")];
+        var slotId = await PutScheduleAsync(hh.Outsider);
+        foreach (var productId in products.OrderDescending())
+            await PlanAsync(hh.Outsider, slotId, await CreateRecipeAsync(hh.Outsider, productId, "Private"), TestClock.Today);
+        foreach (var productId in products)
+            (await SetProductVisibilityAsync(hh.Owner, productId, "Private")).EnsureSuccessStatusCode();
+
+        var items = await ShoppingListAsync(hh.Outsider);
+
+        items.ShouldAllBe(i => i.ProductName == "Private product");
+        items.Select(i => i.ProductId).ShouldBe(products.Order());
+    }
+
+    private static Task<List<ShoppingListItemDto>> ShoppingListAsync(HttpClient client)
+        => GetAsync<List<ShoppingListItemDto>>(
+            client, $"/api/v1/meals/shopping-list?From={TestClock.Today:yyyy-MM-dd}&To={TestClock.Today:yyyy-MM-dd}");
+
     private static async Task<ShoppingListItemDto> ShoppingItemAsync(HttpClient client, Guid productId)
-        => (await GetAsync<List<ShoppingListItemDto>>(
-            client, $"/api/v1/meals/shopping-list?From={TestClock.Today:yyyy-MM-dd}&To={TestClock.Today:yyyy-MM-dd}"))
-            .Single(i => i.ProductId == productId);
+        => (await ShoppingListAsync(client)).Single(i => i.ProductId == productId);
 
     /// <summary>An imported recipe that uses the caller's private product is created private.</summary>
     [Fact]
