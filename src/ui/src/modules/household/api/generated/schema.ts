@@ -3108,6 +3108,8 @@ export interface components {
             checkedAmount?: null | number | string;
             /** Format: double */
             eatenAmount?: null | number | string;
+            /** @default false */
+            hidden: boolean;
         };
         SnapshotDto: {
             /** Format: date */

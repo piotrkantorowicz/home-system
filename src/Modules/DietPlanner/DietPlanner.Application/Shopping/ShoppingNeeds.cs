@@ -103,7 +103,7 @@ internal sealed class ShoppingNeeds(IDietPlannerReadDbContext dbContext)
                 var (amount, unit) = ShoppingUnit.ToRow(
                     ingredient.Amount * multiplier, ingredient.Unit, product.DefaultUnit, product.DensityGramsPerMl, product.GramPerPiece);
                 var key = (ingredient.ProductId, unit);
-                var need = needs.GetValueOrDefault(key) ?? new ShoppingNeed(NameOf(product, library), 0m, 0m);
+                var need = needs.GetValueOrDefault(key) ?? NothingNeededOf(product, library);
                 needs[key] = entry.IsEaten
                     ? need with { Eaten = need.Eaten + amount }
                     : need with { ToEat = need.ToEat + amount };
@@ -113,10 +113,10 @@ internal sealed class ShoppingNeeds(IDietPlannerReadDbContext dbContext)
         return needs;
     }
 
-    private static string NameOf(ProductProjection product, LibraryAccess library)
+    private static ShoppingNeed NothingNeededOf(ProductProjection product, LibraryAccess library)
         => library.CanNameOnShoppingList(product.CreatedByUserId, product.Visibility)
-            ? product.Name
-            : LibraryAccess.HiddenProductName;
+            ? new ShoppingNeed(product.Name, 0m, 0m)
+            : new ShoppingNeed(LibraryAccess.HiddenProductName, 0m, 0m, Hidden: true);
 
     private sealed class EntryProjection
     {

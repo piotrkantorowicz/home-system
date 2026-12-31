@@ -198,7 +198,9 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         var forOutsider = await ShoppingItemAsync(hh.Outsider, productId);
 
         forHousehold.ProductName.ShouldBe(name);
+        forHousehold.Hidden.ShouldBeFalse();
         forOutsider.ProductName.ShouldBe("Private product");
+        forOutsider.Hidden.ShouldBeTrue();
         forOutsider.TotalAmount.ShouldBe(forHousehold.TotalAmount);
     }
 

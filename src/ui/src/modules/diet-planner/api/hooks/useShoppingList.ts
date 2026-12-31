@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 import { api } from '../client';
 import { queryKeys } from '../queryKeys';
@@ -73,9 +74,16 @@ export function applyCheck(
   return { ...item, isChecked: Number(item.totalAmount) <= bought, checkedAmount: bought };
 }
 
+/** The server names a hidden product in English only; show it in the app's language. */
+function nameHidden(items: ShoppingListItemDto[], productName: string): ShoppingListItemDto[] {
+  return items.map((item) => (item.hidden ? { ...item, productName } : item));
+}
+
 export function useShoppingList(params: ShoppingListParams) {
+  const { t } = useTranslation();
   const query = useQuery({
     ...shoppingListOptions(params),
+    select: (items) => nameHidden(items, t('calendar.private_product')),
     refetchInterval: POLL_MS,
   });
   // A refetch that started before the server saved a tick must not undo it on screen, so
