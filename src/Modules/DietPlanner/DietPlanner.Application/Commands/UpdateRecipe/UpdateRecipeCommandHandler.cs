@@ -44,7 +44,7 @@ internal sealed class UpdateRecipeCommandHandler(
         var toCheck = wasPrivate ? command.Ingredients.Select(i => ProductId.From(i.ProductId)).Distinct().ToList() : addedProductIds;
         if (recipe.Visibility != Visibility.Private && toCheck.Count > 0)
             RecipeSharing.DemandNoPrivateProducts(
-                nameof(UpdateRecipeCommand), recipe.Visibility, await productRepository.GetByIdsAsync(toCheck, ct));
+                nameof(UpdateRecipeCommand), access, recipe.Visibility, await productRepository.GetByIdsAsync(toCheck, ct));
 
         // Without this the unique index answers a rename to a taken name with a 500.
         if (await repository.GetByNameAsync(command.Name, recipe.CreatedByUserId, ct) is { } other && other.Id != recipe.Id)

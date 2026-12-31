@@ -48,7 +48,7 @@ internal sealed class CreateRecipeCommandHandler(
                 return original;
         }
 
-        RecipeSharing.DemandNoPrivateProducts(nameof(CreateRecipeCommand), visibility, products);
+        RecipeSharing.DemandNoPrivateProducts(nameof(CreateRecipeCommand), library, visibility, products);
 
         var existing = await repository.GetByNameAsync(command.Name, command.UserId, ct);
         if (existing is not null)
