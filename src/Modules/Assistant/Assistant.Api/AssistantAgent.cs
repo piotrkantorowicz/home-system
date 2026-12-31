@@ -68,7 +68,13 @@ internal sealed partial class AssistantAgent(
 
     private const string TooLargeResult =
         "The tool ran successfully, but its result is too large to show. If it changed data, the change was made: do not repeat it. "
-        + "To read data, ask for less: a filter, a shorter date range or a smaller page. If the tool has none of these, tell the user.";
+        + "To read data, ask for less: a filter, a shorter date range or a smaller page. If the tool has none of these, tell the user; "
+        + "for an attached bank statement, ask them to attach an export of a shorter period.";
+
+    private const string AllowanceUsedResult =
+        "The tool ran successfully, but the room for tool results in this request is used up, so its result is not shown. "
+        + "If it changed data, the change was made: do not repeat it. Do not read more now. Answer from the results you have, "
+        + "say what is missing, and offer to continue in a new message.";
 
     // Rough size of a token, for the allowances only; the provider reports the real count.
     private const int CharsPerToken = 4;
@@ -215,18 +221,23 @@ internal sealed partial class AssistantAgent(
         var chatOptions = new ChatOptions { Tools = Offered, MaxOutputTokens = options.MaxOutputTokens };
         long inputTokens = 0, cachedTokens = 0, outputTokens = 0;
 
-        // The results of one turn share an allowance, so that several large ones cannot add up either. One that
+        // The results of one request share an allowance, so that several large ones cannot add up either. One that
         // does not fit is left out as a whole: cut JSON would read as if it were complete.
-        long resultChars = (long)options.MaxToolResultTokens * CharsPerToken;
-        string Fitting(CallToolResult run)
+        long allowedChars = (long)options.MaxToolResultTokens * CharsPerToken;
+        long charsLeft = allowedChars;
+        string Fitting(string tool, CallToolResult run)
         {
             string text = Text(run);
             if (run.IsError == true)
                 return text;
-            if (text.Length > resultChars)
-                return TooLargeResult;
+            if (text.Length > charsLeft)
+            {
+                LogResultLeftOut(logger, tool, text.Length, charsLeft);
+                // Asking for less helps only when the result was too large by itself: the allowance does not refill.
+                return text.Length > allowedChars ? TooLargeResult : AllowanceUsedResult;
+            }
 
-            resultChars -= text.Length;
+            charsLeft -= text.Length;
             return text;
         }
 
@@ -248,7 +259,7 @@ internal sealed partial class AssistantAgent(
                 CallToolResult run = await RunHeldAsync(user, action, ct);
                 turnOutcome.Saved = run.IsError != true;
                 yield return ToolResult(action.Tool, run);
-                result = Fitting(run);
+                result = Fitting(action.Tool, run);
             }
 
             var decided = new ChatMessage(ChatRole.Tool, [new FunctionResultContent(action.CallId, result)]);
@@ -351,7 +362,7 @@ internal sealed partial class AssistantAgent(
                     arguments[StatementArgument] = JsonSerializer.SerializeToElement(document.Text);
                 CallToolResult result = await RunToolAsync(user, call.Name, arguments, ct);
                 yield return ToolResult(call.Name, result);
-                results.Add(new FunctionResultContent(call.CallId, Fitting(result)));
+                results.Add(new FunctionResultContent(call.CallId, Fitting(call.Name, result)));
             }
 
             if (results.Count > 0)
@@ -581,6 +592,9 @@ internal sealed partial class AssistantAgent(
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Could not read what assistant tool {Tool} would remove: {ErrorType}")]
     private static partial void LogLossUnreadable(ILogger logger, string tool, string errorType);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Assistant left out the result of tool {Tool}: {Length} characters, {Left} left")]
+    private static partial void LogResultLeftOut(ILogger logger, string tool, int length, long left);
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "Assistant turn failed")]
     private static partial void LogTurnFailed(ILogger logger, Exception exception);

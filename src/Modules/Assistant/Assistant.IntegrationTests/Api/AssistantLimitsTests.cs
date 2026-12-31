@@ -213,7 +213,7 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
         Data(events, "tool_result").GetProperty("ok").GetBoolean().ShouldBeTrue();
     }
 
-    /// <summary>The results of one turn share the allowance: the first fits, the second no longer does.</summary>
+    /// <summary>The results of one request share the allowance: the first fits, the second no longer does.</summary>
     [Fact]
     public async Task SendMessage_ToolResultsTogetherOverAllowance_KeepsOnlyWhatFits()
     {
@@ -229,7 +229,23 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
         results.Count.ShouldBe(2);
         results[0].ShouldContain(new string('a', 240));
         results[1].ShouldNotContain("bbb");
-        results[1].ShouldContain("too large");
+        results[1].ShouldContain("used up");
+        results[1].ShouldNotContain("too large");
+    }
+
+    /// <summary>A result that could never fit is called too large, also when earlier results took part of the allowance.</summary>
+    [Fact]
+    public async Task SendMessage_ToolResultOverWholeAllowanceAfterAnother_SaysTooLarge()
+    {
+        using var factory = Factory(("Assistant:MaxToolResultTokens", "100"));
+        factory.ExtraTools.Add(LargeResultTool.Create());
+        var me = await factory.HouseholdOwnerAsync();
+        factory.Model.CallsTool(LargeResultTool.Name, LargeResult('a', 240));
+        factory.Model.CallsTool(LargeResultTool.Name, LargeResult('b', 401));
+
+        await AssistantApiFactory.SendAsync(me, new { message = "Both" });
+
+        ToolResults(factory)[1].ShouldContain("too large");
     }
 
     /// <summary>A tool error reaches the model whatever its length, so it can react to it.</summary>
@@ -247,6 +263,22 @@ public sealed class AssistantLimitsTests(AssistantDatabaseFixture databases) : I
         string result = ToolResults(factory).Single();
         result.Length.ShouldBeGreaterThan(4);
         result.ShouldNotContain("ran successfully");
+    }
+
+    /// <summary>A result that was left out is logged by tool and size, so a default that is too low shows up.</summary>
+    [Fact]
+    public async Task SendMessage_ToolResultLeftOut_IsLoggedWithoutItsContent()
+    {
+        using var factory = Factory(("Assistant:MaxToolResultTokens", "100"));
+        factory.ExtraTools.Add(LargeResultTool.Create());
+        var me = await factory.HouseholdOwnerAsync();
+        factory.Model.CallsTool(LargeResultTool.Name, LargeResult('a', 401));
+
+        await AssistantApiFactory.SendAsync(me, new { message = "Everything" });
+
+        List<string> log = [.. factory.Services.GetFakeLogCollector().GetSnapshot().Select(r => r.Message)];
+        log.ShouldContain("Assistant left out the result of tool large_result_tool: 401 characters, 400 left");
+        log.ShouldNotContain(m => m.Contains("aaaa"));
     }
 
     /// <summary>A confirmed change whose result does not fit is still reported to the model as made.</summary>

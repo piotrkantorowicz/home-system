@@ -258,7 +258,7 @@ Configuration (`Assistant` section):
 | `MaxToolRounds` | `10` | Model ↔ tool round trips per request |
 | `MaxOutputTokens` | `4096` | Per model call |
 | `MaxHistoryTokens` | `20000` | Allowance for browser history (estimated as JSON length / 4); older turns are dropped |
-| `MaxToolResultTokens` | `20000` | Allowance for all tool results of one turn (estimated as text length / 4); a result that no longer fits is replaced by a note |
+| `MaxToolResultTokens` | `30000` | Allowance for all tool results of one request (estimated as text length / 4); a result that no longer fits is replaced by a note |
 | `ImagesEnabled` | `true` | The configured model accepts image attachments (§10) |
 | `MaxImageBytes` | `2000000` | Largest accepted image after decoding |
 
@@ -294,11 +294,16 @@ Configuration (`Assistant` section):
 - **Runaway guards:** `MaxToolRounds` per request, `MaxOutputTokens` per call, request body
   size cap, history trimmed to the most recent turns that fit a fixed token allowance (older
   turns are dropped server-side before the model call).
-- **Tool results share an allowance per turn** (`MaxToolResultTokens`). A result that does not
+- **Tool results share an allowance per request** (`MaxToolResultTokens`). A result that does not
   fit is left out as a whole, because cut JSON would read as if it were complete. The model gets
-  a note instead: the tool ran, a change must not be repeated, a read should ask for less. Tool
-  errors are always passed on. This keeps a normal request below the size where the provider
-  charges a higher rate for all its tokens.
+  a note instead: the tool ran, and a change must not be repeated. A result too large by itself
+  should be asked for in a smaller part. When earlier results used up the allowance, the model
+  should stop reading, answer from what it has and offer to continue in a new message. Tool
+  errors are always passed on. A log line names the tool and the size of a result left out.
+- **The allowance lowers the chance of a very large request; it is not a guarantee.** Above 100,000
+  input tokens Haiku 5.5 charges a higher rate for the whole request. Each Confirm or Cancel starts
+  with a full allowance, while the held turn is sent whole with its earlier results. The estimate
+  is also low for JSON with many ids.
 - A new message over the daily allowance returns HTTP 429 with `reason: "daily_budget"` in
   the problem response. Confirm and Cancel may still finish. Confirm streams the held tool's
   actual result and Cancel records the decline in conversation history. At the daily limit both
@@ -344,7 +349,9 @@ Configuration (`Assistant` section):
   (`preview_expense_import`), the server puts the file text there. The file is gone after that
   request, so the preview must happen in the turn it was attached. `execute_expense_import` is held
   like any import; its card shows the rows as a table without matching keys. Ceiling: the model
-  writes every row of the import call, so a very long statement can hit `MaxOutputTokens`.
+  writes every row of the import call, so a very long statement can hit `MaxOutputTokens`. The
+  preview has no filter or page, so one over `MaxToolResultTokens` is left out, sooner when many
+  rows have possible duplicates. The user then attaches an export of a shorter period.
 
 ## 11. Security and privacy
 
