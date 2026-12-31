@@ -173,10 +173,11 @@ MCP and the assistant (BI8) call the same two handlers. The tool takes the file 
 |---|---|---|
 | File size | 2 MiB (MCP: about 750 KiB, §6) | Under the host's 5 MiB `MaxRequestBodySize`. A year of personal CSV is roughly 300 KiB. |
 | Data rows per file | 1,000 | Covers several months of one account; a larger statement is split by date range |
+| Cell length | 1,000 characters | A transfer title has at most 140 |
 | Selected rows per import | 1,000 | Matches the file limit; one Budget transaction |
 | Header search | First 60 lines | The mBank preamble alone is ~37 lines |
 
-Breaking a limit is rejected with the limit named, and nothing is partially parsed or imported. The file-size limit is checked on the request (400). The row limit is only known while parsing, so the parser reports it as a 422 business-rule violation. Its `code` is `budget.statement_too_many_rows`, with `rowCount` (the data rows in the file, counted to the same end of data as §2.2) and `maxRows`, so a client can tell it from an unrecognised format. The import screen names the limit under the file field, before anything is uploaded.
+Breaking a limit is rejected with the limit named, and nothing is partially parsed or imported. The file-size limit is checked on the request (400). The row limit is only known while parsing, so the parser reports it as a 422 business-rule violation. Its `code` is `budget.statement_too_many_rows`, with `rowCount` (the data rows in the file, counted to the same end of data as §2.2) and `maxRows`, so a client can tell it from an unrecognised format. A cell over the length limit is a 422 too, and its message names the line. The import screen names the limit under the file field, before anything is uploaded.
 
 ## 9. Review screen
 
