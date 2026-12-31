@@ -30,9 +30,12 @@ public sealed class ScriptedChatClient : IChatClient
     /// <summary>Queues a model turn that calls one tool.</summary>
     /// <param name="tool">Tool name.</param>
     /// <param name="arguments">Tool arguments.</param>
-    public void CallsTool(string tool, Dictionary<string, object?>? arguments = null)
-        => _script.Enqueue(() => new ChatResponse(new ChatMessage(ChatRole.Assistant,
-            [new FunctionCallContent($"call-{Guid.CreateVersion7():N}", tool, arguments ?? [])])));
+    /// <param name="usage">Token usage to report, or the default test usage.</param>
+    public void CallsTool(string tool, Dictionary<string, object?>? arguments = null, UsageDetails? usage = null)
+    {
+        var call = new FunctionCallContent($"call-{Guid.CreateVersion7():N}", tool, arguments ?? []);
+        _script.Enqueue(() => new ChatResponse(new ChatMessage(ChatRole.Assistant, [call])) { Usage = usage });
+    }
 
     /// <summary>Queues a model turn that calls several tools at once.</summary>
     /// <param name="calls">Tool names with their arguments.</param>

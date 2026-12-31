@@ -66,6 +66,19 @@ internal sealed partial class AssistantAgent(
     private const string DeclinedResult = "The user cancelled this action; nothing was changed. Do not propose it again unless the user asks.";
     private const string SecondHoldResult = "Only one change can wait for the user at a time. Propose this one again after the user decides on the first.";
 
+    private const string TooLargeResult =
+        "The tool ran successfully, but its result is too large to show. If it changed data, the change was made: do not repeat it. "
+        + "To read data, ask for less: a filter, a shorter date range or a smaller page. If the tool has none of these, tell the user; "
+        + "for an attached bank statement, ask them to attach an export of a shorter period.";
+
+    private const string AllowanceUsedResult =
+        "The tool ran successfully, but the room for tool results in this request is used up, so its result is not shown. "
+        + "If it changed data, the change was made: do not repeat it. Do not read more now. Answer from the results you have, "
+        + "say what is missing, and offer to continue in a new message.";
+
+    // Rough size of a token, for the allowances only; the provider reports the real count.
+    private const int CharsPerToken = 4;
+
     private readonly Dictionary<string, (McpServerTool Tool, ToolCapability Capability)> _gate = tools
         .Select(t => (Tool: t, Capability: ToolCapabilities.Of(t, options.WritesEnabled, options.ImportsEnabled)))
         .Where(t => t.Capability != ToolCapability.NotOffered)
@@ -206,7 +219,27 @@ internal sealed partial class AssistantAgent(
             .. asked,
         ];
         var chatOptions = new ChatOptions { Tools = Offered, MaxOutputTokens = options.MaxOutputTokens };
-        long inputTokens = 0, outputTokens = 0;
+        long inputTokens = 0, cachedTokens = 0, outputTokens = 0;
+
+        // The results of one request share an allowance, so that several large ones cannot add up either. One that
+        // does not fit is left out as a whole: cut JSON would read as if it were complete.
+        long allowedChars = (long)options.MaxToolResultTokens * CharsPerToken;
+        long charsLeft = allowedChars;
+        string Fitting(string tool, CallToolResult run)
+        {
+            string text = Text(run);
+            if (run.IsError == true)
+                return text;
+            if (text.Length > charsLeft)
+            {
+                LogResultLeftOut(logger, tool, text.Length, charsLeft);
+                // Asking for less helps only when the result was too large by itself: the allowance does not refill.
+                return text.Length > allowedChars ? TooLargeResult : AllowanceUsedResult;
+            }
+
+            charsLeft -= text.Length;
+            return text;
+        }
 
         // The user decided on the held call: its result answers that call, then the model continues.
         if (action is not null)
@@ -226,7 +259,7 @@ internal sealed partial class AssistantAgent(
                 CallToolResult run = await RunHeldAsync(user, action, ct);
                 turnOutcome.Saved = run.IsError != true;
                 yield return ToolResult(action.Tool, run);
-                result = Text(run);
+                result = Fitting(action.Tool, run);
             }
 
             var decided = new ChatMessage(ChatRole.Tool, [new FunctionResultContent(action.CallId, result)]);
@@ -281,6 +314,7 @@ internal sealed partial class AssistantAgent(
             ChatResponse response = updates.ToChatResponse();
             long callInput = callUsage.InputTokenCount ?? 0, callOutput = callUsage.OutputTokenCount ?? 0;
             inputTokens += callInput;
+            cachedTokens += callUsage.CachedInputTokenCount ?? 0;
             outputTokens += callOutput;
             int sent = messages.Count;
             messages.AddRange(response.Messages);
@@ -328,7 +362,7 @@ internal sealed partial class AssistantAgent(
                     arguments[StatementArgument] = JsonSerializer.SerializeToElement(document.Text);
                 CallToolResult result = await RunToolAsync(user, call.Name, arguments, ct);
                 yield return ToolResult(call.Name, result);
-                results.Add(new FunctionResultContent(call.CallId, Text(result)));
+                results.Add(new FunctionResultContent(call.CallId, Fitting(call.Name, result)));
             }
 
             if (results.Count > 0)
@@ -343,7 +377,7 @@ internal sealed partial class AssistantAgent(
         }
 
         turnOutcome.Value = outcome;
-        LogTurn(logger, inputTokens, outputTokens);
+        LogTurn(logger, inputTokens, cachedTokens, outputTokens);
         // Reasoning blocks carry a provider signature bound to this request's prefix. The browser
         // sends history back on the next turn, so they must not be stored. The in-memory list still
         // has them for later tool rounds of this turn.
@@ -408,12 +442,11 @@ internal sealed partial class AssistantAgent(
     // ponytail: size is estimated as serialized JSON length / 4, not real tokens; good enough for a cap.
     private static IEnumerable<ChatMessage> Recent(List<ChatMessage> history, int maxTokens)
     {
-        const int charsPerToken = 4;
         long size = 0;
         int start = history.Count;
         for (int i = history.Count - 1; i >= 0; i--)
         {
-            size += JsonSerializer.Serialize(history[i], AIJsonUtilities.DefaultOptions).Length / charsPerToken;
+            size += JsonSerializer.Serialize(history[i], AIJsonUtilities.DefaultOptions).Length / CharsPerToken;
             if (size > maxTokens)
                 break;
             if (StartsTurn(history[i]))
@@ -554,11 +587,14 @@ internal sealed partial class AssistantAgent(
     [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "Assistant refused tool {Tool}: not offered")]
     private static partial void LogToolRefused(ILogger logger, string tool);
 
-    [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Assistant turn used {InputTokens} input and {OutputTokens} output tokens")]
-    private static partial void LogTurn(ILogger logger, long inputTokens, long outputTokens);
+    [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Assistant turn used {InputTokens} input ({CachedInputTokens} cached) and {OutputTokens} output tokens")]
+    private static partial void LogTurn(ILogger logger, long inputTokens, long cachedInputTokens, long outputTokens);
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Could not read what assistant tool {Tool} would remove: {ErrorType}")]
     private static partial void LogLossUnreadable(ILogger logger, string tool, string errorType);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Assistant left out the result of tool {Tool}: {Length} characters, {Left} left")]
+    private static partial void LogResultLeftOut(ILogger logger, string tool, int length, long left);
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "Assistant turn failed")]
     private static partial void LogTurnFailed(ILogger logger, Exception exception);

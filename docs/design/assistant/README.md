@@ -258,6 +258,7 @@ Configuration (`Assistant` section):
 | `MaxToolRounds` | `10` | Model ↔ tool round trips per request |
 | `MaxOutputTokens` | `4096` | Per model call |
 | `MaxHistoryTokens` | `20000` | Allowance for browser history (estimated as JSON length / 4); older turns are dropped |
+| `MaxToolResultTokens` | `30000` | Allowance for all tool results of one request (estimated as text length / 4); a result that no longer fits is replaced by a note |
 | `ImagesEnabled` | `true` | The configured model accepts image attachments (§10) |
 | `MaxImageBytes` | `2000000` | Largest accepted image after decoding |
 
@@ -277,7 +278,8 @@ Configuration (`Assistant` section):
 - **Fixed input estimate.** Compact JSON for `name`, `description` and `input_schema` from the
   Budget, DietPlanner and Investments tool snapshots is about 14,600 tokens for the 75 tools
   with default write/import settings, or 15,600 with all 77 tools. The fixed system instructions
-  add about 350 tokens. The estimate uses `@anthropic-ai/tokenizer@0.0.4` locally. For a count
+  add about 350 tokens. The estimate uses `@anthropic-ai/tokenizer@0.0.4` locally and is low:
+  Haiku 5.5 reported about 26,000 input tokens for a short first message. For a count
   that uses the deployed model's tokenizer and formatting, compare the same minimal synthetic
   request with and without tools using the provider's counting endpoint.
   [Anthropic token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting)
@@ -293,6 +295,16 @@ Configuration (`Assistant` section):
 - **Runaway guards:** `MaxToolRounds` per request, `MaxOutputTokens` per call, request body
   size cap, history trimmed to the most recent turns that fit a fixed token allowance (older
   turns are dropped server-side before the model call).
+- **Tool results share an allowance per request** (`MaxToolResultTokens`). A result that does not
+  fit is left out as a whole, because cut JSON would read as if it were complete. The model gets
+  a note instead: the tool ran, and a change must not be repeated. A result too large by itself
+  should be asked for in a smaller part. When earlier results used up the allowance, the model
+  should stop reading, answer from what it has and offer to continue in a new message. Tool
+  errors are always passed on. A log line names the tool and the size of a result left out.
+- **The allowance lowers the chance of a very large request; it is not a guarantee.** Above 100,000
+  input tokens Haiku 5.5 charges a higher rate for the whole request. Each Confirm or Cancel starts
+  with a full allowance, while the held turn is sent whole with its earlier results. The estimate
+  is also low for JSON with many ids, so a full history with full results can pass that size.
 - A new message over the daily allowance returns HTTP 429 with `reason: "daily_budget"` in
   the problem response. Confirm and Cancel may still finish. Confirm streams the held tool's
   actual result and Cancel records the decline in conversation history. At the daily limit both
@@ -305,7 +317,7 @@ Configuration (`Assistant` section):
   call that is aborted or fails mid-stream is still charged for the usage the provider had reported.
 - **Cost estimate** (recorded at planning, 2026-10-25): about $3–6 per month for 4 active
   users on Haiku. Not re-checked against today's price list. #646 measures the real figure:
-  one log line per request with raw token counts, summed per day.
+  one log line per turn with raw input, cached input and output token counts, summed per day.
 
 ## 9. Panel (#647)
 
@@ -338,7 +350,9 @@ Configuration (`Assistant` section):
   (`preview_expense_import`), the server puts the file text there. The file is gone after that
   request, so the preview must happen in the turn it was attached. `execute_expense_import` is held
   like any import; its card shows the rows as a table without matching keys. Ceiling: the model
-  writes every row of the import call, so a very long statement can hit `MaxOutputTokens`.
+  writes every row of the import call, so a very long statement can hit `MaxOutputTokens`. The
+  preview has no filter or page, so one over `MaxToolResultTokens` is left out, sooner when many
+  rows have possible duplicates. The user then attaches an export of a shorter period.
 
 ## 11. Security and privacy
 

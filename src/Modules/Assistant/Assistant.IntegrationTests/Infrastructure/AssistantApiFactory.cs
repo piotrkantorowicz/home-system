@@ -107,6 +107,7 @@ public sealed class AssistantApiFactory(
         {
             foreach (var tool in ExtraTools)
                 services.AddSingleton(tool);
+            services.AddFakeLogging();
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
             if (realProvider)
