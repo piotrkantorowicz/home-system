@@ -122,10 +122,10 @@ jobs:
             "$AWS_CLI_IMAGE" --endpoint-url "$IMAGE_ENDPOINT" --region us-east-1 \
             s3api create-bucket --bucket "$IMAGE_BUCKET"
 
-      # First boot runs Authentik's migrations, then the worker applies
-      # /blueprints/custom/home-system.yaml (provider + application + E2eWorker0..3).
-      # The application entry is last and the blueprint applies atomically, so the
-      # OIDC discovery document appearing means everything the suite needs exists.
+      # First boot runs Authentik's migrations, then the worker applies all blueprints at
+      # once, in no fixed order. Ours (provider + application + E2eWorker0..3) needs
+      # Authentik's own flows and fails while they are missing, and the worker tries again
+      # only an hour later. So it is applied here until it works; repeating it is harmless.
       - name: Wait for Authentik + blueprint
         run: |
           wait_for() {                         # wait_for <label> <url> <max seconds>
@@ -140,7 +140,15 @@ jobs:
             echo "$label ready after ${waited}s"
           }
           wait_for "Authentik" "$AUTHENTIK_URL/-/health/ready/" 300
-          wait_for "home-system blueprint" "$AUTHENTIK_URL/application/o/home-system/.well-known/openid-configuration" 300
+          deadline=$((SECONDS + 300))
+          until output=$(timeout 120 docker exec authentik-worker ak apply_blueprint custom/home-system.yaml 2>&1); do
+            if (( SECONDS >= deadline )); then
+              echo "::error::home-system blueprint not applied after 300s: $(tail -n 1 <<< "$output")"
+              exit 1
+            fi
+            sleep 5
+          done
+          wait_for "home-system blueprint" "$AUTHENTIK_URL/application/o/home-system/.well-known/openid-configuration" 60
 
       # ── Backend ──────────────────────────────────────────────────────────────
       - name: Restore + build backend
