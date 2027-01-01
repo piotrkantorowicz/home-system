@@ -13,7 +13,8 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 /// <remarks>
 /// ASP.NET may invoke <see cref="TransformAsync"/> more than once per request, so it is
-/// idempotent — it no-ops once the claims are present. A caller with no <c>Person</c> or no
+/// idempotent — it no-ops once its own claims are present. Claims of these types that came with the
+/// token are removed: the database is their only source. A caller with no <c>Person</c> or no
 /// household simply keeps the un-augmented principal, and so does the request if the
 /// Household store is unreachable — this runs on every authenticated request in every
 /// module, so it must never turn a transient Household outage into a 500 elsewhere.
@@ -33,8 +34,10 @@ internal sealed partial class HouseholdClaimsTransformation : IClaimsTransformat
         if (principal.Identity is not ClaimsIdentity { IsAuthenticated: true } identity)
             return principal;
 
-        if (identity.HasClaim(c => c.Type == HouseholdClaims.PersonId))
+        if (identity.HasClaim(c => c is { Type: HouseholdClaims.PersonId, Issuer: HouseholdClaims.Issuer }))
             return principal;
+
+        RemoveHouseholdClaims(principal);
 
         var authSubject = principal.GetAuthSubject();
         if (string.IsNullOrWhiteSpace(authSubject))
@@ -54,11 +57,24 @@ internal sealed partial class HouseholdClaimsTransformation : IClaimsTransformat
         if (context is null)
             return principal;
 
-        identity.AddClaim(new Claim(HouseholdClaims.PersonId, context.PersonId.ToString()));
-        identity.AddClaim(new Claim(HouseholdClaims.HouseholdId, context.HouseholdId.ToString()));
-        identity.AddClaim(new Claim(HouseholdClaims.HouseholdRole, context.Role));
+        AddClaim(identity, HouseholdClaims.PersonId, context.PersonId.ToString());
+        AddClaim(identity, HouseholdClaims.HouseholdId, context.HouseholdId.ToString());
+        AddClaim(identity, HouseholdClaims.HouseholdRole, context.Role);
 
         return principal;
+    }
+
+    private static void AddClaim(ClaimsIdentity identity, string type, string value)
+        => identity.AddClaim(new Claim(type, value, ClaimValueTypes.String, HouseholdClaims.Issuer));
+
+    private static void RemoveHouseholdClaims(ClaimsPrincipal principal)
+    {
+        foreach (var identity in principal.Identities)
+        {
+            List<Claim> fromToken = [.. identity.Claims.Where(c =>
+                c.Type is HouseholdClaims.PersonId or HouseholdClaims.HouseholdId or HouseholdClaims.HouseholdRole)];
+            fromToken.ForEach(identity.RemoveClaim);
+        }
     }
 
     [LoggerMessage(

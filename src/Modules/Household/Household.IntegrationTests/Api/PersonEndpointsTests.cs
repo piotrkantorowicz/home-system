@@ -36,6 +36,23 @@ public sealed class PersonEndpointsTests : IClassFixture<HouseholdDatabaseFixtur
         me.IsManaged.ShouldBeFalse();
     }
 
+    /// <summary>An address that is not verified does not stop a sign-in, but it is not stored.</summary>
+    /// <param name="verified">The <c>email_verified</c> claim, or <c>missing</c>.</param>
+    [Theory]
+    [InlineData("false")]
+    [InlineData("missing")]
+    public async Task Sync_WithAnUnverifiedAddress_CreatesThePersonWithoutIt(string verified)
+    {
+        var client = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: $"{Guid.NewGuid():N}@example.com", name: "New User");
+        client.DefaultRequestHeaders.Add("X-Test-Email-Verified", verified);
+
+        (await client.PostAsync("/api/persons/me/sync", null, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var me = await client.GetFromJsonAsync<MeBody>("/api/persons/me", TestContext.Current.CancellationToken);
+        me!.DisplayName.ShouldBe("New User");
+        me.Email.ShouldBeNull();
+    }
+
     /// <summary><c>Sync</c> is idempotent and refreshes the profile.</summary>
     [Fact]
     public async Task Sync_IsIdempotent_AndRefreshesTheProfile()

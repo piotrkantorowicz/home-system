@@ -13,6 +13,9 @@ public static class HouseholdClaims
 
     /// <summary>The caller's <see cref="Household.Domain.ValueObjects.HouseholdRole"/> in that household.</summary>
     public const string HouseholdRole = "household_role";
+
+    /// <summary>The issuer of these claims. It sets them apart from claims of the same name in a token.</summary>
+    public const string Issuer = "home-system";
 }
 
 internal static class ClaimsPrincipalExtensions
@@ -21,9 +24,11 @@ internal static class ClaimsPrincipalExtensions
         => principal.FindFirstValue(ClaimTypes.NameIdentifier)
            ?? principal.FindFirstValue("sub");
 
-    public static string? GetEmail(this ClaimsPrincipal principal)
-        => principal.FindFirstValue(ClaimTypes.Email)
-           ?? principal.FindFirstValue("email");
+    /// <summary>The caller's address, or <see langword="null"/> unless the sign-in says that it is verified.</summary>
+    public static string? GetVerifiedEmail(this ClaimsPrincipal principal)
+        => bool.TryParse(principal.FindFirstValue("email_verified"), out var verified) && verified
+            ? principal.FindFirstValue(ClaimTypes.Email) ?? principal.FindFirstValue("email")
+            : null;
 
     public static string? GetPicture(this ClaimsPrincipal principal)
         => principal.FindFirstValue("picture");
