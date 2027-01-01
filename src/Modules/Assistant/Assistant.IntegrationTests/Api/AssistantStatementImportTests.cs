@@ -107,6 +107,25 @@ public sealed class AssistantStatementImportTests(AssistantDatabaseFixture datab
         small.Model.Calls.ShouldBeEmpty();
     }
 
+    /// <summary>The name of a file goes to the model, so it has a limit too: 255 characters, as in common file systems.</summary>
+    /// <param name="length">How many characters the name has.</param>
+    /// <param name="expected">The status of the answer.</param>
+    [Theory]
+    [InlineData(255, HttpStatusCode.OK)]
+    [InlineData(256, HttpStatusCode.BadRequest)]
+    public async Task SendMessage_DocumentName_HasALimit(int length, HttpStatusCode expected)
+    {
+        var me = _factory.CreateClientFor($"auth|{Guid.CreateVersion7():N}");
+        _factory.Model.Answers("Done.");
+        var document = new { name = new string('a', length), text = Statement };
+
+        var response = await me.PostAsJsonAsync("/api/assistant/messages", new { message = "Import", document }, Ct);
+
+        response.StatusCode.ShouldBe(expected);
+        await response.Content.ReadAsStringAsync(Ct);
+        _factory.Model.Calls.Count.ShouldBe(expected == HttpStatusCode.OK ? 1 : 0);
+    }
+
     /// <inheritdoc />
     public void Dispose() => _factory.Dispose();
 

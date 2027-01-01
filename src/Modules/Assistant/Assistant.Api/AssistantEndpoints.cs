@@ -12,6 +12,7 @@ using Microsoft.Extensions.AI;
 internal static class AssistantEndpoints
 {
     private const int MaxMessageLength = 8000;
+    private const int MaxDocumentNameLength = 255;
 
     // History is untrusted: only the roles and content the loop itself produces are accepted. A system
     // message from the browser would speak with operator authority, so it is rejected.
@@ -86,6 +87,8 @@ internal static class AssistantEndpoints
                 errors["document"] = ["A file goes with a message."];
             else if (string.IsNullOrWhiteSpace(document.Name) || string.IsNullOrWhiteSpace(document.Text))
                 errors["document"] = ["The file is empty."];
+            else if (document.Name.Length > MaxDocumentNameLength)
+                errors["document"] = [$"The name of the file is longer than {MaxDocumentNameLength} characters."];
             else if (document.Text.Length > options.MaxDocumentChars)
                 errors["document"] = [$"The file is longer than {options.MaxDocumentChars} characters."];
         }
