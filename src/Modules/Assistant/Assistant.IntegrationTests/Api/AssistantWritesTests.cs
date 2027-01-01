@@ -317,7 +317,7 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
             .Result!.ToString()!.ShouldContain("more than once");
     }
 
-    /// <summary>The card shows only what the tool reads: a write with a name that the tool does not have is turned back to the model.</summary>
+    /// <summary>Each top-level field on the card is one that the tool reads: a write with another one is turned back to the model.</summary>
     /// <param name="field">The name the model sends.</param>
     [Theory]
     [InlineData("Description")]
@@ -337,7 +337,6 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         _factory.Model.Answers("I will correct it.");
 
         List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Add an expense" });
-        /*PROBE*/
 
         events.Select(e => e.EventType).ShouldBe(["text", "history", "usage", "done"]);
         string told = _factory.Model.Calls.Last().Messages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Single().Result!.ToString()!;
