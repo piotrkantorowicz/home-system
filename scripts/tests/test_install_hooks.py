@@ -93,6 +93,29 @@ class InstallHooksTests(unittest.TestCase):
         self.commit()
         self.assertEqual(["updated"], self.ran())
 
+    def test_installing_again_removes_a_hook_that_is_gone(self):
+        self.install()
+        (self.root / ".husky/pre-commit").unlink()
+        self.write_hook("pre-push", "project")
+        self.install()
+        self.commit()
+        self.assertEqual([], self.ran())
+
+    def test_installing_leaves_a_personal_hook_alone(self):
+        personal = self.root / ".git/hooks/pre-commit"
+        personal.parent.mkdir(exist_ok=True)
+        personal.write_text("mine\n")
+        self.install()
+        self.assertEqual("mine\n", personal.read_text())
+
+    def test_a_setting_of_one_worktree_is_reported(self):
+        self.git("config", "extensions.worktreeConfig", "true")
+        self.git("config", "--worktree", "core.hooksPath", ".husky")
+        result = subprocess.run(["bash", "scripts/hooks/install.sh"], cwd=self.root, env=self.env,
+                                capture_output=True, text=True)
+        self.assertEqual(1, result.returncode)
+        self.assertIn("core.hooksPath is also set elsewhere", result.stderr)
+
     def test_a_hooks_path_in_the_users_settings_does_not_win(self):
         with self.global_config.open("a") as config:
             config.write(f"[core]\nhooksPath = {self.base}/elsewhere\n")

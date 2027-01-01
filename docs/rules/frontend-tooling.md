@@ -81,7 +81,7 @@ Single quotes. Tailwind classes are sorted by the plugin — never hand-order th
 | `test` / `test:ui` / `test:coverage` | Vitest watch / UI / single run + v8 coverage |
 | `check` | type-check + lint + a single Vitest run |
 | `generate:api:<module>` | `openapi-typescript` from the running backend → `modules/<module>/api/generated/schema.ts` |
-| `prepare` | copies the hooks from `.husky` to git's own hooks folder; runs with every `npm ci` |
+| `prepare` | copies the hooks from `.husky` into the clone's git folder; runs with every `npm ci` |
 
 ## Git hooks (`.husky/`, repo root — POSIX `sh`, not bash)
 
