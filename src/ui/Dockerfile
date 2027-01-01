@@ -6,7 +6,7 @@
 FROM node:24-alpine AS build
 WORKDIR /ui
 COPY package.json package-lock.json ./
-# --ignore-scripts: `prepare` points git hooks at the repo root, which is not in this context.
+# --ignore-scripts: `prepare` installs git hooks from the repo root, which is not in this context.
 RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
