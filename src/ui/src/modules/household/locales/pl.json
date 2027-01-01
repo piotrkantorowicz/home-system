@@ -61,7 +61,7 @@
   "member_renamed": "Zapisano imię.",
   "convert": "Przypisz własne konto",
   "convert_person": "Przypisz własne konto: {{name}}",
-  "convert_hint": "Wpisz adres e-mail konta, którego ta osoba będzie używać. Nie wysyłamy wiadomości e-mail: konto do logowania trzeba założyć osobno. Przy pierwszym logowaniu z tym adresem ta osoba przejmie ten profil. Jeśli logowała się już wcześniej, musi go zaakceptować na swojej stronie Dom. Jej posiłki, wpisy i rola zostaną, a imię będzie pochodzić z jej konta. Od tej chwili tylko ona będzie mogła zapisywać swoje posiłki, ustawiać ich pory i otwierać swoje koperty osobiste. Tej operacji nie można cofnąć.",
+  "convert_hint": "Wpisz adres e-mail konta, którego ta osoba będzie używać. Nie wysyłamy wiadomości e-mail: konto do logowania trzeba założyć osobno. Po zalogowaniu się z tym adresem ta osoba musi zaakceptować ten profil na swojej stronie Dom. Jej posiłki, wpisy i rola zostaną, a imię będzie pochodzić z jej konta. Od tej chwili tylko ona będzie mogła zapisywać swoje posiłki, ustawiać ich pory i otwierać swoje koperty osobiste. Tej operacji nie można cofnąć.",
   "convert_saved": "Zapisano adres. Lista pokazuje, co ta osoba ma teraz zrobić.",
   "remove": "Usuń",
   "remove_person": "Usuń: {{name}}",

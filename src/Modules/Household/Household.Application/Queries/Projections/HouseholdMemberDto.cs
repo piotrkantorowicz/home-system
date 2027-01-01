@@ -14,8 +14,8 @@ namespace Household.Application.Queries.Projections;
 /// <see langword="null"/> when none was set, and for everyone with an account.
 /// </param>
 /// <param name="AwaitsAcceptance">
-/// True when an account has <paramref name="PendingEmail"/> already and has to accept; false when the first sign-in with
-/// it is enough. Filled in for owners only.
+/// True when an account has <paramref name="PendingEmail"/> and has to accept; false while nobody has signed in with it.
+/// Filled in for owners only.
 /// </param>
 public sealed record HouseholdMemberDto(
     Guid PersonId,

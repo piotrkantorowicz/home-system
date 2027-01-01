@@ -40,8 +40,8 @@ public interface IPersonRepository
 
     /// <summary>
     /// Finds the managed person whose first sign-in is expected with this email. An account with the same email is not
-    /// returned: it would hide the managed person. Nor is a managed person that waits for an existing account to accept:
-    /// a new login with the same address must not get that profile.
+    /// returned: it would hide the managed person. Nor is a managed person that waits for an account to accept:
+    /// a new login with the same address must not be offered that profile.
     /// Somebody who is no member of a household is left out too: they were removed, and nobody signs in as them.
     /// </summary>
     /// <param name="email">The normalised address.</param>

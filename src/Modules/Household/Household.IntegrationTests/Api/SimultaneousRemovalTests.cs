@@ -81,11 +81,10 @@ public sealed class SimultaneousRemovalTests : IClassFixture<HouseholdDatabaseFi
 
         first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         await ShouldBeChangedMeanwhileAsync(second);
-        var signedInAs = await PersonIdAsync(Client(email));
-        if (removalFirst)
-            signedInAs.ShouldNotBe(s.KidId);
-        else
-            signedInAs.ShouldBe(s.KidId);
+        var account = Client(email);
+        await PersonIdAsync(account);
+        var accept = await account.PostAsync($"/api/persons/me/takeover-requests/{s.KidId}/accept", null, Ct);
+        accept.StatusCode.ShouldBe(removalFirst ? HttpStatusCode.NotFound : HttpStatusCode.NoContent);
     }
 
     /// <summary>
@@ -157,7 +156,10 @@ public sealed class SimultaneousRemovalTests : IClassFixture<HouseholdDatabaseFi
         var prepare = await PrepareAccountAsync(s, email);
 
         prepare.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await PersonIdAsync(Client(email))).ShouldBe(s.KidId);
+        var account = Client(email);
+        await PersonIdAsync(account);
+        (await account.PostAsync($"/api/persons/me/takeover-requests/{s.KidId}/accept", null, Ct)).EnsureSuccessStatusCode();
+        (await PersonIdAsync(account)).ShouldBe(s.KidId);
     }
 
     private async Task<Guid> AddPersonWithoutHouseholdAsync(string email)

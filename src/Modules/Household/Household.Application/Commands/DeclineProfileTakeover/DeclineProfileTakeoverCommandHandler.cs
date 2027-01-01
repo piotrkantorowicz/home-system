@@ -21,7 +21,7 @@ internal sealed class DeclineProfileTakeoverCommandHandler(
             .SingleOrDefault(p => p.Id.Value == command.PersonId)
             ?? throw new NotFoundException("Takeover request", command.PersonId) { Code = HouseholdErrorCodes.TakeoverRequestNotFound };
 
-        // The address goes too. If it stayed, the next new login with it would get the profile without being asked.
+        // The address goes too. If it stayed, the next new login with it would be offered the profile.
         profile.CancelPendingAccountLink(clock.GetUtcNow().UtcDateTime);
         await unitOfWork.CommitAsync(ct);
     }
