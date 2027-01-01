@@ -94,8 +94,8 @@ public sealed class Person : AggregateRoot<PersonId>
     /// </summary>
     public bool HasJoinedHousehold { get; private set; }
     /// <summary>
-    /// The person behind an existing account that was asked to take over this managed profile and has to accept;
-    /// <see langword="null"/> when the first sign-in with <see cref="Email"/> takes it over.
+    /// The person behind the account that was asked to take over this managed profile and has to accept;
+    /// <see langword="null"/> while nobody has signed in with <see cref="Email"/>.
     /// </summary>
     public PersonId? TakeoverAccountId { get; private set; }
     /// <summary>Creation time, UTC.</summary>
@@ -157,13 +157,12 @@ public sealed class Person : AggregateRoot<PersonId>
 
     /// <summary>
     /// Records the email a managed person's future login will be matched against, so an
-    /// adult can hand a child (or anyone) a real account without losing history. The link
-    /// completes on that person's first sign-in — see <see cref="LinkAuthSubject"/> — or, when an account
-    /// has the address already, once that account accepts: see <see cref="TakeOverWith"/>.
+    /// adult can hand a child (or anyone) a real account without losing history. The account with
+    /// the address, which may exist already or come with the first sign-in, has to accept: see <see cref="TakeOverWith"/>.
     /// </summary>
     /// <param name="email">The address the future login must present.</param>
     /// <param name="now">Current time, UTC; supplied by the caller.</param>
-    /// <param name="existingAccount">The person who has the address already and must accept, if there is one.</param>
+    /// <param name="existingAccount">The person whose account has the address and must accept, if there is one yet.</param>
     /// <exception cref="ArgumentNullException"><paramref name="email"/> is null.</exception>
     /// <exception cref="HouseholdDomainException">The person is not managed, or is already linked.</exception>
     public void MarkPendingAccountLink(PersonEmail email, DateTime now, Person? existingAccount = null)
@@ -231,7 +230,7 @@ public sealed class Person : AggregateRoot<PersonId>
         account.UpdatedAt = now;
     }
 
-    /// <summary>Links a managed person to the Authentik account that just signed in as them and raises <see cref="PersonLinkedToAccountDomainEvent"/>.</summary>
+    /// <summary>Links a managed person to the Authentik account that takes them over and raises <see cref="PersonLinkedToAccountDomainEvent"/>.</summary>
     /// <param name="authSubject">The Authentik subject claim; required.</param>
     /// <exception cref="ArgumentException"><paramref name="authSubject"/> is blank.</exception>
     /// <exception cref="HouseholdDomainException">The person is already linked.</exception>

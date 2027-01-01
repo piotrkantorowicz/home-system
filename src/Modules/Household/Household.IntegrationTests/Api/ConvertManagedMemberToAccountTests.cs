@@ -9,10 +9,12 @@ using Microsoft.EntityFrameworkCore;
 
 /// <summary>
 /// #220 — a managed member converted to an account keeps the same <c>PersonId</c> (and so
-/// all personal data) when they first sign in.
+/// all personal data) when they sign in and accept the profile.
 /// </summary>
 public sealed class ConvertManagedMemberToAccountTests : IClassFixture<HouseholdDatabaseFixture>, IDisposable
 {
+    private const string Requests = "/api/persons/me/takeover-requests";
+
     private readonly HouseholdApiFactory _factory;
     private readonly string _connectionString;
 
@@ -36,9 +38,9 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         return client;
     }
 
-    /// <summary><c>ConvertedManagedMember</c> keeps its person id and when it first signs in.</summary>
+    /// <summary>The first sign-in only offers the profile. Accepting it keeps the person id.</summary>
     [Fact]
-    public async Task ConvertedManagedMember_KeepsItsPersonId_WhenItFirstSignsIn()
+    public async Task ConvertedManagedMember_KeepsItsPersonId_WhenItAcceptsAfterTheFirstSignIn()
     {
         var owner = await OwnerWithHouseholdAsync();
         var household = (await owner.GetFromJsonAsync<MyHouseholdBody>("/api/households/me", cancellationToken: TestContext.Current.CancellationToken))!;
@@ -55,9 +57,12 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         var kid = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: kidEmail, name: "Kiddo Grown");
         var sync = await kid.PostAsync("/api/persons/me/sync", null, TestContext.Current.CancellationToken);
         sync.EnsureSuccessStatusCode();
-        var linkedPersonId = (await sync.Content.ReadFromJsonAsync<SyncBody>(cancellationToken: TestContext.Current.CancellationToken))!.PersonId;
+        (await sync.Content.ReadFromJsonAsync<SyncBody>(cancellationToken: TestContext.Current.CancellationToken))!.PersonId.ShouldNotBe(managedPersonId);
+        (await kid.GetAsync("/api/households/me", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await RequestsAsync(kid)).ShouldHaveSingleItem().ShouldBe(new RequestBody(managedPersonId, "Kiddo", "Convert House", "Child"));
 
-        linkedPersonId.ShouldBe(managedPersonId);
+        (await AcceptAsync(kid, managedPersonId)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await PersonIdAsync(kid)).ShouldBe(managedPersonId);
 
         var me = await kid.GetFromJsonAsync<PersonMe>("/api/persons/me", cancellationToken: TestContext.Current.CancellationToken);
         me!.IsManaged.ShouldBeFalse();
@@ -67,6 +72,32 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         kiddo.Role.ShouldBe("Child");
         kiddo.IsManaged.ShouldBeFalse();
         kiddo.PendingEmail.ShouldBeNull();
+    }
+
+    /// <summary>After a refusal the person has no household, and another owner can use the address.</summary>
+    [Fact]
+    public async Task FirstSignIn_WhenTheProfileIsDeclined_LeavesNoHouseholdAndFreesTheAddress()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = await OwnerWithHouseholdAsync();
+        var household = await HouseholdOfAsync(owner);
+        var email = $"{Guid.NewGuid():N}@x.com";
+        var create = await CreateKidAsync(owner, household.Id, email);
+        var declined = Guid.Parse(create.Headers.Location!.ToString().Split("/")[^1]);
+        var newcomer = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: "Newcomer");
+        var ownId = await PersonIdAsync(newcomer);
+
+        (await newcomer.PostAsync($"{Requests}/{declined}/decline", null, ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await PersonIdAsync(newcomer)).ShouldBe(ownId);
+        (await newcomer.GetAsync("/api/households/me", ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await RequestsAsync(newcomer)).ShouldBeEmpty();
+        (await HouseholdOfAsync(owner)).Members.Single(m => m.PersonId == declined).PendingEmail.ShouldBeNull();
+        var otherOwner = await OwnerWithHouseholdAsync();
+        var otherHousehold = await HouseholdOfAsync(otherOwner);
+        var otherKid = await AddKidAsync(otherOwner, otherHousehold.Id);
+        (await ConvertAsync(otherOwner, otherHousehold.Id, otherKid, email)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await RequestsAsync(newcomer)).ShouldHaveSingleItem().PersonId.ShouldBe(otherKid);
     }
 
     /// <summary>By a non owner: <c>ConvertToAccount</c> is forbidden.</summary>
@@ -124,7 +155,7 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
 
     /// <summary>An account can get the address after the owner entered it. It must not hide the managed member.</summary>
     [Fact]
-    public async Task FirstSignIn_WhenAnAccountHasTheSameEmail_StillTakesOverTheProfile()
+    public async Task FirstSignIn_WhenAnAccountHasTheSameEmail_IsStillOfferedTheProfile()
     {
         var ct = TestContext.Current.CancellationToken;
         var owner = await OwnerWithHouseholdAsync();
@@ -140,12 +171,12 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
             await db.SaveChangesAsync(ct);
         }
 
-        (await SignInAsync(email)).ShouldBe(kid);
+        await SignInAndAcceptAsync(email, kid);
     }
 
-    /// <summary>Once the person has signed in, the refusal says why.</summary>
+    /// <summary>Once the person has accepted the profile, the refusal says why.</summary>
     [Fact]
-    public async Task ConvertToAccount_AfterTheFirstSignIn_SaysThatTheyHaveAnAccount()
+    public async Task ConvertToAccount_AfterTheProfileIsAccepted_SaysThatTheyHaveAnAccount()
     {
         var ct = TestContext.Current.CancellationToken;
         var owner = await OwnerWithHouseholdAsync();
@@ -153,7 +184,7 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         var kid = await AddKidAsync(owner, household.Id);
         var email = $"{Guid.NewGuid():N}@x.com";
         (await ConvertAsync(owner, household.Id, kid, email)).EnsureSuccessStatusCode();
-        (await SignInAsync(email)).ShouldBe(kid);
+        await SignInAndAcceptAsync(email, kid);
 
         var convert = await ConvertAsync(owner, household.Id, kid, $"{Guid.NewGuid():N}@x.com");
 
@@ -219,9 +250,7 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         var again = await AddKidAsync(owner, household.Id);
         (await ConvertAsync(owner, household.Id, again, email)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var kid = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: "Kiddo");
-        var sync = await kid.PostAsync("/api/persons/me/sync", null, ct);
-        (await sync.Content.ReadFromJsonAsync<SyncBody>(ct))!.PersonId.ShouldBe(again);
+        await SignInAndAcceptAsync(email, again);
     }
 
     /// <summary>The address is shown to owners only, on both routes that list members.</summary>
@@ -286,6 +315,29 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         return (await sync.Content.ReadFromJsonAsync<SyncBody>(ct))!.PersonId;
     }
 
+    /// <summary>Signs in as a new account, which is offered only the given profile, and accepts it.</summary>
+    private async Task SignInAndAcceptAsync(string email, Guid profileId)
+    {
+        var client = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", email: email, name: "Somebody");
+        (await PersonIdAsync(client)).ShouldNotBe(profileId);
+        (await RequestsAsync(client)).ShouldHaveSingleItem().PersonId.ShouldBe(profileId);
+        (await AcceptAsync(client, profileId)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await PersonIdAsync(client)).ShouldBe(profileId);
+    }
+
+    private static async Task<Guid> PersonIdAsync(HttpClient client)
+    {
+        var sync = await client.PostAsync("/api/persons/me/sync", null, TestContext.Current.CancellationToken);
+        sync.EnsureSuccessStatusCode();
+        return (await sync.Content.ReadFromJsonAsync<SyncBody>(TestContext.Current.CancellationToken))!.PersonId;
+    }
+
+    private static async Task<List<RequestBody>> RequestsAsync(HttpClient client)
+        => (await client.GetFromJsonAsync<List<RequestBody>>(Requests, TestContext.Current.CancellationToken))!;
+
+    private static Task<HttpResponseMessage> AcceptAsync(HttpClient client, Guid profileId)
+        => client.PostAsync($"{Requests}/{profileId}/accept", null, TestContext.Current.CancellationToken);
+
     private static Task<HttpResponseMessage> ConvertAsync(HttpClient owner, Guid householdId, Guid personId, string email)
         => owner.PostAsJsonAsync($"/api/households/{householdId}/members/{personId}/convert-to-account", new { email }, TestContext.Current.CancellationToken);
 
@@ -301,6 +353,8 @@ public sealed class ConvertManagedMemberToAccountTests : IClassFixture<Household
         (await client.PostAsync($"/api/households/invitations/{invitationId}/accept", null, ct)).EnsureSuccessStatusCode();
         return client;
     }
+
+    private sealed record RequestBody(Guid PersonId, string DisplayName, string HouseholdName, string Role);
 
     private sealed record InvitationBody(Guid InvitationId);
 

@@ -19,8 +19,7 @@ internal sealed class SyncCurrentPersonCommandHandler(
         // Before the lookup: another first request of this account may be adding the person, or the account may be taking
         // over a managed profile.
         await persons.LockAuthSubjectAsync(command.AuthSubject, ct);
-        var person = await persons.GetByAuthSubjectAsync(command.AuthSubject, ct)
-                     ?? await TryLinkManagedPersonAsync(command.AuthSubject, email, now, ct);
+        var person = await persons.GetByAuthSubjectAsync(command.AuthSubject, ct);
 
         if (person is not null)
         {
@@ -31,6 +30,7 @@ internal sealed class SyncCurrentPersonCommandHandler(
             person = Person.RegisterFromLogin(
                 PersonId.New(), command.AuthSubject, command.DisplayName, email, command.AvatarUrl, now);
             await persons.AddAsync(person, ct);
+            await OfferManagedProfileAsync(person, email, now, ct);
         }
 
         await unitOfWork.CommitAsync(ct);
@@ -39,18 +39,16 @@ internal sealed class SyncCurrentPersonCommandHandler(
     }
 
     /// <summary>
-    /// First login of someone an adult set up as a managed member and converted to an
-    /// account (#220): match the login email to a managed, unlinked <c>Person</c> and link
-    /// it, so their personal data — keyed on <c>PersonId</c> — carries over untouched.
+    /// An owner prepared a managed profile for this address: ask the new account whether it takes the profile over.
+    /// Signing in is not consent, so nothing else changes until it accepts.
     /// </summary>
-    private async Task<Person?> TryLinkManagedPersonAsync(
-        string authSubject, PersonEmail? email, DateTime now, CancellationToken ct)
+    private async Task OfferManagedProfileAsync(Person account, PersonEmail? email, DateTime now, CancellationToken ct)
     {
         if (email is null)
-            return null;
+            return;
 
-        var candidate = await persons.GetManagedByEmailAsync(email, ct);
-        candidate?.LinkAuthSubject(authSubject, now);
-        return candidate;
+        var profile = await persons.GetManagedByEmailAsync(email, ct);
+        // A copy: the storage refuses one address object that two people share.
+        profile?.MarkPendingAccountLink(PersonEmail.Create(email.Value), now, account);
     }
 }

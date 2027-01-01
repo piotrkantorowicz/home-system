@@ -73,7 +73,7 @@ public sealed class ProfileTakeoverTests : IClassFixture<HouseholdDatabaseFixtur
         (await AcceptAsync(s.Early, s.KidId)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
-    /// <summary>After a refusal the address is forgotten, so no later login gets the profile unasked. The owner may ask again.</summary>
+    /// <summary>After a refusal the address is forgotten, so no later login is offered the profile. The owner may ask again.</summary>
     [Fact]
     public async Task Decline_FreesTheAddress_AndTheOwnerCanAskAgain()
     {

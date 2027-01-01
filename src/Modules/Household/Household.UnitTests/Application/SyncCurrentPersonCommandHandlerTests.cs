@@ -72,9 +72,9 @@ public sealed class SyncCurrentPersonCommandHandlerTests
         await _persons.DidNotReceive().AddAsync(Arg.Any<Person>(), Arg.Any<CancellationToken>());
     }
 
-    /// <summary>When login email matches a managed person: <c>Handle</c> links it instead of creating.</summary>
+    /// <summary>When login email matches a managed person: <c>Handle</c> registers the login and offers it the profile.</summary>
     [Fact]
-    public async Task Handle_WhenLoginEmailMatchesAManagedPerson_LinksItInsteadOfCreating()
+    public async Task Handle_WhenLoginEmailMatchesAManagedPerson_RegistersAndOffersTheProfile()
     {
         var managed = Person.CreateManaged(PersonId.New(), "Kiddo", PersonEmail.Create("kiddo@x.com"), TestClock.UtcNow);
         _persons.GetByAuthSubjectAsync("auth|kiddo", Arg.Any<CancellationToken>()).Returns((Person?)null);
@@ -86,10 +86,11 @@ public sealed class SyncCurrentPersonCommandHandlerTests
             new SyncCurrentPersonCommand("auth|kiddo", "Kiddo Grown", "kiddo@x.com", null),
             TestContext.Current.CancellationToken);
 
-        result.ShouldBe(managed.Id.Value);
-        managed.AuthSubject.ShouldBe("auth|kiddo");
-        managed.IsManaged.ShouldBeFalse();
-        await _persons.DidNotReceive().AddAsync(Arg.Any<Person>(), Arg.Any<CancellationToken>());
+        result.ShouldNotBe(managed.Id.Value);
+        managed.TakeoverAccountId.ShouldBe(PersonId.From(result));
+        managed.AuthSubject.ShouldBeNull();
+        managed.IsManaged.ShouldBeTrue();
+        await _persons.Received(1).AddAsync(Arg.Is<Person>(p => p.AuthSubject == "auth|kiddo"), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
     }
 }

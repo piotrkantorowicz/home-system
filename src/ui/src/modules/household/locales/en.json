@@ -61,7 +61,7 @@
   "member_renamed": "Name saved.",
   "convert": "Give their own account",
   "convert_person": "Give their own account: {{name}}",
-  "convert_hint": "Enter the email address of the login they will use. No email is sent: the login has to be set up separately. When they first sign in with this address, they take over this profile. If they have signed in before, they have to accept it on their Household page. Their meals, logs and role stay, and their name then comes from their login. After that, only they can log their meals, set their meal slots and open their personal budget envelopes. This cannot be undone.",
+  "convert_hint": "Enter the email address of the login they will use. No email is sent: the login has to be set up separately. Once they have signed in with this address, they have to accept this profile on their Household page. Their meals, logs and role stay, and their name then comes from their login. After that, only they can log their meals, set their meal slots and open their personal budget envelopes. This cannot be undone.",
   "convert_saved": "Address saved. The list shows what this person has to do next.",
   "remove": "Remove",
   "remove_person": "Remove {{name}}",

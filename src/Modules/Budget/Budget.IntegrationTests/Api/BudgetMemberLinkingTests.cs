@@ -15,7 +15,7 @@ public sealed class BudgetMemberLinkingTests : IClassFixture<BudgetDatabaseFixtu
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>The adult manages a managed child's envelope until the child links an account; after that it is the child's alone.</summary>
+    /// <summary>The adult manages a managed child's envelope until the child accepts it with an account; after that it is the child's alone.</summary>
     [Fact]
     public async Task LinkingManagedMember_EndsAdultAccessToTheirPrivateEnvelope_OnTheNextRequest()
     {
@@ -33,6 +33,8 @@ public sealed class BudgetMemberLinkingTests : IClassFixture<BudgetDatabaseFixtu
         var kidClient = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", "Kid", email);
         var sync = await kidClient.PostAsync("/api/persons/me/sync", null, Ct);
         sync.EnsureSuccessStatusCode();
+        (await kidClient.PostAsync($"/api/persons/me/takeover-requests/{kid}/accept", null, Ct)).EnsureSuccessStatusCode();
+        sync = await kidClient.PostAsync("/api/persons/me/sync", null, Ct);
         (await sync.Content.ReadFromJsonAsync<PersonBody>(Ct))!.PersonId.ShouldBe(kid);
 
         (await h.Owner.GetAsync($"/api/budget/accounts/{envelopeId}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);

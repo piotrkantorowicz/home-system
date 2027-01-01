@@ -61,7 +61,7 @@ internal static class PersonEndpoints
         }
         catch (HouseholdDomainException ex) when (ex.Code == HouseholdErrorCodes.ChangedMeanwhile)
         {
-            // The owner changed the managed profile that this first sign-in was about to get. Signing in must not fail for
+            // The owner changed the managed profile that this first sign-in was about to be offered. Signing in must not fail for
             // that, so look once more, in a new scope: this one still holds the profile as it was.
             await using var scope = scopes.CreateAsyncScope();
             return TypedResults.Ok(new SyncCurrentPersonResponse(

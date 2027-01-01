@@ -177,8 +177,8 @@ Household.Api/
    `HouseholdInvitation { Pending, ExpiresAt = +30d }` — never immediate membership.
 2. The login flow calls `POST /api/persons/me/sync`, dispatched to
    `SyncCurrentPersonCommand`, which
-   upserts the `Person` by `AuthSubject` and links a matching managed person by
-   email. It does **not** touch invitations — signing in is not consent.
+   upserts the `Person` by `AuthSubject` and offers a new account the managed person
+   with its email. It does **not** touch invitations — signing in is not consent.
 3. The invitee sees their pending invitations (`GET /api/households/invitations/mine`,
    matched by `TargetPersonId` or `Email`) and explicitly calls
    `AcceptInvitationCommand` or `DeclineInvitationCommand`. Accepting adds the
@@ -191,22 +191,23 @@ Household.Api/
 ### Managed member → real account
 
 `ConvertManagedMemberToAccount(personId, email)` sets a pending link on the
-`Person`. On that person's first login, `SyncCurrentPerson` finds the managed
-unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
-`IsManaged = false`. All personal data — keyed by `PersonId` — is untouched.
+`Person`. On that person's first login, `SyncCurrentPerson` registers a `Person` for the
+account, finds the managed unlinked one by email and sets its `TakeoverAccountId`. Signing in
+is not consent: the profile moves only when the account accepts (`AcceptProfileTakeover`).
+All personal data — keyed by the managed `PersonId` — is untouched.
 
 - An email that another managed `Person` has, or more than one account, is refused
   (`household.email_in_use`). Creating a managed member with an email that anybody has is refused too.
-- **Somebody who signed in too early (#1241).** When one account has the email and was never in a
-  household, both sides confirm: the managed person gets `TakeoverAccountId`, and only that account
-  can accept (`AcceptProfileTakeover`). `Person.TakeOverWith` then moves the `AuthSubject`. The
+- **Somebody who signed in too early (#1241)** is asked in the same way: when one account has the email and
+  was never in a household, the conversion itself sets `TakeoverAccountId`.
+- Only the account in `TakeoverAccountId` can accept. `Person.TakeOverWith` then moves the `AuthSubject`. The
   account's own person stays behind without login, email, avatar and real name. A new login with the same email does not
   get the profile meanwhile.
 - An account that is or was in a household is refused (`household.account_cannot_take_over`), because
   personal data under its `PersonId` would be cut off. `Person.HasJoinedHousehold` records this; for
   everybody from before that column it is true, since nobody knows who had left one.
 - Declining, or joining a household first, drops the email as well. If it stayed, the next new login
-  with it would get the profile unasked.
+  with it would be offered the profile.
 - Accepting revokes the household's own pending invitations to that account. Those of other households
   follow the login to the profile.
 - Two changes to one person at the same time, or two removals of a member or a household: the first one is
@@ -218,8 +219,8 @@ unlinked `Person` by email, calls `Person.LinkAuthSubject(sub)`, flips
   version runs again. The older one leaves it `false` for people who join a household meanwhile.
 - The first sign-in looks only at managed, unlinked persons who are in a household, so an account that gets the
   same email later does not hide the managed one.
-- Once they have signed in, another conversion is refused (`household.already_has_account`).
-- Until the first sign-in the owner can send another email, which replaces the first one.
+- Once they have accepted, another conversion is refused (`household.already_has_account`).
+- Until they accept, the owner can send another email, which replaces the first one.
   The member list returns it as `pendingEmail`, to owners only.
 - Removing the member or deleting the household drops the email: the profile is given up,
   so no later sign-in may take it over. A managed person without a household never counts as having an
