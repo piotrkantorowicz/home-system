@@ -31,7 +31,10 @@ public static class NotificationsEndpoints
         group.MapPost("/read", BulkMarkRead).WithName("BulkMarkNotificationsRead");
         group.MapGet("/unread-count", GetUnreadCount).WithName("GetNotificationsUnreadCount");
 
-        app.MapHub<NotificationsHub>("/hubs/notifications").RequireAuthorization();
+        // A connection lasts as long as the token it was opened with. The client connects again with a fresh one,
+        // and the hub then sends what was not acknowledged.
+        app.MapHub<NotificationsHub>("/hubs/notifications", options => options.CloseOnAuthenticationExpiration = true)
+            .RequireAuthorization();
 
         return app;
     }

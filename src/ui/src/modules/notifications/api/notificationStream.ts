@@ -19,15 +19,29 @@ export interface NotificationPayload {
   createdAt: string;
 }
 
+const RETRY_DELAYS_MS = [0, 2000, 5000, 10000];
+const LONGEST_RETRY_DELAY_MS = 30_000;
+
+async function currentToken(): Promise<string> {
+  const token = await getValidToken();
+  // Without a token the server would refuse anyway. This attempt fails and the next one asks again.
+  if (!token) throw new Error('Not signed in');
+  return token;
+}
+
 let connection: HubConnection | null = null;
 let startPromise: Promise<HubConnection> | null = null;
 
 function build(): HubConnection {
   const c = new HubConnectionBuilder()
     .withUrl(`${baseUrl}/hubs/notifications`, {
-      accessTokenFactory: async () => (await getValidToken()) ?? '',
+      accessTokenFactory: currentToken,
     })
-    .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+    // The server ends the connection whenever its token expires, so reconnecting is routine and never stops.
+    .withAutomaticReconnect({
+      nextRetryDelayInMilliseconds: ({ previousRetryCount }) =>
+        RETRY_DELAYS_MS[previousRetryCount] ?? LONGEST_RETRY_DELAY_MS,
+    })
     .configureLogging(import.meta.env.DEV ? LogLevel.Information : LogLevel.Warning)
     .build();
 
