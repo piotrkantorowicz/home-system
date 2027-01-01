@@ -59,7 +59,7 @@ function read(): Preferences {
 
 // Single shared snapshot so every `usePreferences()` caller — page and the
 // `usePreferenceEffects()` in the shell — reacts to the same state.
-let snapshot: Preferences = read();
+let snapshot = read();
 const listeners = new Set<() => void>();
 
 function emit(): void {

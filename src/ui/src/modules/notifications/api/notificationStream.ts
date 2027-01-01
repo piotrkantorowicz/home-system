@@ -6,7 +6,7 @@ import {
 } from '@microsoft/signalr';
 import { getValidToken } from '@shared/api/tokenInterceptor';
 
-const baseUrl: string =
+const baseUrl =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
   (import.meta.env.DEV ? 'http://localhost:5050' : '');
 

@@ -130,12 +130,12 @@ function BodyStatsFields({
     resetOptions: { keepDirtyValues: true, keepErrors: true, keepIsSubmitted: true },
     ...(profile && {
       values: {
-        dateOfBirth: profile.dateOfBirth ?? null,
-        gender: profile.gender ?? null,
-        heightCm: profile.heightCm ?? null,
+        dateOfBirth: profile.dateOfBirth,
+        gender: profile.gender,
+        heightCm: profile.heightCm,
         currentWeight: inField(profile.currentWeightKg),
         targetWeight: inField(profile.targetWeightKg),
-        activityLevel: profile.activityLevel ?? null,
+        activityLevel: profile.activityLevel,
       },
     }),
   });
