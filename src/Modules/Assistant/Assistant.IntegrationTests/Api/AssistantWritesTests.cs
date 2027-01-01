@@ -317,6 +317,34 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
             .Result!.ToString()!.ShouldContain("more than once");
     }
 
+    /// <summary>The card shows only what the tool reads: a write with a name that the tool does not have is turned back to the model.</summary>
+    /// <param name="field">The name the model sends.</param>
+    [Theory]
+    [InlineData("Description")]
+    [InlineData("comment")]
+    public async Task SendMessage_WriteWithAFieldTheToolDoesNotHave_IsNotHeld(string field)
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        _factory.Model.CallsTool("create_expense", new()
+        {
+            ["accountId"] = await AssistantApiFactory.CreateEnvelopeAsync(me),
+            ["amount"] = "42.50",
+            ["occurredOn"] = "2026-10-01",
+            ["category"] = "Groceries",
+            ["fundingSource"] = "HouseholdFunds",
+            [field] = "Market",
+        });
+        _factory.Model.Answers("I will correct it.");
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Add an expense" });
+        /*PROBE*/
+
+        events.Select(e => e.EventType).ShouldBe(["text", "history", "usage", "done"]);
+        string told = _factory.Model.Calls.Last().Messages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Single().Result!.ToString()!;
+        told.ShouldContain($"does not have these fields: {field}");
+        told.ShouldContain("description");
+    }
+
     /// <summary>Only one action waits at a time: a second write in the same round is turned back to the model.</summary>
     [Fact]
     public async Task SendMessage_TwoWritesInOneRound_HoldsOnlyTheFirst()
