@@ -81,7 +81,7 @@ Single quotes. Tailwind classes are sorted by the plugin — never hand-order th
 | `test` / `test:ui` / `test:coverage` | Vitest watch / UI / single run + v8 coverage |
 | `check` | type-check + lint + a single Vitest run |
 | `generate:api:<module>` | `openapi-typescript` from the running backend → `modules/<module>/api/generated/schema.ts` |
-| `prepare` | points `core.hooksPath` at `.husky` |
+| `prepare` | copies the hooks from `.husky` into the clone's git folder; runs with every `npm ci` |
 
 ## Git hooks (`.husky/`, repo root — POSIX `sh`, not bash)
 
@@ -90,6 +90,9 @@ Single quotes. Tailwind classes are sorted by the plugin — never hand-order th
 | `pre-commit` | `lint-staged` in `src/ui` (ESLint `--fix` + Prettier on staged `ts/tsx`, Prettier on `json/css/md`), then `scripts/verify.sh --staged --no-integration` — path-aware backend/frontend/e2e checks; integration tests run in `scripts/verify.sh --branch` and CI. Of the UI tests it runs those related to the staged files, and all of them when Vitest cannot tell (styles, texts, configuration, test setup, a deleted file); the production build is left to `--branch` and CI. ESLint uses a cache here only; the first commit in a new worktree fills it |
 | `commit-msg` | `commitlint` (`@commitlint/config-conventional`, lower-case subject, header ≤ 72) |
 | `pre-push` | branch name must match `<type>/<issue>-<kebab-slug>` |
+
+Git runs copies, which all worktrees share, so switching branches does not change them. After a change in `.husky`, install
+them again: `npm --prefix src/ui run prepare`.
 
 Hooks need `src/ui/node_modules` — a fresh clone or a new git worktree must run
 `cd src/ui && npm ci` before the first commit.

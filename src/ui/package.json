@@ -22,7 +22,7 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
-    "prepare": "cd ../.. && git config core.hooksPath .husky",
+    "prepare": "bash ../../scripts/hooks/install.sh",
     "check": "npm run type-check && npm run lint && vitest run"
   },
   "dependencies": {
