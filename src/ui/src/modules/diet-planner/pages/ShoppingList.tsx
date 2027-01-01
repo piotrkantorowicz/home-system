@@ -38,6 +38,7 @@ import { CalendarDays, Clipboard, Download, Ellipsis, FileJson, ShoppingCart } f
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { csvCell, csvText } from '../utils/csv';
 import { mealAccess } from '../utils/householdAccess';
 import { shoppingRanges } from '../utils/week';
 
@@ -54,13 +55,6 @@ function downloadBlob(filename: string, content: string, mime: string) {
   anchor.click();
   document.body.removeChild(anchor);
   URL.revokeObjectURL(url);
-}
-
-function csvEscape(value: string) {
-  if (value.includes('"') || value.includes(',') || value.includes('\n')) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
 }
 
 export default function ShoppingList() {
@@ -166,7 +160,7 @@ export default function ShoppingList() {
     ].join(',');
     const rows = todo.map((item) => {
       const { amount, unit } = quantityParts(Number(item.totalAmount), item.unit);
-      return [item.productName, amount, unit].map(csvEscape).join(',');
+      return [csvText(item.productName), csvCell(amount), csvCell(unit)].join(',');
     });
     downloadBlob(
       `shopping-list-${appliedRange.from}_${appliedRange.to}.csv`,
