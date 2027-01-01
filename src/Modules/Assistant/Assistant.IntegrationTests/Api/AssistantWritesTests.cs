@@ -297,6 +297,26 @@ public sealed class AssistantWritesTests(AssistantDatabaseFixture databases) : I
         (await me.GetStringAsync("/api/investments/wallets", Ct)).ShouldNotContain($"Bad {_tag}");
     }
 
+    /// <summary>A field has one value: a write that names one twice, in any letter case, is turned back to the model.</summary>
+    /// <param name="arguments">What the model sends.</param>
+    [Theory]
+    [InlineData("""{ "name": "A", "Name": "B" }""")]
+    [InlineData("""{ "entries": [{ "amount": "1.00" }, { "amount": "1.00", "Amount": "2.00" }] }""")]
+    [InlineData("""{ "entry": { "money": { "amount": "1.00", "amount": "2.00" } } }""")]
+    public async Task SendMessage_WriteThatRepeatsAField_IsNotHeld(string arguments)
+    {
+        var me = await _factory.HouseholdOwnerAsync();
+        using JsonDocument sent = JsonDocument.Parse(arguments);
+        _factory.Model.CallsTool("create_wallet", sent.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => (object?)p.Value.Clone()));
+        _factory.Model.Answers("I will correct it.");
+
+        List<SseItem<string>> events = await AssistantApiFactory.SendAsync(me, new { message = "Create a wallet" });
+
+        events.Select(e => e.EventType).ShouldBe(["text", "history", "usage", "done"]);
+        _factory.Model.Calls.Last().Messages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Single()
+            .Result!.ToString()!.ShouldContain("more than once");
+    }
+
     /// <summary>Only one action waits at a time: a second write in the same round is turned back to the model.</summary>
     [Fact]
     public async Task SendMessage_TwoWritesInOneRound_HoldsOnlyTheFirst()

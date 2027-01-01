@@ -64,6 +64,7 @@ internal sealed partial class AssistantAgent(
     private const string ImageNote = "[The user attached an image to this message. It was shown once and not kept.]";
     private const string StatementArgument = "statement";
     private const string DeclinedResult = "The user cancelled this action; nothing was changed. Do not propose it again unless the user asks.";
+    private const string RepeatedFieldResult = "This call names a field more than once. Names that differ only in upper and lower case count as the same. Send each field once.";
     private const string SecondHoldResult = "Only one change can wait for the user at a time. Propose this one again after the user decides on the first.";
 
     private const string TooLargeResult =
@@ -339,8 +340,14 @@ internal sealed partial class AssistantAgent(
                         continue;
                     }
 
-                    held = true;
                     JsonElement heldArguments = HeldArguments(call.Name, arguments);
+                    if (RepeatsAField(heldArguments))
+                    {
+                        results.Add(new FunctionResultContent(call.CallId, RepeatedFieldResult));
+                        continue;
+                    }
+
+                    held = true;
                     yield return Event("pending_action", new
                     {
                         token = pending.Hold(subject, call.Name, call.CallId, heldArguments, HeldReasoning(response), Fingerprint(messages[..sent])),
@@ -543,6 +550,18 @@ internal sealed partial class AssistantAgent(
         if (Accepts(name, operationKey))
             arguments[operationKey] = JsonSerializer.SerializeToElement(Guid.CreateVersion7().ToString());
         return JsonSerializer.SerializeToElement(arguments);
+    }
+
+    // The tools read names in any letter case, so two values for one field would leave open which of them counts.
+    private static bool RepeatsAField(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Array)
+            return element.EnumerateArray().Any(RepeatsAField);
+        if (element.ValueKind != JsonValueKind.Object)
+            return false;
+
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        return element.EnumerateObject().Any(p => !names.Add(p.Name) || RepeatsAField(p.Value));
     }
 
     private bool Accepts(string tool, string argument)
