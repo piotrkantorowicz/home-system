@@ -1,7 +1,8 @@
 # Home System UI image: the Vite build served by unprivileged nginx on 8080. Build context is src/ui:
 #   docker build -t home-system-ui src/ui
 # Nothing environment-specific is baked in: mount config.js over /usr/share/nginx/html/config.js
-# (see public/config.js). Runs with a read-only root filesystem when /tmp is writable.
+# (see public/config.js), and the sign-in server's origin into /etc/nginx/site.d (see nginx.conf).
+# Runs with a read-only root filesystem when /tmp is writable.
 
 FROM node:24-alpine AS build
 WORKDIR /ui
