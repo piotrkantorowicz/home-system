@@ -32,7 +32,7 @@ internal sealed class TestAuthHandler : AuthenticationHandler<AuthenticationSche
 
         var email = Request.Headers["X-Test-Email"].ToString();
         if (!string.IsNullOrEmpty(email))
-            claims.Add(new Claim(ClaimTypes.Email, email));
+            claims.AddRange([new Claim(ClaimTypes.Email, email), new Claim("email_verified", "true")]);
 
         var name = Request.Headers["X-Test-Name"].ToString();
         if (!string.IsNullOrEmpty(name))

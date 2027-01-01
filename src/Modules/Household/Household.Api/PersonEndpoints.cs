@@ -52,7 +52,7 @@ internal static class PersonEndpoints
         CancellationToken ct)
     {
         var command = new SyncCurrentPersonCommand(
-            Subject(user), user.GetDisplayName(), user.GetEmail(), user.GetPicture());
+            Subject(user), user.GetDisplayName(), user.GetVerifiedEmail(), user.GetPicture());
 
         try
         {

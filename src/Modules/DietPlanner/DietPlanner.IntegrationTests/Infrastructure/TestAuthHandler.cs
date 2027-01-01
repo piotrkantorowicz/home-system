@@ -3,6 +3,7 @@ namespace DietPlanner.IntegrationTests.Infrastructure;
 using System.Collections.Concurrent;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Household.Api.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -50,9 +51,10 @@ public sealed class TestAuthHandler(
             new Claim("preferred_username", userId),
             new Claim("sub", userId),
             new Claim(ClaimTypes.Email, $"{userId}@example.com"),
+            new Claim("email_verified", "true"),
         };
         if (Context.RequestServices.GetService<TestHouseholdQueryService>() is not null)
-            claims.Add(new Claim("person_id", PersonIdFor(userId).ToString()));
+            claims.Add(new Claim(HouseholdClaims.PersonId, PersonIdFor(userId).ToString(), ClaimValueTypes.String, HouseholdClaims.Issuer));
 
         var identity = new ClaimsIdentity(claims, SchemeName);
         var principal = new ClaimsPrincipal(identity);

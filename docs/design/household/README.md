@@ -178,7 +178,9 @@ Household.Api/
 2. The login flow calls `POST /api/persons/me/sync`, dispatched to
    `SyncCurrentPersonCommand`, which
    upserts the `Person` by `AuthSubject` and offers a new account the managed person
-   with its email. It does **not** touch invitations — signing in is not consent.
+   with its email. An email counts only when the token says `email_verified`; without that the
+   `Person` has none, and a managed person is not offered later either: that happens only at the
+   first sign-in, or when the owner enters the email again. It does **not** touch invitations — signing in is not consent.
 3. The invitee sees their pending invitations (`GET /api/households/invitations/mine`,
    matched by `TargetPersonId` or `Email`) and explicitly calls
    `AcceptInvitationCommand` or `DeclineInvitationCommand`. Accepting adds the
@@ -247,7 +249,8 @@ All personal data — keyed by the managed `PersonId` — is untouched.
 - `AddHouseholdModule(configuration)` in `HomeSystem.REST`.
 - A `ClaimsTransformation` (or middleware) resolves the caller's household via
   `IHouseholdQueryService` and adds `household_id`, `person_id`, `household_role`
-  claims. Endpoints read them the way they read `NameIdentifier` today.
+  claims. Endpoints read them the way they read `NameIdentifier` today. Claims with these
+  names in a token are dropped: the database is their only source.
 - New Postgres database + docker-compose profile `household` (port 5434).
 
 ## 6. Shared vs personal resources
