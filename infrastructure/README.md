@@ -6,15 +6,16 @@ Docker Compose setup for shared services used across all home-system modules.
 
 | Service              | Image                         | Port                      | Profile                         |
 | -------------------- | ----------------------------- | ------------------------- | ------------------------------- |
-| Authentik (server)   | `goauthentik/server:2025.2.3` | 9000 (HTTP), 9443 (HTTPS) | always                          |
+| Authentik (server)   | `goauthentik/server:2025.2.3` | 127.0.0.1:9000 (HTTP), 9443 (HTTPS) | always                          |
 | Authentik (worker)   | `goauthentik/server:2025.2.3` | —                         | always                          |
 | Authentik DB         | `postgres:16-alpine`          | internal                  | always                          |
 | Redis                | `redis:7-alpine`              | internal                  | always                          |
-| Diet Planner DB      | `postgres:16-alpine`          | 5432                      | `diet-planner`                  |
+| Diet Planner DB      | `postgres:16-alpine`          | 127.0.0.1:5432            | `diet-planner`                  |
 | Recipe image storage | `rustfs/rustfs:1.0.1`         | 127.0.0.1:9110 (S3)       | `scripts/stack.sh up photos`    |
 | Aspire dashboard     | `aspire-dashboard:13.6.2`     | 127.0.0.1:18888, 4317, 4318 | `observability`               |
 
-All services share the `home-system-shared` bridge network.
+All services share the `home-system-shared` bridge network. Ports are published on `127.0.0.1` only, so a
+reverse proxy has to run on the same machine or join that network.
 
 Authentik 2025.2 added public-client token revocation, required by the SPA's
 logout flow. Server and worker must run the same version. Before upgrading an
