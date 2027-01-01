@@ -17,7 +17,8 @@ export interface NotificationPayload {
 const HUB_METHOD = 'notification';
 const ACK_METHOD = 'Acknowledge';
 
-const RETRY_DELAYS_MS = [0, 2000, 5000, 10000];
+// Not 0: the count starts again after every connection, so one that drops at once would be retried without a pause.
+const RETRY_DELAYS_MS = [1000, 2000, 5000, 10000];
 const LONGEST_RETRY_DELAY_MS = 30_000;
 
 async function currentToken(): Promise<string> {
@@ -53,10 +54,12 @@ function build(): HubConnection {
 export function openNotificationStream(onChange: () => void): () => void {
   const connection = build();
   let closed = false;
-  let startedBefore = false;
+  let firstStart = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const start = async (): Promise<void> => {
+    const afterGap = !firstStart;
+    firstStart = false;
     try {
       await connection.start();
     } catch (err) {
@@ -65,8 +68,7 @@ export function openNotificationStream(onChange: () => void): () => void {
       startLater();
       return;
     }
-    if (startedBefore) onChange();
-    startedBefore = true;
+    if (afterGap) onChange();
   };
   // SignalR does not retry a failed first start, nor a close for which the server does not allow it.
   const startLater = (): void => {

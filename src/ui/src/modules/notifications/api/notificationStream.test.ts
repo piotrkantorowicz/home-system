@@ -58,13 +58,15 @@ describe('notification stream', () => {
     vi.clearAllMocks();
   });
 
-  it('connects again at once, then at most every 30 seconds, and never gives up', async () => {
+  it('connects again after a second, then at most every 30 seconds, and never gives up', async () => {
     await open();
     const [policy] = withAutomaticReconnect.mock.calls[0] as [RetryPolicy];
     const delay = (previousRetryCount: number) =>
       policy.nextRetryDelayInMilliseconds({ previousRetryCount });
 
-    expect([0, 1, 2, 3, 4, 5, 500].map(delay)).toEqual([0, 2000, 5000, 10000, 30000, 30000, 30000]);
+    expect([0, 1, 2, 3, 4, 5, 500].map(delay)).toEqual([
+      1000, 2000, 5000, 10000, 30000, 30000, 30000,
+    ]);
   });
 
   it('sends the current token, and no request without one', async () => {
@@ -89,13 +91,14 @@ describe('notification stream', () => {
     expect(connection.invoke).toHaveBeenCalledWith('Acknowledge', 'd1');
   });
 
-  it('starts again after a failed first start', async () => {
+  it('starts again after a failed first start, and reports a change', async () => {
     connection.start.mockRejectedValueOnce(new Error('offline'));
     await open();
     expect(connection.start).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(30_000);
     expect(connection.start).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it('starts again after the connection closed for good, and reports a change', async () => {
@@ -113,6 +116,15 @@ describe('notification stream', () => {
     connection.onreconnected.mock.calls[0]?.[0]();
 
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start again when it is closed while waiting', async () => {
+    await open();
+    connectionCloses();
+    close();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(connection.start).toHaveBeenCalledTimes(1);
   });
 
   it('stays closed once it was closed', async () => {

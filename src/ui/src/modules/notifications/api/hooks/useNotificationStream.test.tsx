@@ -4,14 +4,17 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const { close, openNotificationStream } = vi.hoisted(() => ({
   close: vi.fn(),
-  openNotificationStream: vi.fn(),
+  openNotificationStream: vi.fn<(onChange: () => void) => () => void>(),
 }));
 vi.mock('../notificationStream', () => ({ openNotificationStream }));
 
+import { notificationsQueryKeys } from '../queryKeys';
+
 import { useNotificationStream } from './useNotificationStream';
 
+const queryClient = new QueryClient();
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 );
 
 beforeEach(() => {
@@ -41,4 +44,19 @@ it('opens no stream while nobody is signed in', () => {
     { wrapper },
   );
   expect(openNotificationStream).not.toHaveBeenCalled();
+});
+
+it('loads the list and the unread count again after a change', () => {
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  renderHook(
+    () => {
+      useNotificationStream(true);
+    },
+    { wrapper },
+  );
+  openNotificationStream.mock.calls[0]?.[0]();
+
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: notificationsQueryKeys.notifications.all(),
+  });
 });
