@@ -179,7 +179,8 @@ Household.Api/
    `SyncCurrentPersonCommand`, which
    upserts the `Person` by `AuthSubject` and offers a new account the managed person
    with its email. An email counts only when the token says `email_verified`; without that the
-   `Person` has none. It does **not** touch invitations — signing in is not consent.
+   `Person` has none, and a managed person is not offered later either: that happens only at the
+   first sign-in, or when the owner enters the email again. It does **not** touch invitations — signing in is not consent.
 3. The invitee sees their pending invitations (`GET /api/households/invitations/mine`,
    matched by `TargetPersonId` or `Email`) and explicitly calls
    `AcceptInvitationCommand` or `DeclineInvitationCommand`. Accepting adds the

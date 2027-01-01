@@ -23,6 +23,11 @@ retain the previous Compose configuration. A rollback requires restoring that
 database backup together with the previous image version; do not run an older
 image against a migrated database. See the [upgrade guide](https://docs.goauthentik.io/install-config/upgrade).
 
+The API uses an email only when the token says `email_verified: true`. Authentik 2025.2.3 says so for every
+user; the default `email` scope mapping of newer versions (seen in 2026.8.3) says `false`. Before such an
+upgrade, replace that mapping in the blueprint with one that says when an email counts as verified. Without it,
+people lose their email in the app at the next sign-in.
+
 ## Setup
 
 ```bash
