@@ -66,7 +66,7 @@ export function diffSnapshots(prev: Snapshot, next: Snapshot): FieldChange[] {
     changes.push({ field: 'category', from: prev.category, to: next.category });
   if (prev.occurredOn !== next.occurredOn)
     changes.push({ field: 'occurredOn', from: prev.occurredOn, to: next.occurredOn });
-  if ((prev.paidByPersonId ?? null) !== (next.paidByPersonId ?? null))
+  if (prev.paidByPersonId !== next.paidByPersonId)
     changes.push({
       field: 'payer',
       from: prev.paidByDisplayName ?? '',

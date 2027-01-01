@@ -168,7 +168,7 @@ export function MoreSheet({ open, onOpenChange, mod, nav, returnFocusTo }: MoreS
           <UserProfileDropdown
             compact
             displayName={displayName}
-            email={profile?.email ?? undefined}
+            email={profile?.email}
             onLogout={() => {
               void auth.signoutRedirect();
             }}
