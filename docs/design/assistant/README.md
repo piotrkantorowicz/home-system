@@ -191,6 +191,9 @@ sequenceDiagram
 - **One pending action at a time.** If the model emits several write calls in one turn, the
   first is held and the rest are answered "confirm the previous action first"; the model
   re-proposes after the user decides.
+- **A held call names each field once, and only fields the tool has.** A repeated name, in any
+  letter case and at any depth, and an unknown top-level name are answered with an error that
+  says what to correct; nothing is held.
 - **Imports keep their own preview:** `preview_plan_import` is read-only and runs at once;
   its result (with `previewToken`) feeds the card for the held `execute_plan_import`.
 - **The card shows what is known.** The panel stores the decision before it sends it, and says

@@ -347,6 +347,14 @@ internal sealed partial class AssistantAgent(
                         continue;
                     }
 
+                    // The tool would leave such a field out without a word, while the card shows it.
+                    string[] unknown = [.. arguments.Keys.Where(field => !Accepts(call.Name, field))];
+                    if (unknown.Length > 0)
+                    {
+                        results.Add(new FunctionResultContent(call.CallId, UnknownFieldsResult(call.Name, unknown)));
+                        continue;
+                    }
+
                     held = true;
                     yield return Event("pending_action", new
                     {
@@ -564,10 +572,15 @@ internal sealed partial class AssistantAgent(
         return element.EnumerateObject().Any(p => !names.Add(p.Name) || RepeatsAField(p.Value));
     }
 
-    private bool Accepts(string tool, string argument)
-        => _gate.TryGetValue(tool, out var entry)
-            && entry.Tool.ProtocolTool.InputSchema.TryGetProperty("properties", out JsonElement properties)
-            && properties.TryGetProperty(argument, out _);
+    private bool Accepts(string tool, string argument) => Fields(tool).Contains(argument, StringComparer.Ordinal);
+
+    private IEnumerable<string> Fields(string tool)
+        => _gate.TryGetValue(tool, out var entry) && entry.Tool.ProtocolTool.InputSchema.TryGetProperty("properties", out JsonElement properties)
+            ? properties.EnumerateObject().Select(p => p.Name)
+            : [];
+
+    private string UnknownFieldsResult(string tool, string[] unknown)
+        => $"{tool} does not have these fields: {string.Join(", ", unknown)}. Nothing was proposed. Upper and lower case count. It has: {string.Join(", ", Fields(tool))}.";
 
     private static Dictionary<string, JsonElement> Arguments(FunctionCallContent call)
         => (call.Arguments ?? new Dictionary<string, object?>()).ToDictionary(
