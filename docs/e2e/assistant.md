@@ -23,5 +23,8 @@ Production. For every user message it:
 3. after Confirm, answers "Done. The week is in your planner." (after Cancel, "Okay, nothing
    was planned.").
 
+A request for JSON is a receipt photo (`POST /api/assistant/receipts`). It always reads the same receipt: 42.50,
+`Test Market`, category `Health`, dated today (server UTC date). `e2e/budget/budget-expenses.spec.ts` uses it.
+
 The spec names the recipe `Assistant week <timestamp>`, so parallel workers and reruns never
 collide. Global teardown purges the planned meals with the rest of the worker's data.

@@ -1,5 +1,6 @@
 namespace Assistant.Api;
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -9,7 +10,8 @@ using Microsoft.Extensions.AI;
 /// <c>Assistant:Provider = Fake</c>: a scripted model for E2E runs, refused in Production (design §7).
 /// It plays one scenario through the real tools: every user message asks to plan a week of lunches of
 /// a recipe named after the message; it previews the plan, proposes the import (held for the user's
-/// Confirm) with the preview token, then reports the outcome. No network, no cost.
+/// Confirm) with the preview token, then reports the outcome. A request for JSON is a receipt photo and
+/// always gets the same receipt, dated today. No network, no cost.
 /// </summary>
 /// <param name="clock">Dates the week from today.</param>
 internal sealed class FakeChatClient(TimeProvider clock) : IChatClient
@@ -21,14 +23,14 @@ internal sealed class FakeChatClient(TimeProvider clock) : IChatClient
 
     /// <inheritdoc />
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-        => Task.FromResult(Next([.. messages]));
+        => Task.FromResult(Next([.. messages], options));
 
     /// <inheritdoc />
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await Task.Yield();
-        foreach (ChatResponseUpdate update in Next([.. messages]).ToChatResponseUpdates())
+        foreach (ChatResponseUpdate update in Next([.. messages], options).ToChatResponseUpdates())
             yield return update;
     }
 
@@ -41,8 +43,11 @@ internal sealed class FakeChatClient(TimeProvider clock) : IChatClient
     {
     }
 
-    private ChatResponse Next(List<ChatMessage> messages)
+    private ChatResponse Next(List<ChatMessage> messages, ChatOptions? options)
     {
+        if (options?.ResponseFormat is ChatResponseFormatJson)
+            return Answer(Receipt());
+
         ChatMessage last = messages[^1];
         if (last.Role == ChatRole.User)
             return Call(PreviewTool, new() { ["plan"] = Plan(last.Text), ["appendToOccupiedSlots"] = true });
@@ -68,19 +73,30 @@ internal sealed class FakeChatClient(TimeProvider clock) : IChatClient
         };
     }
 
+    private string Receipt() => new JsonObject
+    {
+        ["total"] = "42.50",
+        ["currency"] = null,
+        ["occurredOn"] = Today().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        ["merchant"] = "Test Market",
+        ["category"] = "Health",
+    }.ToJsonString();
+
+    private DateOnly Today() => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+
     // A self-contained week: one product, one recipe, lunch every day from today.
     private JsonObject Plan(string message)
     {
         string recipe = message.Trim() is { Length: > 0 } text ? text[..Math.Min(text.Length, MaxNameLength)] : "Assistant week";
         string product = $"{recipe} base";
-        DateOnly today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        DateOnly today = Today();
 
         var schedule = new JsonArray();
         for (var day = 0; day < DaysInWeek; day++)
         {
             schedule.Add(new JsonObject
             {
-                ["date"] = today.AddDays(day).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                ["date"] = today.AddDays(day).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 ["meals"] = new JsonArray(new JsonObject { ["type"] = "lunch", ["recipe"] = recipe, ["servings"] = 1 }),
             });
         }

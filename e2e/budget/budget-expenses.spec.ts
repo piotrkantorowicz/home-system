@@ -2,6 +2,9 @@ import { test, expect } from '../diet-planner/fixtures';
 
 import { archiveTrackedEnvelopes, createEnvelope, ensureBudget } from './utils/seed';
 
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 // Each worker owns its own household, so budget state never crosses workers.
 test.describe('Budget expenses', () => {
   test.afterEach(async ({ page }) => {
@@ -145,6 +148,34 @@ test.describe('Budget expenses', () => {
       /Groceries.*201\.00/,
       /Health.*100\.00/,
     ]);
+  });
+
+  // The backend runs `Assistant:Provider=Fake`, which reads the same receipt from every photo (docs/e2e/assistant.md).
+  test('a photo of a receipt fills the form', async ({ page }) => {
+    const name = `Scan ${String(Date.now())}`;
+
+    await page.goto('/budget');
+    await ensureBudget(page);
+    await createEnvelope(page, name, 'Household');
+    await page.goto('/budget/expenses');
+    await page.getByRole('button', { name: 'Add expense' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('Household account', { exact: true }).click();
+    await dialog.getByLabel('Envelope').selectOption({ label: `${name} · shared` });
+    await dialog.getByLabel('What for').fill(name);
+    await expect(dialog.getByRole('button', { name: 'Scan a receipt' })).toBeVisible();
+    await dialog.getByLabel('Photo of the receipt').setInputFiles({
+      name: 'receipt.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+    });
+
+    await expect(dialog.getByText(/^Filled in from the receipt/)).toBeVisible();
+    await expect(dialog.getByLabel(/^Amount/)).toHaveValue('42.50');
+    await expect(dialog.getByLabel('Shop or seller')).toHaveValue('Test Market');
+    await dialog.getByRole('button', { name: 'Save 42.50' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('link', { name: new RegExp(name) })).toContainText('42.50');
   });
 
   test('on a short phone viewport the amount takes focus and Save stays reachable', async ({

@@ -65,6 +65,18 @@ public sealed class FakeChatClientTests(AssistantDatabaseFixture databases) : IC
         response.Text.ShouldBe(answer);
     }
 
+    /// <summary>A request for JSON is a receipt photo, which reads as a fixed receipt of today.</summary>
+    [Fact]
+    public async Task JsonRequest_AnswersWithAReceipt()
+    {
+        ChatResponse response = await _model.GetResponseAsync(
+            [new(ChatRole.User, [new DataContent(new byte[] { 1 }, "image/jpeg")])],
+            new ChatOptions { ResponseFormat = ChatResponseFormat.Json }, Ct);
+
+        JsonSerializer.Deserialize<ReceiptAnswer>(response.Text, JsonSerializerOptions.Web)
+            .ShouldBe(new ReceiptAnswer("42.50", null, "2026-10-28", "Test Market", "Health"));
+    }
+
     /// <summary>The fake must never answer real users: Production refuses to start with it.</summary>
     [Fact]
     public void Startup_FakeProviderInProduction_Fails()

@@ -26,6 +26,7 @@ import ExpenseDetailPage from './ExpenseDetailPage';
 import ExpensesPage from './ExpensesPage';
 
 import type { FakeHouseholdState } from '@/test/utils/householdState';
+import type * as DownscaleModule from '@shared/assistant/downscaleImage';
 import type { BoundFunctions, queries } from '@testing-library/react';
 
 import { server } from '@/test/mocks/server';
@@ -42,6 +43,12 @@ const household: FakeHouseholdState = {
     { personId: 'kid', displayName: 'Sam', role: 'Child', isManaged: true },
   ],
 };
+// jsdom has no canvas; the shrinking is browser work.
+const downscale = vi.hoisted(() => vi.fn());
+vi.mock('@shared/assistant/downscaleImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof DownscaleModule>()),
+  downscaleImage: downscale,
+}));
 vi.mock('@modules/household', async () => {
   const { useFakeHousehold } = await import('@/test/utils/householdState');
   return { useHousehold: useFakeHousehold };
@@ -1245,6 +1252,269 @@ describe('Split across categories', () => {
     listItems = [splitExpense];
     renderAt('/budget/expenses');
     expect((await screen.findAllByText(/Groceries, Health/))[0]).toBeVisible();
+  });
+});
+
+describe('Scan a receipt', () => {
+  const receipt = {
+    total: '42.50',
+    occurredOn: '2026-10-05',
+    merchant: 'Lidl',
+    category: 'Health',
+    foreignCurrency: null,
+  };
+  const photo = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' });
+  const sent = vi.fn();
+  const saved = vi.fn();
+  let answer: () => Response | Promise<Response>;
+
+  beforeEach(() => {
+    sent.mockClear();
+    saved.mockClear();
+    downscale.mockReset();
+    downscale.mockResolvedValue({
+      ok: true,
+      image: { mediaType: 'image/jpeg', data: 'eA==', previewUrl: 'blob:x' },
+    });
+    URL.revokeObjectURL = vi.fn();
+    answer = () => HttpResponse.json(receipt);
+    server.use(
+      http.get(`${BASE}/api/assistant`, () =>
+        HttpResponse.json({ provider: 'Fake', images: true }),
+      ),
+      http.post(`${BASE}/api/assistant/receipts`, async ({ request }) => {
+        sent(await request.json());
+        return answer();
+      }),
+      http.post(`${BASE}/api/budget/expenses`, async ({ request }) => {
+        saved(await request.json());
+        return HttpResponse.json({ expenseId: 'new', revision: 1, created: true }, { status: 201 });
+      }),
+    );
+  });
+
+  async function openForm() {
+    const dialog = within(await openAddForm());
+    await dialog.findByRole('button', { name: 'Scan a receipt' });
+    return dialog;
+  }
+  const scan = (dialog: BoundFunctions<typeof queries>) =>
+    userEvent.upload(dialog.getByLabelText('Photo of the receipt'), photo);
+  const amountOf = (dialog: BoundFunctions<typeof queries>) =>
+    dialog.getByLabelText('Amount (PLN)');
+  const merchantOf = (dialog: BoundFunctions<typeof queries>) =>
+    dialog.getByRole('textbox', { name: /Shop or seller/ });
+
+  it('fills the form, so that only Save is left', async () => {
+    const dialog = await openForm();
+    await scan(dialog);
+
+    await dialog.findByText('Filled in from the receipt. Check it before you save.');
+    expect(sent).toHaveBeenCalledWith({ mediaType: 'image/jpeg', data: 'eA==' });
+    expect(amountOf(dialog)).toHaveValue('42.50');
+    expect(dialog.queryByText(/Not read from the receipt/)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(dialog.getByRole('button', { name: SAVE })).toBeEnabled();
+    });
+    await userEvent.click(dialog.getByRole('button', { name: SAVE }));
+    await waitFor(() => {
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+    expect(saved.mock.calls[0]?.[0]).toMatchObject({
+      amount: '42.50',
+      occurredOn: '2026-10-05',
+      merchant: 'Lidl',
+      category: 'Health',
+      lines: null,
+    });
+  });
+
+  it('marks what was not read until it is changed, also after an earlier photo', async () => {
+    const dialog = await openForm();
+    await scan(dialog);
+    await dialog.findByText(/^Filled in/);
+    answer = () => HttpResponse.json({ ...receipt, total: null, merchant: null, category: 'Gone' });
+    await scan(dialog);
+
+    await waitFor(() => {
+      expect(dialog.getAllByText('Not read from the receipt. Check it.')).toHaveLength(3);
+    });
+    expect(amountOf(dialog)).toHaveValue('');
+    expect(merchantOf(dialog)).toHaveValue('');
+    expect(dialog.getByRole('radio', { name: 'Groceries' })).toBeChecked();
+    expect(dialog.getByRole('group', { name: 'Category' })).toHaveAccessibleDescription(
+      'Not read from the receipt. Check it.',
+    );
+    await userEvent.type(amountOf(dialog), '7');
+    expect(dialog.getAllByText('Not read from the receipt. Check it.')).toHaveLength(2);
+  });
+
+  it.each([
+    ['Use the receipt', '42.50', 'Lidl'],
+    ['Keep mine', '40', 'Biedronka'],
+  ])('asks before it replaces typed values: %s', async (choice, amount, merchant) => {
+    const dialog = await openForm();
+    await userEvent.type(amountOf(dialog), '40');
+    await userEvent.type(merchantOf(dialog), 'Biedronka');
+    await scan(dialog);
+
+    await dialog.findByText('The receipt says something else than you entered:');
+    expect(amountOf(dialog)).toHaveValue('40');
+    expect(merchantOf(dialog)).toHaveValue('Biedronka');
+    expect(dialog.getByRole('radio', { name: 'Health' })).toBeChecked();
+    expect(dialog.getByText('Amount: 42.50')).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: choice }));
+
+    expect(amountOf(dialog)).toHaveValue(amount);
+    expect(merchantOf(dialog)).toHaveValue(merchant);
+    expect(dialog.queryByText(/something else/)).not.toBeInTheDocument();
+  });
+
+  it('does not ask about a typed value that the receipt confirms, and leaves a split alone', async () => {
+    const dialog = await openForm();
+    await userEvent.type(amountOf(dialog), '42,5');
+    await userEvent.click(dialog.getByRole('radio', { name: 'Transport' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+    await scan(dialog);
+
+    await dialog.findByText(/^Filled in/);
+    expect(dialog.queryByText(/something else/)).not.toBeInTheDocument();
+    expect(amountOf(dialog)).toHaveValue('42,5');
+    expect(dialog.getByLabelText('Category 1')).toHaveValue('Transport');
+  });
+
+  it('stops asking about the category once the expense is split', async () => {
+    const dialog = await openForm();
+    await userEvent.click(dialog.getByRole('radio', { name: 'Transport' }));
+    await scan(dialog);
+    expect(await dialog.findByText('Category: Health')).toBeVisible();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+
+    expect(dialog.queryByText(/something else/)).not.toBeInTheDocument();
+  });
+
+  it('checks the lines of a split again with the amount of the receipt', async () => {
+    const dialog = await openForm();
+    await userEvent.type(amountOf(dialog), '50');
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+    await userEvent.selectOptions(dialog.getByLabelText('Category 2'), 'Health');
+    await userEvent.type(dialog.getByLabelText('Groceries, amount in PLN'), '40');
+    await userEvent.type(dialog.getByLabelText('Health, amount in PLN'), '2,50');
+    await userEvent.click(dialog.getByRole('button', { name: SAVE }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('7.50 PLN left to assign.');
+
+    await scan(dialog);
+    await userEvent.click(await dialog.findByRole('button', { name: 'Use the receipt' }));
+
+    await waitFor(() => {
+      expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+    });
+    expect(dialog.getByText('Everything is assigned.')).toBeVisible();
+  });
+
+  it('says that the receipt is in another currency', async () => {
+    answer = () => HttpResponse.json({ ...receipt, total: null, foreignCurrency: 'EUR' });
+    const dialog = await openForm();
+    await scan(dialog);
+
+    expect(
+      await dialog.findByText('The receipt is in EUR. Enter the amount in PLN.'),
+    ).toBeVisible();
+    expect(merchantOf(dialog)).toHaveValue('Lidl');
+  });
+
+  it.each([
+    [503, /The receipt could not be read\. Try again/],
+    [429, /reached the assistant limit/],
+  ])('leaves the form usable when the scan fails with %i', async (status, message) => {
+    answer = () => new HttpResponse(null, { status });
+    const dialog = await openForm();
+    await userEvent.type(amountOf(dialog), '40');
+    await scan(dialog);
+
+    expect(await dialog.findByText(message)).toBeVisible();
+    expect(amountOf(dialog)).toHaveValue('40');
+    expect(dialog.getByRole('button', { name: 'Scan a receipt' })).toBeEnabled();
+    await waitFor(() => {
+      expect(dialog.getByRole('button', { name: SAVE })).toBeEnabled();
+    });
+  });
+
+  it('says that a photo cannot be used without sending it', async () => {
+    downscale.mockResolvedValue({ ok: false, reason: 'unreadable' });
+    const dialog = await openForm();
+    await scan(dialog);
+
+    expect(await dialog.findByText('The image could not be read.')).toBeVisible();
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it('says that nothing was read', async () => {
+    answer = () =>
+      HttpResponse.json({
+        total: null,
+        occurredOn: null,
+        merchant: null,
+        category: null,
+        foreignCurrency: null,
+      });
+    const dialog = await openForm();
+    await scan(dialog);
+
+    expect(await dialog.findByText(/^Nothing could be read from this photo/)).toBeVisible();
+  });
+
+  it('never fills the next expense with the receipt of the one just saved', async () => {
+    let finish: () => void = () => undefined;
+    answer = () =>
+      new Promise((resolve) => {
+        finish = () => {
+          resolve(HttpResponse.json(receipt));
+        };
+      });
+    const dialog = await openForm();
+    await userEvent.type(amountOf(dialog), '10');
+    await scan(dialog);
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+    const next = dialog.getByRole('button', { name: 'Save and add another' });
+    await waitFor(() => {
+      expect(next).toBeEnabled();
+    });
+    await userEvent.click(next);
+    await dialog.findByText(/^Added 10\.00 PLN/);
+    await act(async () => {
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(amountOf(dialog)).toHaveValue('');
+    expect(merchantOf(dialog)).toHaveValue('');
+    expect(dialog.getByRole('button', { name: 'Scan a receipt' })).toBeEnabled();
+  });
+
+  it.each([
+    ['the assistant is off', () => new HttpResponse(null, { status: 404 })],
+    ['its model takes no photos', () => HttpResponse.json({ provider: 'Fake', images: false })],
+  ])('hides the button while %s', async (_, status) => {
+    server.use(http.get(`${BASE}/api/assistant`, status));
+    const dialog = within(await openAddForm());
+    await waitFor(() => {
+      expect(client.getQueryState(['assistant', 'status'])?.status).toBe('success');
+    });
+    expect(dialog.queryByRole('button', { name: 'Scan a receipt' })).not.toBeInTheDocument();
+  });
+
+  it('offers no scan in a correction', async () => {
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await waitFor(() => {
+      expect(client.getQueryState(['assistant', 'status'])?.status).toBe('success');
+    });
+    expect(dialog.queryByRole('button', { name: 'Scan a receipt' })).not.toBeInTheDocument();
   });
 });
 
