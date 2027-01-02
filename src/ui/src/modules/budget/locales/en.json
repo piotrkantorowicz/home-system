@@ -547,5 +547,16 @@
   "lines_need_amount": "Enter the amount to see what is left.",
   "lines_complete": "Everything is assigned.",
   "lines_left": "{{amount}} left to assign.",
-  "lines_over": "{{amount}} too much is assigned."
+  "lines_over": "{{amount}} too much is assigned.",
+  "scan_receipt": "Scan a receipt",
+  "scan_photo": "Photo of the receipt",
+  "scan_reading": "Reading the receipt…",
+  "scan_done": "Filled in from the receipt. Check it before you save.",
+  "scan_nothing": "Nothing could be read from this photo. Fill in the expense yourself.",
+  "scan_failed": "The receipt could not be read. Try again, or fill in the expense yourself.",
+  "scan_unread": "Not read from the receipt. Check it.",
+  "scan_foreign": "The receipt is in {{foreign}}. Enter the amount in {{currency}}.",
+  "scan_differs": "The receipt says something else than you entered:",
+  "scan_use": "Use the receipt",
+  "scan_keep": "Keep mine"
 }

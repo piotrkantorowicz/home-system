@@ -41,6 +41,7 @@ import {
 } from '../api/queries';
 import { useCategories, withCurrent } from '../hooks/useCategories';
 import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
+import { useReceiptScan } from '../hooks/useReceiptScan';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { DEFAULT_CATEGORY } from '../lib/categories';
 import { leftToAssign } from '../lib/categoryLines';
@@ -50,9 +51,11 @@ import { amountErrorKey, minorToDecimal, normalizeAmount, splitEqual, toMinor } 
 
 import { CategoryLinesField } from './CategoryLinesField';
 import { NoEnvelopes } from './NoEnvelopes';
+import { ScanReceiptButton } from './ScanReceiptButton';
 
 import type { CategoryLinesValues } from './CategoryLinesField';
 import type { Expense, ExpenseInput, FundingSource } from '../types';
+import type { Receipt } from '@shared/assistant/readReceipt';
 import type { Control } from 'react-hook-form';
 
 interface ExpenseFormDialogProps {
@@ -70,6 +73,15 @@ interface Person {
 const MAX_REASON = 200;
 const MAX_DESCRIPTION = 80;
 const MAX_MERCHANT = 80;
+/** The fields that a receipt fills in, in the order on screen. */
+const RECEIPT_FIELDS = ['amount', 'merchant', 'category', 'occurredOn'] as const;
+const RECEIPT_LABELS = {
+  amount: 'amount_label',
+  merchant: 'merchant',
+  category: 'category',
+  occurredOn: 'date',
+} as const;
+type ReceiptValues = Partial<Record<(typeof RECEIPT_FIELDS)[number], string>>;
 const HOUSEHOLD_PAYER = 'household';
 
 function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
@@ -242,7 +254,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     reset,
     setFocus,
     clearErrors,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, defaultValues },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: valuesOf(expense),
@@ -284,6 +296,93 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     setValue('lines', [], { shouldDirty: true });
     clearErrors('lines');
   };
+
+  const receipt = useReceiptScan();
+  // What the last photo left: what it did not show, and what it shows instead of a typed value.
+  const [scanned, setScanned] = useState<{
+    filled: number;
+    unread: ReceiptValues;
+    differs: ReceiptValues;
+    foreignCurrency: string | null;
+  } | null>(null);
+  // Written by a scan, so the next one may replace it.
+  const fromReceipt = useRef<ReceiptValues>({});
+  const fillFrom = (found: ReceiptValues) => {
+    for (const name of RECEIPT_FIELDS) {
+      const value = found[name];
+      if (value === undefined) continue;
+      // While a save runs these belong to the next expense, like typed ones.
+      changed.current.add(name);
+      fromReceipt.current[name] = value;
+      // An emptied field gets its mark, not an error.
+      setValue(name, value, { shouldDirty: true, shouldValidate: value !== '' });
+    }
+  };
+  const applyReceipt = (read: Receipt) => {
+    const isSplit = getValues('lines').length > 0;
+    const found = {
+      amount: read.total === null ? null : fmt.amountInput(read.total),
+      merchant: read.merchant,
+      category: categories.active.some((c) => c.code === read.category) ? read.category : null,
+      occurredOn: read.occurredOn,
+    };
+    const empty = {
+      amount: '',
+      merchant: '',
+      category: firstCategory,
+      occurredOn: todayLocal(),
+    };
+    const fill: ReceiptValues = {};
+    const unread: ReceiptValues = {};
+    const differs: ReceiptValues = {};
+    for (const name of RECEIPT_FIELDS) {
+      // The receipt has one category, which says nothing about a split.
+      if (name === 'category' && isSplit) continue;
+      const now = getValues(name);
+      const isOwn =
+        now !== '' && now !== defaultValues?.[name] && now !== fromReceipt.current[name];
+      const value = found[name];
+      if (value === null) {
+        if (isOwn) continue;
+        // Nothing of an earlier photo stays.
+        if (fromReceipt.current[name] !== undefined) fill[name] = empty[name];
+        unread[name] = fill[name] ?? now;
+      } else if (!isOwn) fill[name] = value;
+      else if (!sameValue(name, now, value)) differs[name] = value;
+    }
+    fillFrom(fill);
+    setAdded(null);
+    setScanned({
+      filled: Object.values(found).filter((value) => value !== null).length,
+      unread,
+      differs,
+      foreignCurrency: read.foreignCurrency,
+    });
+  };
+  const sameValue = (name: keyof ReceiptValues, a: string, b: string) => {
+    if (name !== 'amount') return a.trim() === b;
+    const [left, right] = [normalizeAmount(a, currency), normalizeAmount(b, currency)];
+    return left !== null && right !== null && toMinor(left) === toMinor(right);
+  };
+  /** The mark stays until the field is changed. */
+  const unreadHint = (name: keyof ReceiptValues) =>
+    scanned?.unread[name] === undefined || scanned.unread[name] !== values[name]
+      ? undefined
+      : name === 'amount' && scanned.foreignCurrency !== null
+        ? t('scan_foreign', { foreign: scanned.foreignCurrency, currency })
+        : t('scan_unread');
+  const differing = RECEIPT_FIELDS.flatMap((name) => {
+    const value = scanned?.differs[name];
+    if (value === undefined || (name === 'category' && lines.length > 0)) return [];
+    const text =
+      name === 'category'
+        ? categories.name(value)
+        : name === 'occurredOn'
+          ? fmt.date(value)
+          : value;
+    return [`${t(RECEIPT_LABELS[name])}: ${text}`];
+  });
+  const categoryUnread = lines.length > 0 ? undefined : unreadHint('category');
   const memberName = (personId: string | null | undefined) =>
     members.find((m) => m.personId === personId)?.displayName ?? '';
   const ownerName = personal
@@ -394,6 +493,8 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   const save = (another: boolean) =>
     handleSubmit((data) => {
       if (blocked) return;
+      // An answer that comes later belongs to no form.
+      receipt.cancel();
       const note = data.description.trim();
       const merchant = data.merchant.trim();
       const total = normalizeAmount(data.amount, currency) ?? data.amount;
@@ -450,6 +551,8 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
             }
             setAdded(input.amount);
             setDecision(null);
+            setScanned(null);
+            fromReceipt.current = {};
             // Whatever was changed while the save ran belongs to the next expense, so it stays.
             const now = getValues();
             const next = changed.current;
@@ -492,10 +595,62 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
         <p role="status" className="text-sm font-semibold empty:sr-only">
           {added !== null && t('expense_added_next', { amount: fmt.money(added), currency })}
         </p>
+        {!editing && receipt.available && (
+          <div className="space-y-2">
+            <ScanReceiptButton
+              isPending={receipt.isPending}
+              disabled={mutation.isPending}
+              onPhoto={(photo) => {
+                setScanned(null);
+                receipt.scan(photo, applyReceipt);
+              }}
+            />
+            <p role="status" className="text-text-2 text-sm empty:sr-only">
+              {receipt.isPending
+                ? t('scan_reading')
+                : scanned && t(scanned.filled > 0 ? 'scan_done' : 'scan_nothing')}
+            </p>
+            {receipt.error !== null && <Banner variant="error">{receipt.error}</Banner>}
+            {differing.length > 0 && (
+              <Banner variant="warning">
+                <p>{t('scan_differs')}</p>
+                <ul className="mt-1 font-semibold">
+                  {differing.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (scanned) fillFrom(scanned.differs);
+                      setScanned((last) => last && { ...last, differs: {} });
+                    }}
+                  >
+                    {t('scan_use')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setScanned((last) => last && { ...last, differs: {} });
+                    }}
+                  >
+                    {t('scan_keep')}
+                  </Button>
+                </div>
+              </Banner>
+            )}
+          </div>
+        )}
         <Field
           id="expense-amount"
           label={t('amount_label')}
           error={errors.amount?.message}
+          hint={unreadHint('amount')}
           className="text-center md:text-left"
         >
           <div className="relative">
@@ -539,7 +694,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
         <Field
           id="expense-merchant"
           label={t('merchant')}
-          hint={t('what_for_optional')}
+          hint={unreadHint('merchant') ?? t('what_for_optional')}
           error={errors.merchant?.message}
         >
           <Input
@@ -551,7 +706,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
           />
         </Field>
 
-        <fieldset>
+        <fieldset aria-describedby={categoryUnread ? 'expense-category-unread' : undefined}>
           <legend className="text-label text-text-2 mb-1.5 font-semibold">{t('category')}</legend>
           {lines.length > 0 ? (
             <CategoryLinesField
@@ -593,6 +748,11 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
               {t('split_categories')}
             </Button>
           )}
+          {categoryUnread && (
+            <p id="expense-category-unread" className="text-muted-foreground text-label mt-1">
+              {categoryUnread}
+            </p>
+          )}
           {errors.category && (
             <p role="alert" className="text-destructive text-label mt-1">
               {errors.category.message}
@@ -623,7 +783,10 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
             id="expense-date"
             label={t('date')}
             error={errors.occurredOn?.message}
-            hint={isIsoDate(date) && date > todayLocal() ? t('date_future') : undefined}
+            hint={
+              unreadHint('occurredOn') ??
+              (isIsoDate(date) && date > todayLocal() ? t('date_future') : undefined)
+            }
           >
             <Controller
               name="occurredOn"

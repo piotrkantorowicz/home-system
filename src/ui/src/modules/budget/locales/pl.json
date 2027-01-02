@@ -591,5 +591,16 @@
   "lines_need_amount": "Wpisz kwotę, aby zobaczyć, ile zostało.",
   "lines_complete": "Cała kwota jest przypisana.",
   "lines_left": "Zostało do przypisania: {{amount}}.",
-  "lines_over": "Przypisano za dużo o {{amount}}."
+  "lines_over": "Przypisano za dużo o {{amount}}.",
+  "scan_receipt": "Zeskanuj paragon",
+  "scan_photo": "Zdjęcie paragonu",
+  "scan_reading": "Odczytuję paragon…",
+  "scan_done": "Wypełniono na podstawie paragonu. Sprawdź przed zapisaniem.",
+  "scan_nothing": "Z tego zdjęcia nie udało się nic odczytać. Wypełnij wydatek samodzielnie.",
+  "scan_failed": "Nie udało się odczytać paragonu. Spróbuj ponownie lub wypełnij wydatek samodzielnie.",
+  "scan_unread": "Nie odczytano z paragonu. Sprawdź.",
+  "scan_foreign": "Paragon jest w {{foreign}}. Wpisz kwotę w {{currency}}.",
+  "scan_differs": "Na paragonie jest coś innego, niż wpisano:",
+  "scan_use": "Użyj danych z paragonu",
+  "scan_keep": "Zostaw moje"
 }
