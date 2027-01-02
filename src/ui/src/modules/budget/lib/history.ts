@@ -1,15 +1,18 @@
 import { toMinor } from './money';
 
-import type { ExpenseRevision } from '../types';
+import type { ExpenseLine, ExpenseRevision } from '../types';
 
 type Snapshot = ExpenseRevision['snapshot'];
 
 export type FieldChange =
   | {
-      field: 'envelope' | 'amount' | 'description' | 'category' | 'occurredOn' | 'payer';
+      field:
+        'envelope' | 'amount' | 'description' | 'merchant' | 'category' | 'occurredOn' | 'payer';
       from: string;
       to: string;
     }
+  /** Instead of `category`, when the expense was split before or is now. */
+  | { field: 'lines'; from: ExpenseLine[]; to: ExpenseLine[] }
   | { field: 'each_share'; from: string; to: string }
   | { field: 'share'; name: string; from: string; to: string }
   | { field: 'split_between'; from: string; to: string }
@@ -22,6 +25,18 @@ export interface RevisionEntry {
 }
 
 const text = (value: string | null | undefined) => value?.trim() ?? '';
+
+function categoryChanges(prev: Snapshot, next: Snapshot): FieldChange[] {
+  if (prev.lines.length < 2 && next.lines.length < 2)
+    return prev.category === next.category
+      ? []
+      : [{ field: 'category', from: prev.category, to: next.category }];
+  const amounts = new Map(prev.lines.map((line) => [line.category, toMinor(line.amount)]));
+  const same =
+    prev.lines.length === next.lines.length &&
+    next.lines.every((line) => amounts.get(line.category) === toMinor(line.amount));
+  return same ? [] : [{ field: 'lines', from: prev.lines, to: next.lines }];
+}
 
 function shareChanges(prev: Snapshot, next: Snapshot): FieldChange[] {
   const before = new Map(prev.shares.map((s) => [s.personId, s]));
@@ -62,8 +77,9 @@ export function diffSnapshots(prev: Snapshot, next: Snapshot): FieldChange[] {
       from: text(prev.description),
       to: text(next.description),
     });
-  if (prev.category !== next.category)
-    changes.push({ field: 'category', from: prev.category, to: next.category });
+  if (text(prev.merchant) !== text(next.merchant))
+    changes.push({ field: 'merchant', from: text(prev.merchant), to: text(next.merchant) });
+  changes.push(...categoryChanges(prev, next));
   if (prev.occurredOn !== next.occurredOn)
     changes.push({ field: 'occurredOn', from: prev.occurredOn, to: next.occurredOn });
   if (prev.paidByPersonId !== next.paidByPersonId)

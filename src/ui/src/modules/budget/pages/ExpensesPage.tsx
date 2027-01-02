@@ -94,7 +94,7 @@ export default function ExpensesPage() {
     ...(allMonths ? {} : { from: `${month}-01`, to: monthEnd(month) }),
     scope,
     ...(owner ? { ownerPersonId: owner } : {}),
-    ...(category ? { category } : {}),
+    ...(category ? { categories: [category] } : {}),
     ...(accountId ? { accountId } : {}),
     ...(search ? { search } : {}),
     ...(includeVoided ? { includeVoided: true } : {}),

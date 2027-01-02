@@ -535,5 +535,16 @@
     "pink": "Pink",
     "brown": "Brown",
     "grey": "Grey"
-  }
+  },
+  "merchant": "Shop or seller",
+  "field_merchant": "Shop or seller",
+  "split_categories": "Split across categories",
+  "line_category": "Category {{number}}",
+  "line_amount": "{{name}}, amount in {{currency}}",
+  "line_remove": "Remove {{name}}",
+  "line_add": "Add a category",
+  "lines_need_amount": "Enter the amount to see what is left.",
+  "lines_complete": "Everything is assigned.",
+  "lines_left": "{{amount}} left to assign.",
+  "lines_over": "{{amount}} too much is assigned."
 }

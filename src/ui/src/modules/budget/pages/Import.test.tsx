@@ -75,6 +75,8 @@ const match = {
   accountId: 'a1',
   amount: '12.50',
   category: 'Groceries',
+  lines: [{ category: 'Groceries', amount: '100.00' }],
+  merchant: null,
   description: 'Bakery run',
   occurredOn: '2026-10-17',
   fundingSource: 'Individual',

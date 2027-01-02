@@ -1,12 +1,13 @@
 import { MoneyText } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAccountsQuery } from '../api/queries';
 import { useCategories } from '../hooks/useCategories';
 import { buildTimeline, type FieldChange } from '../lib/history';
 
-import type { Expense } from '../types';
+import type { Expense, ExpenseLine } from '../types';
 
 export interface ExpenseHistoryProps {
   history: NonNullable<Expense['history']>;
@@ -24,6 +25,23 @@ function ChangeLine({ change, currency }: { change: FieldChange; currency: strin
   const accounts = useAccountsQuery();
   const categories = useCategories();
   if (change.field === 'voided') return <>{t('field_voided')}</>;
+  if (change.field === 'lines') {
+    const view = (lines: ExpenseLine[]) =>
+      lines.length === 1
+        ? categories.namesOf({ lines })
+        : lines.map((line, i) => (
+            <Fragment key={line.category}>
+              {i > 0 && ', '}
+              {categories.name(line.category)} <Money amount={line.amount} currency={currency} />
+            </Fragment>
+          ));
+    return (
+      <>
+        {t('field_category')} <del className="text-muted-foreground">{view(change.from)}</del> →{' '}
+        <strong>{view(change.to)}</strong>
+      </>
+    );
+  }
   const label =
     change.field === 'share' ? t('field_share', { name: change.name }) : t(`field_${change.field}`);
   const money =
@@ -69,7 +87,7 @@ export function ExpenseHistory({ history, currency, myPersonId }: ExpenseHistory
               <p>
                 {r.snapshot.description?.trim()
                   ? r.snapshot.description.trim()
-                  : categories.name(r.snapshot.category)}{' '}
+                  : categories.namesOf(r.snapshot)}{' '}
                 · <Money amount={r.snapshot.amount} currency={currency} />
               </p>
             ) : changes.length === 0 ? (

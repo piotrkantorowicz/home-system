@@ -23,6 +23,7 @@ import { useSaveErrorText } from '@shared/hooks/useSaveErrorText';
 import { useCloseWithoutAsking, useUnsavedInput } from '@shared/hooks/useUnsavedInput';
 import { initials } from '@shared/lib/initials';
 import { cn } from '@shared/lib/utils';
+import { Split } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -42,13 +43,17 @@ import { useCategories, withCurrent } from '../hooks/useCategories';
 import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { DEFAULT_CATEGORY } from '../lib/categories';
+import { leftToAssign } from '../lib/categoryLines';
 import { isIsoDate, shiftDays, todayLocal } from '../lib/dates';
 import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
 import { amountErrorKey, minorToDecimal, normalizeAmount, splitEqual, toMinor } from '../lib/money';
 
+import { CategoryLinesField } from './CategoryLinesField';
 import { NoEnvelopes } from './NoEnvelopes';
 
+import type { CategoryLinesValues } from './CategoryLinesField';
 import type { Expense, ExpenseInput, FundingSource } from '../types';
+import type { Control } from 'react-hook-form';
 
 interface ExpenseFormDialogProps {
   /** Present when correcting an expense; absent when recording a new one. */
@@ -64,6 +69,7 @@ interface Person {
 
 const MAX_REASON = 200;
 const MAX_DESCRIPTION = 80;
+const MAX_MERCHANT = 80;
 const HOUSEHOLD_PAYER = 'household';
 
 function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
@@ -130,7 +136,10 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   const currency = budget.data?.currency ?? '';
   const categories = useCategories();
   // A correction may keep a category that was archived since.
-  const categoryOptions = withCurrent(categories.active, expense?.category, categories.name);
+  const categoryOptions = (expense?.lines ?? []).reduce(
+    (options, line) => withCurrent(options, line.category, categories.name),
+    categories.active,
+  );
   const firstCategory =
     (categories.active.find((c) => c.code === DEFAULT_CATEGORY) ?? categories.active[0])?.code ??
     DEFAULT_CATEGORY;
@@ -144,10 +153,13 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
           });
       }),
       description: z.string().trim().max(MAX_DESCRIPTION, t('what_for_limit')),
+      merchant: z.string().trim().max(MAX_MERCHANT, t('what_for_limit')),
       occurredOn: z.string().refine(isIsoDate, t('date_invalid')),
       category: z
         .string()
         .refine((v) => categoryOptions.some((c) => c.code === v), t('category_required')),
+      // Empty for an expense that is not split.
+      lines: z.array(z.object({ category: z.string(), amount: z.string() })),
       accountId: z.string().min(1, t('envelope_required')),
       fundingSource: z.enum(['Individual', 'HouseholdFunds']),
       paidByPersonId: z.string(),
@@ -157,6 +169,34 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     .superRefine((v, ctx) => {
       if (editing && v.reason.length === 0)
         ctx.addIssue({ code: 'custom', path: ['reason'], message: t('reason_required') });
+      const refuseLine = (index: number, field: 'category' | 'amount', message: string) => {
+        ctx.addIssue({ code: 'custom', path: ['lines', index, field], message });
+      };
+      v.lines.forEach((line, index) => {
+        if (!categoryOptions.some((c) => c.code === line.category))
+          refuseLine(index, 'category', t('category_required'));
+        if (normalizeAmount(line.amount, currency) === null)
+          refuseLine(
+            index,
+            'amount',
+            t(amountErrorKey(line.amount, currency, 'amount_invalid'), { currency }),
+          );
+      });
+      // On the last line, which takes the focus.
+      if (
+        v.lines.length > 0 &&
+        v.lines.every((line) => normalizeAmount(line.amount, currency) !== null)
+      ) {
+        const left = leftToAssign(normalizeAmount(v.amount, currency), v.lines, currency);
+        if (left !== null && left !== 0)
+          refuseLine(
+            v.lines.length - 1,
+            'amount',
+            t(left > 0 ? 'lines_left' : 'lines_over', {
+              amount: fmt.money(minorToDecimal(Math.abs(left)), { currency }),
+            }),
+          );
+      }
       const account = accounts.find((a) => a.id === v.accountId);
       if (account?.visibility === 'Household' && v.fundingSource === 'Individual') {
         if (!v.paidByPersonId)
@@ -174,7 +214,15 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     amount: fmt.amountInput(source?.amount ?? ''),
     description: source?.description ?? '',
     occurredOn: source?.occurredOn ?? todayLocal(),
+    merchant: source?.merchant ?? '',
     category: source?.category ?? firstCategory,
+    lines:
+      source && source.lines.length > 1
+        ? source.lines.map((line) => ({
+            category: line.category,
+            amount: fmt.amountInput(line.amount),
+          }))
+        : [],
     accountId: source?.accountId ?? initialAccount,
     fundingSource: (source?.fundingSource as FundingSource | undefined) ?? 'Individual',
     paidByPersonId:
@@ -191,6 +239,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     getValues,
     reset,
     setFocus,
+    clearErrors,
     formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
@@ -206,6 +255,23 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   const shared = !personal;
   const split = shared && values.fundingSource === 'Individual';
   const participantIds = values.participantIds ?? [];
+  const lines = useWatch({ control, name: 'lines' });
+  const splitCategories = () => {
+    const first = getValues('category');
+    changed.current.add('lines');
+    const second = categoryOptions.find((c) => c.code !== first)?.code ?? '';
+    setValue(
+      'lines',
+      [first, second].map((code) => ({ category: code, amount: '' })),
+      { shouldDirty: true },
+    );
+  };
+  const toOneCategory = (category: string) => {
+    changed.current.add('category').add('lines');
+    setValue('category', category, { shouldDirty: true, shouldValidate: true });
+    setValue('lines', [], { shouldDirty: true });
+    clearErrors('lines');
+  };
   const memberName = (personId: string | null | undefined) =>
     members.find((m) => m.personId === personId)?.displayName ?? '';
   const ownerName = personal
@@ -221,7 +287,8 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     amount && isIsoDate(date)
       ? {
           amount,
-          category: values.category ?? firstCategory,
+          categories:
+            lines.length > 0 ? lines.map((l) => l.category) : [values.category ?? firstCategory],
           from: shiftDays(date, -2),
           to: shiftDays(date, 2),
           pageSize: 5,
@@ -293,10 +360,13 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
       JSON.stringify(typed[name]) !== JSON.stringify(old[name]);
     // One choice on screen: who paid.
     const payerChanged = isChanged('fundingSource') || isChanged('paidByPersonId');
+    // Likewise one category or several.
+    const categoryChanged = isChanged('category') || isChanged('lines');
     reset(valuesOf(latest));
     for (const name of Object.keys(old) as (keyof typeof old)[]) {
       const isPayer = name === 'fundingSource' || name === 'paidByPersonId';
-      if (isPayer ? payerChanged : isChanged(name))
+      const isCategory = name === 'category' || name === 'lines';
+      if (isPayer ? payerChanged : isCategory ? categoryChanged : isChanged(name))
         setValue(name, typed[name], { shouldDirty: true });
     }
     setExpense(latest);
@@ -307,11 +377,22 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     handleSubmit((data) => {
       if (blocked) return;
       const note = data.description.trim();
+      const merchant = data.merchant.trim();
+      const total = normalizeAmount(data.amount, currency) ?? data.amount;
+      const typed = data.lines.map((line) => ({
+        category: line.category,
+        amount: normalizeAmount(line.amount, currency) ?? line.amount,
+      }));
+      // The server refuses a category alone for a split expense, so that nothing drops the lines unasked.
+      const unsplit = expense !== undefined && expense.lines.length > 1 && typed.length === 0;
+      const sentLines = unsplit ? [{ category: data.category, amount: total }] : typed;
       const input: ExpenseInput = {
         accountId: data.accountId,
-        amount: normalizeAmount(data.amount, currency) ?? data.amount,
+        amount: total,
         occurredOn: data.occurredOn,
-        category: data.category,
+        category: sentLines.length > 0 ? null : data.category,
+        lines: sentLines.length > 0 ? sentLines : null,
+        merchant: editing ? merchant : merchant || null,
         fundingSource: personal ? 'Individual' : data.fundingSource,
         paidByPersonId: split ? data.paidByPersonId : null,
         participantIds: split ? data.participantIds : [],
@@ -354,14 +435,19 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
             // Whatever was changed while the save ran belongs to the next expense, so it stays.
             const now = getValues();
             const next = changed.current;
-            setCarriedOver(next.has('amount') || next.has('description'));
+            const nextLines = [...next].some((name) => name.startsWith('lines'));
+            setCarriedOver(
+              next.has('amount') || next.has('description') || next.has('merchant') || nextLines,
+            );
             // First the focus: reset drops the field refs until the next render.
             if (next.size === 0) setFocus('amount');
             reset({
               ...now,
               amount: next.has('amount') ? now.amount : '',
               description: next.has('description') ? now.description : '',
+              merchant: next.has('merchant') ? now.merchant : '',
               category: next.has('category') ? now.category : firstCategory,
+              lines: nextLines ? now.lines : [],
             });
             // The confirmation is at the top.
             if (body.current) body.current.scrollTop = 0;
@@ -432,16 +518,60 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
           />
         </Field>
 
+        <Field
+          id="expense-merchant"
+          label={t('merchant')}
+          hint={t('what_for_optional')}
+          error={errors.merchant?.message}
+        >
+          <Input
+            id="expense-merchant"
+            maxLength={MAX_MERCHANT}
+            autoComplete="off"
+            {...register('merchant')}
+            aria-invalid={!!errors.merchant}
+          />
+        </Field>
+
         <fieldset>
           <legend className="text-label text-text-2 mb-1.5 font-semibold">{t('category')}</legend>
-          <div className="flex flex-wrap gap-2">
-            {categoryOptions.map((c) => (
-              <label key={c.code} className={chip}>
-                <input type="radio" value={c.code} className="sr-only" {...register('category')} />
-                {c.name}
-              </label>
-            ))}
-          </div>
+          {lines.length > 0 ? (
+            <CategoryLinesField
+              // REASON: the field edits only `lines`, and Control is invariant in the form's values.
+              control={control as unknown as Control<CategoryLinesValues>}
+              options={categoryOptions}
+              categoryName={categories.name}
+              amount={amount}
+              currency={currency}
+              onSingle={toOneCategory}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {categoryOptions.map((c) => (
+                <label key={c.code} className={chip}>
+                  <input
+                    type="radio"
+                    value={c.code}
+                    className="sr-only"
+                    {...register('category')}
+                  />
+                  {c.name}
+                </label>
+              ))}
+            </div>
+          )}
+          {lines.length === 0 && categoryOptions.length > 1 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mt-2 gap-1 max-md:min-h-11"
+              onClick={splitCategories}
+            >
+              <Split className="size-4" />
+              {t('split_categories')}
+            </Button>
+          )}
           {errors.category && (
             <p role="alert" className="text-destructive text-label mt-1">
               {errors.category.message}
@@ -606,7 +736,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
               <ul className="space-y-1 text-sm">
                 {matches.map((m) => (
                   <li key={m.id}>
-                    {fmt.date(m.occurredOn)} · {categories.name(m.category)} ·{' '}
+                    {fmt.date(m.occurredOn)} · {categories.namesOf(m)} ·{' '}
                     {fmt.money(m.amount, { currency })} · {accountName(m.accountId)} ·{' '}
                     {m.addedByDisplayName}
                   </li>

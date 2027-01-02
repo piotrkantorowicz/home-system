@@ -27,6 +27,9 @@ export function useCategories() {
     if (isBuiltIn(code)) return t(`categories.${code}`);
     return query.isPending ? '' : t('category_unknown');
   };
+  /** All categories of an expense, the largest first. */
+  const namesOf = (expense: { lines: readonly { category: string }[] }) =>
+    expense.lines.map((line) => name(line.category)).join(', ');
   const option = (category: Category): CategoryOption => ({
     code: category.code,
     name: nameOf(category),
@@ -35,6 +38,7 @@ export function useCategories() {
     query,
     find,
     name,
+    namesOf,
     /** What can be chosen now. */
     active: all.filter((c) => !c.isArchived).map(option),
     /** Kept on old expenses only. */

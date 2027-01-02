@@ -406,7 +406,12 @@ describe("The budget's categories elsewhere", () => {
       actorDisplayName: 'Alex',
       reason: null,
       createdAt: '2026-10-01T10:00:00Z',
-      snapshot: { ...snapshot, category },
+      snapshot: {
+        ...snapshot,
+        category,
+        merchant: null,
+        lines: [{ category, amount: '10.00' }],
+      },
     });
     const expense = {
       ...snapshot,
@@ -414,6 +419,8 @@ describe("The budget's categories elsewhere", () => {
       accountId: 'a1',
       category: GARDEN,
       description: null,
+      merchant: null,
+      lines: [{ category: GARDEN, amount: '10.00' }],
       revision: 2,
       createdAt: '2026-10-01T10:00:00Z',
       history: [revision(1, 'Health'), revision(2, GARDEN)],

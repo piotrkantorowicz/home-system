@@ -579,5 +579,16 @@
     "pink": "Różowy",
     "brown": "Brązowy",
     "grey": "Szary"
-  }
+  },
+  "merchant": "Sklep lub sprzedawca",
+  "field_merchant": "Sklep lub sprzedawca",
+  "split_categories": "Podziel na kategorie",
+  "line_category": "Kategoria {{number}}",
+  "line_amount": "{{name}}, kwota w {{currency}}",
+  "line_remove": "Usuń: {{name}}",
+  "line_add": "Dodaj kategorię",
+  "lines_need_amount": "Wpisz kwotę, aby zobaczyć, ile zostało.",
+  "lines_complete": "Cała kwota jest przypisana.",
+  "lines_left": "Zostało do przypisania: {{amount}}.",
+  "lines_over": "Przypisano za dużo o {{amount}}."
 }

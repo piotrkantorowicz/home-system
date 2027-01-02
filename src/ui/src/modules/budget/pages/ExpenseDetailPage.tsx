@@ -25,6 +25,8 @@ import { useBudgetAccess } from '../hooks/useBudgetAccess';
 import { useCategories } from '../hooks/useCategories';
 import { toMinor } from '../lib/money';
 
+import type { ReactNode } from 'react';
+
 /** Payer shares cycle through the chart series (series-4 is too pale on the track). */
 const SHARE_FILLS = ['bg-series-2', 'bg-series-3', 'bg-highlight'] as const;
 
@@ -70,7 +72,7 @@ export default function ExpenseDetailPage() {
 
   const expense = query.data;
   const account = accounts.data?.find((a) => a.id === expense.accountId);
-  const category = categories.name(expense.category);
+  const category = categories.namesOf(expense);
   const title = expense.description?.trim() ? expense.description.trim() : category;
   const canChange =
     !expense.isVoided && (level === 'adult' || expense.addedByPersonId === myPersonId);
@@ -85,6 +87,28 @@ export default function ExpenseDetailPage() {
       : owed
         ? `${t('paid_sentence', { name: payer })} ${t('owe_sentence', { name: payer, amount: money(owed.amount) })}`
         : t('paid_sentence', { name: payer });
+
+  const details: [label: string, value: ReactNode][] = [
+    [t('detail_envelope'), account?.name ?? '—'],
+    [
+      t('detail_category'),
+      expense.lines.length > 1 ? (
+        <ul className="space-y-1">
+          {expense.lines.map((line) => (
+            <li key={line.category} className="flex max-w-xs justify-between gap-3">
+              <span>{categories.name(line.category)}</span>
+              <MoneyText amount={line.amount} currency={currency} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        category
+      ),
+    ],
+    [t('detail_date'), formatDate(expense.occurredOn)],
+    ...(expense.merchant ? [[t('merchant'), expense.merchant] satisfies [string, string]] : []),
+    [t('recorded_by_label'), expense.addedByDisplayName],
+  ];
 
   return (
     <PageContainer>
@@ -156,12 +180,7 @@ export default function ExpenseDetailPage() {
             {t('details')}
           </h2>
           <dl className="grid gap-4 sm:grid-cols-2">
-            {[
-              [t('detail_envelope'), account?.name ?? '—'],
-              [t('detail_category'), category],
-              [t('detail_date'), formatDate(expense.occurredOn)],
-              [t('recorded_by_label'), expense.addedByDisplayName],
-            ].map(([label, value]) => (
+            {details.map(([label, value]) => (
               <div key={label}>
                 <dt className="text-text-2 text-xs font-semibold">{label}</dt>
                 <dd>{value}</dd>
