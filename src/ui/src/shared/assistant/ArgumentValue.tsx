@@ -1,7 +1,7 @@
 import { usePreferences } from '@shared/hooks/usePreferences';
 import { useTranslation } from 'react-i18next';
 
-import { argumentLabel, argumentNumber, argumentText } from './actionText';
+import { argumentLabel, argumentNumber, argumentText, isCategoryCode } from './actionText';
 import { nameOf } from './nameOf';
 
 import type { Names } from './nameOf';
@@ -17,8 +17,11 @@ interface ArgumentValueProps {
 export function ArgumentValue({ name, value, names }: ArgumentValueProps) {
   const { t, i18n } = useTranslation();
   const { prefs } = usePreferences();
-  const text = (sent: string) =>
-    nameOf(names, sent, argumentText(t, i18n.language, name, sent, prefs.thinSpaceThousands));
+  const text = (sent: string) => {
+    const plain = argumentText(t, i18n.language, name, sent, prefs.thinSpaceThousands);
+    // A built-in category is named by a word, such as `Other`, which a note can hold as well.
+    return name !== 'category' && isCategoryCode(sent) ? plain : nameOf(names, sent, plain);
+  };
 
   // Not `none`: for several writes a null keeps what is saved or takes a default.
   if (value === null || value === undefined) return t('assistant.not_set');

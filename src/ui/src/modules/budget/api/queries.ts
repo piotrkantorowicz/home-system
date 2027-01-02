@@ -81,6 +81,28 @@ export function useAccountsQuery(enabled = true) {
   });
 }
 
+export function categoriesOptions(subject: string | undefined, householdId: string | undefined) {
+  return queryOptions({
+    queryKey: budgetQueryKeys.categories(subject, householdId),
+    queryFn: async ({ signal }) => {
+      const result = await api.GET('/api/budget/categories', { signal });
+      checkResponse(result);
+      if (!result.data) throw new Error('Missing categories response');
+      return result.data;
+    },
+  });
+}
+
+/** Every category, archived ones included. */
+export function useCategoriesQuery() {
+  const auth = useAuth();
+  const { household } = useHousehold();
+  return useQuery({
+    ...categoriesOptions(auth.user?.profile.sub, household?.id),
+    enabled: auth.isAuthenticated && !!household,
+  });
+}
+
 export function expensesOptions(
   subject: string | undefined,
   householdId: string | undefined,
@@ -498,6 +520,53 @@ export function useBudgetMutation() {
     networkMode: 'always',
     mutationFn: mutateBudget,
     // A 409 means someone else changed the row: refetch either way so the next attempt is current.
+    onSettled: () => refreshAfterSave(client),
+  });
+}
+
+interface CategoryInput {
+  name: string;
+  icon: string;
+  colour: string;
+}
+
+type CategoryAction =
+  | { kind: 'create'; input: CategoryInput }
+  | { kind: 'update'; code: string; expectedRevision: number; input: CategoryInput }
+  | { kind: 'archive' | 'restore'; code: string; expectedRevision: number };
+
+async function mutateCategory(action: CategoryAction) {
+  const result = await (() => {
+    if (action.kind === 'create') return api.POST('/api/budget/categories', { body: action.input });
+    const { code, expectedRevision } = action;
+    const params = { path: { code } };
+    switch (action.kind) {
+      case 'update':
+        return api.PUT('/api/budget/categories/{code}', {
+          params,
+          body: { ...action.input, expectedRevision },
+        });
+      case 'archive':
+        return api.POST('/api/budget/categories/{code}/archive', {
+          params,
+          body: { expectedRevision },
+        });
+      case 'restore':
+        return api.POST('/api/budget/categories/{code}/restore', {
+          params,
+          body: { expectedRevision },
+        });
+    }
+  })();
+  checkResponse(result);
+}
+
+export function useCategoryMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: mutateCategory,
+    // Names and colours show on every Budget screen; a 409 refreshes them too.
     onSettled: () => refreshAfterSave(client),
   });
 }
