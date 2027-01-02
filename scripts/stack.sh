@@ -322,12 +322,22 @@ up_containers() {
 }
 
 # On the first boot the worker applies all blueprints at once, in no fixed order. Ours needs Authentik's own flows and fails
-# while they are missing, and the worker tries again only an hour later. So it is applied here until it works.
+# while they are missing, and the worker tries again only an hour later. So it is applied here until it works. The command
+# gets its own process group, so that one that hangs can be stopped: macOS has no `timeout`.
 apply_blueprint() {
-  local started=$SECONDS output
-  until output=$(compose exec -T authentik-worker ak apply_blueprint custom/home-system.yaml 2>&1); do
+  local started=$SECONDS output="$state/blueprint.log" reason="the command did not finish" pid
+  while true; do
+    set -m
+    compose exec -T authentik-worker ak apply_blueprint custom/home-system.yaml > "$output" 2>&1 < /dev/null &
+    pid=$!
+    set +m
+    trap 'kill -TERM -- "-$pid" 2>/dev/null; exit 130' INT TERM
+    while group_lives "$pid" && (( SECONDS - started < timeout )); do sleep 0.5; done
+    if group_lives "$pid"; then kill -TERM -- "-$pid" 2>/dev/null; else reason=$(tail -n 1 "$output"); fi
+    wait "$pid" 2>/dev/null && { trap - INT TERM; return; }
+    trap - INT TERM
     if (( SECONDS - started >= timeout )); then
-      die "infra: the blueprint of Authentik was not applied after ${timeout}s: $(echo "$output" | tail -n 1)"
+      die "infra: the blueprint of Authentik was not applied after ${timeout}s: $reason"
     fi
     sleep 2
   done

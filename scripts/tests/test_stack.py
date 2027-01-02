@@ -45,6 +45,7 @@ ENV = {
 #   listening-<name>   the fake API or UI is up
 #   curl-failures      this many calls of curl still fail
 #   blueprint-failures   the sign-in is not set up yet, and applying the blueprint still fails this many times
+#   blueprint-hangs      applying the blueprint never returns; the file gets its process id
 #   fail-migrate, fail-server, never-ready   switches set by a test
 FAKE = r'''
 import json, os, signal, subprocess, sys, time
@@ -108,6 +109,9 @@ if name == "docker":
     elif command == "down":
         running_file.write_text("")
     elif command == "exec":
+        if (state / "blueprint-hangs").exists():
+            (state / "blueprint-hangs").write_text(str(os.getpid()))
+            time.sleep(300)
         failures = state / "blueprint-failures"
         left = int(failures.read_text())
         if left > 0:
@@ -411,8 +415,16 @@ class StackTests(unittest.TestCase):
 
     def test_blueprint_that_never_applies_stops_up_with_the_reason(self):
         (self.state / "blueprint-failures").write_text("99")
-        self.stack("up", "infra", code=1, timeout="1")
+        self.stack("up", "infra", code=1, timeout="4")
         self.assertIn("flow is missing", self.output)
+
+    def test_blueprint_command_that_hangs_is_stopped(self):
+        (self.state / "blueprint-failures").write_text("0")
+        (self.state / "blueprint-hangs").touch()
+        self.stack("up", "infra", code=1, timeout="2")
+        self.assertIn("the command did not finish", self.output)
+        self.assertFalse(alive(int((self.state / "blueprint-hangs").read_text())))
+        self.assertFalse((self.root / ".stack/lock").exists())
 
     def test_blueprint_that_is_there_is_not_applied_again(self):
         self.stack("up", "infra")
