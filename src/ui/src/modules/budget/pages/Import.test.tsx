@@ -1,8 +1,8 @@
 import { queryClient as appQueryClient } from '@shared/api/queryClient';
 import { ToastProvider } from '@shared/context/ToastContext';
 import i18n, { initI18n } from '@shared/lib/i18n';
-import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager, QueryClient } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -701,6 +701,43 @@ describe('Import statement', () => {
         expect(screen.queryByText(failed)).not.toBeInTheDocument();
       }
     } finally {
+      client.clear();
+      client.setDefaultOptions(appDefaults);
+    }
+  });
+
+  it('still shows a duplicate found before when the check is repeated on focus and fails', async () => {
+    client = appQueryClient;
+    client.clear();
+    client.setDefaultOptions({ queries: { ...appDefaults.queries, retry: false, staleTime: 0 } });
+    try {
+      withSpecialRows();
+      let failing = false;
+      server.use(
+        http.get(`${BASE}/api/budget/expenses`, () =>
+          failing
+            ? new HttpResponse(null, { status: 500 })
+            : HttpResponse.json({ items: [match], totalCount: 1, page: 1, pageSize: 1 }),
+        ),
+      );
+      const review = await previewStatement();
+      const amount = within(review).getByLabelText(/Amount in PLN/);
+      await userEvent.type(amount, '61,40');
+      expect(await screen.findByText(/^Looks like Bakery run/)).toBeInTheDocument();
+
+      failing = true;
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+
+      await waitFor(() => {
+        expect(amount).toHaveAccessibleDescription(
+          /^Could not check whether this expense is already on your list\. Looks like Bakery run/,
+        );
+      });
+    } finally {
+      focusManager.setFocused(undefined);
       client.clear();
       client.setDefaultOptions(appDefaults);
     }

@@ -9,6 +9,7 @@ import { amountErrorKey } from '../lib/money';
 
 import type { EnteredAmountCheck } from '../hooks/useEnteredAmountCheck';
 import type { ReviewRow } from '../lib/imports';
+import type { Expense } from '../types';
 
 export interface ForeignAmountProps {
   row: ReviewRow;
@@ -27,6 +28,11 @@ export function ForeignAmount({ row, currency, check, onChange }: ForeignAmountP
   const messageId = useId();
   const refused = check.status === 'refused';
 
+  const looksLike = (match: Expense) =>
+    t('import_entered_duplicate', {
+      description: match.description ?? categories.name(match.category),
+      day: dayShort(match.occurredOn),
+    });
   const message = () => {
     switch (check.status) {
       case 'empty':
@@ -36,12 +42,11 @@ export function ForeignAmount({ row, currency, check, onChange }: ForeignAmountP
       case 'checking':
         return t('duplicates_checking');
       case 'failed':
-        return t('import_entered_check_failed');
+        return [t('import_entered_check_failed'), check.match && looksLike(check.match)]
+          .filter(Boolean)
+          .join(' ');
       case 'duplicate':
-        return t('import_entered_duplicate', {
-          description: check.match.description ?? categories.name(check.match.category),
-          day: dayShort(check.match.occurredOn),
-        });
+        return looksLike(check.match);
       case 'clear':
         return null;
     }
