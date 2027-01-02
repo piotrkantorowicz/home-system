@@ -27,7 +27,7 @@ internal sealed class BudgetContextTools
             new GetBudgetContextQuery(user.AuthSubject()), ct));
 
     [McpServerTool(Name = "get_budget_summary", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Returns one month's spending by envelope and by category, the income of the same scope and the difference, with exact totals as decimal strings. \"Shared\" covers household envelopes (owners and adults only); \"Personal\" covers one person's envelopes. Voided entries never count.")]
+    [Description("Returns one month's spending by envelope and by category, the income of the same scope and the difference, with exact totals as decimal strings. \"Shared\" covers household envelopes (owners and adults only); \"Personal\" covers one person's envelopes. Spent is gross (expenses of the month) minus refunded (refunds received in the month, also for older expenses), so it can be below zero. Voided entries never count.")]
     public static Task<SummaryDto> GetBudgetSummary(
         McpToolUser user,
         IQueryDispatcher dispatcher,

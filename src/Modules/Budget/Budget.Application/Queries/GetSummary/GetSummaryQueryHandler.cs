@@ -54,6 +54,20 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
             .GroupBy(a => a.Category)
             .Select(g => new { Category = g.Key, Total = g.Sum(a => a.Amount) })
             .ToListAsync(ct);
+        // A refund counts in the month it came back, for the envelope and categories of its expense.
+        var refunds = db.Refunds.AsNoTracking()
+            .Where(r => !r.IsVoided && r.ReceivedOn >= start && r.ReceivedOn < next)
+            .Join(db.Expenses.Where(e => ids.Contains(e.BudgetAccountId)), r => r.ExpenseId, e => e.Id, (r, e) => new { Refund = r, e.BudgetAccountId });
+        var refundedByAccount = await refunds
+            .GroupBy(r => r.BudgetAccountId)
+            .Select(g => new { AccountId = g.Key, Total = g.Sum(r => r.Refund.Amount) })
+            .ToDictionaryAsync(g => g.AccountId, g => g.Total, ct);
+        var refundedByCategory = await refunds
+            .SelectMany(r => r.Refund.CategoryLines)
+            .GroupBy(l => l.Category)
+            .Select(g => new { Category = g.Key, Total = g.Sum(l => l.Amount) })
+            .ToDictionaryAsync(g => g.Category, g => g.Total, ct);
+
         var limits = await db.MonthlyLimits.AsNoTracking()
             .Where(l => ids.Contains(l.BudgetAccountId) && l.MonthStart == start)
             .Select(l => new { l.BudgetAccountId, l.Amount, l.Revision })
@@ -71,15 +85,16 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
         var envelopes = accounts
             .Select(a =>
             {
-                var spent = byAccount.GetValueOrDefault(a.Id)?.Total ?? 0m;
+                var gross = byAccount.GetValueOrDefault(a.Id)?.Total ?? 0m;
+                var refunded = refundedByAccount.GetValueOrDefault(a.Id);
                 limitByAccount.TryGetValue(a.Id, out var limit);
-                return (Account: a, Spent: spent, Limit: limit);
+                return (Account: a, Gross: gross, Refunded: refunded, Spent: gross - refunded, Limit: limit);
             })
-            .Where(x => !x.Account.IsArchived || x.Spent > 0 || x.Limit is not null)
+            .Where(x => !x.Account.IsArchived || x.Gross > 0 || x.Refunded > 0 || x.Limit is not null)
             .OrderBy(x => x.Account.Name, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Account.Id.Value)
             .Select(x => new SummaryEnvelopeDto(
                 x.Account.Id.Value, x.Account.Name, x.Account.Visibility.ToString(), x.Account.OwnerPersonId, x.Account.IsArchived,
-                F(x.Spent),
+                F(x.Gross), F(x.Refunded), F(x.Spent),
                 byAccount.GetValueOrDefault(x.Account.Id)?.Count ?? 0,
                 x.Limit is null ? null : F(x.Limit.Amount),
                 x.Limit?.Revision,
@@ -87,14 +102,18 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
                 x.Limit is not null && x.Spent > x.Limit.Amount))
             .ToList();
 
-        var categories = byCategory
-            .OrderByDescending(c => c.Total).ThenBy(c => c.Category.Value, StringComparer.Ordinal)
-            .Select(c => new SummaryCategoryDto(c.Category.Value, F(c.Total)))
+        var grossByCategory = byCategory.ToDictionary(c => c.Category, c => c.Total);
+        var categories = grossByCategory.Keys.Union(refundedByCategory.Keys)
+            .Select(c => (Category: c.Value, Gross: grossByCategory.GetValueOrDefault(c), Refunded: refundedByCategory.GetValueOrDefault(c)))
+            .OrderByDescending(c => c.Gross - c.Refunded).ThenBy(c => c.Category, StringComparer.Ordinal)
+            .Select(c => new SummaryCategoryDto(c.Category, F(c.Gross), F(c.Refunded), F(c.Gross - c.Refunded)))
             .ToList();
 
-        var spent = byAccount.Values.Sum(a => a.Total);
+        var gross = byAccount.Values.Sum(a => a.Total);
+        var refunded = refundedByAccount.Values.Sum();
+        var spent = gross - refunded;
         return new SummaryDto(
-            month.ToString(), shared ? "Shared" : "Personal", currency.ToString(), F(spent), byAccount.Values.Sum(a => a.Count),
+            month.ToString(), shared ? "Shared" : "Personal", currency.ToString(), F(gross), F(refunded), F(spent), byAccount.Values.Sum(a => a.Count),
             F(income), F(income - spent), envelopes, categories);
     }
 }

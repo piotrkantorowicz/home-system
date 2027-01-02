@@ -23,7 +23,30 @@ internal sealed class GetExpenseQueryHandler(BudgetAccessService access, IBudget
             .OrderBy(r => r.RevisionNumber)
             .ToListAsync(ct);
 
-        return row.ToDto(caller) with { History = [.. revisions.Select(ToDto)] };
+        var refunds = await db.Refunds.AsNoTracking()
+            .Where(r => r.ExpenseId == id)
+            .OrderBy(r => r.ReceivedOn).ThenBy(r => r.Id)
+            .AsSplitQuery()
+            .ToListAsync(ct);
+
+        return row.ToDto(caller) with
+        {
+            Refunds = [.. refunds.Select(r => ToDto(r, caller))],
+            History = [.. revisions.Select(ToDto)],
+        };
+    }
+
+    private static RefundDto ToDto(Domain.Entities.Refund r, BudgetCaller caller)
+    {
+        string Name(Guid id, string stored) => caller.FindMember(id)?.DisplayName ?? stored;
+
+        return new RefundDto(
+            r.Id.Value, r.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), r.ReceivedOn, r.Note,
+            [.. r.Shares.OrderBy(s => s.PersonId).Select(s => new ExpenseShareDto(
+                s.PersonId, Name(s.PersonId, s.PersonDisplayName), s.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)))],
+            ExpenseReadExtensions.ToLines("", r.Amount, [.. r.CategoryLines.Select(l => new LineRow(l.Category.Value, l.Amount))]),
+            r.AddedByPersonId, Name(r.AddedByPersonId, r.AddedByDisplayName), r.CreatedAt, r.Revision, r.IsVoided, r.VoidReason,
+            r.VoidedByPersonId is { } voider ? Name(voider, r.VoidedByDisplayName ?? "") : null, r.VoidedAt);
     }
 
     private static ExpenseRevisionDto ToDto(Budget.Domain.Entities.ExpenseRevision r)

@@ -40,7 +40,11 @@ internal static class CategoryInput
 
     /// <summary>Reads input that <see cref="Validate"/> accepted.</summary>
     public static CategorySplit Parse(string? category, IReadOnlyList<ExpenseLineInput>? lines)
-        => lines is null ? CategorySplit.Of(Code(category)) : CategorySplit.Of([.. lines.Select(Line)]);
+        => lines is null ? CategorySplit.Of(Code(category)) : CategorySplit.Of(ParseLines(lines));
+
+    /// <summary>The lines of already checked input.</summary>
+    /// <param name="lines">Checked input.</param>
+    public static List<CategoryLine> ParseLines(IReadOnlyList<ExpenseLineInput> lines) => [.. lines.Select(Line)];
 
     private static CategoryLine Line(ExpenseLineInput line)
         => Money.TryParsePositive(line.Amount, out var amount)
