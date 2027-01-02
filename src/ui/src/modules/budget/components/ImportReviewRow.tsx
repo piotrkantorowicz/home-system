@@ -3,8 +3,10 @@ import { formatDayShort } from '@shared/lib/format';
 import { memo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { isSelectable } from '../lib/imports';
+import { amountChange, canTick, isSelectable } from '../lib/imports';
 import { EXPENSE_CATEGORIES } from '../types';
+
+import { EnteredAmountMatches } from './EnteredAmountMatches';
 
 import type { ReviewRow } from '../lib/imports';
 import type { ExpenseCategory } from '../types';
@@ -28,15 +30,26 @@ export interface ImportReviewRowProps {
   row: ReviewRow;
   /** As written. The dates are written here instead, so that only a changed row formats them. */
   amount: string;
+  /** The budget's, once it is loaded. */
+  currency: string | undefined;
   errors: string[] | undefined;
   envelopeGroups: EnvelopeGroup[];
   defaultId: string;
   onChange: (sourceKey: string, change: Partial<ReviewRow>) => void;
 }
 
-function Row({ row, amount, errors, envelopeGroups, defaultId, onChange }: ImportReviewRowProps) {
+function Row({
+  row,
+  amount,
+  currency,
+  errors,
+  envelopeGroups,
+  defaultId,
+  onChange,
+}: ImportReviewRowProps) {
   const { t, i18n } = useTranslation('budget');
   const tickId = useId();
+  const amountId = useId();
   const { candidate } = row;
   const key = candidate.sourceKey;
   const selectable = isSelectable(candidate);
@@ -65,7 +78,7 @@ function Row({ row, amount, errors, envelopeGroups, defaultId, onChange }: Impor
             id={tickId}
             aria-label={t('import_include_row', { description: candidate.description })}
             checked={row.selected}
-            disabled={!selectable}
+            disabled={!canTick(row)}
             onChange={(event) => {
               onChange(key, { selected: event.target.checked });
             }}
@@ -151,6 +164,35 @@ function Row({ row, amount, errors, envelopeGroups, defaultId, onChange }: Impor
           )}
         </div>
       </div>
+      {candidate.kind === 'Cash' && (
+        <p className="text-text-2 text-meta mt-1 ps-12 @4xl:ps-9">{t('import_cash_row')}</p>
+      )}
+      {candidate.originalCurrency !== null && selectable && currency && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 ps-12 @4xl:ps-9">
+          <label htmlFor={amountId} className="text-meta">
+            {t('import_row_amount', { currency })}
+          </label>
+          <Input
+            id={amountId}
+            aria-label={t('import_row_amount_for', {
+              currency,
+              description: candidate.description,
+            })}
+            className="w-32"
+            inputMode="decimal"
+            autoComplete="off"
+            value={row.amountText}
+            onChange={(event) => {
+              onChange(key, amountChange(event.target.value, currency));
+            }}
+          />
+          {row.amount === null ? (
+            <p className="text-text-2 text-meta">{t('import_row_amount_hint')}</p>
+          ) : (
+            <EnteredAmountMatches amount={row.amount} occurredOn={candidate.occurredOn} />
+          )}
+        </div>
+      )}
       {looksLike && (
         <p className="text-text-2 text-meta mt-1 ps-12 @4xl:ps-9">
           {more > 0

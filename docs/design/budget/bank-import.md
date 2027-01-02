@@ -8,7 +8,7 @@ Prepared: 2026-10-25 (#669)
 
 Parent design: [Budget design](README.md), deferred follow-up F1 (§3). Everything in that document still applies unless this one says otherwise: money rules (§4), access (§5), duplicate hints and request identity (§6), API conventions (§8).
 
-Extended by [planning.md](planning.md) §10 (incoming, cash and foreign rows) and §4 (merchant), for #1444, #1449 and #1450. Until those ship, the rules below describe the import.
+Extended by [planning.md](planning.md) §10 (incoming rows) and §4 (merchant), for #1444 and #1449. Until those ship, the rules below describe the import.
 
 ## 1. Summary
 
@@ -67,12 +67,16 @@ A row is a **candidate** when all of these hold:
 
 1. The amount is negative, i.e. money leaving the account.
 2. The row is booked: Revolut `State = COMPLETED` (Polish export: `ZAKOŃCZONO`), and not an mBank or ING blocked-funds row (`blokada`).
-3. Its currency is the Budget currency. A row in another currency is listed as skipped with `CurrencyMismatch`, which covers Revolut's multi-currency pockets. Card payments made abroad on a PLN account are booked in PLN and are candidates. Revolut's per-currency balance groups make this obvious.
-4. It is not an own-account movement. This covers Revolut `Type` of `EXCHANGE` or `TOPUP` and pocket transfers, each Polish bank's own-transfer type (`Przelew własny`, `Przelew na rachunek własny`; #670 confirms the exact strings), and credit-card repayments (mBank `RĘCZNA SPŁATA KARTY KREDYT.`, plus the automatic variant). A card repayment moves money to the card, so treating it as spending would count the card purchases twice. Where a bank has no own-transfer marker, the row stays a candidate and the user deselects it in the review.
+3. It is not an own-account movement, whatever its currency. This is tested before the direction, so a transfer in is listed as a transfer. This covers Revolut `Type` of `EXCHANGE` or `TOPUP` and pocket transfers, each Polish bank's own-transfer type (`Przelew własny`, `Przelew na rachunek własny`; #670 confirms the exact strings), and credit-card repayments (mBank `RĘCZNA SPŁATA KARTY KREDYT.`, plus the automatic variant). A card repayment moves money to the card, so treating it as spending would count the card purchases twice. Where a bank has no own-transfer marker, the row stays a candidate and the user deselects it in the review.
 
-Everything else is **listed as skipped** with its reason, so the user can see nothing was dropped: incoming money, refunds, ATM cash withdrawals, other currencies, pending rows and own transfers. v1 does not let the user turn a skipped row into an expense. Income and cash belong to F2, and refunds to F3; [planning.md](planning.md) §10 replaces this.
+Everything else is **listed as skipped** with its reason, so the user can see nothing was dropped: incoming money, refunds, pending rows and own transfers. The user cannot turn a skipped row into an expense; [planning.md](planning.md) §10 adds incoming money.
 
-ATM withdrawals are skipped because cash leaving the account is not yet spending; that is what F2 cash accounts are for. Bank fees and card payments are candidates.
+Two kinds of candidate are never ticked for the user:
+
+- **Cash withdrawals** (`kind` is `Cash`), recognised by the bank's type of operation. Budget has no cash account, so the review warns that cash purchases entered by hand would count twice. They carry no merchant key: the text often names the shop that the machine stands in.
+- **Rows in another currency**, such as Revolut's other pockets. They have `originalAmount` and `originalCurrency` and no `amount`: nothing is converted, and the user enters the amount in the Budget's currency. The description starts with the original one, e.g. `12.00 GBP`. Card payments made abroad on a PLN account are booked in PLN and are ordinary rows.
+
+An export without types of operation, such as Alior's, sets `hasOperationTypes` to false. Its withdrawals and own transfers are ordinary rows, and the review says so. Bank fees and card payments are ordinary rows too.
 
 ## 4. Duplicate rule
 
@@ -108,12 +112,12 @@ Enforcement: a unique index on `(budget_id, scope, source_key)`, where `scope` i
 
 | Status | Meaning | Default selection |
 |---|---|---|
-| `New` | No match | Selected |
+| `New` | No match | Selected, except cash and a row in another currency (§3) |
 | `AlreadyImported` | A non-void expense with the source key exists in the caller's visible scope for the chosen envelope | Not selectable |
 | `VoidedEarlier` | No live expense with the source key in the chosen envelope's scope, and a void one in any scope the caller sees: the household (adults), their own or a managed member's. Never another adult's (#964) | Not selected; the user can tick it |
 | `PossibleDuplicate` | No source-key match, but a visible non-void expense has the exact amount and an `OccurredOn` within two calendar days. This is the parent §6 rule **without the category term**. A candidate's category is only a suggestion (often `Other` on a first import) and can change per row, so matching on it would miss the manual entries this status exists to catch. For the same reason, changing a row's category never re-runs the check. Up to five matches are returned. | Not selected; the user can tick it ("Keep both") |
 
-A duplicate check uses only the expenses the caller can see, as `GET /expenses` does.
+A duplicate check uses only the expenses the caller can see, as `GET /expenses` does. A row in another currency is not checked in the preview, because its amount is not comparable; the review checks it with `GET /expenses` once the user has entered the amount.
 
 ## 5. Mapping to expenses
 
@@ -122,7 +126,7 @@ The user chooses **a default target envelope per import**; each row can name ano
 | Expense field | Default | Per-row override |
 |---|---|---|
 | Envelope | Chosen for the import | Yes (#964). Each envelope gets its own access, payer and duplicate rules; the preview's duplicate status is for the import's envelope, and a hit in another scope rejects that row. |
-| `Amount` | `abs(amount)` (Revolut: `abs(Amount) + Fee`) | No. The amount is what the bank says. |
+| `Amount` | `abs(amount)` (Revolut: `abs(Amount) + Fee`) | No. The amount is what the bank says. Only a row in another currency takes the amount that the user enters; its source key still uses the bank's. |
 | `OccurredOn` | Purchase date: the `DATA TRANSAKCJI: YYYY-MM-DD` in the mBank card-payment title when present, else the operation date (`#Data operacji`, ING `Data transakcji`, PKO `Data operacji`); Revolut: date part of `Started Date` | No |
 | `Category` | BI5 suggestion if one exists, else the import default, else `Other` | Yes |
 | `Description` | `counterparty — title`, or just the title when the counterparty is empty (mBank card payments), with bank padding and the `DATA TRANSAKCJI: …` suffix removed; normalised and truncated to `Expense.MaxDescriptionLength` (80). Example: `ALDI SP. Z O.O. /GLIWICE` | Yes |
@@ -152,7 +156,7 @@ Both routes sit under `/api/budget` and follow parent §8 conventions.
 
 | Route | Body | Result |
 |---|---|---|
-| `POST /imports/preview` | `multipart/form-data`: `file`, `budgetAccountId` | Profile, statement period, candidates (row key, date, amount, description, merchant key, suggested category, status, matches), skipped rows with reasons, parse issues. No side effects. |
+| `POST /imports/preview` | `multipart/form-data`: `file`, `budgetAccountId` | Profile, statement period, candidates (row key, date, amount, description, merchant key, suggested category, status, kind, original amount and currency, matches), skipped rows with reasons, whether the bank names types of operation, parse issues. No side effects. |
 | `POST /imports` | JSON: `clientRequestId`, `accountId`, selected rows (optional per-row `accountId`, `sourceKey`, `occurredOn`, `amount`, `description`, `category`, `fundingSource`, `paidByPersonId`, `participantIds`). The UI applies the §5 defaults; the server receives full rows. | `201 { expenseIds, created: true }`; a replay returns `200` with `created: false` |
 
 Import rows are user-asserted facts, exactly like manual entries. The server does not re-check them against a file it no longer has. A `sourceKey` must be exactly 64 lowercase hex characters and must appear at most once in a request; otherwise the request is rejected with 400, with a per-row validation error naming each offending row. A repeated key would otherwise derive the same revision request ID (§5.2) and collide on both unique indexes. In a personal envelope, a forged key only weakens the owner's own duplicate protection. In a household envelope, it can pre-claim a key, so another adult's later import of that row shows `AlreadyImported` or fails with 409. This residual risk is accepted: that adult can already write to the same envelope, and the row can still be recorded manually.
@@ -189,7 +193,8 @@ A statement can hold 1,000 rows, so the review must be usable without scrolling 
 
 - A bar stays at the foot of the screen with the number of selected rows, their sum and the only Import button. The sum is added in minor units and written with the Budget's currency. The bar counts every selected row and says how many of them the filter hides.
 - Rows can be filtered to all, new or duplicates. `Duplicates` is every status other than `New`, so no row is under neither. After a refused import a `Rejected` filter is offered and chosen, so that a filter never hides a refused row.
-- "Select all shown" ticks the shown rows with the status `New`. Under `Duplicates` it ticks the shown `PossibleDuplicate` and `VoidedEarlier` rows, because the person is looking at exactly those; ticking a possible duplicate is the "Keep both" of §4.3. Elsewhere those rows stay as the person left them. It is disabled once every row it would tick is ticked.
+- "Select all shown" ticks the shown rows with the status `New`. Under `Duplicates` it ticks the shown `PossibleDuplicate` and `VoidedEarlier` rows, because the person is looking at exactly those; ticking a possible duplicate is the "Keep both" of §4.3. Elsewhere those rows stay as the person left them. It never ticks cash or a row in another currency (§3). It is disabled once every row it would tick is ticked.
+- A row in another currency can be ticked only while it has a valid amount, and a new amount unticks it.
 - "Unselect all shown" clears every shown row. A single row can be ticked under any filter.
 - A category can be set for the ticked rows that are shown; it counts as chosen by the person (§5.1).
 - A new preview is brought into view, and a link before the rows moves the keyboard to the bar.

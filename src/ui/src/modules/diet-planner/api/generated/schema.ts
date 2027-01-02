@@ -3139,11 +3139,14 @@ export interface components {
             sourceKey: string;
             /** Format: date */
             occurredOn: string;
-            amount: string;
+            amount: null | string;
             description: string;
             merchantKey: null | string;
             suggestedCategory: null | string;
             status: string;
+            kind: string;
+            originalAmount: null | string;
+            originalCurrency: null | string;
             matches: components["schemas"]["ExpenseDto"][];
         };
         StatementIssueDto: {
@@ -3161,6 +3164,7 @@ export interface components {
             accountId: string;
             candidates: components["schemas"]["StatementCandidateDto"][];
             skipped: components["schemas"]["StatementSkippedRowDto"][];
+            hasOperationTypes: boolean;
             issues: components["schemas"]["StatementIssueDto"][];
         };
         StatementSkippedRowDto: {

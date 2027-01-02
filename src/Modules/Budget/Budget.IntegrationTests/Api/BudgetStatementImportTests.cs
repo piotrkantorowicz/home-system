@@ -10,6 +10,16 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
 {
     private static readonly byte[] Mbank = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "Fixtures", "mbank.csv"));
 
+    private static readonly byte[] Revolut = Encoding.UTF8.GetBytes("""
+        Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance
+        CARD_PAYMENT,Current,2026-10-19 12:00:00,2026-10-20 08:00:00,Shop,-12.50,0.00,PLN,COMPLETED,900.00
+        ATM,Current,2026-10-19 13:00:00,2026-10-20 08:00:00,Cash at Shop,-200.00,0.00,PLN,COMPLETED,700.00
+        CARD_PAYMENT,Current,2026-10-19 14:00:00,2026-10-20 08:00:00,Cafe Paris,-4.20,0.00,EUR,COMPLETED,95.80
+        EXCHANGE,Current,2026-10-19 15:00:00,2026-10-19 15:00:00,Exchanged to EUR,-430.00,0.00,PLN,COMPLETED,270.00
+        EXCHANGE,Current,2026-10-19 15:00:00,2026-10-19 15:00:00,Exchanged to EUR,100.00,0.00,EUR,COMPLETED,100.00
+        TOPUP,Current,2026-10-19 16:00:00,2026-10-19 16:00:00,Top-up,500.00,0.00,PLN,COMPLETED,770.00
+        """);
+
     private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
 
@@ -294,6 +304,54 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
         (await CountAsync(h.Owner)).ShouldBe(2);
     }
 
+    /// <summary>A cash withdrawal is marked as one, without a merchant, and is imported once like any row.</summary>
+    [Fact]
+    public async Task Import_CashWithdrawal_IsOfferedAndImportedOnce()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+
+        var cash = (await PreviewAsync(h.Owner, account, Revolut)).Single(c => c.Kind == "Cash");
+        (cash.Amount, cash.MerchantKey, cash.SuggestedCategory, cash.Status).ShouldBe(("200.00", null, null, "New"));
+        (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(cash))).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        (await PreviewAsync(h.Owner, account, Revolut)).Single(c => c.Kind == "Cash").Status.ShouldBe("AlreadyImported");
+        (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(cash))).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    /// <summary>A foreign row has no amount until the user gives one; another amount later does not import it again.</summary>
+    [Fact]
+    public async Task Import_ForeignRow_NeedsAnAmountAndIsImportedOnce()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+
+        var foreign = (await PreviewAsync(h.Owner, account, Revolut)).Single(c => c.OriginalCurrency is not null);
+        (foreign.Amount, foreign.OriginalAmount, foreign.OriginalCurrency, foreign.Kind).ShouldBe((null, "4.20", "EUR", "Expense"));
+        foreign.Description.ShouldBe("4.20 EUR — Cafe Paris");
+        (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(foreign))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var created = await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(foreign with { Amount = "18.10" }));
+        created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        var id = (await created.Content.ReadFromJsonAsync<ResultBody>(Ct))!.ExpenseIds.Single();
+        var expense = (await h.Owner.GetFromJsonAsync<ExpenseBody>($"/api/budget/expenses/{id}", Ct))!;
+        (expense.Amount, expense.Description).ShouldBe(("18.10", "4.20 EUR — Cafe Paris"));
+
+        (await PreviewAsync(h.Owner, account, Revolut)).Single(c => c.OriginalCurrency is not null).Status.ShouldBe("AlreadyImported");
+        (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(foreign with { Amount = "18.20" }))).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    /// <summary>Own transfers are not offered in either direction or any currency.</summary>
+    [Fact]
+    public async Task Preview_OwnTransfers_AreNeverOffered()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+
+        (await PreviewAsync(h.Owner, account, Revolut)).Select(c => c.Description)
+            .ShouldBe(["Shop", "Cash at Shop", "4.20 EUR — Cafe Paris"]);
+    }
+
     private static object RowInto(CandidateBody c, Guid accountId)
         => new { c.SourceKey, c.Amount, c.OccurredOn, category = "Other", c.Description, accountId };
 
@@ -308,6 +366,7 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
     private sealed record ResultBody(List<Guid> ExpenseIds, bool Created);
     private sealed record RevisionBody(string Operation);
     private sealed record ExpenseBody(string Amount, DateOnly OccurredOn, string? Description, List<RevisionBody> History);
-    private sealed record CandidateBody(string SourceKey, DateOnly OccurredOn, string Amount, string Description, string Status);
+    private sealed record CandidateBody(string SourceKey, DateOnly OccurredOn, string? Amount, string Description, string Status, string Kind,
+        string? OriginalAmount, string? OriginalCurrency, string? MerchantKey, string? SuggestedCategory);
     private sealed record PreviewBody(List<CandidateBody> Candidates);
 }

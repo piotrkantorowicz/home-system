@@ -5,7 +5,14 @@ import { useTranslation } from 'react-i18next';
 
 import { useBudgetQuery } from '../api/queries';
 import { useEnvelopeAudience } from '../hooks/useEnvelopeAudience';
-import { importRows, isSelectable, matchesFilter, selectedTotal } from '../lib/imports';
+import {
+  canTick,
+  importRows,
+  isOrdinary,
+  isSelectable,
+  matchesFilter,
+  selectedTotal,
+} from '../lib/imports';
 
 import { ImportBar } from './ImportBar';
 import { ImportIssues } from './ImportIssues';
@@ -81,12 +88,13 @@ export function ImportReview({
     errors: count('errors'),
   };
   const shown = rows.filter((r) => matchesFilter(r, active, errors));
-  const shownSelectable = shown.filter((r) => isSelectable(r.candidate));
+  const shownSelectable = shown.filter(canTick);
   const shownSelected = shownSelectable.filter((r) => r.selected);
-  // A duplicate is ticked for the person only while they are looking at duplicates.
+  // A duplicate is ticked for the person only while they are looking at duplicates; cash and a foreign row never.
   const toTick = shownSelectable.filter(
-    (r) => active === 'duplicates' || r.candidate.status === 'New',
+    (r) => isOrdinary(r.candidate) && (active === 'duplicates' || r.candidate.status === 'New'),
   );
+  const hasCash = rows.some((r) => r.candidate.kind === 'Cash' && isSelectable(r.candidate));
   const keys = (of: ReviewRow[]) => new Set(of.map((r) => r.candidate.sourceKey));
   // Named apart from the JSX, so that it keeps its identity and a row is not rendered for it.
   const changeRow = (key: string, change: Partial<ReviewRow>) => {
@@ -123,6 +131,10 @@ export function ImportReview({
         </div>
       )}
       {preview.issues.length > 0 && <ImportIssues issues={preview.issues} />}
+      {hasCash && <Banner variant="warning">{t('import_cash_warning')}</Banner>}
+      {rows.length > 0 && !preview.hasOperationTypes && (
+        <Banner variant="info">{t('import_no_types')}</Banner>
+      )}
 
       {rows.length === 0 ? (
         <p>{t('import_no_candidates')}</p>
@@ -160,7 +172,14 @@ export function ImportReview({
                   <ImportReviewRow
                     key={row.candidate.sourceKey}
                     row={row}
-                    amount={money(row.candidate.amount)}
+                    amount={
+                      row.candidate.originalCurrency
+                        ? money(row.candidate.originalAmount ?? '0', {
+                            currency: row.candidate.originalCurrency,
+                          })
+                        : money(row.candidate.amount ?? '0')
+                    }
+                    currency={currency}
                     errors={errors.get(row.candidate.sourceKey)}
                     envelopeGroups={envelopeGroups}
                     defaultId={defaultId}

@@ -1,5 +1,6 @@
 namespace Budget.Application.StatementImports;
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Budget.Domain.Aggregates;
 
@@ -18,11 +19,15 @@ internal static partial class StatementText
 
     /// <summary>
     /// The expense description proposed for a row (§5): <c>counterparty — title</c>, or whichever is
-    /// present, cut to the expense description limit.
+    /// present, cut to the expense description limit. A row in another currency starts with what the bank
+    /// charged, e.g. <c>12.00 GBP</c>, because the expense itself holds only the budget's currency.
     /// </summary>
     public static string ExpenseDescription(StatementTransaction transaction)
     {
-        string[] parts = [.. new[] { transaction.Counterparty, transaction.Title }.Where(p => p.Length > 0)];
+        var original = transaction.IsForeignCurrency
+            ? string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(transaction.Amount):F2} {transaction.Currency}")
+            : string.Empty;
+        string[] parts = [.. new[] { original, transaction.Counterparty, transaction.Title }.Where(p => p.Length > 0)];
         var description = string.Join(" — ", parts);
         return description.Length <= Expense.MaxDescriptionLength ? description : description[..Expense.MaxDescriptionLength].TrimEnd();
     }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  amountChange,
+  canTick,
   importRows,
   lineRanges,
   matchesFilter,
@@ -21,6 +23,9 @@ const candidate = (key: string, status: string, overrides: Partial<StatementCand
     merchantKey: `SHOP ${key}`,
     suggestedCategory: null,
     status,
+    kind: 'Expense',
+    originalAmount: null,
+    originalCurrency: null,
     matches: [],
     ...overrides,
   }) satisfies StatementCandidate;
@@ -65,6 +70,50 @@ describe('reviewRows', () => {
     );
 
     expect(again.map((r) => r.selected)).toEqual([false, true]);
+  });
+});
+
+describe('cash and foreign rows', () => {
+  const foreign = candidate('f', 'New', {
+    amount: null,
+    originalAmount: '12.00',
+    originalCurrency: 'GBP',
+  });
+
+  it('start unticked, and a foreign one cannot be ticked before it has an amount', () => {
+    const rows = reviewRows([candidate('c', 'New', { kind: 'Cash' }), foreign]);
+
+    expect(rows.map((r) => [r.selected, canTick(r)])).toEqual([
+      [false, true],
+      [false, false],
+    ]);
+  });
+
+  it('send the entered amount, and lose the tick with it', () => {
+    const typed = reviewRows([foreign]).map((r) => ({
+      ...r,
+      ...amountChange('61,40', 'PLN'),
+      selected: true,
+    }));
+
+    expect(importRows(typed, null).map((r) => r.amount)).toEqual(['61.40']);
+    expect(typed.map((r) => ({ ...r, ...amountChange('61,4x', 'PLN') }))[0]).toMatchObject({
+      amount: null,
+      amountText: '61,4x',
+      selected: false,
+    });
+    expect(typed.map((r) => ({ ...r, ...amountChange('61,50', 'PLN') }))[0]).toMatchObject({
+      amount: '61.50',
+      selected: false,
+    });
+    const untyped = reviewRows([foreign]).map((r) => ({ ...r, selected: true }));
+    expect(importRows(untyped, null)).toEqual([]);
+  });
+
+  it('keep the entered amount when the statement is previewed again', () => {
+    const typed = reviewRows([foreign]).map((r) => ({ ...r, ...amountChange('61,40', 'PLN') }));
+
+    expect(reviewRows([foreign], typed)[0]).toMatchObject({ amount: '61.40', amountText: '61,40' });
   });
 });
 
