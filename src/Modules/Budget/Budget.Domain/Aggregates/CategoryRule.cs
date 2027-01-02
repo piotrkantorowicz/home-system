@@ -24,7 +24,7 @@ public sealed class CategoryRule : AggregateRoot<CategoryRuleId>
     /// <param name="now">Current time, UTC.</param>
     /// <exception cref="BudgetDomainException">The merchant key is blank or too long.</exception>
     public static CategoryRule Create(
-        CategoryRuleId id, BudgetId budgetId, string importScope, string merchantKey, ExpenseCategory category, DateTime now)
+        CategoryRuleId id, BudgetId budgetId, string importScope, string merchantKey, ExpenseCategoryCode category, DateTime now)
     {
         if (string.IsNullOrWhiteSpace(merchantKey) || merchantKey.Length > MaxMerchantKeyLength)
             throw new BudgetDomainException($"A merchant key is 1 to {MaxMerchantKeyLength} characters.");
@@ -43,7 +43,7 @@ public sealed class CategoryRule : AggregateRoot<CategoryRuleId>
     /// <summary>Replaces the category with the user's latest choice; an unchanged category writes nothing.</summary>
     /// <param name="category">The chosen category.</param>
     /// <param name="now">Current time, UTC.</param>
-    public void Learn(ExpenseCategory category, DateTime now)
+    public void Learn(ExpenseCategoryCode category, DateTime now)
     {
         if (category == Category)
             return;
@@ -62,7 +62,7 @@ public sealed class CategoryRule : AggregateRoot<CategoryRuleId>
     public string MerchantKey { get; private set; } = default!;
 
     /// <summary>The category to suggest.</summary>
-    public ExpenseCategory Category { get; private set; }
+    public ExpenseCategoryCode Category { get; private set; } = default!;
 
     /// <summary>Last time the rule was learned, UTC.</summary>
     public DateTime UpdatedAt { get; private set; }

@@ -52,8 +52,10 @@ public static partial class InfrastructureDependencyInjection
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
         services.AddScoped<IMonthlyLimitRepository, MonthlyLimitRepository>();
         services.AddScoped<ICategoryRuleRepository, CategoryRuleRepository>();
+        services.AddScoped<IBudgetCategoryRepository, BudgetCategoryRepository>();
         services.AddScoped<ISettlementRepository, SettlementRepository>();
         services.AddScoped<BudgetAccessService>();
+        services.AddScoped<CategoryMutationSupport>();
 
         services.AddCqrsHandlers(AssemblyReference.Assembly);
 

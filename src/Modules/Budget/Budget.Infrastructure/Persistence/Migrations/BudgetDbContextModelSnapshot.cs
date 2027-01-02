@@ -109,6 +109,62 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Budget.Domain.Aggregates.BudgetCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Colour")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("colour");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("icon");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BudgetId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_budget_categories_code");
+
+                    b.ToTable("budget_categories", (string)null);
+                });
+
             modelBuilder.Entity("Budget.Domain.Aggregates.CategoryRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -121,8 +177,8 @@ namespace Budget.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Category")
                         .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("category");
 
                     b.Property<string>("ImportScope")
@@ -180,8 +236,8 @@ namespace Budget.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Category")
                         .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("category");
 
                     b.Property<DateTime>("CreatedAt")
@@ -496,6 +552,8 @@ namespace Budget.Infrastructure.Persistence.Migrations
 
                             b1.Property<int>("Category");
 
+                            b1.Property<string>("CategoryCode");
+
                             b1.Property<string>("Description");
 
                             b1.Property<int?>("ExpectedRevision");
@@ -530,6 +588,8 @@ namespace Budget.Infrastructure.Persistence.Migrations
                             b1.Property<decimal>("Amount");
 
                             b1.Property<int>("Category");
+
+                            b1.Property<string>("CategoryCode");
 
                             b1.Property<string>("Description");
 
@@ -661,6 +721,15 @@ namespace Budget.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Budget.Domain.Aggregates.BudgetAccount", b =>
+                {
+                    b.HasOne("Budget.Domain.Aggregates.Budget", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Budget.Domain.Aggregates.BudgetCategory", b =>
                 {
                     b.HasOne("Budget.Domain.Aggregates.Budget", null)
                         .WithMany()
