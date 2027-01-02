@@ -450,7 +450,7 @@
   {
     "name": "get_budget_summary",
     "title": null,
-    "description": "Returns one month's spending by envelope and by category, the income of the same scope and the difference, with exact totals as decimal strings. \"Shared\" covers household envelopes (owners and adults only); \"Personal\" covers one person's envelopes. Voided entries never count.",
+    "description": "Returns one month's spending by envelope and by category, the income of the same scope and the difference, with exact totals as decimal strings. \"Shared\" covers household envelopes (owners and adults only); \"Personal\" covers one person's envelopes. Spent is gross (expenses of the month) minus refunded (refunds received in the month, also for older expenses), so it can be below zero. Voided entries never count.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -491,7 +491,7 @@
   {
     "name": "get_expense",
     "title": null,
-    "description": "Returns one expense the caller can see, with its category lines, stored shares and its full correction history, oldest first.",
+    "description": "Returns one expense the caller can see, with its category lines, stored shares, refunds and its full correction history, oldest first.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -890,7 +890,7 @@
   {
     "name": "update_expense",
     "title": null,
-    "description": "Corrects an expense in place; the recorder cannot change. Send every field (current values to keep them; accountId and merchant may be omitted), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.",
+    "description": "Corrects an expense in place; the recorder cannot change. Send every field (current values to keep them; accountId and merchant may be omitted), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited; with a refund that is not voided, only description and merchant can change.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1039,7 +1039,7 @@
   {
     "name": "void_expense",
     "title": null,
-    "description": "Voids an expense: it stops counting towards totals and can no longer be edited; its history stays and this cannot be undone. Needs the revision from get_expense and a reason. Repeating a completed void adds no revision.",
+    "description": "Voids an expense: it stops counting towards totals and can no longer be edited; its history stays and this cannot be undone. Needs the revision from get_expense and a reason. Refused while a refund of it is not voided. Repeating a completed void adds no revision.",
     "inputSchema": {
       "type": "object",
       "properties": {

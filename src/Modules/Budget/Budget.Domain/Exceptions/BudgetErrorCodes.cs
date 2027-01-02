@@ -23,4 +23,10 @@ public static class BudgetErrorCodes
 
     /// <summary>A correction names one category for an expense that is split; it has to send the lines.</summary>
     public const string ExpenseIsSplit = "budget.expense_is_split";
+
+    /// <summary>The expense has refunds, so only its note and merchant can change.</summary>
+    public const string ExpenseHasRefunds = "budget.expense_has_refunds";
+
+    /// <summary>A refund is higher than what is left of the expense or of one category.</summary>
+    public const string RefundTooHigh = "budget.refund_too_high";
 }

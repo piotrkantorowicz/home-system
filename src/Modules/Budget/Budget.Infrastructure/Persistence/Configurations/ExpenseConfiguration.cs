@@ -82,6 +82,9 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         });
         builder.Navigation(x => x.CategoryLines).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        builder.HasMany(x => x.Refunds).WithOne().HasForeignKey(r => r.ExpenseId).OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(x => x.Refunds).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.HasMany(x => x.Revisions).WithOne().HasForeignKey(r => r.ExpenseId).OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(x => x.Revisions).UsePropertyAccessMode(PropertyAccessMode.Field);
     }

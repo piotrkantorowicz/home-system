@@ -48,5 +48,10 @@ internal sealed class ExpenseRepository(BudgetDbContext dbContext) : IExpenseRep
             e => !e.IsVoided && e.BudgetId == budgetId && e.ImportScope == importScope && sourceKeys.Contains(e.ImportSourceKey!), ct);
 
     public async Task<Expense?> GetAsync(ExpenseId id, BudgetId budgetId, CancellationToken ct)
-        => await dbContext.Expenses.Include(e => e.Shares).FirstOrDefaultAsync(e => e.Id == id && e.BudgetId == budgetId, ct);
+        => await dbContext.Expenses.Include(e => e.Shares).Include(e => e.Refunds).AsSplitQuery().FirstOrDefaultAsync(e => e.Id == id && e.BudgetId == budgetId, ct);
+
+    /// <inheritdoc />
+    public async Task<Refund?> FindRefundByRequestAsync(BudgetId budgetId, Guid actorPersonId, Guid clientRequestId, CancellationToken ct)
+        => await dbContext.Refunds.AsNoTracking().FirstOrDefaultAsync(
+            r => r.BudgetId == budgetId && r.AddedByPersonId == actorPersonId && r.ClientRequestId == clientRequestId, ct);
 }

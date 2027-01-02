@@ -34,6 +34,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     private readonly List<ExpenseShare> _shares = [];
     private readonly List<ExpenseCategoryLine> _categoryLines = [];
     private readonly List<ExpenseRevision> _revisions = [];
+    private readonly List<Refund> _refunds = [];
 
     private Expense() { }
 
@@ -183,11 +184,20 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         if (IsSplit && !split.HasLineAmounts)
             throw new BudgetDomainException("This expense is split across categories. Send its lines, or one line to undo the split.") { Code = BudgetErrorCodes.ExpenseIsSplit };
         split.EnsureAddsUpTo(amount);
+        if (ActiveRefunds.Any()
+            && (move is not null || amount.Amount != Amount || !IsSameSplit(split) || occurredOn != OccurredOn || funding != FundingSource
+                || paidBy?.PersonId != PaidByPersonId || !HasSameParticipants(participants)))
+        {
+            throw new BudgetDomainException("This expense has refunds, so only its note and merchant can change. Void the refunds first.")
+            {
+                Code = BudgetErrorCodes.ExpenseHasRefunds,
+            };
+        }
+
         var normalizedDescription = NormalizeDescription(description);
         var newMerchant = merchant is null ? Merchant : NormalizeMerchant(merchant);
 
-        var sameShares = amount.Amount == Amount
-            && participants.Select(p => p.PersonId).Order().SequenceEqual(_shares.Select(s => s.PersonId).Order());
+        var sameShares = amount.Amount == Amount && HasSameParticipants(participants);
 
         BudgetAccountId = move?.To.Id ?? BudgetAccountId;
         Amount = amount.Amount;
@@ -219,6 +229,8 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     public void Void(int expectedRevision, string reason, PersonRef actor, Guid clientRequestId, ExpenseRequest request, DateTime now)
     {
         EnsureEditable(expectedRevision);
+        if (ActiveRefunds.Any())
+            throw new BudgetDomainException("This expense has refunds. Void them first.") { Code = BudgetErrorCodes.ExpenseHasRefunds };
         var trimmedReason = NormalizeReason(reason);
 
         foreach (var line in CurrentCategoryLines().ToList())
@@ -227,6 +239,101 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         VoidedAt = now;
         AppendRevision(actor, clientRequestId, request, trimmedReason, now);
     }
+
+    /// <summary>
+    /// Records money that the merchant gave back. It is divided among the people who shared the cost and, separately,
+    /// among the categories, each in proportion to what is not refunded yet.
+    /// </summary>
+    /// <param name="id">Identifier for the new refund.</param>
+    /// <param name="expectedRevision">The revision of the expense that the caller saw.</param>
+    /// <param name="amount">Positive amount, at most what is left.</param>
+    /// <param name="receivedOn">When it came back; not before the purchase.</param>
+    /// <param name="note">Optional note.</param>
+    /// <param name="lines">Amounts per category chosen by the user; <see langword="null"/> divides them in proportion.</param>
+    /// <param name="actor">Who records it.</param>
+    /// <param name="clientRequestId">Idempotency key of the submission.</param>
+    /// <param name="request">The normalised submission, to recognise a retry.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <exception cref="ConflictException">The expense changed since <paramref name="expectedRevision"/>.</exception>
+    /// <exception cref="BudgetDomainException">The expense is voided, or the refund does not fit what is left of it.</exception>
+    public Refund RecordRefund(
+        RefundId id, int expectedRevision, Money amount, DateOnly receivedOn, string? note, IReadOnlyCollection<CategoryLine>? lines,
+        PersonRef actor, Guid clientRequestId, string request, DateTime now)
+    {
+        EnsureEditable(expectedRevision);
+        if (receivedOn < OccurredOn)
+            throw new BudgetDomainException("A refund cannot be received before the purchase.");
+        if (amount.MinorUnits <= 0)
+            throw new BudgetDomainException("The amount of a refund must be positive.");
+
+        var active = ActiveRefunds.ToList();
+        if (amount.Amount > Amount - active.Sum(r => r.Amount))
+            throw TooHigh("The refund is higher than what is left of the expense.");
+
+        var shares = _shares.OrderBy(s => s.PersonId).ToList();
+        var returned = shares.Count == 0
+            ? []
+            : ProportionalSplit.Compute(amount.MinorUnits, [.. shares.Select(s => Minor(s.Amount - active.Sum(r => r.Shares.Where(x => x.PersonId == s.PersonId).Sum(x => x.Amount))))]);
+
+        var refund = new Refund(
+            id, this, amount, receivedOn, note, shares.Zip(returned), DivideCategories(amount, lines, active), actor, clientRequestId, request, now);
+        _refunds.Add(refund);
+        return refund;
+    }
+
+    /// <summary>Voids a refund, which gives back exactly what it had taken. Voiding it again changes nothing.</summary>
+    /// <param name="id">A refund of this expense.</param>
+    /// <param name="expectedRevision">The revision of the refund that the caller saw.</param>
+    /// <param name="reason">Why, 1–<see cref="MaxReasonLength"/> characters.</param>
+    /// <param name="actor">Who voids it.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <returns>The refund, or <see langword="null"/> when this expense has no such refund.</returns>
+    /// <exception cref="ConflictException">The refund changed since <paramref name="expectedRevision"/>.</exception>
+    public Refund? VoidRefund(RefundId id, int expectedRevision, string reason, PersonRef actor, DateTime now)
+    {
+        var refund = _refunds.Find(r => r.Id == id);
+        if (refund is { IsVoided: false })
+            refund.Void(expectedRevision, reason, actor, now);
+        return refund;
+    }
+
+    private List<CategoryLine> DivideCategories(Money amount, IReadOnlyCollection<CategoryLine>? lines, List<Refund> active)
+    {
+        var left = (IsSplit ? CurrentCategoryLines().Select(l => (l.Category, l.Amount)) : [(Category, Amount)])
+            .OrderBy(l => l.Category.Value, StringComparer.Ordinal)
+            .Select(l => (l.Category, MinorUnits: Minor(l.Amount - active.Sum(r => r.CategoryLines.Where(x => x.Category == l.Category).Sum(x => x.Amount)))))
+            .ToList();
+
+        if (lines is null)
+        {
+            return [.. left.Zip(ProportionalSplit.Compute(amount.MinorUnits, [.. left.Select(l => l.MinorUnits)]))
+                .Where(x => x.Second > 0)
+                .Select(x => new CategoryLine(x.First.Category, Money.FromMinorUnits(x.Second)))];
+        }
+
+        CategorySplit.Of(lines).EnsureAddsUpTo(amount);
+        foreach (var line in lines)
+        {
+            if (left.Find(l => l.Category == line.Category) is not { Category: not null } part)
+                throw new BudgetDomainException("A refund can only use the categories of its expense.");
+            if (line.Amount.MinorUnits > part.MinorUnits)
+                throw TooHigh("The refund of a category is higher than what is left of it.");
+        }
+
+        return [.. lines];
+    }
+
+    private static long Minor(decimal amount) => Money.FromDecimal(amount).MinorUnits;
+
+    private static BudgetDomainException TooHigh(string message) => new(message) { Code = BudgetErrorCodes.RefundTooHigh };
+
+    private bool HasSameParticipants(IReadOnlyCollection<PersonRef> participants)
+        => participants.Select(p => p.PersonId).Order().SequenceEqual(_shares.Select(s => s.PersonId).Order());
+
+    private bool IsSameSplit(CategorySplit split)
+        => IsSplit
+            ? split.Lines.Select(l => (l.Category.Value, l.Amount.Amount)).ToHashSet().SetEquals(CurrentCategoryLines().Select(l => (l.Category.Value, l.Amount)))
+            : split.Lines.Count == 0 && split.Main == Category;
 
     private void EnsureEditable(int expectedRevision)
     {
@@ -295,7 +402,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         return false;
     }
 
-    private static string NormalizeReason(string? reason)
+    internal static string NormalizeReason(string? reason)
     {
         var trimmed = reason?.Trim();
         if (string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxReasonLength)
@@ -398,6 +505,11 @@ public sealed class Expense : AggregateRoot<ExpenseId>
 
     /// <summary>Immutable revision history, starting with creation.</summary>
     public IReadOnlyCollection<ExpenseRevision> Revisions => _revisions;
+
+    /// <summary>Money given back, voided refunds included.</summary>
+    public IReadOnlyCollection<Refund> Refunds => _refunds;
+
+    private IEnumerable<Refund> ActiveRefunds => _refunds.Where(r => !r.IsVoided);
 
     private ExpenseSnapshot ToSnapshot() => new()
     {

@@ -20,6 +20,9 @@ public interface IBudgetReadDbContext
     /// <summary>Every expense, in every budget.</summary>
     DbSet<Expense> Expenses { get; }
 
+    /// <summary>Refunds with their shares and category lines, voided ones included.</summary>
+    DbSet<Refund> Refunds { get; }
+
     /// <summary>Every expense revision, in every budget.</summary>
     DbSet<ExpenseRevision> ExpenseRevisions { get; }
 

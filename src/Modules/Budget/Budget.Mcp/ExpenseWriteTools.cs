@@ -41,7 +41,7 @@ internal sealed class ExpenseWriteTools
                 paidByPersonId, participantIds, description, lines, merchant), ct));
 
     [McpServerTool(Name = "update_expense", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Corrects an expense in place; the recorder cannot change. Send every field (current values to keep them; accountId and merchant may be omitted), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.")]
+    [Description("Corrects an expense in place; the recorder cannot change. Send every field (current values to keep them; accountId and merchant may be omitted), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited; with a refund that is not voided, only description and merchant can change.")]
     public static Task<ExpenseMutationResult> UpdateExpense(
         McpToolUser user,
         ICommandDispatcher commands,
@@ -65,7 +65,7 @@ internal sealed class ExpenseWriteTools
                 category, fundingSource, paidByPersonId, participantIds, description, accountId, lines, merchant), ct));
 
     [McpServerTool(Name = "void_expense", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Voids an expense: it stops counting towards totals and can no longer be edited; its history stays and this cannot be undone. Needs the revision from get_expense and a reason. Repeating a completed void adds no revision.")]
+    [Description("Voids an expense: it stops counting towards totals and can no longer be edited; its history stays and this cannot be undone. Needs the revision from get_expense and a reason. Refused while a refund of it is not voided. Repeating a completed void adds no revision.")]
     public static Task<ExpenseMutationResult> VoidExpense(
         McpToolUser user,
         ICommandDispatcher commands,
