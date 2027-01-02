@@ -19,12 +19,12 @@ Every tool is a hand-written, typed adapter (see `docs/rules/backend-api-pattern
 |---|---:|---:|---:|---:|
 | DietPlanner | 49 | 14 | 34 | 1 |
 | Household | 20 | 0 | 17 | 3 |
-| Budget | 34 | 0 | 34 | 0 |
+| Budget | 43 | 0 | 43 | 0 |
 | Investments | 17 | 0 | 17 | 0 |
 | Notifications | 11 | 0 | 11 (5 admin) | 0 |
 | Operations | 5 | 0 | 5 (admin) | 0 |
 | Host | 8 | 0 | 0 | 8 |
-| **Total** | **144** | **14** | **118** | **12** |
+| **Total** | **153** | **14** | **127** | **12** |
 
 "In epic #605" counts routes whose behaviour a first-epic tool covers. Several of them
 share one tool: `get_diet_context` reads profile, goals, meal schedule and reminder
@@ -79,6 +79,15 @@ existing admin policy, never the everyday write grant).
 | POST | `/api/budget/incomes` | CreateBudgetIncome | write | tbd | Budget planning epic |
 | PUT | `/api/budget/incomes/{id:guid}` | UpdateBudgetIncome | write | tbd | Budget planning epic |
 | POST | `/api/budget/incomes/{id:guid}/void` | VoidBudgetIncome | destructive | tbd | Budget planning epic |
+| GET | `/api/budget/recurring-expenses` | ListRecurringExpenses | read | tbd | Budget planning epic |
+| POST | `/api/budget/recurring-expenses` | CreateRecurringExpense | write | tbd | Budget planning epic |
+| PUT | `/api/budget/recurring-expenses/{id:guid}` | UpdateRecurringExpense | write | tbd | Budget planning epic |
+| POST | `/api/budget/recurring-expenses/{id:guid}/pause` | PauseRecurringExpense | write | tbd | Budget planning epic |
+| POST | `/api/budget/recurring-expenses/{id:guid}/resume` | ResumeRecurringExpense | write | tbd | Budget planning epic |
+| POST | `/api/budget/recurring-expenses/{id:guid}/end` | EndRecurringExpense | write | tbd | Budget planning epic |
+| GET | `/api/budget/recurring-expenses/entries` | ListRecurringEntries | read | tbd | Budget planning epic |
+| POST | `/api/budget/recurring-expenses/{id:guid}/entries/{dueOn}/confirm` | ConfirmRecurringEntry | write | tbd | Budget planning epic |
+| POST | `/api/budget/recurring-expenses/{id:guid}/entries/{dueOn}/skip` | SkipRecurringEntry | write | tbd | Budget planning epic |
 | POST | `/api/budget/imports/preview` | PreviewBudgetStatementImport | read | `preview_expense_import` (statement as text) | Budget epic (#676) |
 | POST | `/api/budget/imports` | ImportBudgetExpenses | write | `execute_expense_import` (`operationKey` = ClientRequestId) | Budget epic (#676) |
 | GET | `/api/budget/summary` | GetBudgetSummary | read | `get_budget_summary` | Budget epic (#660) |

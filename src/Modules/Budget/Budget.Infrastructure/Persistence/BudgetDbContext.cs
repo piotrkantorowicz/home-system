@@ -18,6 +18,9 @@ internal sealed class BudgetDbContext : DbContext, IBudgetUnitOfWork, IBudgetRea
     public DbSet<Income> Incomes => Set<Income>();
     public DbSet<IncomeRevision> IncomeRevisions => Set<IncomeRevision>();
     public DbSet<Settlement> Settlements => Set<Settlement>();
+
+    /// <summary>Recurring expenses with their participants and decided entries.</summary>
+    public DbSet<RecurringExpense> RecurringExpenses => Set<RecurringExpense>();
     public DbSet<MonthlyLimit> MonthlyLimits => Set<MonthlyLimit>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<ExpenseRevision> ExpenseRevisions => Set<ExpenseRevision>();

@@ -472,6 +472,122 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Budget.Domain.Aggregates.RecurringExpense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AddedByDisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("added_by_display_name");
+
+                    b.Property<Guid>("AddedByPersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by_person_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BudgetAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_account_id");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("category");
+
+                    b.Property<Guid>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string>("FundingSource")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("funding_source");
+
+                    b.Property<string>("Interval")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("interval");
+
+                    b.Property<string>("Merchant")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("merchant");
+
+                    b.Property<string>("PaidByDisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("paid_by_display_name");
+
+                    b.Property<Guid?>("PaidByPersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paid_by_person_id");
+
+                    b.Property<DateOnly?>("PausedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("paused_on");
+
+                    b.Property<string>("Request")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BudgetAccountId", "BudgetId");
+
+                    b.HasIndex("BudgetId", "AddedByPersonId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_recurring_expenses_request");
+
+                    b.ToTable("recurring_expenses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recurring_expenses_amount_range", "amount > 0 AND amount <= 9999999999.99");
+
+                            t.HasCheckConstraint("ck_recurring_expenses_payer_matches_funding", "(funding_source = 'HouseholdFunds') = (paid_by_person_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Budget.Domain.Aggregates.Settlement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -651,6 +767,8 @@ namespace Budget.Infrastructure.Persistence.Migrations
 
                             b1.Property<string>("Description");
 
+                            b1.Property<DateOnly?>("DueOn");
+
                             b1.Property<int?>("ExpectedRevision");
 
                             b1.Property<Guid?>("ExpenseId");
@@ -667,6 +785,8 @@ namespace Budget.Infrastructure.Persistence.Migrations
                                 .IsRequired();
 
                             b1.Property<string>("Reason");
+
+                            b1.Property<Guid?>("RecurringExpenseId");
 
                             b1.ComplexCollection(typeof(List<Dictionary<string, object>>), "Lines", "Budget.Domain.Entities.ExpenseRevision.Request#ExpenseRequest.Lines#CategoryLineSnapshot", b2 =>
                                 {
@@ -1065,6 +1185,92 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Id", "BudgetId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Budget.Domain.Aggregates.RecurringExpense", b =>
+                {
+                    b.HasOne("Budget.Domain.Aggregates.BudgetAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetAccountId", "BudgetId")
+                        .HasPrincipalKey("Id", "BudgetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("Budget.Domain.Entities.RecurringEntry", "Entries", b1 =>
+                        {
+                            b1.Property<Guid>("RecurringExpenseId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("recurring_expense_id");
+
+                            b1.Property<DateOnly>("DueOn")
+                                .HasColumnType("date")
+                                .HasColumnName("due_on");
+
+                            b1.Property<DateTime>("DecidedAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("decided_at");
+
+                            b1.Property<Guid>("DecidedByPersonId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("decided_by_person_id");
+
+                            b1.Property<Guid?>("ExpenseId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("expense_id");
+
+                            b1.Property<string>("Status")
+                                .IsRequired()
+                                .HasMaxLength(16)
+                                .HasColumnType("character varying(16)")
+                                .HasColumnName("status");
+
+                            b1.HasKey("RecurringExpenseId", "DueOn");
+
+                            b1.HasIndex("ExpenseId")
+                                .IsUnique()
+                                .HasDatabaseName("ux_recurring_entries_expense");
+
+                            b1.ToTable("recurring_entries", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_recurring_entries_expense_matches_status", "(status = 'Confirmed') = (expense_id IS NOT NULL)");
+                                });
+
+                            b1.HasOne("Budget.Domain.Aggregates.Expense", null)
+                                .WithMany()
+                                .HasForeignKey("ExpenseId")
+                                .OnDelete(DeleteBehavior.Restrict);
+
+                            b1.WithOwner()
+                                .HasForeignKey("RecurringExpenseId");
+                        });
+
+                    b.OwnsMany("Budget.Domain.Entities.RecurringParticipant", "Participants", b1 =>
+                        {
+                            b1.Property<Guid>("RecurringExpenseId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("recurring_expense_id");
+
+                            b1.Property<Guid>("PersonId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("person_id");
+
+                            b1.Property<string>("PersonDisplayName")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("person_display_name");
+
+                            b1.HasKey("RecurringExpenseId", "PersonId");
+
+                            b1.ToTable("recurring_expense_participants", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("RecurringExpenseId");
+                        });
+
+                    b.Navigation("Entries");
+
+                    b.Navigation("Participants");
                 });
 
             modelBuilder.Entity("Budget.Domain.Aggregates.Settlement", b =>

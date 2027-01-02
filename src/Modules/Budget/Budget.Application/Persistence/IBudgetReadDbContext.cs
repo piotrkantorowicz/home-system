@@ -40,4 +40,7 @@ public interface IBudgetReadDbContext
 
     /// <summary>Every recorded repayment, in every budget.</summary>
     DbSet<Settlement> Settlements { get; }
+
+    /// <summary>Recurring expenses with their participants and decided entries.</summary>
+    DbSet<RecurringExpense> RecurringExpenses { get; }
 }

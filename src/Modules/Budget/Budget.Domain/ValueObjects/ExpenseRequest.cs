@@ -19,6 +19,8 @@ namespace Budget.Domain.ValueObjects;
 /// <param name="Description">Normalised description of a create or update; <see langword="null"/> when none.</param>
 /// <param name="CategoryCode">Category code; <see langword="null"/> in a request stored before budgets had their own categories.</param>
 /// <param name="Merchant">Normalised merchant; <see langword="null"/> when the request did not name one, empty when a correction clears it.</param>
+/// <param name="RecurringExpenseId">The recurring expense whose entry a create confirms.</param>
+/// <param name="DueOn">The scheduled date of that entry.</param>
 public sealed record ExpenseRequest(
     string Action,
     Guid AccountId,
@@ -33,7 +35,9 @@ public sealed record ExpenseRequest(
     string? Reason = null,
     string? Description = null,
     string? CategoryCode = null,
-    string? Merchant = null)
+    string? Merchant = null,
+    Guid? RecurringExpenseId = null,
+    DateOnly? DueOn = null)
 {
     /// <summary>
     /// The category lines of a split; <see langword="null"/> for one category. Outside the constructor, because EF
@@ -53,7 +57,8 @@ public sealed record ExpenseRequest(
            && FundingSource == other.FundingSource && PaidByPersonId == other.PaidByPersonId
            && ParticipantIds.SequenceEqual(other.ParticipantIds)
            && ExpenseId == other.ExpenseId && ExpectedRevision == other.ExpectedRevision && Reason == other.Reason
-           && Description == other.Description && Merchant == other.Merchant && SortedLines().SequenceEqual(other.SortedLines());
+           && Description == other.Description && Merchant == other.Merchant && SortedLines().SequenceEqual(other.SortedLines())
+           && RecurringExpenseId == other.RecurringExpenseId && DueOn == other.DueOn;
 
     private IEnumerable<CategoryLineSnapshot> SortedLines() => (Lines ?? []).OrderBy(l => l.CategoryCode, StringComparer.Ordinal);
 
