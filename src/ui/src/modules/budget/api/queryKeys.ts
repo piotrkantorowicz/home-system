@@ -21,6 +21,13 @@ export const budgetQueryKeys = {
     scope: string,
     owner: string | null,
   ) => ['budget', 'summary', subject, householdId, month, scope, owner] as const,
+  incomes: (
+    subject: string | undefined,
+    householdId: string | undefined,
+    filters: Record<string, unknown>,
+  ) => ['budget', 'incomes', subject, householdId, filters] as const,
+  income: (subject: string | undefined, householdId: string | undefined, id: string) =>
+    ['budget', 'income', subject, householdId, id] as const,
   settlement: (subject: string | undefined, householdId: string | undefined) =>
     ['budget', 'settlement', subject, householdId] as const,
   repayments: (

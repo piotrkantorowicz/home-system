@@ -1,4 +1,4 @@
-import { Plus, Receipt, Scale, Tags, Wallet } from 'lucide-react';
+import { Banknote, Plus, Receipt, Scale, Tags, Wallet } from 'lucide-react';
 import { lazy } from 'react';
 
 import { BudgetLayout } from './components/BudgetLayout';
@@ -14,6 +14,7 @@ const EnvelopesPage = lazy(() => import('./pages/EnvelopesPage'));
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
 const ExpensesPage = lazy(() => import('./pages/ExpensesPage'));
 const ExpenseDetailPage = lazy(() => import('./pages/ExpenseDetailPage'));
+const IncomePage = lazy(() => import('./pages/IncomePage'));
 const ImportPage = lazy(() => import('./pages/ImportPage'));
 
 export const budgetModule: AppModule = {
@@ -46,6 +47,12 @@ export const budgetModule: AppModule = {
       activePaths: ['/budget/import'],
     },
     {
+      name: 'Income',
+      href: '/budget/income',
+      icon: Banknote,
+      translationKey: 'income',
+    },
+    {
       name: 'Settle up',
       href: '/budget/settlement',
       icon: Scale,
@@ -74,6 +81,7 @@ export const budgetModule: AppModule = {
           Component: ExpenseDetailPage,
           handle: { titleKey: 'budget:expenses_nav' },
         },
+        { path: 'income', Component: IncomePage, handle: { titleKey: 'budget:income' } },
         { path: 'import', Component: ImportPage, handle: { titleKey: 'budget:import_title' } },
         {
           path: 'settlement',

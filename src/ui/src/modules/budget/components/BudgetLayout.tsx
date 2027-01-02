@@ -20,6 +20,7 @@ import { BudgetSetup } from './BudgetSetup';
 /** The titles of the pages, by the address segment after `/budget`; the overview has none. */
 const TITLES: Record<string, string> = {
   expenses: 'expenses',
+  income: 'income',
   envelopes: 'envelopes',
   categories: 'categories_title',
   settlement: 'settlement_nav',
@@ -37,7 +38,7 @@ function BudgetPageHeader({ titleOnly = false }: BudgetPageHeaderProps) {
   const fmt = useFormat();
   const [, , section = '', id] = useLocation().pathname.split('/');
   const { set, month, monthParam } = useUrlState();
-  const hasMonth = !titleOnly && !id && (section === '' || section === 'expenses');
+  const hasMonth = !titleOnly && !id && ['', 'expenses', 'income'].includes(section);
   const go = (months: number) => {
     set({ month: monthParam(shiftMonth(month, months)), page: null });
   };

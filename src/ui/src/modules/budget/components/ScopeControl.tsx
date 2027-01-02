@@ -5,11 +5,13 @@ import type { SpendingScope } from '../hooks/useSpendingScope';
 
 export interface ScopeControlProps {
   spending: SpendingScope;
+  /** What the page shows, for the labels. */
+  of?: 'spending' | 'income';
   onChange: (values: { scope: string | null; owner: string | null }) => void;
 }
 
 /** The shared/mine choice and, for adults with managed members, whose spending. Adults only. */
-export function ScopeControl({ spending, onChange }: ScopeControlProps) {
+export function ScopeControl({ spending, of = 'spending', onChange }: ScopeControlProps) {
   const { t } = useTranslation('budget');
   const { adult, scope, owner, managed } = spending;
   if (!adult) return null;
@@ -18,7 +20,7 @@ export function ScopeControl({ spending, onChange }: ScopeControlProps) {
   return (
     <>
       <SegmentedControl
-        label={t('scope')}
+        label={t(of === 'income' ? 'income_scope' : 'scope')}
         value={scope}
         onChange={(value) => {
           onChange({ scope: value === 'shared' ? null : value, owner: null });
@@ -33,7 +35,9 @@ export function ScopeControl({ spending, onChange }: ScopeControlProps) {
       />
       {scope === 'personal' && managed.length > 0 && (
         <label className="text-sm">
-          <span className="text-text-2 mr-2 text-xs font-semibold">{t('whose_spending')}</span>
+          <span className="text-text-2 mr-2 text-xs font-semibold">
+            {t(of === 'income' ? 'whose_income' : 'whose_spending')}
+          </span>
           <Select
             className="inline-block w-auto"
             value={owner ?? ''}

@@ -20,6 +20,8 @@ import type {
   ExpenseFilters,
   ExpenseInput,
   ImportRowInput,
+  IncomeFilters,
+  IncomeInput,
   RepaymentInput,
 } from '../types';
 
@@ -472,6 +474,123 @@ export function useExpenseMutation() {
     networkMode: 'always',
     mutationFn: mutateExpense,
     // Lists, details and (later) summaries all hang off the budget key; a 409 refreshes them too.
+    onSettled: () => refreshAfterSave(client),
+  });
+}
+
+export function incomesOptions(
+  subject: string | undefined,
+  householdId: string | undefined,
+  filters: IncomeFilters,
+) {
+  return queryOptions({
+    queryKey: budgetQueryKeys.incomes(subject, householdId, { ...filters }),
+    queryFn: async ({ signal }) => {
+      const result = await api.GET('/api/budget/incomes', { params: { query: filters }, signal });
+      checkResponse(result);
+      if (!result.data) throw new Error('Missing incomes response');
+      return result.data;
+    },
+  });
+}
+
+export function useIncomesQuery(filters: IncomeFilters) {
+  const auth = useAuth();
+  const { household } = useHousehold();
+  return useQuery({
+    ...incomesOptions(auth.user?.profile.sub, household?.id, filters),
+    enabled: auth.isAuthenticated && !!household,
+  });
+}
+
+export function incomeOptions(
+  subject: string | undefined,
+  householdId: string | undefined,
+  id: string,
+) {
+  return queryOptions({
+    queryKey: budgetQueryKeys.income(subject, householdId, id),
+    queryFn: async ({ signal }) => {
+      const result = await api.GET('/api/budget/incomes/{id}', {
+        params: { path: { id } },
+        signal,
+      });
+      checkResponse(result);
+      if (!result.data) throw new Error('Missing income response');
+      return result.data;
+    },
+  });
+}
+
+/** Asks the server for one income as it is now. A list may not show it any more: another month, or voided. */
+export function useFetchIncome() {
+  const client = useQueryClient();
+  const auth = useAuth();
+  const { household } = useHousehold();
+  return (id: string) => client.query(incomeOptions(auth.user?.profile.sub, household?.id, id));
+}
+
+type IncomeAction =
+  | {
+      kind: 'create';
+      requestId: string;
+      input: IncomeInput;
+      visibility: AccountVisibility;
+      ownerPersonId: string | null;
+    }
+  | {
+      kind: 'update';
+      requestId: string;
+      id: string;
+      expectedRevision: number;
+      reason: string;
+      input: IncomeInput;
+    }
+  | { kind: 'void'; requestId: string; id: string; expectedRevision: number; reason: string };
+
+async function mutateIncome(action: IncomeAction) {
+  const result = await (() => {
+    switch (action.kind) {
+      case 'create':
+        return api.POST('/api/budget/incomes', {
+          body: {
+            clientRequestId: action.requestId,
+            visibility: action.visibility,
+            ownerPersonId: action.ownerPersonId,
+            ...action.input,
+          },
+        });
+      case 'update':
+        return api.PUT('/api/budget/incomes/{id}', {
+          params: { path: { id: action.id } },
+          body: {
+            clientRequestId: action.requestId,
+            expectedRevision: action.expectedRevision,
+            reason: action.reason,
+            ...action.input,
+          },
+        });
+      case 'void':
+        return api.POST('/api/budget/incomes/{id}/void', {
+          params: { path: { id: action.id } },
+          body: {
+            clientRequestId: action.requestId,
+            expectedRevision: action.expectedRevision,
+            reason: action.reason,
+          },
+        });
+    }
+  })();
+  checkResponse(result);
+  return result.data;
+}
+
+export function useIncomeMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: mutateIncome,
+    // The month's summary counts income too.
     onSettled: () => refreshAfterSave(client),
   });
 }
