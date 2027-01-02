@@ -21,7 +21,7 @@ internal sealed class ListIncomesQueryHandler(BudgetAccessService access, IBudge
             throw new CommandValidationException(nameof(ListIncomesQuery), errors);
 
         var caller = await access.RequireAccessAsync(query.AuthSubject, ct);
-        var page = Math.Max(query.Page, 1);
+        var page = Math.Clamp(query.Page, 1, int.MaxValue / ListIncomesQuery.MaxPageSize); // the offset stays an int
         var pageSize = Math.Clamp(query.PageSize, 1, ListIncomesQuery.MaxPageSize);
 
         var incomes = db.IncomesVisibleTo(caller).InScope(caller, scope == "shared", query.OwnerPersonId);

@@ -40,7 +40,3 @@ internal static class IncomeReadExtensions
         r.Id, r.Amount.ToString("F2", CultureInfo.InvariantCulture), r.ReceivedOn, r.Source, r.Note, r.Visibility, r.OwnerPersonId,
         r.AddedByPersonId, caller.FindMember(r.AddedByPersonId)?.DisplayName ?? r.AddedByDisplayName, r.Revision, r.CreatedAt, r.IsVoided);
 }
-
-internal sealed record IncomeRow(
-    Guid Id, decimal Amount, DateOnly ReceivedOn, string Source, string? Note, string Visibility, Guid? OwnerPersonId,
-    Guid AddedByPersonId, string AddedByDisplayName, int Revision, DateTime CreatedAt, bool IsVoided);

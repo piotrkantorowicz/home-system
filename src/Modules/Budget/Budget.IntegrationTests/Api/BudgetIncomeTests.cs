@@ -8,22 +8,31 @@ using Budget.IntegrationTests.Infrastructure;
 public sealed class BudgetIncomeTests : IClassFixture<BudgetDatabaseFixture>
 {
     private const string Url = "/api/budget/incomes";
+    private readonly BudgetApiFactory _factory;
     private readonly BudgetScenario _scenario;
+    private readonly string _connectionString;
 
     /// <summary>Creates the test class instance for one test, wired to the shared fixture.</summary>
     /// <param name="fixture">The shared databases for this class.</param>
-    public BudgetIncomeTests(BudgetDatabaseFixture fixture) => _scenario = new BudgetScenario(fixture.Factory);
+    public BudgetIncomeTests(BudgetDatabaseFixture fixture)
+    {
+        _factory = fixture.Factory;
+        _scenario = new BudgetScenario(_factory);
+        _connectionString = fixture.BudgetConnectionString;
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static Task<HttpResponseMessage> PostAsync(
-        HttpClient client, string amount = "100.00", string? visibility = null, Guid? owner = null, Guid? key = null, string date = "2026-10-10")
+        HttpClient client, string amount = "100.00", string? visibility = null, Guid? owner = null, Guid? key = null, string date = "2026-10-10",
+        string source = "Work", string? note = null)
         => client.PostAsJsonAsync(Url, new
         {
             clientRequestId = key ?? Guid.NewGuid(),
             amount,
             receivedOn = date,
-            source = "Work",
+            source,
+            note,
             visibility,
             ownerPersonId = owner,
         }, Ct);
@@ -160,30 +169,123 @@ public sealed class BudgetIncomeTests : IClassFixture<BudgetDatabaseFixture>
         (await ListAsync(h.Owner, "scope=personal&includeVoided=true")).TotalCount.ShouldBe(1);
     }
 
-    /// <summary>Submissions of one key at the same moment record income once.</summary>
+    /// <summary>A double tap that meets in the middle of saving records income once, and both get the same answer.</summary>
     [Fact]
-    public async Task ConcurrentRetries_RecordOnce()
+    public async Task OverlappingRetries_RecordOnce()
     {
         var h = await _scenario.NewHouseholdAsync();
         var key = Guid.NewGuid();
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => PostAsync(h.Owner, key: key)));
+        var (first, second) = await RequestRace.OnIncomesAsync(
+            _connectionString, () => PostAsync(h.Owner, key: key), () => PostAsync(h.Owner, key: key), Ct);
 
-        responses.Count(r => r.StatusCode == HttpStatusCode.Created).ShouldBe(1);
-        responses.Count(r => r.StatusCode == HttpStatusCode.OK).ShouldBe(5);
+        (first.StatusCode, second.StatusCode).ShouldBe((HttpStatusCode.Created, HttpStatusCode.OK));
+        var created = (await first.Content.ReadFromJsonAsync<ResultBody>(Ct))!;
+        (await second.Content.ReadFromJsonAsync<ResultBody>(Ct)).ShouldBe(created with { Created = false });
         (await ListAsync(h.Owner, "scope=personal")).TotalCount.ShouldBe(1);
     }
 
-    /// <summary>Two corrections from the same revision: one wins, the other is a conflict.</summary>
+    /// <summary>Two corrections from the same revision that overlap: the first is kept, the second is a conflict.</summary>
     [Fact]
-    public async Task ConcurrentCorrections_OneWins()
+    public async Task OverlappingCorrections_OneWins()
     {
         var h = await _scenario.NewHouseholdAsync();
         var id = (await RecordAsync(h.Owner)).IncomeId;
 
-        var responses = await Task.WhenAll(CorrectAsync(h.Owner, id, amount: "1.00"), CorrectAsync(h.Owner, id, amount: "2.00"));
+        var (first, second) = await RequestRace.OnIncomesAsync(
+            _connectionString, () => CorrectAsync(h.Owner, id, amount: "1.00"), () => CorrectAsync(h.Owner, id, amount: "2.00"), Ct);
 
-        responses.Select(r => r.StatusCode).ShouldBe([HttpStatusCode.OK, HttpStatusCode.Conflict], ignoreOrder: true);
+        (first.StatusCode, second.StatusCode).ShouldBe((HttpStatusCode.OK, HttpStatusCode.Conflict));
+        (await ListAsync(h.Owner, "scope=personal")).TotalAmount.ShouldBe("1.00");
+    }
+
+    /// <summary>A late retry returns what its own request did, although the income was corrected or voided since.</summary>
+    [Fact]
+    public async Task Retry_AfterLaterChanges_ReturnsItsOwnRevision()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var (create, correct) = (Guid.NewGuid(), Guid.NewGuid());
+        var id = (await (await PostAsync(h.Owner, key: create)).Content.ReadFromJsonAsync<ResultBody>(Ct))!.IncomeId;
+        await CorrectAsync(h.Owner, id, 1, correct);
+        await CorrectAsync(h.Owner, id, 2, amount: "175.00");
+        await VoidAsync(h.Owner, id, 3);
+
+        var createAgain = await PostAsync(h.Owner, key: create);
+        var correctAgain = await CorrectAsync(h.Owner, id, 1, correct);
+
+        (await createAgain.Content.ReadFromJsonAsync<ResultBody>(Ct)).ShouldBe(new ResultBody(id, 1, false));
+        (await correctAgain.Content.ReadFromJsonAsync<ResultBody>(Ct)).ShouldBe(new ResultBody(id, 2, false));
+        (await h.Owner.GetFromJsonAsync<IncomeBody>($"{Url}/{id}", Ct))!.Revision.ShouldBe(4);
+    }
+
+    /// <summary>A key belongs to the person who sent it: another adult's equal key records their own income.</summary>
+    [Fact]
+    public async Task SameKey_FromAnotherAdult_IsAnotherRequest()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var adult = await _scenario.MemberAsync(h, "Adult");
+        var key = Guid.NewGuid();
+
+        var first = await PostAsync(h.Owner, visibility: "Household", key: key);
+        var second = await PostAsync(adult.Client, visibility: "Household", key: key);
+
+        (first.StatusCode, second.StatusCode).ShouldBe((HttpStatusCode.Created, HttpStatusCode.Created));
+        (await ListAsync(h.Owner, "scope=shared")).TotalCount.ShouldBe(2);
+    }
+
+    /// <summary>An adult who becomes a child keeps their own income and loses the shared, also for a retry; one who left loses all.</summary>
+    [Fact]
+    public async Task Access_FollowsTheCurrentRole()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var adult = await _scenario.MemberAsync(h, "Adult");
+        var key = Guid.NewGuid();
+        var shared = (await (await PostAsync(adult.Client, visibility: "Household", key: key)).Content.ReadFromJsonAsync<ResultBody>(Ct))!.IncomeId;
+        var own = (await RecordAsync(adult.Client, "20.00")).IncomeId;
+
+        (await h.Owner.PutAsJsonAsync($"/api/households/{h.Id}/members/{adult.PersonId}/role", new { role = "Child" }, Ct)).EnsureSuccessStatusCode();
+        (await adult.Client.GetAsync($"{Url}/{shared}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await PostAsync(adult.Client, visibility: "Household", key: key)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await CorrectAsync(adult.Client, shared)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ListAsync(adult.Client, "scope=personal")).TotalAmount.ShouldBe("20.00");
+
+        (await h.Owner.DeleteAsync($"/api/households/{h.Id}/members/{adult.PersonId}", Ct)).EnsureSuccessStatusCode();
+        (await adult.Client.GetAsync($"{Url}/{own}", Ct)).IsSuccessStatusCode.ShouldBeFalse();
+        (await h.Owner.GetAsync($"{Url}/{own}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>Once a managed child takes over their profile with an account, their income is theirs alone.</summary>
+    [Fact]
+    public async Task ProfileTakeover_EndsTheAdultsAccess()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var kid = await BudgetScenario.ManagedChildAsync(h);
+        var id = (await RecordAsync(h.Owner, owner: kid)).IncomeId;
+        var email = $"{Guid.NewGuid():N}@x.com";
+        (await h.Owner.PostAsJsonAsync($"/api/households/{h.Id}/members/{kid}/convert-to-account", new { email }, Ct)).EnsureSuccessStatusCode();
+        var child = _factory.CreateClientFor($"auth|{Guid.NewGuid():N}", "Kid", email);
+        (await child.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
+        (await child.PostAsync($"/api/persons/me/takeover-requests/{kid}/accept", null, Ct)).EnsureSuccessStatusCode();
+        (await child.PostAsync("/api/persons/me/sync", null, Ct)).EnsureSuccessStatusCode();
+
+        (await h.Owner.GetAsync($"{Url}/{id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await h.Owner.GetAsync($"{Url}?scope=personal&ownerPersonId={kid}", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await child.GetAsync($"{Url}/{id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>Voided income is listed only on request and never counts in the total; a note is kept.</summary>
+    [Fact]
+    public async Task List_VoidedIncome_IsShownOnRequestOnly()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        (await PostAsync(h.Owner, "10.00", note: " October  pay ")).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await VoidAsync(h.Owner, (await RecordAsync(h.Owner, "99.00")).IncomeId);
+
+        var live = await ListAsync(h.Owner, "scope=personal");
+        (live.Items.ShouldHaveSingleItem().Note, live.TotalAmount).ShouldBe(("October pay", "10.00"));
+        var all = await ListAsync(h.Owner, "scope=personal&includeVoided=true");
+        (all.TotalCount, all.TotalAmount).ShouldBe((2, "10.00"));
+        (await ListAsync(h.Owner, $"scope=personal&page={int.MaxValue}")).Items.ShouldBeEmpty();
     }
 
     /// <summary>A correction cannot carry private or shared, or an owner.</summary>
@@ -274,6 +376,8 @@ public sealed class BudgetIncomeTests : IClassFixture<BudgetDatabaseFixture>
 
         (await PostAsync(h.Owner, amount, visibility)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await h.Owner.GetAsync(Url, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest); // the scope has no default
+        (await PostAsync(h.Owner, source: "a\0b")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await PostAsync(h.Owner, note: "a\0b")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         (await ListAsync(h.Owner, "scope=personal")).TotalCount.ShouldBe(0);
     }
@@ -281,7 +385,7 @@ public sealed class BudgetIncomeTests : IClassFixture<BudgetDatabaseFixture>
     private sealed record ResultBody(Guid IncomeId, int Revision, bool Created);
     private sealed record RevisionBody(string Operation, string Amount, string Source, bool IsVoided);
     private sealed record IncomeBody(
-        Guid Id, string Amount, DateOnly ReceivedOn, string Visibility, Guid? OwnerPersonId, int Revision, List<RevisionBody>? History);
+        Guid Id, string Amount, DateOnly ReceivedOn, string? Note, string Visibility, Guid? OwnerPersonId, int Revision, List<RevisionBody>? History);
     private sealed record ListBody(List<IncomeBody> Items, int TotalCount, string TotalAmount);
     private sealed record SummaryBody(string TotalSpent, string Income, string Difference);
 }
