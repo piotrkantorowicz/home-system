@@ -1,8 +1,8 @@
 import { queryClient as appQueryClient } from '@shared/api/queryClient';
 import { ToastProvider } from '@shared/context/ToastContext';
 import i18n, { initI18n } from '@shared/lib/i18n';
-import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager, QueryClient } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -652,6 +652,94 @@ describe('Import statement', () => {
       expect(foreign()).toBeEnabled();
       expect(foreign()).not.toBeChecked();
     } finally {
+      client.clear();
+      client.setDefaultOptions(appDefaults);
+    }
+  });
+
+  it('says so when the check of an amount that was checked before fails', async () => {
+    // It keeps the data of a failed background refetch and calls that a success.
+    client = appQueryClient;
+    client.clear();
+    client.setDefaultOptions({ queries: { ...appDefaults.queries, retry: false } });
+    try {
+      withSpecialRows();
+      let failing = false;
+      server.use(
+        http.get(`${BASE}/api/budget/expenses`, () =>
+          failing
+            ? new HttpResponse(null, { status: 500 })
+            : HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 1 }),
+        ),
+      );
+      const review = await previewStatement();
+      const foreign = () => screen.getByRole('checkbox', { name: 'Import 12.00 GBP — Cafe' });
+      await userEvent.type(within(review).getByLabelText(/Amount in PLN/), '61,40');
+      await waitFor(() => {
+        expect(foreign()).toBeEnabled();
+      });
+      const retype = async (text: string) => {
+        await userEvent.clear(within(review).getByLabelText(/Amount in PLN/));
+        await userEvent.type(within(review).getByLabelText(/Amount in PLN/), text);
+      };
+      await retype('70');
+      await waitFor(() => {
+        expect(foreign()).toBeEnabled();
+      });
+
+      failing = true;
+      await retype('61,40');
+
+      const failed = 'Could not check whether this expense is already on your list.';
+      expect(await screen.findByText(failed)).toBeInTheDocument();
+
+      // The next check that is made takes the message away.
+      failing = false;
+      for (const text of ['70', '61,40']) {
+        await retype(text);
+        await waitFor(() => {
+          expect(foreign()).toBeEnabled();
+        });
+        expect(screen.queryByText(failed)).not.toBeInTheDocument();
+      }
+    } finally {
+      client.clear();
+      client.setDefaultOptions(appDefaults);
+    }
+  });
+
+  it('still shows a duplicate found before when the check is repeated on focus and fails', async () => {
+    client = appQueryClient;
+    client.clear();
+    client.setDefaultOptions({ queries: { ...appDefaults.queries, retry: false, staleTime: 0 } });
+    try {
+      withSpecialRows();
+      let failing = false;
+      server.use(
+        http.get(`${BASE}/api/budget/expenses`, () =>
+          failing
+            ? new HttpResponse(null, { status: 500 })
+            : HttpResponse.json({ items: [match], totalCount: 1, page: 1, pageSize: 1 }),
+        ),
+      );
+      const review = await previewStatement();
+      const amount = within(review).getByLabelText(/Amount in PLN/);
+      await userEvent.type(amount, '61,40');
+      expect(await screen.findByText(/^Looks like Bakery run/)).toBeInTheDocument();
+
+      failing = true;
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+
+      await waitFor(() => {
+        expect(amount).toHaveAccessibleDescription(
+          /^Could not check whether this expense is already on your list\. Looks like Bakery run/,
+        );
+      });
+    } finally {
+      focusManager.setFocused(undefined);
       client.clear();
       client.setDefaultOptions(appDefaults);
     }

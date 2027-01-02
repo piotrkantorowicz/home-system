@@ -12,7 +12,9 @@ const DUPLICATE_WINDOW_DAYS = 2;
 const TYPING_PAUSE_MS = 300;
 
 export type EnteredAmountCheck =
-  | { status: 'empty' | 'refused' | 'checking' | 'clear' | 'failed' }
+  | { status: 'empty' | 'refused' | 'checking' | 'clear' }
+  /** `match` is from an older check: still worth seeing when the newest one was not made. */
+  | { status: 'failed'; match?: Expense }
   | { status: 'duplicate'; match: Expense };
 
 /**
@@ -51,7 +53,11 @@ export function useEnteredAmountCheck(row: ReviewRow, currency: string): Entered
   }
   if (amount === null) return { status: 'refused' };
   if (query.isPending || query.isFetching) return { status: 'checking' };
+  // The app's query client keeps the older answer of a refetch that failed and calls it a success.
+  // That answer may be out of date, so only the times tell that the last check was not made.
+  const lastFailed = query.errorUpdatedAt > 0 && query.errorUpdatedAt >= query.dataUpdatedAt;
   if (query.isError) return { status: 'failed' };
   const match = query.data.items[0];
+  if (lastFailed) return match ? { status: 'failed', match } : { status: 'failed' };
   return match ? { status: 'duplicate', match } : { status: 'clear' };
 }
