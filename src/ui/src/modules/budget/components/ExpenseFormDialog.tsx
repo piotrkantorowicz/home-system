@@ -89,6 +89,8 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   // The version the fields were filled from. A refetch behind the form must not swap it, or a save would silently
   // overwrite a change the user has not seen; only `showLatest` replaces it, together with the fields.
   const [expense, setExpense] = useState(opened);
+  /** The last refused save put somebody else's split in the place of the category chosen here. */
+  const [tookLines, setTookLines] = useState(false);
   const editing = expense !== undefined;
 
   // A correction can only move between envelopes the same people see; the server enforces it.
@@ -256,9 +258,18 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   const split = shared && values.fundingSource === 'Individual';
   const participantIds = values.participantIds ?? [];
   const lines = useWatch({ control, name: 'lines' });
+  const body = useRef<HTMLDivElement>(null);
+  // What takes the focus after the next render, because the button that was pressed is gone.
+  const focusNext = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusNext.current === null) return;
+    body.current?.querySelector<HTMLElement>(focusNext.current)?.focus();
+    focusNext.current = null;
+  }, [lines.length]);
   const splitCategories = () => {
     const first = getValues('category');
     changed.current.add('lines');
+    focusNext.current = '[name="lines.0.amount"]';
     const second = categoryOptions.find((c) => c.code !== first)?.code ?? '';
     setValue(
       'lines',
@@ -268,6 +279,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   };
   const toOneCategory = (category: string) => {
     changed.current.add('category').add('lines');
+    focusNext.current = '[name="category"]:checked';
     setValue('category', category, { shouldDirty: true, shouldValidate: true });
     setValue('lines', [], { shouldDirty: true });
     clearErrors('lines');
@@ -303,7 +315,6 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   const [added, setAdded] = useState<string | null>(null);
   // Names of the fields changed since the last submit.
   const changed = useRef(new Set<string>());
-  const body = useRef<HTMLDivElement>(null);
   // The error is the last thing in the body, and the focus can be at the top.
   useEffect(() => {
     if (mutation.isError && body.current) body.current.scrollTop = body.current.scrollHeight;
@@ -361,8 +372,15 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     // One choice on screen: who paid.
     const payerChanged = isChanged('fundingSource') || isChanged('paidByPersonId');
     // Likewise one category or several.
-    const categoryChanged = isChanged('category') || isChanged('lines');
-    reset(valuesOf(latest));
+    const theirs = valuesOf(latest);
+    // Lines saved meanwhile are shown, not replaced unseen by the one category chosen here.
+    const splitByOther =
+      theirs.lines.length > 0 &&
+      typed.lines.length === 0 &&
+      JSON.stringify(theirs.lines) !== JSON.stringify(old.lines);
+    const categoryChanged = !splitByOther && (isChanged('category') || isChanged('lines'));
+    setTookLines(splitByOther && (isChanged('category') || isChanged('lines')));
+    reset(theirs);
     for (const name of Object.keys(old) as (keyof typeof old)[]) {
       const isPayer = name === 'fundingSource' || name === 'paidByPersonId';
       const isCategory = name === 'category' || name === 'lines';
@@ -491,7 +509,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
               autoFocus
               placeholder={fmt.amountInput('0.00')}
               className="h-16 pr-16 text-[36px] font-semibold md:pl-5"
-              {...register('amount')}
+              {...register('amount', { deps: 'lines' })}
               aria-invalid={!!errors.amount}
             />
             <span
@@ -544,6 +562,9 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
               amount={amount}
               currency={currency}
               onSingle={toOneCategory}
+              onLinesChange={() => {
+                changed.current.add('lines');
+              }}
             />
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -808,6 +829,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
           (expense && (errorStatus(mutation.error) === 409 || expense.isVoided) ? (
             <Banner variant="error">
               {t(expense.isVoided ? 'expense_conflict_voided' : 'expense_conflict')}
+              {!expense.isVoided && tookLines && ` ${t('expense_conflict_split')}`}
             </Banner>
           ) : (
             <Banner variant="error">

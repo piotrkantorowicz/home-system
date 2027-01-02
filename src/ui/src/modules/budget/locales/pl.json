@@ -118,6 +118,7 @@
   "expense_rejected": "Tych danych nie można zapisać. Sprawdź płatnika, osoby i kopertę.",
   "expense_conflict": "Ktoś inny zmienił ten wydatek. Twoje zmiany nadal tu są, a reszta pokazuje najnowszą wersję. Sprawdź i zapisz ponownie.",
   "expense_conflict_voided": "Ktoś inny anulował ten wydatek, więc nie można go już zmienić.",
+  "expense_conflict_split": "Wydatek został też podzielony, więc zamiast wybranej przez Ciebie kategorii widać nowy podział.",
   "void_conflict": "Ktoś inny zmienił ten wydatek. Strona pod spodem pokazuje najnowszą wersję. Podany powód nadal tu jest: anuluj wydatek ponownie, jeśli nadal chcesz.",
   "void": "Anuluj",
   "void_expense": "Anuluj wydatek",

@@ -1,6 +1,7 @@
 import { Button, Input, Select } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
 import { Plus, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { useFieldArray, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -26,6 +27,8 @@ interface CategoryLinesFieldProps {
   currency: string;
   /** Ends the split with the category that is left. */
   onSingle: (category: string) => void;
+  /** A line was added or removed, which fires no change event in the form. */
+  onLinesChange: () => void;
 }
 
 /** The categories of a split expense, each with its part of the amount, and what is left to assign. */
@@ -36,6 +39,7 @@ export function CategoryLinesField({
   amount,
   currency,
   onSingle,
+  onLinesChange,
 }: CategoryLinesFieldProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
   'use no memo';
@@ -46,16 +50,29 @@ export function CategoryLinesField({
   const lines = useWatch({ control, name: 'lines' });
   const used = new Set(lines.map((line) => line.category));
   const unused = options.filter((option) => !used.has(option.code));
+  const list = useRef<HTMLUListElement>(null);
+  // The line that takes the focus once a removed one is gone, together with its button.
+  const focusLine = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusLine.current === null) return;
+    list.current?.querySelectorAll('input')[focusLine.current]?.focus();
+    focusLine.current = null;
+  }, [fields]);
   const left = leftToAssign(amount, lines, currency);
   const removeAt = (index: number) => {
     const rest = lines.filter((_, i) => i !== index);
-    if (rest.length > 1) remove(index);
-    else onSingle(rest[0]?.category ?? '');
+    if (rest.length <= 1) {
+      onSingle(rest[0]?.category ?? '');
+      return;
+    }
+    focusLine.current = Math.min(index, rest.length - 1);
+    onLinesChange();
+    remove(index);
   };
 
   return (
     <div className="space-y-2">
-      <ul className="space-y-2">
+      <ul ref={list} className="space-y-2">
         {fields.map((field, index) => {
           const line = lines[index];
           const path = `lines.${String(index) as `${number}`}` as const;
@@ -73,7 +90,11 @@ export function CategoryLinesField({
                   aria-describedby={message ? messageId : undefined}
                   {...control.register(`${path}.category`)}
                 >
-                  {withCurrent(unused, line?.category, categoryName).map((option) => (
+                  {withCurrent(
+                    options.filter((o) => o.code === line?.category || !used.has(o.code)),
+                    line?.category,
+                    categoryName,
+                  ).map((option) => (
                     <option key={option.code} value={option.code}>
                       {option.name}
                     </option>
@@ -86,7 +107,8 @@ export function CategoryLinesField({
                   autoComplete="off"
                   aria-invalid={!!error?.amount}
                   aria-describedby={message ? messageId : undefined}
-                  {...control.register(`${path}.amount`)}
+                  // The sum is checked on the last line, whichever amount is corrected.
+                  {...control.register(`${path}.amount`, { deps: 'lines' })}
                 />
                 <Button
                   type="button"
@@ -117,6 +139,7 @@ export function CategoryLinesField({
             size="sm"
             className="gap-1 max-md:min-h-11"
             onClick={() => {
+              onLinesChange();
               append({ category: unused[0]?.code ?? '', amount: '' });
             }}
           >

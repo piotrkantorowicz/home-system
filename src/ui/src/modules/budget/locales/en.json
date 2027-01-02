@@ -114,6 +114,7 @@
   "expense_rejected": "These details can't be saved. Check the payer, people and envelope.",
   "expense_conflict": "Someone else changed this expense. What you changed is still here, and the rest shows the latest version. Check it and save again.",
   "expense_conflict_voided": "Someone else voided this expense, so it can no longer be changed.",
+  "expense_conflict_split": "They also split it, so their categories are shown instead of the one you chose.",
   "void_conflict": "Someone else changed this expense. The page behind shows the latest version. Your reason is still here: void again if you still want to.",
   "void": "Void",
   "void_expense": "Void expense",
