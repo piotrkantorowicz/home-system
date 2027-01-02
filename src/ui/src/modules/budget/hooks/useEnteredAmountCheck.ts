@@ -44,7 +44,11 @@ export function useEnteredAmountCheck(row: ReviewRow, currency: string): Entered
   );
 
   if (text.trim() === '') return { status: 'empty' };
-  if (settled !== text) return { status: row.amount === null ? 'empty' : 'checking' };
+  if (settled !== text) {
+    if (row.amount !== null) return { status: 'checking' };
+    // Still the refused amount, being corrected. Otherwise a new one, not finished yet.
+    return { status: amount === null && settled.trim() !== '' ? 'refused' : 'empty' };
+  }
   if (amount === null) return { status: 'refused' };
   if (query.isPending || query.isFetching) return { status: 'checking' };
   if (query.isError) return { status: 'failed' };

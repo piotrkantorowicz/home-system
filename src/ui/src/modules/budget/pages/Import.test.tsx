@@ -1,3 +1,4 @@
+import { queryClient as appQueryClient } from '@shared/api/queryClient';
 import { ToastProvider } from '@shared/context/ToastContext';
 import i18n, { initI18n } from '@shared/lib/i18n';
 import { QueryClient } from '@tanstack/react-query';
@@ -109,6 +110,7 @@ const preview = {
   issues: [],
 };
 
+const appDefaults = appQueryClient.getDefaultOptions();
 let client: QueryClient;
 let previewForms: string[];
 let importBodies: { clientRequestId: string; accountId: string; rows: Record<string, unknown>[] }[];
@@ -582,6 +584,57 @@ describe('Import statement', () => {
     expect(await screen.findByText(/Looks like Bakery run/)).toBeInTheDocument();
     expect(foreign()).not.toBeChecked();
     expect(foreign()).toBeEnabled();
+  });
+
+  it("says that a repeated check failed, with the app's own query client", async () => {
+    // It keeps the data of a failed background refetch and calls that a success.
+    client = appQueryClient;
+    client.clear();
+    client.setDefaultOptions({ queries: { ...appDefaults.queries, retry: false } });
+    try {
+      withSpecialRows();
+      let failing = false;
+      server.use(
+        http.get(`${BASE}/api/budget/expenses`, () =>
+          failing
+            ? new HttpResponse(null, { status: 500 })
+            : HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 1 }),
+        ),
+      );
+      const review = await previewStatement();
+      const foreign = () => screen.getByRole('checkbox', { name: 'Import 12.00 GBP — Cafe' });
+      await userEvent.type(within(review).getByLabelText(/Amount in PLN/), '61,40');
+      await waitFor(() => {
+        expect(foreign()).toBeEnabled();
+      });
+
+      failing = true;
+      await userEvent.click(screen.getByRole('button', { name: 'Preview again' }));
+
+      expect(
+        await screen.findByText('Could not check whether this expense is already on your list.'),
+      ).toBeInTheDocument();
+      // A check that cannot be made does not block the import.
+      expect(foreign()).toBeEnabled();
+      expect(foreign()).not.toBeChecked();
+    } finally {
+      client.clear();
+      client.setDefaultOptions(appDefaults);
+    }
+  });
+
+  it('keeps saying why an amount is refused while it is being corrected', async () => {
+    withSpecialRows();
+    const review = await previewStatement();
+    const amount = within(review).getByLabelText(/Amount in PLN/);
+    await userEvent.type(amount, '-1');
+    await waitFor(() => {
+      expect(amount).toHaveAccessibleDescription(/positive amount/);
+    });
+
+    await userEvent.type(amount, '2');
+
+    expect(amount).toHaveAccessibleDescription(/positive amount/);
   });
 
   it('imports a foreign row with the amount the person entered, after checking it for a duplicate', async () => {
