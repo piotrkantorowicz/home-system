@@ -109,7 +109,8 @@ public sealed class BudgetCategory : AggregateRoot<BudgetCategoryId>
 
     private static string? NormalizeName(string? name)
     {
-        string? trimmed = name?.Trim();
+        // One form for letters with accents, so that two names that look the same are the same.
+        string? trimmed = name?.Trim().Normalize();
         if (trimmed is { Length: > MaxNameLength })
             throw InvalidName();
 

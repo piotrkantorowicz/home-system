@@ -40,6 +40,8 @@ jobs:
               # The UI names every assistant tool; its test reads the backend's tool catalogs.
               - 'src/Modules/*/*.IntegrationTests/Mcp/tool-schemas.json'
               - 'src/Modules/*/*.Mcp/*.csproj'
+              # UI tests compare the texts with these enums and names.
+              - 'src/Modules/*/*.Domain/ValueObjects/*.cs'
               - '.github/workflows/frontend-ci.yml'
 
   lint:

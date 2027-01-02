@@ -59,10 +59,10 @@ public sealed class BudgetCategoryTests : IClassFixture<BudgetDatabaseFixture>
             fundingSource = "HouseholdFunds",
         }, Ct);
 
-    private static Task<HttpResponseMessage> CorrectAsync(HttpClient client, Guid expenseId, int expectedRevision, string category, string amount)
+    private static Task<HttpResponseMessage> CorrectAsync(HttpClient client, Guid expenseId, int expectedRevision, string category, string amount, Guid? requestId = null)
         => client.PutAsJsonAsync($"/api/budget/expenses/{expenseId}", new
         {
-            clientRequestId = Guid.NewGuid(),
+            clientRequestId = requestId ?? Guid.NewGuid(),
             expectedRevision,
             reason = "fix",
             amount,
@@ -124,6 +124,7 @@ public sealed class BudgetCategoryTests : IClassFixture<BudgetDatabaseFixture>
     [InlineData(" PETS ")]
     [InlineData("groceries")]
     [InlineData("ZAKUPY SPOŻYWCZE")]
+    [InlineData("Zakupy spoz\u0307ywcze")] // the same letter as z and a combining dot
     public async Task CreateOrRename_NameInUse_IsRejected(string name)
     {
         var h = await _scenario.NewHouseholdAsync();
@@ -188,7 +189,42 @@ public sealed class BudgetCategoryTests : IClassFixture<BudgetDatabaseFixture>
         (await h.Owner.GetFromJsonAsync<ExpenseBody>($"/api/budget/expenses/{id}", Ct))!.Category.ShouldBe(pets.Code);
     }
 
-    /// <summary>An imported row cannot use an archived category, and the error names the row.</summary>
+    /// <summary>A retry of a correction sent before the archive returns its original result, although another correction followed.</summary>
+    [Fact]
+    public async Task Correct_RetryAfterArchive_ReturnsTheOriginal()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var envelope = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var id = (await (await SpendAsync(h.Owner, envelope, "Other")).Content.ReadFromJsonAsync<ExpenseIdBody>(Ct))!.ExpenseId;
+        var requestId = Guid.NewGuid();
+        (await CorrectAsync(h.Owner, id, 1, "Leisure", "10.00", requestId)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CorrectAsync(h.Owner, id, 2, "Health", "10.00")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await BodyAsync(await PostRevisionAsync(h.Owner, "Leisure", "archive", 0));
+
+        var retry = await CorrectAsync(h.Owner, id, 1, "Leisure", "10.00", requestId);
+
+        retry.StatusCode.ShouldBe(HttpStatusCode.OK, await retry.Content.ReadAsStringAsync(Ct));
+        (await h.Owner.GetFromJsonAsync<ExpenseBody>($"/api/budget/expenses/{id}", Ct))!.Category.ShouldBe("Health");
+    }
+
+    /// <summary>A retry of an import sent before the archive returns the original expenses.</summary>
+    [Fact]
+    public async Task Import_RetryAfterArchive_ReturnsTheOriginal()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var body = new
+        {
+            clientRequestId = Guid.NewGuid(),
+            accountId = await BudgetScenario.DefaultEnvelopeAsync(h.Owner),
+            rows = new[] { new { sourceKey = new string('c', 64), amount = "1.00", occurredOn = "2026-10-01", category = "Leisure", fundingSource = "HouseholdFunds" } },
+        };
+        (await h.Owner.PostAsJsonAsync("/api/budget/imports", body, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await BodyAsync(await PostRevisionAsync(h.Owner, "Leisure", "archive", 0));
+
+        (await h.Owner.PostAsJsonAsync("/api/budget/imports", body, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>An imported row cannot use an archived category, and the error names the row and the reason.</summary>
     [Fact]
     public async Task Import_ArchivedCategory_IsRejectedWithRow()
     {
@@ -208,7 +244,9 @@ public sealed class BudgetCategoryTests : IClassFixture<BudgetDatabaseFixture>
         }, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("Rows[1]");
+        var problem = (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!;
+        problem.Code.ShouldBe("budget.category_archived");
+        problem.Detail.ShouldNotBeNull().ShouldStartWith("Rows[1]");
     }
 
     /// <summary>Other cannot be archived, a code nobody has is not found, and a wrong shape is a 400.</summary>

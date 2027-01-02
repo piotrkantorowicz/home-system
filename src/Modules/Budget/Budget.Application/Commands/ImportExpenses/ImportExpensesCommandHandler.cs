@@ -75,7 +75,7 @@ internal sealed class ImportExpensesCommandHandler(
             catch (BudgetDomainException e)
             {
                 // Same 0-based Rows[i] the validator uses, so the UI highlights one row for either error.
-                throw new BudgetDomainException($"Rows[{i}]: {e.Message}");
+                throw new BudgetDomainException($"Rows[{i}]: {e.Message}") { Code = e.Code, Extensions = e.Extensions };
             }
 
             await expenses.AddAsync(expense, ct);
