@@ -515,6 +515,73 @@ describe('Import statement', () => {
     expect(cash).toBeEnabled();
     expect(foreign).not.toBeChecked();
     expect(foreign).toBeDisabled();
+
+    // Also once it could be ticked.
+    await userEvent.type(within(review).getByLabelText(/Amount in PLN/), '61,40');
+    await waitFor(() => {
+      expect(foreign).toBeEnabled();
+    });
+    await userEvent.click(within(review).getByRole('button', { name: 'Unselect all shown' }));
+    await userEvent.click(within(review).getByRole('button', { name: 'Select all shown' }));
+    expect(pharmacy).toBeChecked();
+    expect(foreign).not.toBeChecked();
+  });
+
+  it('says why an amount is refused, at the field', async () => {
+    withSpecialRows();
+    const review = await previewStatement();
+    const amount = within(review).getByLabelText(/Amount in PLN/);
+    expect(amount).toHaveAccessibleDescription(/Enter the amount/);
+
+    await userEvent.type(amount, '61,4x');
+
+    await waitFor(() => {
+      expect(amount).toBeInvalid();
+    });
+    expect(amount).toHaveAccessibleDescription(/positive amount/);
+    expect(within(review).getByRole('checkbox', { name: /12.00 GBP/ })).toBeDisabled();
+  });
+
+  it('holds the tick of a foreign row until its amount is checked, and checks again on a new preview', async () => {
+    withSpecialRows();
+    const asked: (string | null)[] = [];
+    let found: unknown[] = [];
+    let answer: () => void = vi.fn();
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, async ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('amount'));
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({ items: found, totalCount: found.length, page: 1, pageSize: 1 });
+      }),
+    );
+    const review = await previewStatement();
+    const foreign = () => screen.getByRole('checkbox', { name: 'Import 12.00 GBP — Cafe' });
+
+    await userEvent.type(within(review).getByLabelText(/Amount in PLN/), '61,40');
+    await waitFor(() => {
+      expect(asked).toEqual(['61.40']); // not once per keystroke
+    });
+    expect(foreign()).toBeDisabled();
+    expect(within(review).getByText('Checking for similar expenses…')).toBeInTheDocument();
+    answer();
+    await waitFor(() => {
+      expect(foreign()).toBeEnabled();
+    });
+    await userEvent.click(foreign());
+    expect(foreign()).toBeChecked();
+
+    // Somebody entered the same expense by hand in the meantime.
+    found = [match];
+    await userEvent.click(screen.getByRole('button', { name: 'Preview again' }));
+    await waitFor(() => {
+      expect(asked).toHaveLength(2);
+    });
+    answer();
+    expect(await screen.findByText(/Looks like Bakery run/)).toBeInTheDocument();
+    expect(foreign()).not.toBeChecked();
+    expect(foreign()).toBeEnabled();
   });
 
   it('imports a foreign row with the amount the person entered, after checking it for a duplicate', async () => {
@@ -565,7 +632,7 @@ describe('Import statement', () => {
     );
     const review = await previewStatement();
 
-    expect(within(review).getByText(/does not say what kind of operation/)).toBeInTheDocument();
+    expect(within(review).getByText(/cannot be recognised on this bank/)).toBeInTheDocument();
   });
 
   it('shows a rejected row under that row and writes nothing', async () => {

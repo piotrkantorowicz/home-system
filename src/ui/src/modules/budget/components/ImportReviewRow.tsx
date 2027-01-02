@@ -3,11 +3,13 @@ import { formatDayShort } from '@shared/lib/format';
 import { memo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useEnteredAmountCheck } from '../hooks/useEnteredAmountCheck';
 import { amountChange, canTick, isSelectable } from '../lib/imports';
 import { EXPENSE_CATEGORIES } from '../types';
 
-import { EnteredAmountMatches } from './EnteredAmountMatches';
+import { ForeignAmount } from './ForeignAmount';
 
+import type { EnteredAmountCheck } from '../hooks/useEnteredAmountCheck';
 import type { ReviewRow } from '../lib/imports';
 import type { ExpenseCategory } from '../types';
 
@@ -42,14 +44,14 @@ function Row({
   row,
   amount,
   currency,
+  check,
   errors,
   envelopeGroups,
   defaultId,
   onChange,
-}: ImportReviewRowProps) {
+}: ImportReviewRowProps & { check?: EnteredAmountCheck }) {
   const { t, i18n } = useTranslation('budget');
   const tickId = useId();
-  const amountId = useId();
   const { candidate } = row;
   const key = candidate.sourceKey;
   const selectable = isSelectable(candidate);
@@ -78,7 +80,8 @@ function Row({
             id={tickId}
             aria-label={t('import_include_row', { description: candidate.description })}
             checked={row.selected}
-            disabled={!canTick(row)}
+            // A tick already given can be taken back while the check runs again.
+            disabled={!canTick(row) || (check?.status === 'checking' && !row.selected)}
             onChange={(event) => {
               onChange(key, { selected: event.target.checked });
             }}
@@ -167,31 +170,15 @@ function Row({
       {candidate.kind === 'Cash' && (
         <p className="text-text-2 text-meta mt-1 ps-12 @4xl:ps-9">{t('import_cash_row')}</p>
       )}
-      {candidate.originalCurrency !== null && selectable && currency && (
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 ps-12 @4xl:ps-9">
-          <label htmlFor={amountId} className="text-meta">
-            {t('import_row_amount', { currency })}
-          </label>
-          <Input
-            id={amountId}
-            aria-label={t('import_row_amount_for', {
-              currency,
-              description: candidate.description,
-            })}
-            className="w-32"
-            inputMode="decimal"
-            autoComplete="off"
-            value={row.amountText}
-            onChange={(event) => {
-              onChange(key, amountChange(event.target.value, currency));
-            }}
-          />
-          {row.amount === null ? (
-            <p className="text-text-2 text-meta">{t('import_row_amount_hint')}</p>
-          ) : (
-            <EnteredAmountMatches amount={row.amount} occurredOn={candidate.occurredOn} />
-          )}
-        </div>
+      {check && currency && (
+        <ForeignAmount
+          row={row}
+          currency={currency}
+          check={check}
+          onChange={(text) => {
+            onChange(key, amountChange(text, currency));
+          }}
+        />
       )}
       {looksLike && (
         <p className="text-text-2 text-meta mt-1 ps-12 @4xl:ps-9">
@@ -209,9 +196,23 @@ function Row({
   );
 }
 
+function ForeignRow({ currency, ...props }: ImportReviewRowProps & { currency: string }) {
+  const check = useEnteredAmountCheck(props.row, currency);
+  return <Row {...props} currency={currency} check={check} />;
+}
+
+function AnyRow(props: ImportReviewRowProps) {
+  const { currency, row } = props;
+  return row.candidate.originalCurrency !== null && isSelectable(row.candidate) && currency ? (
+    <ForeignRow {...props} currency={currency} />
+  ) : (
+    <Row {...props} />
+  );
+}
+
 /**
  * One candidate: a single line where there is room, wrapped on a phone. Memoised because the compiler
  * does not cache the rows of a list: with 1 000 of them and the CPU slowed four times, a keystroke
  * took 158 ms of script without this.
  */
-export const ImportReviewRow = memo(Row);
+export const ImportReviewRow = memo(AnyRow);

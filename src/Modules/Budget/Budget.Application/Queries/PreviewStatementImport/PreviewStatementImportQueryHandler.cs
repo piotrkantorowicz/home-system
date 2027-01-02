@@ -59,8 +59,8 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
             [.. candidates.Select(c => ToCandidate(c.Transaction, c.Key, imported, voided, nearby, rules, caller))],
             [.. rows.Where(r => r.Skip is not null).Select(r => new StatementSkippedRowDto(
                 r.Transaction.LineNumber, r.Transaction.TransactionDate, F(r.Transaction.Amount), r.Transaction.Currency,
-                StatementText.ExpenseDescription(r.Transaction), $"{r.Skip}"))],
-            statement.Transactions.Any(t => t.BankType.Length > 0),
+                StatementText.BankDescription(r.Transaction), $"{r.Skip}"))],
+            statement.HasOperationTypes,
             [.. statement.Issues.Select(i => new StatementIssueDto(i.LineNumber, i.Code.ToString()))]);
     }
 

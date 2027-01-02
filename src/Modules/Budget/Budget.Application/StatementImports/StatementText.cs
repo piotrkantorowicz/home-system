@@ -18,17 +18,20 @@ internal static partial class StatementText
         => Collapse(CardMask().Replace(Collapse(value).ToUpperInvariant(), " "));
 
     /// <summary>
-    /// The expense description proposed for a row (§5): <c>counterparty — title</c>, or whichever is
-    /// present, cut to the expense description limit. A row in another currency starts with what the bank
-    /// charged, e.g. <c>12.00 GBP</c>, because the expense itself holds only the budget's currency.
+    /// The expense description proposed for a row (§5): the bank's, and for a row in another currency what the
+    /// bank charged in front of it, e.g. <c>12.00 GBP</c>, because the expense itself holds only the budget's currency.
     /// </summary>
     public static string ExpenseDescription(StatementTransaction transaction)
+        => transaction.IsForeignCurrency
+            ? Describe(string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(transaction.Amount):F2} {transaction.Currency}"), transaction.Counterparty, transaction.Title)
+            : BankDescription(transaction);
+
+    /// <summary><c>counterparty — title</c>, or whichever is present, cut to the expense description limit.</summary>
+    public static string BankDescription(StatementTransaction transaction) => Describe(transaction.Counterparty, transaction.Title);
+
+    private static string Describe(params string[] parts)
     {
-        var original = transaction.IsForeignCurrency
-            ? string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(transaction.Amount):F2} {transaction.Currency}")
-            : string.Empty;
-        string[] parts = [.. new[] { original, transaction.Counterparty, transaction.Title }.Where(p => p.Length > 0)];
-        var description = string.Join(" — ", parts);
+        var description = string.Join(" — ", parts.Where(p => p.Length > 0));
         return description.Length <= Expense.MaxDescriptionLength ? description : description[..Expense.MaxDescriptionLength].TrimEnd();
     }
 

@@ -33,6 +33,7 @@
 
   <ItemGroup>
     <None Include="../Budget.UnitTests/Application/StatementImports/Fixtures/mbank.csv" Link="Fixtures/mbank.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Budget.UnitTests/Application/StatementImports/Fixtures/alior.csv" Link="Fixtures/alior.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

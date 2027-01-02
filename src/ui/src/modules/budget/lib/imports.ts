@@ -44,7 +44,7 @@ export function isOrdinary(candidate: StatementCandidate): boolean {
   return candidate.kind === 'Expense' && candidate.originalCurrency === null;
 }
 
-/** Whether the row can be ticked now: a foreign one only once it has an amount. */
+/** Whether the row can be ticked: a foreign one only once it has an amount, which the row also checks for a duplicate. */
 export function canTick(row: ReviewRow): boolean {
   return isSelectable(row.candidate) && row.amount !== null;
 }
@@ -57,7 +57,8 @@ export function amountChange(text: string, currency: string): Partial<ReviewRow>
 /**
  * Review rows for a preview. New ordinary rows start selected; all others unselected. When the
  * statement is previewed again, edits to a row with the same source key are kept, and its tick
- * too unless the status changed.
+ * too unless the status changed. A foreign row loses it: the preview does not compare its amount,
+ * so its status does not tell of a duplicate entered since.
  */
 export function reviewRows(
   candidates: StatementCandidate[],
@@ -73,7 +74,7 @@ export function reviewRows(
       // duplicate needs a fresh, explicit "keep both".
       selected:
         isSelectable(candidate) &&
-        (kept?.candidate.status === candidate.status
+        (kept?.candidate.status === candidate.status && candidate.originalCurrency === null
           ? kept.selected
           : candidate.status === 'New' && isOrdinary(candidate)),
       category: kept?.category ?? suggested ?? 'Other',

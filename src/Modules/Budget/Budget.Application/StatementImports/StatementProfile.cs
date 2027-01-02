@@ -6,6 +6,7 @@ namespace Budget.Application.StatementImports;
 /// <param name="Utf8Only">The bank exports UTF-8 only; a file that is not valid UTF-8 is rejected.</param>
 /// <param name="Header">The leading header cells that identify the export, compared exactly.</param>
 /// <param name="Map">Turns a data row into a transaction; the currency is the Budget's.</param>
+/// <param name="HasOperationTypes">Whether cash withdrawals and own transfers can be told from payments by the bank's type of operation.</param>
 /// <param name="Period">Reads the statement period from the preamble, when the bank states one.</param>
 internal sealed record StatementProfile(
     string Name,
@@ -13,4 +14,5 @@ internal sealed record StatementProfile(
     bool Utf8Only,
     IReadOnlyList<string> Header,
     Func<StatementRow, string, StatementTransaction> Map,
+    bool HasOperationTypes,
     Func<IReadOnlyDictionary<string, string[]>, (DateOnly? From, DateOnly? To)>? Period = null);

@@ -110,10 +110,18 @@ describe('cash and foreign rows', () => {
     expect(importRows(untyped, null)).toEqual([]);
   });
 
-  it('keep the entered amount when the statement is previewed again', () => {
-    const typed = reviewRows([foreign]).map((r) => ({ ...r, ...amountChange('61,40', 'PLN') }));
+  it('keep the entered amount but not the tick when the statement is previewed again', () => {
+    const typed = reviewRows([foreign]).map((r) => ({
+      ...r,
+      ...amountChange('61,40', 'PLN'),
+      selected: true,
+    }));
 
-    expect(reviewRows([foreign], typed)[0]).toMatchObject({ amount: '61.40', amountText: '61,40' });
+    expect(reviewRows([foreign], typed)[0]).toMatchObject({
+      amount: '61.40',
+      amountText: '61,40',
+      selected: false,
+    });
   });
 });
 

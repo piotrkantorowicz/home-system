@@ -440,7 +440,7 @@
   "import_row_category": "Category for {{description}}",
   "import_cash_warning": "This statement has cash withdrawals. Import them only if you do not enter your cash purchases by hand: otherwise that money counts twice.",
   "import_cash_row": "Cash withdrawal",
-  "import_no_types": "This bank does not say what kind of operation a row is. Cash withdrawals and transfers between your own accounts look like payments here, so untick those you do not want.",
+  "import_no_types": "Cash withdrawals and transfers between your own accounts cannot be recognised on this bank's statements. They look like payments here, so untick those you do not want.",
   "import_row_amount": "Amount in {{currency}}",
   "import_row_amount_for": "Amount in {{currency}} for {{description}}",
   "import_row_amount_hint": "Enter the amount to be able to import this row.",

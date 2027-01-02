@@ -34,13 +34,16 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<List<CandidateBody>> PreviewAsync(HttpClient client, Guid accountId, byte[]? statement = null)
+        => (await PreviewFileAsync(client, accountId, statement ?? Mbank)).Candidates;
+
+    private static async Task<PreviewBody> PreviewFileAsync(HttpClient client, Guid accountId, byte[] statement)
     {
         using var form = new MultipartFormDataContent();
-        form.Add(new ByteArrayContent(statement ?? Mbank), "file", "statement.csv");
+        form.Add(new ByteArrayContent(statement), "file", "statement.csv");
         form.Add(new StringContent(accountId.ToString()), "budgetAccountId");
         var response = await client.PostAsync("/api/budget/imports/preview", form, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
-        return (await response.Content.ReadFromJsonAsync<PreviewBody>(Ct))!.Candidates;
+        return (await response.Content.ReadFromJsonAsync<PreviewBody>(Ct))!;
     }
 
     private static object Row(CandidateBody c, string? funding = "HouseholdFunds", Guid[]? participants = null, Guid? payer = null)
@@ -348,8 +351,36 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
         var h = await _scenario.NewHouseholdAsync();
         var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
 
-        (await PreviewAsync(h.Owner, account, Revolut)).Select(c => c.Description)
-            .ShouldBe(["Shop", "Cash at Shop", "4.20 EUR — Cafe Paris"]);
+        var preview = await PreviewFileAsync(h.Owner, account, Revolut);
+        preview.Candidates.Select(c => c.Description).ShouldBe(["Shop", "Cash at Shop", "4.20 EUR — Cafe Paris"]);
+        preview.Skipped.Select(s => s.Description).ShouldBe(["Exchanged to EUR", "Exchanged to EUR", "Top-up"]);
+        preview.HasOperationTypes.ShouldBeTrue();
+    }
+
+    /// <summary>An expense of the same number in the budget's currency is no duplicate of a foreign row.</summary>
+    [Fact]
+    public async Task Preview_ForeignRow_IsNotComparedByItsNumber()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var shop = (await PreviewAsync(h.Owner, account, Revolut))[0];
+        (await ImportAsync(h.Owner, Guid.NewGuid(), account, Row(shop with { Amount = "4.20" }))).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var foreign = (await PreviewAsync(h.Owner, account, Revolut)).Single(c => c.OriginalCurrency is not null);
+
+        foreign.Status.ShouldBe("New");
+    }
+
+    /// <summary>Alior gives no types of operation, and the preview says so.</summary>
+    [Fact]
+    public async Task Preview_BankWithoutTypes_SaysSo()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+
+        var alior = await File.ReadAllBytesAsync(Path.Join(AppContext.BaseDirectory, "Fixtures", "alior.csv"), Ct);
+
+        (await PreviewFileAsync(h.Owner, account, alior)).HasOperationTypes.ShouldBeFalse();
     }
 
     private static object RowInto(CandidateBody c, Guid accountId)
@@ -368,5 +399,6 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
     private sealed record ExpenseBody(string Amount, DateOnly OccurredOn, string? Description, List<RevisionBody> History);
     private sealed record CandidateBody(string SourceKey, DateOnly OccurredOn, string? Amount, string Description, string Status, string Kind,
         string? OriginalAmount, string? OriginalCurrency, string? MerchantKey, string? SuggestedCategory);
-    private sealed record PreviewBody(List<CandidateBody> Candidates);
+    private sealed record SkippedBody(string Description);
+    private sealed record PreviewBody(List<CandidateBody> Candidates, List<SkippedBody> Skipped, bool HasOperationTypes);
 }

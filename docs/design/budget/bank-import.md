@@ -76,7 +76,7 @@ Two kinds of candidate are never ticked for the user:
 - **Cash withdrawals** (`kind` is `Cash`), recognised by the bank's type of operation. Budget has no cash account, so the review warns that cash purchases entered by hand would count twice. They carry no merchant key: the text often names the shop that the machine stands in.
 - **Rows in another currency**, such as Revolut's other pockets. They have `originalAmount` and `originalCurrency` and no `amount`: nothing is converted, and the user enters the amount in the Budget's currency. The description starts with the original one, e.g. `12.00 GBP`. Card payments made abroad on a PLN account are booked in PLN and are ordinary rows.
 
-An export without types of operation, such as Alior's, sets `hasOperationTypes` to false. Its withdrawals and own transfers are ordinary rows, and the review says so. Bank fees and card payments are ordinary rows too.
+`hasOperationTypes` is false for Alior, whose export has no types of operation, and for ING, whose codes for cash and own transfers are not known yet. Their withdrawals and own transfers are ordinary rows, and the review says so. Bank fees and card payments are ordinary rows too.
 
 ## 4. Duplicate rule
 
@@ -194,7 +194,7 @@ A statement can hold 1,000 rows, so the review must be usable without scrolling 
 - A bar stays at the foot of the screen with the number of selected rows, their sum and the only Import button. The sum is added in minor units and written with the Budget's currency. The bar counts every selected row and says how many of them the filter hides.
 - Rows can be filtered to all, new or duplicates. `Duplicates` is every status other than `New`, so no row is under neither. After a refused import a `Rejected` filter is offered and chosen, so that a filter never hides a refused row.
 - "Select all shown" ticks the shown rows with the status `New`. Under `Duplicates` it ticks the shown `PossibleDuplicate` and `VoidedEarlier` rows, because the person is looking at exactly those; ticking a possible duplicate is the "Keep both" of §4.3. Elsewhere those rows stay as the person left them. It never ticks cash or a row in another currency (§3). It is disabled once every row it would tick is ticked.
-- A row in another currency can be ticked only while it has a valid amount, and a new amount unticks it.
+- A row in another currency can be ticked only while it has a valid amount, and after the check for a similar expense (§4.3) has answered or failed. A new amount or a new preview unticks it, and the check runs again.
 - "Unselect all shown" clears every shown row. A single row can be ticked under any filter.
 - A category can be set for the ticked rows that are shown; it counts as chosen by the person (§5.1).
 - A new preview is brought into view, and a link before the rows moves the keyboard to the bar.
