@@ -51,7 +51,10 @@ export function useEnteredAmountCheck(row: ReviewRow, currency: string): Entered
   }
   if (amount === null) return { status: 'refused' };
   if (query.isPending || query.isFetching) return { status: 'checking' };
-  if (query.isError) return { status: 'failed' };
+  // The app's query client keeps the older answer of a refetch that failed and calls it a success.
+  // That answer may be out of date, so only the times tell that the last check was not made.
+  const lastFailed = query.errorUpdatedAt > 0 && query.errorUpdatedAt >= query.dataUpdatedAt;
+  if (query.isError || lastFailed) return { status: 'failed' };
   const match = query.data.items[0];
   return match ? { status: 'duplicate', match } : { status: 'clear' };
 }
