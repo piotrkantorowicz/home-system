@@ -152,6 +152,125 @@ public sealed class BudgetRecurringExpenseTests : IClassFixture<BudgetDatabaseFi
         (await SpentAsync(h.Owner, "2026-08")).ShouldBe("50.00");
     }
 
+    /// <summary>A retry also returns its expense after an edit, a move and the archiving of the envelope that was chosen.</summary>
+    [Fact]
+    public async Task Confirm_RetryAfterChanges_ReturnsTheSameExpense()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var (account, other, third) = (
+            await BudgetScenario.DefaultEnvelopeAsync(h.Owner), await EnvelopeAsync(h.Owner, "Household"), await EnvelopeAsync(h.Owner, "Household"));
+        var added = await AddAsync(h.Owner, account, h.OwnerPersonId);
+        var (plain, chosen) = (Guid.NewGuid(), Guid.NewGuid());
+        async Task<(HttpStatusCode, Guid)> Confirm(string dueOn, Guid key, Guid? target)
+        {
+            var response = await h.Owner.PostAsJsonAsync(
+                $"{Url}/{added.Id}/entries/{dueOn}/confirm", new { clientRequestId = key, accountId = target, description = target is null ? null : "once" }, Ct);
+            response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync(Ct));
+            return (response.StatusCode, (await response.Content.ReadFromJsonAsync<ResultBody>(Ct))!.ExpenseId);
+        }
+
+        var (_, first) = await Confirm("2026-08-10", plain, null);
+        var (_, second) = await Confirm("2026-09-10", chosen, other);
+        (await PutAsync(h.Owner, added, third, "70.00")).EnsureSuccessStatusCode();
+        (await h.Owner.PostAsJsonAsync($"/api/budget/accounts/{other}/archive", new { expectedRevision = 1 }, Ct)).EnsureSuccessStatusCode();
+
+        (await Confirm("2026-08-10", plain, null)).ShouldBe((HttpStatusCode.OK, first));
+        (await Confirm("2026-09-10", chosen, other)).ShouldBe((HttpStatusCode.OK, second));
+        (await h.Owner.GetFromJsonAsync<ExpenseBody>($"/api/budget/expenses/{second}", Ct))!.Description.ShouldBe("once");
+        (await ConfirmAsync(h.Owner, added.Id, key: plain, amount: "70.00")).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var twin = await AddAsync(h.Owner, account, h.OwnerPersonId);
+        (await ConfirmAsync(h.Owner, twin.Id, key: plain)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    /// <summary>A confirmation cannot put the expense where other people see it, nor name another payer for a private one.</summary>
+    [Fact]
+    public async Task Confirm_OtherVisibilityOrPayer_IsRefused()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var adult = await _scenario.MemberAsync(h, "Adult");
+        var (shared, mine) = (await BudgetScenario.DefaultEnvelopeAsync(h.Owner), await EnvelopeAsync(h.Owner, "Personal"));
+        var open = (await AddAsync(h.Owner, shared)).Id;
+        var hidden = (await AddAsync(h.Owner, mine, personal: true)).Id;
+        Task<HttpResponseMessage> Confirm(Guid id, Guid? account, Guid? payer)
+            => h.Owner.PostAsJsonAsync(
+                $"{Url}/{id}/entries/2026-08-10/confirm", new { clientRequestId = Guid.NewGuid(), accountId = account, paidByPersonId = payer }, Ct);
+
+        (await Confirm(open, mine, h.OwnerPersonId)).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await Confirm(open, mine, null)).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await h.Owner.PostAsJsonAsync($"{Url}/{hidden}/entries/2026-08-10/confirm", new
+        {
+            clientRequestId = Guid.NewGuid(),
+            accountId = shared,
+            fundingSource = "HouseholdFunds",
+        }, Ct)).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await Confirm(hidden, null, adult.PersonId)).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await Confirm(hidden, null, h.OwnerPersonId)).StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    /// <summary>A date that is left out is a 400, and nothing changes.</summary>
+    [Fact]
+    public async Task MissingDate_IsA400()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var id = (await AddAsync(h.Owner, account)).Id;
+
+        foreach (var action in new[] { "end", "pause", "resume" })
+            (await h.Owner.PostAsJsonAsync($"{Url}/{id}/{action}", new { expectedRevision = 1 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest, action);
+        (await h.Owner.PostAsJsonAsync(
+            Url, new { clientRequestId = Guid.NewGuid(), accountId = account, amount = "5.00", category = "Health", interval = "Month" }, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        (await ListAsync(h.Owner, "shared")).Single().Revision.ShouldBe(1);
+        (await EntriesAsync(h.Owner)).Count.ShouldBe(2);
+    }
+
+    /// <summary>An archived category cannot be chosen for a new one or in an edit, but one that is there can stay.</summary>
+    [Fact]
+    public async Task ArchivedCategory_CannotBeChosen()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var other = await (await PostAsync(h.Owner, account, category: "Other")).Content.ReadFromJsonAsync<RecurringBody>(Ct);
+        var health = await AddAsync(h.Owner, account);
+        (await h.Owner.PostAsJsonAsync("/api/budget/categories/Health/archive", new { expectedRevision = 0 }, Ct)).EnsureSuccessStatusCode();
+
+        (await PostAsync(h.Owner, account)).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await PutAsync(h.Owner, other!, account)).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await PutAsync(h.Owner, health, account)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>The same new recurring expense twice at once is stored once.</summary>
+    [Fact]
+    public async Task Create_SameRequestAtOnce_StoresOne()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var key = Guid.NewGuid();
+
+        var (first, second) = await RequestRace.OnRecurringExpensesAsync(
+            _connectionString, () => PostAsync(h.Owner, account, key: key), () => PostAsync(h.Owner, account, key: key), Ct);
+
+        (first.StatusCode, second.StatusCode).ShouldBe((HttpStatusCode.Created, HttpStatusCode.OK));
+        (await ListAsync(h.Owner, "shared")).Count.ShouldBe(1);
+    }
+
+    /// <summary>One key for two recurring expenses at once records one expense; the other request is a conflict.</summary>
+    [Fact]
+    public async Task Confirm_OneKeyForTwoAtOnce_RecordsOneExpense()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var (one, two) = ((await AddAsync(h.Owner, account)).Id, (await AddAsync(h.Owner, account)).Id);
+        var key = Guid.NewGuid();
+
+        var (first, second) = await RequestRace.OnRecurringEntriesAsync(
+            _connectionString, () => ConfirmAsync(h.Owner, one, key: key), () => ConfirmAsync(h.Owner, two, key: key), Ct);
+
+        (first.StatusCode, second.StatusCode).ShouldBe((HttpStatusCode.Created, HttpStatusCode.Conflict));
+        (await SpentAsync(h.Owner, "2026-08")).ShouldBe("50.00");
+    }
+
     /// <summary>Two people confirm the same date at the same moment: one expense, and the other hears that it was decided.</summary>
     [Fact]
     public async Task Confirm_ByTwoPeopleAtOnce_RecordsOneExpense()

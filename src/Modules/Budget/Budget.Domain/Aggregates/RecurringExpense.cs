@@ -69,6 +69,9 @@ public sealed class RecurringExpense : AggregateRoot<RecurringExpenseId>
     public void Update(int expectedRevision, RecurringExpenseTerms terms, DateOnly? endsOn, (BudgetAccount From, BudgetAccount To)? move)
     {
         EnsureRevision(expectedRevision);
+        // An end before the first date is how a schedule is called off, so an edit may keep it.
+        if (endsOn != EndsOn && endsOn < StartsOn)
+            throw new BudgetDomainException("The last date cannot be before the first one.");
         if (move is var (from, to))
             Expense.EnsureCanMove(from, to);
 
@@ -110,8 +113,13 @@ public sealed class RecurringExpense : AggregateRoot<RecurringExpenseId>
             throw new BudgetDomainException("This recurring expense is not paused.");
 
         PausedOn = null;
-        foreach (var dueOn in Undecided(today.AddDays(-1)).Where(d => d > pausedOn).ToList())
-            _entries.Add(new RecurringEntry(Id, dueOn, expenseId: null, actor, now));
+        // Also after the last date, which an edit can take away again.
+        for (var dueOn = StartsOn; dueOn < today; dueOn = Next(dueOn))
+        {
+            if (dueOn > pausedOn && FindDecision(dueOn) is null)
+                _entries.Add(new RecurringEntry(Id, dueOn, expenseId: null, actor, now));
+        }
+
         Revision++;
     }
 

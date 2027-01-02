@@ -22,7 +22,7 @@ internal sealed record CreateRecurringExpenseRequest(
     string Amount,
     string Category,
     string Interval,
-    DateOnly StartsOn,
+    [property: JsonRequired] DateOnly StartsOn,
     string? FundingSource = null,
     Guid? PaidByPersonId = null,
     IReadOnlyList<Guid>? ParticipantIds = null,

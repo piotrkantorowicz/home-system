@@ -8,4 +8,4 @@ using System.Text.Json.Serialization;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record PauseRecurringExpenseRequest(
     int ExpectedRevision,
-    DateOnly Today);
+    [property: JsonRequired] DateOnly Today);

@@ -86,6 +86,33 @@ public sealed class RecurringExpenseTests
         recurring.Revision.ShouldBe(3);
     }
 
+    /// <summary>The dates of a pause stay skipped when the schedule was ended meanwhile and goes on later.</summary>
+    [Fact]
+    public void Resume_AfterAnEnd_SkipsThePauseForGood()
+    {
+        var recurring = Create("2026-08-02");
+        recurring.Pause(1, Today, TestClock.UtcNow);
+        recurring.End(2, D("2026-10-15"));
+
+        recurring.Resume(3, D("2027-01-02"), Alex, TestClock.UtcNow.AddMonths(3));
+        recurring.Update(4, Terms(), endsOn: null, move: null);
+
+        Undecided(recurring, "2027-01-31").ShouldBe(["2026-08-02", "2026-09-02", "2026-10-02", "2027-01-02"]);
+    }
+
+    /// <summary>An edit cannot put the last date before the first one, but keeps one that ending set there.</summary>
+    [Fact]
+    public void Update_LastDateBeforeTheFirst_IsRefusedUnlessItWasThere()
+    {
+        var recurring = Create("2026-08-02");
+
+        Should.Throw<BudgetDomainException>(() => recurring.Update(1, Terms(), D("2026-08-01"), move: null));
+        recurring.End(1, D("2026-08-01"));
+        recurring.Update(2, Terms(6000), D("2026-08-01"), move: null);
+
+        recurring.Amount.ShouldBe(60m);
+    }
+
     /// <summary>An entry decided before the pause is not written a second time.</summary>
     [Fact]
     public void Resume_KeepsWhatWasDecidedAhead()

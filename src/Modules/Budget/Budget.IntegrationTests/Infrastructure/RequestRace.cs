@@ -19,6 +19,11 @@ internal static class RequestRace
         string connectionString, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second, CancellationToken ct)
         => RunAsync("LOCK TABLE recurring_entries IN SHARE MODE", connectionString, first, second, ct);
 
+    /// <summary>The same with <c>recurring_expenses</c>.</summary>
+    public static Task<(HttpResponseMessage First, HttpResponseMessage Second)> OnRecurringExpensesAsync(
+        string connectionString, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second, CancellationToken ct)
+        => RunAsync("LOCK TABLE recurring_expenses IN SHARE MODE", connectionString, first, second, ct);
+
     private static async Task<(HttpResponseMessage First, HttpResponseMessage Second)> RunAsync(
         string lockTable, string connectionString, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second, CancellationToken ct)
     {
