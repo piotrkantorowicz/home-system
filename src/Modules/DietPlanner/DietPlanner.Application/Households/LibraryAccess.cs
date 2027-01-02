@@ -36,10 +36,11 @@ internal sealed record LibraryAccess(
             || (visibility == Visibility.Household && HouseholdSubjects.Contains(createdBy));
 
     /// <summary>
-    /// Whether the shopping list may name a product by <paramref name="createdBy"/>: every product but the private one of
-    /// somebody outside the household. A housemate's private product is named, because somebody has to buy it.
+    /// Whether the shopping list may name a product, or show the ingredients of a recipe, by <paramref name="createdBy"/>:
+    /// everything but the private items of somebody outside the household. Those of a housemate are shown, because
+    /// somebody has to buy them.
     /// </summary>
-    public bool CanNameOnShoppingList(string createdBy, Visibility visibility)
+    public bool CanShowOnShoppingList(string createdBy, Visibility visibility)
         => visibility != Visibility.Private || createdBy == CallerSubject || HouseholdSubjects.Contains(createdBy);
 
     /// <summary>Whether the caller can edit or delete an item by <paramref name="createdBy"/>.</summary>

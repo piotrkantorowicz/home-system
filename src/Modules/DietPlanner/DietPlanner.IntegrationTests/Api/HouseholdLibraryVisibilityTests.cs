@@ -204,6 +204,29 @@ public sealed class HouseholdLibraryVisibilityTests : IClassFixture<HouseholdSho
         forOutsider.TotalAmount.ShouldBe(forHousehold.TotalAmount);
     }
 
+    /// <summary>A recipe that went private stays on its household's list, and leaves the list of an outsider who planned it.</summary>
+    [Fact]
+    public async Task ShoppingList_WhenRecipeGoesPrivate_KeepsItsIngredientsOnlyForTheHousehold()
+    {
+        var hh = await SetUpAsync();
+        var fromRecipe = await CreateProductAsync(hh.Owner, "Public");
+        var other = await CreateProductAsync(hh.Owner, "Public");
+        var recipeId = await CreateRecipeAsync(hh.Owner, fromRecipe, "Public");
+        foreach (var client in new[] { hh.Adult, hh.Outsider })
+        {
+            var slotId = await PutScheduleAsync(client);
+            await PlanAsync(client, slotId, recipeId, TestClock.Today);
+            await PlanAsync(client, slotId, await CreateRecipeAsync(client, other, "Private"), TestClock.Today);
+        }
+
+        var before = await ShoppingListAsync(hh.Outsider);
+        (await hh.Owner.PutAsJsonAsync($"/api/v1/recipes/{recipeId}", UpdateOf(fromRecipe, "Private"), Ct)).EnsureSuccessStatusCode();
+
+        before.Select(i => i.ProductId).ShouldBe([fromRecipe, other], ignoreOrder: true);
+        (await ShoppingListAsync(hh.Outsider)).Select(i => i.ProductId).ShouldBe([other]);
+        (await ShoppingListAsync(hh.Adult)).Select(i => i.ProductId).ShouldBe([fromRecipe, other], ignoreOrder: true);
+    }
+
     /// <summary>Rows with the same shown name keep one order, whatever the order of the ingredients.</summary>
     [Fact]
     public async Task ShoppingList_WithSeveralHiddenNames_IsOrderedByProduct()
