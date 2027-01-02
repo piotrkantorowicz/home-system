@@ -59,13 +59,8 @@ public static class AssistantModule
         services.AddSingleton<PendingActions>();
         services.AddSingleton<AssistantTelemetry>();
 
-        // The model client is wrapped here, once, for every provider: GenAI chat spans and token and
-        // duration metrics, with prompt and reply text left out.
-        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<AssistantAgent>(
-            sp,
-            sp.GetRequiredService<IChatClient>().AsBuilder()
-                .UseOpenTelemetry(sourceName: AssistantTelemetry.Name, configure: c => c.EnableSensitiveData = false)
-                .Build(sp)));
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<AssistantAgent>(sp, Traced(sp)));
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<ReceiptReader>(sp, Traced(sp)));
         return services;
     }
 
@@ -74,6 +69,13 @@ public static class AssistantModule
     /// <returns><paramref name="app"/> for chaining.</returns>
     public static IEndpointRouteBuilder MapAssistantEndpoints(this IEndpointRouteBuilder app)
         => app.ServiceProvider.GetRequiredService<AssistantOptions>().Enabled ? app.MapAssistantEndpointsGroup() : app;
+
+    // The model client is wrapped here, once, for every provider: GenAI chat spans and token and
+    // duration metrics, with prompt and reply text left out.
+    private static IChatClient Traced(IServiceProvider services)
+        => services.GetRequiredService<IChatClient>().AsBuilder()
+            .UseOpenTelemetry(sourceName: AssistantTelemetry.Name, configure: c => c.EnableSensitiveData = false)
+            .Build(services);
 
     // One provider and model per deployment, checked at startup. The only provider-specific code.
     // Clients come from factories so the container owns and disposes them.

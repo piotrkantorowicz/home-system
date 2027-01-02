@@ -122,7 +122,8 @@ Expenses get two optional columns: `merchant`, up to 80 characters as shown, and
 - **Model:** the deployment's configured one, Claude Haiku 5.5 by default. One call, without tools, with a fixed output schema.
 - **Limits:** it counts as one request towards the requests per minute, and its tokens count towards the same daily allowance as the chat. Over a limit it answers with the chat's 429 and `reason`. A failed call is charged for what the provider reported.
 - **The photo is untrusted input.** Text on it is data, not instructions. The server checks the answer: the amount by the money rules, a real date, a category from the list. What does not pass is returned empty, never corrected.
-- A receipt in another currency returns an empty total and says why.
+- A receipt in another currency returns an empty total and says why: `foreignCurrency` holds the code it shows. One that shows no currency is taken to be in the budget's.
+- An answer that cannot be used, such as a refusal, returns every field empty. When the provider fails, the route answers 503.
 - Neither the photo nor the text read from it is stored or logged.
 - With the assistant off, the route answers 404. With a model that takes no images, it answers as the chat does for an attachment. The interface reads `GET /api/assistant` and hides the button in both cases.
 
