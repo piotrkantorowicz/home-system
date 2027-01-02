@@ -24,12 +24,11 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
 
         var caller = await access.RequireAccessAsync(query.AuthSubject, ct);
         var shared = scope == "shared";
-        var currency = await db.Budgets.AsNoTracking()
+        var budget = await db.Budgets.AsNoTracking()
             .Where(b => b.HouseholdId == caller.HouseholdId)
-            .Select(b => b.Currency)
-            .FirstOrDefaultAsync(ct);
-        if (currency == default && !await db.Budgets.AnyAsync(b => b.HouseholdId == caller.HouseholdId, ct))
-            throw new NotFoundException("Budget", caller.HouseholdId);
+            .Select(b => new { b.Id, b.Currency })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Budget", caller.HouseholdId);
 
         var accounts = await db.AccountsInScope(caller, shared, query.OwnerPersonId)
             .Select(a => new { a.Id, a.Name, a.Visibility, a.OwnerPersonId, a.IsArchived })
@@ -42,11 +41,11 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
             .GroupBy(e => e.BudgetAccountId)
             .Select(g => new { AccountId = g.Key, Total = g.Sum(e => e.Amount), Count = g.Count() })
             .ToDictionaryAsync(g => g.AccountId, ct);
-        var refundedByAccount = await db.CountedRefunds(ids, start, next)
+        var refundedByAccount = await db.CountedRefunds(budget.Id, ids, start, next)
             .GroupBy(r => r.AccountId)
             .Select(g => new { AccountId = g.Key, Total = g.Sum(r => r.Refund.Amount) })
             .ToDictionaryAsync(g => g.AccountId, g => g.Total, ct);
-        var byCategory = await db.CategoryTotalsAsync(ids, start, next, ct);
+        var byCategory = await db.CategoryTotalsAsync(budget.Id, ids, start, next, ct);
 
         var limits = await db.MonthlyLimits.AsNoTracking()
             .Where(l => ids.Contains(l.BudgetAccountId) && l.MonthStart == start)
@@ -88,7 +87,7 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
         var refunded = refundedByAccount.Values.Sum();
         var spent = gross - refunded;
         return new SummaryDto(
-            month.ToString(), shared ? "Shared" : "Personal", currency.ToString(), F(gross), F(refunded), F(spent), byAccount.Values.Sum(a => a.Count),
+            month.ToString(), shared ? "Shared" : "Personal", budget.Currency.ToString(), F(gross), F(refunded), F(spent), byAccount.Values.Sum(a => a.Count),
             F(income), F(income - spent), envelopes, categories);
     }
 }

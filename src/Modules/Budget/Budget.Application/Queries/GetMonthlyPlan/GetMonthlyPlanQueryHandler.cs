@@ -45,7 +45,7 @@ internal sealed class GetMonthlyPlanQueryHandler(BudgetAccessService access, IBu
             .FirstOrDefaultAsync(ct);
 
         var accountIds = await db.AccountsInScope(caller, shared, query.OwnerPersonId).Select(a => a.Id).ToListAsync(ct);
-        var spent = (await db.CategoryTotalsAsync(accountIds, start, month.NextStart, ct)).ToDictionary(c => c.Category, c => c.Spent);
+        var spent = (await db.CategoryTotalsAsync(budget.Id, accountIds, start, month.NextStart, ct)).ToDictionary(c => c.Category, c => c.Spent);
         var income = await db.IncomeTotalAsync(caller, shared, query.OwnerPersonId, start, month.NextStart, ct);
 
         var planned = plan?.Categories.ToDictionary(c => c.Category, c => c.Amount) ?? [];

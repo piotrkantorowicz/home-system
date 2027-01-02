@@ -189,6 +189,10 @@ public sealed class BudgetRefundTests : IClassFixture<BudgetDatabaseFixture>
         (await RefundAsync(h.Owner, id, "60.00", key, note: "x")).StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await RefundAsync(h.Owner, other, "60.00", key)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await GetAsync(h.Owner, id)).Refunded.ShouldBe("60.00");
+
+        (await VoidRefundAsync(h.Owner, id, refund)).EnsureSuccessStatusCode();
+        var late = await RefundAsync(h.Owner, id, "60.00", key);
+        (await late.Content.ReadFromJsonAsync<RefundIdBody>(Ct)).ShouldBe(new RefundIdBody(refund, 1));
     }
 
     /// <summary>Of refunds sent at the same time only as many are recorded as fit the expense.</summary>
@@ -219,6 +223,31 @@ public sealed class BudgetRefundTests : IClassFixture<BudgetDatabaseFixture>
             await Task.WhenAll(refund, voided);
 
             new[] { (await refund).IsSuccessStatusCode, (await voided).IsSuccessStatusCode }.Count(ok => ok).ShouldBe(1);
+        }
+    }
+
+    /// <summary>A refund and a lower amount at the same time never both succeed, or more could come back than was paid.</summary>
+    [Fact]
+    public async Task RecordAndCorrectExpense_AtTheSameTime_OnlyOneWins()
+    {
+        var (h, _, account) = await TwoAdultsAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            var id = await SpendAsync(h.Owner, account, "100.00", funding: "HouseholdFunds");
+            var refund = RefundAsync(h.Owner, id, "40.00");
+            var corrected = h.Owner.PutAsJsonAsync($"/api/budget/expenses/{id}", new
+            {
+                clientRequestId = Guid.NewGuid(),
+                expectedRevision = 1,
+                reason = "typo",
+                amount = "10.00",
+                occurredOn = "2026-09-20",
+                category = "Groceries",
+                fundingSource = "HouseholdFunds",
+            }, Ct);
+            await Task.WhenAll(refund, corrected);
+
+            new[] { (await refund).IsSuccessStatusCode, (await corrected).IsSuccessStatusCode }.Count(ok => ok).ShouldBe(1);
         }
     }
 

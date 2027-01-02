@@ -27,9 +27,9 @@ internal static class MonthTotals
 
     /// <summary>Refunds by the date they came back, for the envelope of their expense; voided ones are left out.</summary>
     public static IQueryable<CountedRefund> CountedRefunds(
-        this IBudgetReadDbContext db, IReadOnlyCollection<BudgetAccountId> accountIds, DateOnly from, DateOnly before)
+        this IBudgetReadDbContext db, BudgetId budgetId, IReadOnlyCollection<BudgetAccountId> accountIds, DateOnly from, DateOnly before)
         => db.Refunds.AsNoTracking()
-            .Where(r => !r.IsVoided && r.ReceivedOn >= from && r.ReceivedOn < before)
+            .Where(r => r.BudgetId == budgetId && !r.IsVoided && r.ReceivedOn >= from && r.ReceivedOn < before)
             .Join(
                 db.Expenses.Where(e => accountIds.Contains(e.BudgetAccountId)),
                 r => r.ExpenseId,
@@ -38,14 +38,15 @@ internal static class MonthTotals
 
     /// <summary>Spending by category, also of categories that only have refunds. In no particular order.</summary>
     public static async Task<IReadOnlyList<CategoryTotal>> CategoryTotalsAsync(
-        this IBudgetReadDbContext db, IReadOnlyCollection<BudgetAccountId> accountIds, DateOnly from, DateOnly before, CancellationToken ct)
+        this IBudgetReadDbContext db, BudgetId budgetId, IReadOnlyCollection<BudgetAccountId> accountIds, DateOnly from, DateOnly before,
+        CancellationToken ct)
     {
         // A change saved between these two queries can make them differ for this one answer; the next one is right again.
         var gross = await db.CountedExpenses(accountIds, from, before).CategoryAmounts()
             .GroupBy(a => a.Category)
             .Select(g => new { Category = g.Key, Total = g.Sum(a => a.Amount) })
             .ToDictionaryAsync(g => g.Category, g => g.Total, ct);
-        var refunded = await db.CountedRefunds(accountIds, from, before)
+        var refunded = await db.CountedRefunds(budgetId, accountIds, from, before)
             .SelectMany(r => r.Refund.CategoryLines)
             .GroupBy(l => l.Category)
             .Select(g => new { Category = g.Key, Total = g.Sum(l => l.Amount) })
