@@ -1,17 +1,24 @@
 import { test, expect } from '../diet-planner/fixtures';
 
-import { archiveTrackedEnvelopes, createEnvelope, ensureBudget } from './utils/seed';
+import {
+  archiveCategories,
+  archiveTrackedEnvelopes,
+  createEnvelope,
+  ensureBudget,
+} from './utils/seed';
 
-// A category cannot be deleted, so the test archives the one it adds.
+// A category cannot be deleted, so the one that the test adds is archived.
 test.describe('Budget categories', () => {
+  let stamp: string;
   test.afterEach(async ({ page }) => {
     await archiveTrackedEnvelopes(page);
+    await archiveCategories(page, stamp);
   });
 
   test('owner adds a category, records an expense in it, renames and archives it', async ({
     page,
   }) => {
-    const stamp = Date.now().toString(36);
+    stamp = Date.now().toString(36);
     const name = `E2E ${stamp}`;
     const renamed = `Renamed ${stamp}`;
     const envelope = `Categories ${stamp}`;

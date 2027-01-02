@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import { CATEGORY_COLOURS } from '@modules/budget/lib/categories';
+
 const css = readFileSync(resolve(__dirname, 'index.css'), 'utf8');
 
 // WCAG AA contrast for text and control edges in every theme × palette, read straight from index.css.
@@ -216,27 +218,22 @@ function failures(color: (name: string) => string, pairs: [string, string][], mi
     .filter((r) => r.ratio < minimum);
 }
 
-// A category's icon stands on its own colour at 12%, and the same colour fills its bar on the overview.
-const CATEGORY_COLOURS = [
-  'red',
-  'orange',
-  'yellow',
-  'green',
-  'teal',
-  'blue',
-  'purple',
-  'pink',
-  'brown',
-  'grey',
-];
-const CATEGORY_PAIRS = CATEGORY_COLOURS.flatMap((name): [string, string][] => [
-  [`category-${name}`, 'card'],
-  [`category-${name}`, `category-${name}/12`],
-]);
+// A category's icon stands on its own colour, dimmed, and the same colour fills its bar on the overview.
+const CATEGORY_PAIRS = Object.values(CATEGORY_COLOURS).flatMap(({ tile, fill }) => {
+  const token = (prefix: string, classes: string) =>
+    classes
+      .split(' ')
+      .find((c) => c.startsWith(prefix))
+      ?.slice(prefix.length) ?? '';
+  return [
+    [token('bg-', fill), 'card'],
+    [token('text-', tile), token('bg-', tile)],
+  ] satisfies [string, string][];
+});
 
 describe('theme contrast (WCAG AA)', () => {
   it('reads the same category colours from @theme as from :root', () => {
-    for (const colour of CATEGORY_COLOURS) {
+    for (const colour of Object.keys(CATEGORY_COLOURS)) {
       const name = `--color-category-${colour}`;
       expect(block('@theme')[name]).toBe(block(':root')[name]);
     }
@@ -274,7 +271,7 @@ describe('theme contrast (WCAG AA)', () => {
         expect(
           failures(
             color,
-            CATEGORY_COLOURS.map((c) => [`category-${c}`, 'track']),
+            Object.keys(CATEGORY_COLOURS).map((c) => [`category-${c}`, 'track']),
             3,
           ),
         ).toEqual([]);

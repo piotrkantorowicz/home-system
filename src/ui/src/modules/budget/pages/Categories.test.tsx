@@ -12,7 +12,9 @@ import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
 import { BUILT_IN_CATEGORIES } from '../lib/categories';
 
+import BudgetPage from './BudgetPage';
 import CategoriesPage from './CategoriesPage';
+import ExpenseDetailPage from './ExpenseDetailPage';
 import ExpensesPage from './ExpensesPage';
 
 import type { Category } from '../types';
@@ -68,8 +70,10 @@ function renderAt(path = '/budget/categories') {
           <MemoryRouter initialEntries={[path]}>
             <Routes>
               <Route path="/budget" element={<BudgetLayout />}>
+                <Route index element={<BudgetPage />} />
                 <Route path="categories" element={<CategoriesPage />} />
                 <Route path="expenses" element={<ExpensesPage />} />
+                <Route path="expenses/:id" element={<ExpenseDetailPage />} />
               </Route>
             </Routes>
           </MemoryRouter>
@@ -278,6 +282,23 @@ describe('Categories', () => {
     });
   });
 
+  it('moves the focus to the heading when archiving takes the button away', async () => {
+    server.use(
+      http.post(`${URL_}/:code/:action`, () => {
+        categories = change(GARDEN, { isArchived: true });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderAt();
+    await openMenu('Garden');
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
+
+    await screen.findByText('Archived · 1');
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Categories' })).toHaveFocus();
+    });
+  });
+
   it('says why a category cannot be restored', async () => {
     categories = change('Health', { isArchived: true, revision: 3 });
     refusal = { status: 422, code: 'budget.duplicate_category_name' };
@@ -332,6 +353,136 @@ describe("The budget's categories elsewhere", () => {
 
     expect(await chips()).toHaveLength(8);
     expect(screen.getByRole('radio', { name: 'Groceries' })).toBeChecked();
+  });
+
+  it('starts the next expense with a category that can be chosen', async () => {
+    categories = change('Groceries', { isArchived: true });
+    server.use(
+      http.post('http://localhost:5050/api/budget/expenses', () =>
+        HttpResponse.json({ expenseId: 'e9', revision: 1, created: true }, { status: 201 }),
+      ),
+    );
+    renderAt('/budget/expenses?add=1');
+    await chips();
+    await userEvent.type(screen.getByLabelText(/^Amount/), '5');
+    await userEvent.click(screen.getByRole('radio', { name: 'Health' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and add another' }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/^Amount/)).toHaveValue('');
+    });
+    expect(screen.getByRole('radio', { name: 'Housing' })).toBeChecked();
+  });
+
+  it('offers the built-in ones when the list does not answer', async () => {
+    server.use(http.get(URL_, () => new Promise<never>(() => undefined)));
+    renderAt('/budget/expenses?add=1');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Loading');
+
+    await waitFor(
+      () => {
+        expect(screen.getByRole('radio', { name: 'Groceries' })).toBeChecked();
+      },
+      { timeout: 4000 },
+    );
+  });
+
+  describe('on what is recorded', () => {
+    const snapshot = {
+      amount: '10.00',
+      occurredOn: '2026-10-01',
+      fundingSource: 'HouseholdFunds',
+      paidByPersonId: null,
+      paidByDisplayName: null,
+      addedByPersonId: 'me',
+      addedByDisplayName: 'Alex',
+      isVoided: false,
+      shares: [],
+    };
+    const revision = (revisionNumber: number, category: string) => ({
+      revisionNumber,
+      operation: revisionNumber === 1 ? 'Create' : 'Update',
+      actorPersonId: 'me',
+      actorDisplayName: 'Alex',
+      reason: null,
+      createdAt: '2026-10-01T10:00:00Z',
+      snapshot: { ...snapshot, category },
+    });
+    const expense = {
+      ...snapshot,
+      id: 'e1',
+      accountId: 'a1',
+      category: GARDEN,
+      description: null,
+      revision: 2,
+      createdAt: '2026-10-01T10:00:00Z',
+      history: [revision(1, 'Health'), revision(2, GARDEN)],
+    };
+
+    beforeEach(() => {
+      categories = change('Health', { name: 'Medicine' }).map((c) =>
+        c.code === GARDEN ? { ...c, isArchived: true } : c,
+      );
+      server.use(
+        http.get('http://localhost:5050/api/budget/expenses/e1', () => HttpResponse.json(expense)),
+        http.get('http://localhost:5050/api/budget/expenses', () =>
+          HttpResponse.json({
+            items: [expense],
+            totalCount: 1,
+            page: 1,
+            pageSize: 25,
+            activeCount: 1,
+            totalAmount: '10.00',
+            yourShareAmount: null,
+            dailyTotals: [],
+          }),
+        ),
+        http.get('http://localhost:5050/api/budget/settlement', () =>
+          HttpResponse.json({ currency: 'PLN', balances: [], isSettled: true, suggestions: [] }),
+        ),
+        http.get('http://localhost:5050/api/budget/summary', () =>
+          HttpResponse.json({
+            month: '2026-10',
+            scope: 'Shared',
+            currency: 'PLN',
+            totalSpent: '15.00',
+            envelopes: [],
+            categories: [
+              { category: GARDEN, spent: '10.00' },
+              { category: 'Health', spent: '5.00' },
+            ],
+          }),
+        ),
+      );
+    });
+
+    it('names a renamed and an archived one in the list', async () => {
+      renderAt('/budget/expenses');
+      expect(await screen.findByRole('link', { name: /Garden/ })).toBeVisible();
+    });
+
+    it('names them on the overview', async () => {
+      renderAt('/budget');
+      const chart = await screen.findByText('Medicine');
+      expect(chart).toBeVisible();
+      expect(screen.getAllByText('Garden').length).toBeGreaterThan(0);
+      expect(screen.queryByText('Health')).not.toBeInTheDocument();
+    });
+
+    it('names them in the details, the history and the correction form', async () => {
+      renderAt('/budget/expenses/e1');
+      const history = await screen.findByRole('region', { name: 'History' });
+      await waitFor(() => {
+        expect(history).toHaveTextContent('Medicine → Garden');
+      });
+      expect(
+        screen.getAllByText('Garden').filter((element) => !history.contains(element)),
+      ).not.toHaveLength(0);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Correct' }));
+      expect(await chips()).toContain('Garden');
+      expect(screen.getByRole('radio', { name: 'Garden' })).toBeChecked();
+    });
   });
 
   it('filters by an archived category too, and ignores an unknown one in the address', async () => {

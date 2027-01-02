@@ -56,6 +56,16 @@ public sealed class HeldNamesTests
             .ShouldBe(new Dictionary<string, string> { ["Groceries"] = "Food", [added] = "Garden" });
     }
 
+    /// <summary>A built-in category that got its standard name back has no name here any more, so the panel translates it.</summary>
+    [Fact]
+    public void For_ClearedCategoryName_ForgetsTheOldOne()
+        => HeldNames.For(
+            JsonSerializer.SerializeToElement(new { category = "Groceries" }),
+            [
+                new ChatMessage(ChatRole.Tool, [new FunctionResultContent("a", """{"code":"Groceries","name":"Food"}""")]),
+                new ChatMessage(ChatRole.Tool, [new FunctionResultContent("b", """{"code":"Groceries","name":"Groceries"}""")]),
+            ]).ShouldBeEmpty();
+
     private static Dictionary<string, string> Names(params string[] results)
         => HeldNames.For(
             JsonSerializer.SerializeToElement(new { rows = new[] { new { productId = One } } }),

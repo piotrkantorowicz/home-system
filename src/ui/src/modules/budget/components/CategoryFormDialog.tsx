@@ -27,7 +27,7 @@ import type { Category } from '../types';
 
 const MAX_NAME = 40;
 const CHOICE =
-  'border-border has-checked:border-primary has-checked:ring-primary has-focus-visible:ring-ring grid size-11 cursor-pointer place-items-center rounded-lg border-2 has-checked:ring-1 has-focus-visible:ring-2 has-focus-visible:ring-offset-2';
+  'border-border has-checked:border-primary has-checked:ring-primary has-focus-visible:ring-ring grid size-11 cursor-pointer place-items-center rounded-lg border-2 has-checked:ring-1 forced-colors:has-checked:border-[Highlight] has-focus-visible:ring-2 has-focus-visible:ring-offset-2';
 
 interface CategoryFormDialogProps {
   /** Present when changing a category; absent when adding one. */

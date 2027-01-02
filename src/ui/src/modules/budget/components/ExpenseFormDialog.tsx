@@ -361,7 +361,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
               ...now,
               amount: next.has('amount') ? now.amount : '',
               description: next.has('description') ? now.description : '',
-              category: next.has('category') ? now.category : DEFAULT_CATEGORY,
+              category: next.has('category') ? now.category : firstCategory,
             });
             // The confirmation is at the top.
             if (body.current) body.current.scrollTop = 0;
@@ -735,6 +735,9 @@ function Avatar({ label }: { label: string }) {
   );
 }
 
+/** How long the form waits for the household's categories before it offers the built-in ones. */
+const CATEGORIES_WAIT_MS = 2000;
+
 /**
  * The form's defaults (envelope, payer) depend on the envelope list, so wait for it — otherwise a
  * form opened before the list arrived would start with no envelope chosen.
@@ -743,8 +746,23 @@ export function ExpenseFormDialog(props: ExpenseFormDialogProps) {
   const { t } = useTranslation('budget');
   const accounts = useAccountsQuery();
   const categories = useCategoriesQuery();
-  // The form asks again when it opens; going back to "Loading" for that would close it and start over.
-  const categoriesSettled = !categories.isPending || loadFailed(categories);
+  const [waitedForCategories, setWaitedForCategories] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setWaitedForCategories(true);
+    }, CATEGORIES_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  // Worth a short wait only: the built-in categories stand in when the list is late or failed once.
+  // It stays true, because going back to "Loading" for a retry would close the form and start over.
+  const [categoriesSettled, setCategoriesSettled] = useState(false);
+  if (
+    !categoriesSettled &&
+    (!categories.isPending || categories.failureCount > 0 || waitedForCategories)
+  )
+    setCategoriesSettled(true);
   const editing = props.expense !== undefined;
   // One dialog for both states: a second one would take the opener's place for the returning focus.
   return (

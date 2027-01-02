@@ -5,6 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@shared/components/ui';
+import { focusHeadingWhenGone } from '@shared/lib/focusHeadingWhenGone';
 import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -41,6 +42,7 @@ export function CategoryRow({
       {canChange &&
         (category.isArchived ? (
           <Button
+            ref={focusHeadingWhenGone}
             variant="outline"
             size="sm"
             disabled={busy}
@@ -52,7 +54,12 @@ export function CategoryRow({
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t('envelope_actions', { name })}>
+              <Button
+                ref={focusHeadingWhenGone}
+                variant="ghost"
+                size="icon"
+                aria-label={t('envelope_actions', { name })}
+              >
                 <Ellipsis className="size-4" />
               </Button>
             </DropdownMenuTrigger>
