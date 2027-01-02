@@ -25,7 +25,7 @@ internal static class ExpenseReadExtensions
     }
 
     public static readonly Expression<Func<Expense, ExpenseRow>> ToRow = e => new ExpenseRow(
-        e.Id.Value, e.BudgetAccountId.Value, e.Amount, e.Category.ToString(), e.OccurredOn, e.Description, e.FundingSource.ToString(),
+        e.Id.Value, e.BudgetAccountId.Value, e.Amount, e.Category.Value, e.OccurredOn, e.Description, e.FundingSource.ToString(),
         e.PaidByPersonId, e.PaidByDisplayName, e.AddedByPersonId, e.AddedByDisplayName, e.Revision, e.CreatedAt, e.IsVoided,
         e.Shares.OrderBy(s => s.PersonId).Select(s => new ShareRow(s.PersonId, s.PersonDisplayName, s.Amount)).ToList());
 

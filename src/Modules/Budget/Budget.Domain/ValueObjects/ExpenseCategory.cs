@@ -1,6 +1,9 @@
 namespace Budget.Domain.ValueObjects;
 
-/// <summary>Stable reporting code attached to every expense. Labels are localised in the UI; no administration in v1.</summary>
+/// <summary>
+/// The categories every budget starts with. A household can rename, archive and add to them (<c>BudgetCategory</c>).
+/// The order is frozen: expense history stores the number, so a new built-in category goes at the end.
+/// </summary>
 public enum ExpenseCategory
 {
     /// <summary>Food and household supplies.</summary>

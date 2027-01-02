@@ -294,7 +294,7 @@ internal static class BudgetEndpoints
             : TypedResults.Ok(result.Budget);
     }
 
-    private static string Sub(ClaimsPrincipal user)
+    internal static string Sub(ClaimsPrincipal user)
         => user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub")
            ?? throw new UnauthorizedAccessException("Missing subject claim.");
 }

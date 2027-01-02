@@ -19,7 +19,7 @@ internal sealed class CategoryRuleConfiguration : IEntityTypeConfiguration<Categ
 
         builder.Property(x => x.ImportScope).HasMaxLength(36).HasColumnName("import_scope");
         builder.Property(x => x.MerchantKey).HasMaxLength(CategoryRule.MaxMerchantKeyLength).HasColumnName("merchant_key");
-        builder.Property(x => x.Category).HasConversion<string>().HasMaxLength(16).HasColumnName("category");
+        builder.Property(x => x.Category).HasCategoryCodeConversion().HasColumnName("category");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at");
 
         builder.HasIndex(x => new { x.BudgetId, x.ImportScope, x.MerchantKey }).IsUnique()

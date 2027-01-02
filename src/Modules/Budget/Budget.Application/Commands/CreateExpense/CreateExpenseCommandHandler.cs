@@ -1,6 +1,7 @@
 namespace Budget.Application.Commands.CreateExpense;
 
 using Budget.Application.Common;
+using Budget.Application.Persistence;
 using Budget.Domain.Abstractions;
 using Budget.Domain.Aggregates;
 using Budget.Domain.ValueObjects;
@@ -13,6 +14,7 @@ internal sealed class CreateExpenseCommandHandler(
     IBudgetAccountRepository accounts,
     IExpenseRepository expenses,
     IBudgetUnitOfWork unitOfWork,
+    IBudgetReadDbContext db,
     TimeProvider clock) : ICommandHandler<CreateExpenseCommand, ExpenseMutationResult>
 {
     public async Task<ExpenseMutationResult> HandleAsync(CreateExpenseCommand command, CancellationToken ct = default)
@@ -23,7 +25,8 @@ internal sealed class CreateExpenseCommandHandler(
         // Shape was checked by CreateExpenseCommandValidator before the handler runs.
         if (!Money.TryParsePositive(command.Amount, out var amount))
             throw new InvalidOperationException("Unvalidated amount.");
-        var category = Enum.Parse<ExpenseCategory>(command.Category.Trim(), ignoreCase: true);
+        if (!ExpenseCategoryCode.TryParse(command.Category, out var category))
+            throw new InvalidOperationException("Unvalidated category.");
         var funding = command.FundingSource is null
             ? FundingSource.Individual
             : Enum.Parse<FundingSource>(command.FundingSource.Trim(), ignoreCase: true);
@@ -34,8 +37,8 @@ internal sealed class CreateExpenseCommandHandler(
 
         var description = Expense.NormalizeDescription(command.Description);
         var request = new ExpenseRequest(
-            "Create", account.Id.Value, amount.ToString(), category, command.OccurredOn, funding, payerId, participantIds,
-            Description: description);
+            "Create", account.Id.Value, amount.ToString(), category.LegacyCategory, command.OccurredOn, funding, payerId, participantIds,
+            Description: description, CategoryCode: category.Value);
 
         // Authorised above; now recognise a retry before any current-roster or archive validation.
         await expenses.LockRequestAsync(account.BudgetId, caller.PersonId, command.ClientRequestId, ct);
@@ -47,6 +50,7 @@ internal sealed class CreateExpenseCommandHandler(
                 : throw new ConflictException("This request ID was already used for a different request.");
         }
 
+        (await db.ReadCategoriesAsync(account.BudgetId, ct)).EnsureUsable(category);
         var (paidBy, participants) = ExpenseParties.Resolve(caller, account, funding, command.PaidByPersonId, command.ParticipantIds);
 
         var expense = Expense.Create(
