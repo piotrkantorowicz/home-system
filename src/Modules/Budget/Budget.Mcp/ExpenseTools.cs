@@ -42,7 +42,7 @@ internal sealed class ExpenseTools
     }
 
     [McpServerTool(Name = "get_expense", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Returns one expense the caller can see, with its category lines, stored shares and its full correction history, oldest first.")]
+    [Description("Returns one expense the caller can see, with its category lines, stored shares, refunds and its full correction history, oldest first.")]
     public static Task<ExpenseDto> GetExpense(
         McpToolUser user,
         IQueryDispatcher dispatcher,

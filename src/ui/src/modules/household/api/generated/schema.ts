@@ -1699,6 +1699,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budget/expenses/{id}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record money that came back for an expense; a retry with the same clientRequestId returns the original result */
+        post: operations["RecordBudgetRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budget/expenses/{id}/refunds/{refundId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void a refund with a reason and expected revision; repeating is a no-op */
+        post: operations["VoidBudgetRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investments/wallets": {
         parameters: {
             query?: never;
@@ -2525,6 +2559,8 @@ export interface components {
             shares: components["schemas"]["ExpenseShareDto"][];
             merchant: null | string;
             lines: components["schemas"]["ExpenseLineDto"][];
+            refunded: string;
+            refunds?: null | components["schemas"]["RefundDto"][];
             history?: null | components["schemas"]["ExpenseRevisionDto"][];
         };
         ExpenseLineDto: {
@@ -3401,6 +3437,17 @@ export interface components {
             amount: string;
             note: null | string;
         };
+        RecordRefundRequest: {
+            /** Format: uuid */
+            clientRequestId: string;
+            /** Format: int32 */
+            expectedRevision: number | string;
+            amount: string;
+            /** Format: date */
+            receivedOn: string;
+            note?: null | string;
+            lines?: null | components["schemas"]["ExpenseLineInput"][];
+        };
         RecordRepaymentRequest: {
             /** Format: uuid */
             clientRequestId: string;
@@ -3480,6 +3527,35 @@ export interface components {
             /** Format: uuid */
             personId: string;
             personDisplayName: string;
+        };
+        RefundDto: {
+            /** Format: uuid */
+            id: string;
+            amount: string;
+            /** Format: date */
+            receivedOn: string;
+            note: null | string;
+            shares: components["schemas"]["ExpenseShareDto"][];
+            lines: components["schemas"]["ExpenseLineDto"][];
+            /** Format: uuid */
+            addedByPersonId: string;
+            addedByDisplayName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            revision: number | string;
+            isVoided: boolean;
+            voidReason: null | string;
+            voidedByDisplayName: null | string;
+            /** Format: date-time */
+            voidedAt: null | string;
+        };
+        RefundMutationResult: {
+            /** Format: uuid */
+            refundId: string;
+            /** Format: int32 */
+            revision: number | string;
+            created: boolean;
         };
         RenameAccountRequest: {
             name: string;
@@ -3654,12 +3730,16 @@ export interface components {
         };
         SummaryCategoryDto: {
             category: string;
+            gross: string;
+            refunded: string;
             spent: string;
         };
         SummaryDto: {
             month: string;
             scope: string;
             currency: string;
+            totalGross: string;
+            totalRefunded: string;
             totalSpent: string;
             /** Format: int32 */
             expenseCount: number | string;
@@ -3676,6 +3756,8 @@ export interface components {
             /** Format: uuid */
             ownerPersonId: null | string;
             isArchived: boolean;
+            gross: string;
+            refunded: string;
             spent: string;
             /** Format: int32 */
             expenseCount: number | string;
@@ -3909,6 +3991,11 @@ export interface components {
         VoidIncomeRequest: {
             /** Format: uuid */
             clientRequestId: string;
+            /** Format: int32 */
+            expectedRevision: number | string;
+            reason: string;
+        };
+        VoidRefundRequest: {
             /** Format: int32 */
             expectedRevision: number | string;
             reason: string;
@@ -14826,6 +14913,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecurringEntryDto"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordBudgetRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundMutationResult"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundMutationResult"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    VoidBudgetRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                refundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundMutationResult"];
                 };
             };
             /** @description Validation failed */

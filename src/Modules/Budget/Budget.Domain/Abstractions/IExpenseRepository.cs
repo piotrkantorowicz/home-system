@@ -68,4 +68,11 @@ public interface IExpenseRepository
     /// <param name="budgetId">The budget it must belong to.</param>
     /// <param name="ct">Cancellation token.</param>
     Task<Expense?> GetAsync(ExpenseId id, BudgetId budgetId, CancellationToken ct);
+
+    /// <summary>The refund that an earlier submission with this key recorded, on any expense.</summary>
+    /// <param name="budgetId">The budget.</param>
+    /// <param name="actorPersonId">Who submitted.</param>
+    /// <param name="clientRequestId">The key.</param>
+    /// <param name="ct">Cancels the call.</param>
+    Task<Refund?> FindRefundByRequestAsync(BudgetId budgetId, Guid actorPersonId, Guid clientRequestId, CancellationToken ct);
 }

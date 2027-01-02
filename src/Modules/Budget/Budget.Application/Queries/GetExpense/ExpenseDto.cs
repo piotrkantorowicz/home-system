@@ -18,6 +18,8 @@ namespace Budget.Application.Queries.GetExpense;
 /// <param name="Shares">Exact stored shares; empty when not shared.</param>
 /// <param name="Merchant">Merchant as shown; <see langword="null"/> when none.</param>
 /// <param name="Lines">The amount by category, the largest first; one line when the expense is not split.</param>
+/// <param name="Refunded">What came back so far, voided refunds left out.</param>
+/// <param name="Refunds">Its refunds, oldest first and voided ones included; only when one expense is read.</param>
 /// <param name="History">Immutable revision history, oldest first; only on the detail response (<see langword="null"/> in lists).</param>
 public sealed record ExpenseDto(
     Guid Id,
@@ -37,4 +39,6 @@ public sealed record ExpenseDto(
     IReadOnlyList<ExpenseShareDto> Shares,
     string? Merchant,
     IReadOnlyList<ExpenseLineDto> Lines,
+    string Refunded,
+    IReadOnlyList<RefundDto>? Refunds = null,
     IReadOnlyList<ExpenseRevisionDto>? History = null);

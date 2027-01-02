@@ -976,6 +976,99 @@ namespace Budget.Infrastructure.Persistence.Migrations
                     b.ToTable("income_revisions", (string)null);
                 });
 
+            modelBuilder.Entity("Budget.Domain.Entities.Refund", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AddedByDisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("added_by_display_name");
+
+                    b.Property<Guid>("AddedByPersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by_person_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<Guid>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ExpenseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expense_id");
+
+                    b.Property<bool>("IsVoided")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_voided");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("note");
+
+                    b.Property<DateOnly>("ReceivedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("received_on");
+
+                    b.Property<string>("Request")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("void_reason");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voided_at");
+
+                    b.Property<string>("VoidedByDisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("voided_by_display_name");
+
+                    b.Property<Guid?>("VoidedByPersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voided_by_person_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseId");
+
+                    b.HasIndex("BudgetId", "ReceivedOn")
+                        .HasDatabaseName("ix_refunds_budget_date");
+
+                    b.HasIndex("BudgetId", "AddedByPersonId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_refunds_request_identity");
+
+                    b.ToTable("refunds", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_refunds_amount_range", "amount > 0 AND amount <= 9999999999.99");
+                        });
+                });
+
             modelBuilder.Entity("Shared.Infrastructure.Messaging.Ef.Inbox.InboxMessageEntity", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -1300,8 +1393,80 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Budget.Domain.Entities.Refund", b =>
+                {
+                    b.HasOne("Budget.Domain.Aggregates.Expense", null)
+                        .WithMany("Refunds")
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("Budget.Domain.Entities.RefundCategoryLine", "CategoryLines", b1 =>
+                        {
+                            b1.Property<Guid>("RefundId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("refund_id");
+
+                            b1.Property<string>("Category")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("category");
+
+                            b1.Property<decimal>("Amount")
+                                .HasColumnType("numeric(18,2)")
+                                .HasColumnName("amount");
+
+                            b1.HasKey("RefundId", "Category");
+
+                            b1.ToTable("refund_category_lines", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_refund_category_lines_amount", "amount > 0");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("RefundId");
+                        });
+
+                    b.OwnsMany("Budget.Domain.Entities.RefundShare", "Shares", b1 =>
+                        {
+                            b1.Property<Guid>("RefundId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("refund_id");
+
+                            b1.Property<Guid>("PersonId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("person_id");
+
+                            b1.Property<decimal>("Amount")
+                                .HasColumnType("numeric(18,2)")
+                                .HasColumnName("amount");
+
+                            b1.Property<string>("PersonDisplayName")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("person_display_name");
+
+                            b1.HasKey("RefundId", "PersonId");
+
+                            b1.ToTable("refund_shares", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_refund_shares_amount", "amount >= 0");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("RefundId");
+                        });
+
+                    b.Navigation("CategoryLines");
+
+                    b.Navigation("Shares");
+                });
+
             modelBuilder.Entity("Budget.Domain.Aggregates.Expense", b =>
                 {
+                    b.Navigation("Refunds");
+
                     b.Navigation("Revisions");
                 });
 

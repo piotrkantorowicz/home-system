@@ -50,7 +50,8 @@ internal static class ExpenseReadExtensions
         e.PaidByPersonId, e.PaidByDisplayName, e.AddedByPersonId, e.AddedByDisplayName, e.Revision, e.CreatedAt, e.IsVoided,
         e.Shares.OrderBy(s => s.PersonId).Select(s => new ShareRow(s.PersonId, s.PersonDisplayName, s.Amount)).ToList(),
         e.Merchant,
-        e.CategoryLines.Where(l => l.Revision == e.Revision).Select(l => new LineRow(l.Category.Value, l.Amount)).ToList());
+        e.CategoryLines.Where(l => l.Revision == e.Revision).Select(l => new LineRow(l.Category.Value, l.Amount)).ToList(),
+        e.Refunds.Where(r => !r.IsVoided).Sum(r => r.Amount));
 
     /// <summary>The lines as shown, the largest first; one line with the whole amount when the expense is not split.</summary>
     public static IReadOnlyList<ExpenseLineDto> ToLines(string category, decimal amount, IReadOnlyCollection<LineRow> lines)
@@ -68,7 +69,7 @@ internal static class ExpenseReadExtensions
             r.PaidByPersonId, r.PaidByPersonId is { } payer ? Name(payer, r.PaidByDisplayName ?? "") : null,
             r.AddedByPersonId, Name(r.AddedByPersonId, r.AddedByDisplayName), r.Revision, r.CreatedAt, r.IsVoided,
             [.. r.Shares.Select(s => new ExpenseShareDto(s.PersonId, Name(s.PersonId, s.DisplayName), s.Amount.ToString("F2", CultureInfo.InvariantCulture)))],
-            r.Merchant, ToLines(r.Category, r.Amount, r.Lines));
+            r.Merchant, ToLines(r.Category, r.Amount, r.Lines), r.Refunded.ToString("F2", CultureInfo.InvariantCulture));
     }
 }
 
@@ -80,4 +81,4 @@ internal sealed record ExpenseRow(
     Guid Id, Guid AccountId, decimal Amount, string Category, DateOnly OccurredOn, string? Description, string FundingSource,
     Guid? PaidByPersonId, string? PaidByDisplayName, Guid AddedByPersonId, string AddedByDisplayName,
     int Revision, DateTime CreatedAt, bool IsVoided, List<ShareRow> Shares,
-    string? Merchant, List<LineRow> Lines);
+    string? Merchant, List<LineRow> Lines, decimal Refunded);

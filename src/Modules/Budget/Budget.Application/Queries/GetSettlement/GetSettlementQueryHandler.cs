@@ -41,6 +41,18 @@ internal sealed class GetSettlementQueryHandler(BudgetAccessService access, IBud
             .Select(g => new { Person = g.Key, Total = g.Sum(s => s.Amount) })
             .ToListAsync(ct);
 
+        // A refund takes back part of what was paid, and the same part of each share.
+        var refundedPayments = await ledger
+            .SelectMany(e => e.Refunds.Where(r => !r.IsVoided).Select(r => new { Person = e.PaidByPersonId!.Value, r.Amount }))
+            .GroupBy(r => r.Person)
+            .Select(g => new { Person = g.Key, Total = g.Sum(r => r.Amount) })
+            .ToListAsync(ct);
+        var refundedShares = await ledger
+            .SelectMany(e => e.Refunds.Where(r => !r.IsVoided).SelectMany(r => r.Shares))
+            .GroupBy(s => s.PersonId)
+            .Select(g => new { Person = g.Key, Total = g.Sum(s => s.Amount) })
+            .ToListAsync(ct);
+
         // Latest stored name per person, by recording time then ID, for people no longer on the roster.
         var payerNames = await ledger
             .Select(e => new { Person = e.PaidByPersonId!.Value, Name = e.PaidByDisplayName!, e.CreatedAt, e.Id })
@@ -64,8 +76,8 @@ internal sealed class GetSettlementQueryHandler(BudgetAccessService access, IBud
         }
 
         var net = SettlementCalculator.Net(
-            payments.Select(p => (p.Person, Minor: ToMinor(p.Total))),
-            shares.Select(s => (s.Person, Minor: ToMinor(s.Total))),
+            payments.Select(p => (p.Person, Minor: ToMinor(p.Total))).Concat(refundedPayments.Select(p => (p.Person, Minor: -ToMinor(p.Total)))),
+            shares.Select(s => (s.Person, Minor: ToMinor(s.Total))).Concat(refundedShares.Select(s => (s.Person, Minor: -ToMinor(s.Total)))),
             repayments.Select(r => (r.FromPersonId, r.ToPersonId, Minor: ToMinor(r.Amount))));
 
         string Name(Guid person)
