@@ -15,6 +15,7 @@ import {
   StatusPill,
 } from '@shared/components/ui';
 import { useFormat } from '@shared/hooks/useFormat';
+import { cn } from '@shared/lib/utils';
 import { Plus, Scale } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,8 +36,10 @@ import { LimitDialog } from '../components/LimitDialog';
 import { OverviewEnvelopes } from '../components/OverviewEnvelopes';
 import { ScopeControl } from '../components/ScopeControl';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
+import { useCategories } from '../hooks/useCategories';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { useUrlState } from '../hooks/useUrlState';
+import { categoryColour } from '../lib/categories';
 import { currentMonth, daysLeft, FIRST_MONTH, monthEnd, shiftMonth } from '../lib/dates';
 import {
   ENVELOPE_FILTERS,
@@ -103,6 +106,7 @@ export default function BudgetPage() {
     limited.length > 0
       ? limitStatus(minorToDecimal(Number(limitedSpent)), minorToDecimal(Number(limitedTotal)))
       : null;
+  const budgetCategories = useCategories();
   const categories = (summary.data?.categories ?? []).toSorted((a, b) => {
     const diff = sumMinor([b.spent]) - sumMinor([a.spent]);
     return diff > 0n ? 1 : diff < 0n ? -1 : 0;
@@ -330,11 +334,16 @@ export default function BudgetPage() {
               <ul className="space-y-2 text-sm">
                 {categories.map((c) => (
                   <li key={c.category} className="flex items-center gap-3">
-                    <span className="w-28 shrink-0">{t(`categories.${c.category}`)}</span>
+                    <span className="w-28 shrink-0 break-words">
+                      {budgetCategories.name(c.category)}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span aria-hidden="true" className="bg-track block h-2 rounded-full">
                         <span
-                          className="bg-series-2 block h-full rounded-full"
+                          className={cn(
+                            'block h-full rounded-full',
+                            categoryColour(budgetCategories.find(c.category)?.colour).fill,
+                          )}
                           style={{
                             width: `${String(topCategory === 0n ? 0 : Number((sumMinor([c.spent]) * 100n) / topCategory))}%`,
                           }}

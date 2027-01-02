@@ -21,6 +21,7 @@ import { BudgetSetup } from './BudgetSetup';
 const TITLES: Record<string, string> = {
   expenses: 'expenses',
   envelopes: 'envelopes',
+  categories: 'categories_title',
   settlement: 'settlement_nav',
   import: 'import_title',
 };

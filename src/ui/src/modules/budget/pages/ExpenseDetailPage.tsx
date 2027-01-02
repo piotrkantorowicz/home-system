@@ -22,6 +22,7 @@ import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseHistory } from '../components/ExpenseHistory';
 import { VoidExpenseDialog } from '../components/VoidExpenseDialog';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
+import { useCategories } from '../hooks/useCategories';
 import { toMinor } from '../lib/money';
 
 /** Payer shares cycle through the chart series (series-4 is too pale on the track). */
@@ -37,6 +38,7 @@ export default function ExpenseDetailPage() {
   const { money: formatMoney, date: formatDate } = useFormat();
   const budget = useBudgetQuery();
   const accounts = useAccountsQuery();
+  const categories = useCategories();
   const query = useExpenseQuery(id);
   const [dialog, setDialog] = useState<'correct' | 'void' | null>(null);
   const currency = budget.data?.currency ?? '';
@@ -68,7 +70,7 @@ export default function ExpenseDetailPage() {
 
   const expense = query.data;
   const account = accounts.data?.find((a) => a.id === expense.accountId);
-  const category = t(`categories.${expense.category}`);
+  const category = categories.name(expense.category);
   const title = expense.description?.trim() ? expense.description.trim() : category;
   const canChange =
     !expense.isVoided && (level === 'adult' || expense.addedByPersonId === myPersonId);

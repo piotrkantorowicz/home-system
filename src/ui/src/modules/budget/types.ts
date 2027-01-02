@@ -8,23 +8,13 @@ export type BudgetCurrency = (typeof BUDGET_CURRENCIES)[number];
 export type Expense = components['schemas']['ExpenseDto'];
 export type ExpenseRevision = components['schemas']['ExpenseRevisionDto'];
 export type FundingSource = 'Individual' | 'HouseholdFunds';
-export const EXPENSE_CATEGORIES = [
-  'Groceries',
-  'Housing',
-  'Utilities',
-  'Transport',
-  'Health',
-  'Leisure',
-  'Education',
-  'Other',
-] as const;
-export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export type Category = components['schemas']['CategoryDto'];
 
 export interface ExpenseFilters {
   page?: number;
   pageSize?: number;
   accountId?: string;
-  category?: ExpenseCategory;
+  category?: string;
   amount?: string;
   from?: string;
   to?: string;
@@ -39,7 +29,7 @@ export interface ExpenseInput {
   accountId: string;
   amount: string;
   occurredOn: string;
-  category: ExpenseCategory;
+  category: string;
   fundingSource: FundingSource | null;
   paidByPersonId: string | null;
   participantIds: string[];

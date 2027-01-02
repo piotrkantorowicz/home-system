@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
+import { BUILT_IN_CATEGORIES } from '../lib/categories';
 
 import ExpensesPage from './ExpensesPage';
 import ImportPage from './ImportPage';
@@ -199,6 +200,37 @@ describe('Import statement', () => {
     await screen.findByRole('option', { name: 'Mine · only you' });
 
     expect(screen.getByLabelText('Envelope')).toHaveValue('a2');
+  });
+
+  it('names an archived suggestion in its row, and offers it nowhere else', async () => {
+    const garden = '019a0000000070008000000000000001';
+    server.use(
+      http.get(`${BASE}/api/budget/categories`, () =>
+        HttpResponse.json([
+          ...BUILT_IN_CATEGORIES,
+          {
+            code: garden,
+            name: 'Garden',
+            icon: 'leaf',
+            colour: 'green',
+            isArchived: true,
+            revision: 2,
+          },
+        ]),
+      ),
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          candidates: [candidate('a', 'Pharmacy', 'New', { suggestedCategory: garden })],
+        }),
+      ),
+    );
+    const review = await previewStatement();
+
+    const named = await within(review).findAllByRole('option', { name: 'Garden' });
+    expect(named).toHaveLength(1);
+    expect(named[0]?.closest('select')).toHaveAccessibleName(/Pharmacy/);
+    expect(named[0]?.closest('select')).toHaveValue(garden);
   });
 
   it.each([

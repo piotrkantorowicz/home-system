@@ -1,4 +1,4 @@
-import { Plus, Receipt, Scale, Wallet } from 'lucide-react';
+import { Plus, Receipt, Scale, Tags, Wallet } from 'lucide-react';
 import { lazy } from 'react';
 
 import { BudgetLayout } from './components/BudgetLayout';
@@ -11,6 +11,7 @@ import type { AppModule } from '@shared/lib/module-registry';
 const BudgetPage = lazy(() => import('./pages/BudgetPage'));
 const SettlementPage = lazy(() => import('./pages/SettlementPage'));
 const EnvelopesPage = lazy(() => import('./pages/EnvelopesPage'));
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
 const ExpensesPage = lazy(() => import('./pages/ExpensesPage'));
 const ExpenseDetailPage = lazy(() => import('./pages/ExpenseDetailPage'));
 const ImportPage = lazy(() => import('./pages/ImportPage'));
@@ -55,6 +56,12 @@ export const budgetModule: AppModule = {
       householdRoles: ['Owner', 'Adult'],
     },
     { name: 'Envelopes', href: '/budget/envelopes', icon: Wallet, translationKey: 'envelopes_nav' },
+    {
+      name: 'Categories',
+      href: '/budget/categories',
+      icon: Tags,
+      translationKey: 'categories_title',
+    },
   ],
   routes: [
     {
@@ -77,6 +84,11 @@ export const budgetModule: AppModule = {
           path: 'envelopes',
           Component: EnvelopesPage,
           handle: { titleKey: 'budget:envelopes_nav' },
+        },
+        {
+          path: 'categories',
+          Component: CategoriesPage,
+          handle: { titleKey: 'budget:categories_title' },
         },
       ],
     },

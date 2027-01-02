@@ -3,10 +3,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { IMPORT_FILTERS } from '../lib/imports';
-import { EXPENSE_CATEGORIES } from '../types';
 
+import type { CategoryOption } from '../hooks/useCategories';
 import type { ImportFilter } from '../lib/imports';
-import type { ExpenseCategory } from '../types';
 
 const BUTTON = 'max-md:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50';
 
@@ -19,7 +18,8 @@ export interface ImportToolbarProps {
   canSelect: boolean;
   selected: number;
   onSelectShown: (selected: boolean) => void;
-  onCategory: (category: ExpenseCategory) => void;
+  categories: CategoryOption[];
+  onCategory: (category: string) => void;
 }
 
 /** Which rows are shown, and what can be done to all of them at once. */
@@ -30,10 +30,11 @@ export function ImportToolbar({
   canSelect,
   selected,
   onSelectShown,
+  categories,
   onCategory,
 }: ImportToolbarProps) {
   const { t } = useTranslation('budget');
-  const [category, setCategory] = useState<ExpenseCategory | ''>('');
+  const [category, setCategory] = useState('');
   const options = IMPORT_FILTERS.filter((f) => f !== 'errors' || counts.errors > 0).map((f) => ({
     value: f,
     label: t(`import_filter.${f}`, { total: counts[f] }),
@@ -79,13 +80,13 @@ export function ImportToolbar({
           className="w-auto max-w-full"
           value={category}
           onChange={(event) => {
-            setCategory(event.target.value as ExpenseCategory | '');
+            setCategory(event.target.value);
           }}
         >
           <option value="">{t('import_bulk_choose')}</option>
-          {EXPENSE_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {t(`categories.${c}`)}
+          {categories.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name}
             </option>
           ))}
         </Select>

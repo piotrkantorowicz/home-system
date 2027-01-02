@@ -39,6 +39,33 @@ public sealed class HeldNamesTests
     public void For_RenamedItem_UsesTheLatestName()
         => Names($$"""{"id":"{{One}}","name":"Old"}""", $$"""{"id":"{{One}}","name":"New"}""")[One].ShouldBe("New");
 
+    /// <summary>The category of a write is a code, at the top or in a line. A built-in one that was not renamed is left to the panel.</summary>
+    [Fact]
+    public void For_CategoryCodes_FindsTheHouseholdsNames()
+    {
+        const string added = "019a0000000070008000000000000003";
+        const string context = $$"""{"categories":[{"code":"Groceries","name":"Food"},{"code":"Health","name":"Health"},{"code":"{{added}}","name":"Garden"}]}""";
+        var arguments = JsonSerializer.SerializeToElement(new
+        {
+            category = "Groceries",
+            description = "Other",
+            lines = new[] { new { category = added }, new { category = "Health" }, new { category = "Other" } },
+        });
+
+        HeldNames.For(arguments, [new ChatMessage(ChatRole.Tool, [new FunctionResultContent("call", context)])])
+            .ShouldBe(new Dictionary<string, string> { ["Groceries"] = "Food", [added] = "Garden" });
+    }
+
+    /// <summary>A built-in category that got its standard name back has no name here any more, so the panel translates it.</summary>
+    [Fact]
+    public void For_ClearedCategoryName_ForgetsTheOldOne()
+        => HeldNames.For(
+            JsonSerializer.SerializeToElement(new { category = "Groceries" }),
+            [
+                new ChatMessage(ChatRole.Tool, [new FunctionResultContent("a", """{"code":"Groceries","name":"Food"}""")]),
+                new ChatMessage(ChatRole.Tool, [new FunctionResultContent("b", """{"code":"Groceries","name":"Groceries"}""")]),
+            ]).ShouldBeEmpty();
+
     private static Dictionary<string, string> Names(params string[] results)
         => HeldNames.For(
             JsonSerializer.SerializeToElement(new { rows = new[] { new { productId = One } } }),

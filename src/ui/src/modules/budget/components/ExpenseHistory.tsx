@@ -3,6 +3,7 @@ import { useFormat } from '@shared/hooks/useFormat';
 import { useTranslation } from 'react-i18next';
 
 import { useAccountsQuery } from '../api/queries';
+import { useCategories } from '../hooks/useCategories';
 import { buildTimeline, type FieldChange } from '../lib/history';
 
 import type { Expense } from '../types';
@@ -21,6 +22,7 @@ function ChangeLine({ change, currency }: { change: FieldChange; currency: strin
   const { t } = useTranslation('budget');
   const { date: formatDate } = useFormat();
   const accounts = useAccountsQuery();
+  const categories = useCategories();
   if (change.field === 'voided') return <>{t('field_voided')}</>;
   const label =
     change.field === 'share' ? t('field_share', { name: change.name }) : t(`field_${change.field}`);
@@ -31,7 +33,7 @@ function ChangeLine({ change, currency }: { change: FieldChange; currency: strin
     if (change.field === 'envelope') return accounts.data?.find((a) => a.id === value)?.name ?? '—';
     if (!value) return t('history_empty_value');
     if (change.field === 'occurredOn') return formatDate(value);
-    return change.field === 'category' ? t(`categories.${value}`) : value;
+    return change.field === 'category' ? categories.name(value) : value;
   };
   return (
     <>
@@ -45,6 +47,7 @@ function ChangeLine({ change, currency }: { change: FieldChange; currency: strin
 export function ExpenseHistory({ history, currency, myPersonId }: ExpenseHistoryProps) {
   const { t } = useTranslation('budget');
   const { dateTime } = useFormat();
+  const categories = useCategories();
 
   return (
     <ol className="bg-card divide-border divide-y overflow-hidden rounded-lg border">
@@ -66,7 +69,7 @@ export function ExpenseHistory({ history, currency, myPersonId }: ExpenseHistory
               <p>
                 {r.snapshot.description?.trim()
                   ? r.snapshot.description.trim()
-                  : t(`categories.${r.snapshot.category}`)}{' '}
+                  : categories.name(r.snapshot.category)}{' '}
                 · <Money amount={r.snapshot.amount} currency={currency} />
               </p>
             ) : changes.length === 0 ? (

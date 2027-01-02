@@ -1,5 +1,7 @@
 import { http, HttpResponse } from 'msw';
 
+import { BUILT_IN_CATEGORIES } from '@/modules/budget/lib/categories';
+
 const BASE = 'http://localhost:5050';
 
 const recipeImageHandlers = [
@@ -396,7 +398,13 @@ const assistantHandlers = [
   http.get(`${BASE}/api/assistant`, () => new HttpResponse(null, { status: 404 })),
 ];
 
+/** What a budget has before anybody changes a category. */
+const budgetCategoryHandlers = [
+  http.get(`${BASE}/api/budget/categories`, () => HttpResponse.json(BUILT_IN_CATEGORIES)),
+];
+
 export const handlers = [
+  ...budgetCategoryHandlers,
   ...assistantHandlers,
   ...productHandlers,
   ...importHandlers,

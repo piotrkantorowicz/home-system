@@ -1156,6 +1156,26 @@ describe('AssistantPanel', () => {
       expect(card).not.toHaveTextContent('s1');
     });
 
+    it("shows the household's names of categories, and leaves a note that equals a code alone", async () => {
+      const card = await holdRows(
+        'execute_expense_import',
+        {
+          rows: [
+            { amount: '10.00', category: 'Groceries', description: 'Groceries' },
+            { amount: '20.00', category: 'c9', description: 'Spade' },
+            { amount: '30.00', category: 'Health', description: 'Pills' },
+          ],
+        },
+        { Groceries: 'Food', c9: 'Garden' },
+      );
+
+      expect(cells(card)).toEqual([
+        ['10.00', 'Food', 'Groceries'],
+        ['20.00', 'Garden', 'Spade'],
+        ['30.00', 'Health', 'Pills'],
+      ]);
+    });
+
     it('shows the current name of a meal slot next to its new one', async () => {
       const card = await holdRows(
         'update_meal_schedule',

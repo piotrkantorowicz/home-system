@@ -114,6 +114,27 @@ export async function archiveTrackedEnvelopes(page: Page): Promise<void> {
   }
 }
 
+/** Archives the active categories whose name ends with `stamp`, also after a run that failed midway. */
+export async function archiveCategories(page: Page, stamp: string): Promise<void> {
+  const api = await createApiContext(page);
+  try {
+    const response = await api.get('/api/budget/categories');
+    if (!response.ok()) return;
+    const categories = (await response.json()) as {
+      code: string;
+      name: string | null;
+      isArchived: boolean;
+      revision: number;
+    }[];
+    for (const category of categories.filter((c) => !c.isArchived && c.name?.endsWith(stamp)))
+      await api.post(`/api/budget/categories/${category.code}/archive`, {
+        data: { expectedRevision: category.revision },
+      });
+  } finally {
+    await api.dispose();
+  }
+}
+
 export interface ExpenseSeed {
   accountId: string;
   amount: string;
