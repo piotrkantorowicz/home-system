@@ -62,6 +62,15 @@ public sealed class BudgetExpenseWriteToolsTests : IClassFixture<BudgetDatabaseF
         expense.Lines.ShouldBe([new ExpenseLineDto("Groceries", "30.00"), new ExpenseLineDto("Health", "12.50")]);
         expense.Merchant.ShouldBe("Lidl");
         expense.Revision.ShouldBe(1);
+
+        correction.Remove("category");
+        correction["lines"] = new[] { new { category = "Health", amount = "40.00" }, new { category = "Other", amount = "2.50" } };
+        correction["merchant"] = "Aldi";
+        await BudgetMcpHost.CallAsync(client, "update_expense", correction);
+        var corrected = Parse<ExpenseDto>(await BudgetMcpHost.CallAsync(client, "get_expense", new() { ["expenseId"] = created.ExpenseId }));
+
+        corrected.Lines.ShouldBe([new ExpenseLineDto("Health", "40.00"), new ExpenseLineDto("Other", "2.50")]);
+        corrected.Merchant.ShouldBe("Aldi");
     }
 
     /// <summary>Create, correct and void work end to end; the same operation key returns the original expense with no duplicate.</summary>

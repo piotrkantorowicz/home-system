@@ -70,7 +70,8 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
             .OrderByDescending(d => d.Date)
             .ToListAsync(ct);
 
-        // The count is of expenses; under a category filter the money is only that of the matching lines.
+        // The count is of expenses; under a category filter the money is only that of the matching lines. It is a
+        // second query, so a correction saved in between can leave a day without a total.
         var totals = categories.Count == 0
             ? days.ToDictionary(d => d.Date, d => d.Total)
             : await active.CategoryAmounts()
@@ -96,7 +97,7 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
         return new ExpenseListDto(
             [.. rows.Select(r => r.ToDto(caller))], total, page, pageSize,
             days.Sum(d => d.Count), F(totals.Values.Sum()), yourShare is { } share ? F(share) : null,
-            [.. days.Select(d => new ExpenseDayTotalDto(d.Date, F(totals[d.Date]), d.Count))]);
+            [.. days.Select(d => new ExpenseDayTotalDto(d.Date, F(totals.GetValueOrDefault(d.Date)), d.Count))]);
     }
 
     private static List<ValidationError> Validate(ListExpensesQuery query, out List<ExpenseCategoryCode> categories, out Money? amount)

@@ -230,6 +230,33 @@ public sealed class BudgetExpenseSplitTests : IClassFixture<BudgetDatabaseFixtur
         (await ListAsync(client, "?category=Transport")).TotalCount.ShouldBe(0);
     }
 
+    /// <summary>Another adult's private split expense shows in nobody else's list, counts, totals or summary, nor by its id.</summary>
+    [Fact]
+    public async Task HiddenSplitExpense_ShowsNowhere()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var bea = await _scenario.MemberAsync(h, "Adult");
+        var opened = await bea.Client.PostAsJsonAsync("/api/budget/accounts", new { name = "Mine", visibility = "Personal" }, Ct);
+        var hidden = Body((await opened.Content.ReadFromJsonAsync<AccountBody>(Ct))!.Id, lines: GroceriesAndHealth, merchant: "Lidl");
+        hidden.Remove("fundingSource");
+        var id = await CreateAsync(bea.Client, hidden);
+
+        (await ListAsync(bea.Client, "?category=Health")).TotalAmount.ShouldBe("30.00");
+        foreach (var query in new[] { "", "?category=Health", "?category=Health&category=Groceries" })
+        {
+            var list = await ListAsync(h.Owner, query);
+            (list.TotalCount, list.ActiveCount, list.TotalAmount, list.DailyTotals.Count).ShouldBe((0, 0, "0.00", 0));
+        }
+
+        foreach (var scope in new[] { "shared", "personal" })
+        {
+            var summary = (await h.Owner.GetFromJsonAsync<SummaryBody>($"/api/budget/summary?month=2026-10&scope={scope}", Ct))!;
+            (summary.TotalSpent, summary.ExpenseCount, summary.Categories.Count).ShouldBe(("0.00", 0, 0));
+        }
+
+        (await h.Owner.GetAsync($"/api/budget/expenses/{id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     /// <summary>The duplicate hint finds a split expense by its whole amount and any one of its categories.</summary>
     [Fact]
     public async Task DuplicateHint_OneCategoryInCommon_Matches()
@@ -308,6 +335,7 @@ public sealed class BudgetExpenseSplitTests : IClassFixture<BudgetDatabaseFixtur
     private sealed record RevisionBody(SnapshotBody Snapshot);
     private sealed record ExpenseBody(Guid Id, int Revision, string Category, string? Merchant, List<LineBody> Lines, List<RevisionBody> History);
     private sealed record DayBody(string Date, string Total, int Count);
+    private sealed record AccountBody(Guid Id);
     private sealed record ListBody(List<ExpenseBody> Items, int TotalCount, int ActiveCount, string TotalAmount, string? YourShareAmount, List<DayBody> DailyTotals);
     private sealed record EnvelopeBody(Guid AccountId, string Spent, int ExpenseCount);
     private sealed record CategoryTotalBody(string Category, string Spent);

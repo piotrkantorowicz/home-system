@@ -49,6 +49,7 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
             .GroupBy(e => e.BudgetAccountId)
             .Select(g => new { AccountId = g.Key, Total = g.Sum(e => e.Amount), Count = g.Count() })
             .ToDictionaryAsync(g => g.AccountId, ct);
+        // A change saved between these two queries can make them differ for this one answer; the next one is right again.
         var byCategory = await expenses.CategoryAmounts()
             .GroupBy(a => a.Category)
             .Select(g => new { Category = g.Key, Total = g.Sum(a => a.Amount) })
