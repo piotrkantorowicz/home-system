@@ -18,7 +18,7 @@ using Shared.Infrastructure.Web;
 internal sealed class BudgetContextTools
 {
     [McpServerTool(Name = "get_budget_context", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Returns the household budget (null until it is set up in the app), the active envelopes the caller can see, the category and funding source codes, and the owners and adults who can pay for or share a household expense. Call it first: other budget tools take ids and codes from it.")]
+    [Description("Returns the household budget (null until it is set up in the app), the active envelopes the caller can see, the active categories with code and name (the household can add, rename and archive them), the funding source codes, and the owners and adults who can pay for or share a household expense. Call it first: other budget tools take ids and codes from it.")]
     public static Task<BudgetContextDto> GetBudgetContext(
         McpToolUser user,
         IQueryDispatcher dispatcher,
@@ -27,7 +27,7 @@ internal sealed class BudgetContextTools
             new GetBudgetContextQuery(user.AuthSubject()), ct));
 
     [McpServerTool(Name = "get_budget_summary", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Returns one month's spending by envelope and by category, with exact totals as decimal strings. \"Shared\" covers household envelopes (owners and adults only); \"Personal\" covers one person's envelopes. Voided expenses never count.")]
+    [Description("Returns one month's spending by envelope and by category, the income of the same scope and the difference, with exact totals as decimal strings. \"Shared\" covers household envelopes (owners and adults only); \"Personal\" covers one person's envelopes. Voided entries never count.")]
     public static Task<SummaryDto> GetBudgetSummary(
         McpToolUser user,
         IQueryDispatcher dispatcher,

@@ -15,10 +15,13 @@ internal sealed class BudgetDbContext : DbContext, IBudgetUnitOfWork, IBudgetRea
 
     public DbSet<BudgetAggregate> Budgets => Set<BudgetAggregate>();
     public DbSet<BudgetAccount> BudgetAccounts => Set<BudgetAccount>();
+    public DbSet<Income> Incomes => Set<Income>();
+    public DbSet<IncomeRevision> IncomeRevisions => Set<IncomeRevision>();
     public DbSet<Settlement> Settlements => Set<Settlement>();
     public DbSet<MonthlyLimit> MonthlyLimits => Set<MonthlyLimit>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<ExpenseRevision> ExpenseRevisions => Set<ExpenseRevision>();
+    public DbSet<BudgetCategory> BudgetCategories => Set<BudgetCategory>();
     public DbSet<CategoryRule> CategoryRules => Set<CategoryRule>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

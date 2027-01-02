@@ -2,6 +2,7 @@ namespace Budget.Application.Commands.UpdateExpense;
 
 using Budget.Application.Commands.CreateExpense;
 using Budget.Application.Common;
+using Budget.Application.Persistence;
 using Budget.Domain.Abstractions;
 using Budget.Domain.Aggregates;
 using Budget.Domain.Exceptions;
@@ -14,6 +15,7 @@ internal sealed class UpdateExpenseCommandHandler(
     IBudgetAccountRepository accounts,
     IExpenseRepository expenses,
     IBudgetUnitOfWork unitOfWork,
+    IBudgetReadDbContext db,
     TimeProvider clock) : ICommandHandler<UpdateExpenseCommand, ExpenseMutationResult>
 {
     public async Task<ExpenseMutationResult> HandleAsync(UpdateExpenseCommand command, CancellationToken ct = default)
@@ -24,7 +26,8 @@ internal sealed class UpdateExpenseCommandHandler(
         // Shape was checked by UpdateExpenseCommandValidator before the handler runs.
         if (!Money.TryParsePositive(command.Amount, out var amount))
             throw new InvalidOperationException("Unvalidated amount.");
-        var category = Enum.Parse<ExpenseCategory>(command.Category.Trim(), ignoreCase: true);
+        if (!ExpenseCategoryCode.TryParse(command.Category, out var category))
+            throw new InvalidOperationException("Unvalidated category.");
         var funding = command.FundingSource is null
             ? FundingSource.Individual
             : Enum.Parse<FundingSource>(command.FundingSource.Trim(), ignoreCase: true);
@@ -33,13 +36,17 @@ internal sealed class UpdateExpenseCommandHandler(
         var participantIds = (command.ParticipantIds ?? []).Order().ToList();
         var description = Expense.NormalizeDescription(command.Description);
         var request = new ExpenseRequest(
-            "Update", command.AccountId ?? account.Id.Value, amount.ToString(), category, command.OccurredOn, funding,
+            "Update", command.AccountId ?? account.Id.Value, amount.ToString(), category.LegacyCategory, command.OccurredOn, funding,
             isPersonal ? account.OwnerPersonId : command.PaidByPersonId, participantIds,
-            expense.Id.Value, command.ExpectedRevision, command.Reason.Trim(), description);
+            expense.Id.Value, command.ExpectedRevision, command.Reason.Trim(), description, category.Value);
 
         var replay = await ExpenseMutationSupport.FindReplayAsync(expenses, caller, expense, command.ClientRequestId, request, ct, keepsAccount: command.AccountId is null);
         if (replay is not null)
             return replay;
+
+        // A correction may keep a category that was archived since.
+        if (category != expense.Category)
+            (await db.ReadCategoriesAsync(expense.BudgetId, ct)).EnsureUsable(category);
 
         (BudgetAccount From, BudgetAccount To)? move = null;
         if (command.AccountId is { } targetId && targetId != account.Id.Value)

@@ -110,6 +110,11 @@ public sealed class BudgetReadToolsTests : IClassFixture<BudgetDatabaseFixture>
         var theirs = await PersonalEnvelopeAsync(bea.Client);
         await SpendAsync(h.Owner, envelope, "42.50", "HouseholdFunds", "Market");
         await SpendAsync(h.Owner, mine, "7.00", "Individual", "Coffee");
+        var added = await h.Owner.PostAsJsonAsync("/api/budget/categories", new { name = "Pets", icon = "paw-print", colour = "teal" }, Ct);
+        var pets = (await added.Content.ReadFromJsonAsync<CodeBody>(Ct))!.Code;
+        (await h.Owner.PutAsJsonAsync("/api/budget/categories/Groceries",
+            new { name = "Food", icon = "shopping-cart", colour = "green", expectedRevision = 0 }, Ct)).EnsureSuccessStatusCode();
+        (await h.Owner.PostAsJsonAsync("/api/budget/categories/Leisure/archive", new { expectedRevision = 0 }, Ct)).EnsureSuccessStatusCode();
 
         await using var client = await _mcp.ConnectAsync(BudgetMcpHost.Subject(h.Owner), BudgetMcp.ReadScope);
         var json = await BudgetMcpHost.CallAsync(client, "get_budget_context");
@@ -122,7 +127,11 @@ public sealed class BudgetReadToolsTests : IClassFixture<BudgetDatabaseFixture>
             .ShouldBe(BudgetMcpHost.Normalize<BudgetDto>(await RestAsync(h.Owner, "/api/budget")));
         context.Accounts.Select(a => a.Id).ShouldBe([envelope, mine], ignoreOrder: true);
         context.Accounts.ShouldNotContain(a => a.Id == theirs);
-        context.Categories.ShouldContain("Groceries");
+        context.Categories.Select(c => (c.Code, c.Name)).ShouldBe(
+        [
+            ("Groceries", "Food"), ("Housing", "Housing"), ("Utilities", "Utilities"), ("Transport", "Transport"),
+            ("Health", "Health"), ("Education", "Education"), ("Other", "Other"), (pets, "Pets"),
+        ]);
         context.FundingSources.ShouldBe(["Individual", "HouseholdFunds"]);
         context.Participants.Select(p => p.PersonId).ShouldBe([h.OwnerPersonId, bea.PersonId], ignoreOrder: true);
 
@@ -218,5 +227,6 @@ public sealed class BudgetReadToolsTests : IClassFixture<BudgetDatabaseFixture>
     }
 
     private sealed record IdBody(Guid Id);
+    private sealed record CodeBody(string Code);
     private sealed record ExpenseIdBody(Guid ExpenseId);
 }

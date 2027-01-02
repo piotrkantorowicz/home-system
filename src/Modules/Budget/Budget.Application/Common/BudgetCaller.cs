@@ -3,6 +3,7 @@ namespace Budget.Application.Common;
 using Budget.Domain.Aggregates;
 using Budget.Domain.ValueObjects;
 using Household.Contracts.Interfaces;
+using Shared.Abstractions.Core.Domain;
 
 /// <summary>The authenticated caller resolved against their current household.</summary>
 /// <param name="HouseholdId">The caller's household.</param>
@@ -44,8 +45,31 @@ internal sealed record BudgetCaller(Guid HouseholdId, Guid PersonId, string Role
 
     /// <summary>Whether the caller may see and manage the envelope. Callers must already be Owner/Adult/Child.</summary>
     /// <param name="account">The envelope.</param>
-    public bool CanAccess(BudgetAccount account)
-        => account.Visibility == AccountVisibility.Household
+    public bool CanAccess(BudgetAccount account) => CanAccess(account.Visibility, account.OwnerPersonId);
+
+    /// <summary>Whether the caller may see and manage something with this visibility. Callers must already be Owner/Adult/Child.</summary>
+    /// <param name="visibility">Shared by the adults, or private.</param>
+    /// <param name="ownerPersonId">The owner of something private.</param>
+    public bool CanAccess(AccountVisibility visibility, Guid? ownerPersonId)
+        => visibility == AccountVisibility.Household
             ? IsAdult
-            : PersonalOwnerIds.Contains(account.OwnerPersonId);
+            : PersonalOwnerIds.Contains(ownerPersonId);
+
+    /// <summary>
+    /// Checks the shared/mine choice of a list or a total: <see langword="null"/> for shared (adults only), otherwise
+    /// the one person whose private records are meant — the caller, or for an adult a managed member.
+    /// </summary>
+    /// <param name="shared">Whether the shared side was chosen.</param>
+    /// <param name="ownerPersonId">Whose private side; the caller when omitted.</param>
+    /// <exception cref="ForbiddenException">The caller may not see that side.</exception>
+    public Guid? RequireScopeOwner(bool shared, Guid? ownerPersonId)
+    {
+        if (shared)
+            return IsAdult ? null : throw new ForbiddenException("Only an owner or adult can see shared money.");
+
+        Guid owner = ownerPersonId ?? PersonId;
+        return PersonalOwnerIds.Contains(owner)
+            ? owner
+            : throw new ForbiddenException("You can only see your own money or that of a member you manage.");
+    }
 }

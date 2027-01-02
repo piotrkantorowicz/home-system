@@ -94,13 +94,22 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
             .ToListAsync(ct)];
     }
 
-    /// <summary>Categories learned for these merchants in this privacy scope (§5.1); exact match only.</summary>
-    private async Task<Dictionary<string, ExpenseCategory>> CategoryRulesAsync(BudgetId budgetId, string scope, string[] merchantKeys, CancellationToken ct)
-        => merchantKeys.Length == 0
-            ? []
-            : await db.CategoryRules.AsNoTracking()
-                .Where(r => r.BudgetId == budgetId && r.ImportScope == scope && merchantKeys.Contains(r.MerchantKey))
-                .ToDictionaryAsync(r => r.MerchantKey, r => r.Category, ct);
+    /// <summary>
+    /// Categories learned for these merchants in this privacy scope (§5.1); exact match only. A rule for an archived
+    /// category suggests nothing until the category is restored.
+    /// </summary>
+    private async Task<Dictionary<string, ExpenseCategoryCode>> CategoryRulesAsync(BudgetId budgetId, string scope, string[] merchantKeys, CancellationToken ct)
+    {
+        if (merchantKeys.Length == 0)
+            return [];
+
+        HashSet<string> active = [.. (await db.ReadCategoriesAsync(budgetId, ct)).Where(c => !c.IsArchived).Select(c => c.Code)];
+        var rules = await db.CategoryRules.AsNoTracking()
+            .Where(r => r.BudgetId == budgetId && r.ImportScope == scope && merchantKeys.Contains(r.MerchantKey))
+            .Select(r => new { r.MerchantKey, r.Category })
+            .ToListAsync(ct);
+        return rules.Where(r => active.Contains(r.Category.Value)).ToDictionary(r => r.MerchantKey, r => r.Category);
+    }
 
     /// <summary>
     /// Visible non-void expenses that could be the same purchase as a candidate: exact amount, date within
@@ -124,7 +133,7 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
 
     private static StatementCandidateDto ToCandidate(
         StatementTransaction t, string key, HashSet<string> imported, HashSet<string> voided, List<ExpenseRow> nearby,
-        Dictionary<string, ExpenseCategory> rules, BudgetCaller caller)
+        Dictionary<string, ExpenseCategoryCode> rules, BudgetCaller caller)
     {
         var amount = -t.Amount;
         var kind = StatementCandidateRules.Kind(t);
@@ -143,7 +152,7 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
 
         return new StatementCandidateDto(
             t.LineNumber, key, t.TransactionDate, t.IsForeignCurrency ? null : F(amount), StatementText.ExpenseDescription(t), merchant,
-            merchant is not null && rules.TryGetValue(merchant, out var category) ? category.ToString() : null, status,
+            merchant is not null && rules.TryGetValue(merchant, out var category) ? category.Value : null, status,
             kind.ToString(), t.IsForeignCurrency ? F(amount) : null, t.IsForeignCurrency ? t.Currency : null,
             [.. matches.Select(m => m.ToDto(caller))]);
     }

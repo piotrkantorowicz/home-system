@@ -125,6 +125,21 @@ public sealed class BudgetCategorySuggestionTests : IClassFixture<BudgetDatabase
         (await PreviewAsync(adult.Client, theirs)).ShouldAllBe(c => c.SuggestedCategory == null);
     }
 
+    /// <summary>A rule for an archived category suggests nothing, and works again after a restore.</summary>
+    [Fact]
+    public async Task Preview_RuleForArchivedCategory_SuggestsNothingUntilRestored()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        await ImportAsync(h.Owner, account, [.. (await PreviewAsync(h.Owner, account)).Select(c => Row(c, "Leisure"))]);
+
+        (await h.Owner.PostAsJsonAsync("/api/budget/categories/Leisure/archive", new { expectedRevision = 0 }, Ct)).EnsureSuccessStatusCode();
+        (await PreviewAsync(h.Owner, account)).ShouldAllBe(c => c.SuggestedCategory == null);
+
+        (await h.Owner.PostAsJsonAsync("/api/budget/categories/Leisure/restore", new { expectedRevision = 1 }, Ct)).EnsureSuccessStatusCode();
+        (await PreviewAsync(h.Owner, account)).ShouldAllBe(c => c.SuggestedCategory == "Leisure");
+    }
+
     /// <summary>A blank or oversized merchant key rejects the import with the row's position.</summary>
     [Fact]
     public async Task Import_InvalidMerchantKey_IsRejected()

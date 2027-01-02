@@ -88,7 +88,7 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
             [.. days.Select(d => new ExpenseDayTotalDto(d.Date, F(d.Total), d.Count))]);
     }
 
-    private static List<ValidationError> Validate(ListExpensesQuery query, out ExpenseCategory? category, out Money? amount)
+    private static List<ValidationError> Validate(ListExpensesQuery query, out ExpenseCategoryCode? category, out Money? amount)
     {
         var errors = new List<ValidationError>();
         category = null;
