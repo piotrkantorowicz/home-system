@@ -21,7 +21,7 @@ internal sealed class ExpenseTools
         McpToolUser user,
         IQueryDispatcher dispatcher,
         [Description("Only this envelope, an account id from get_budget_context.")] Guid? accountId = null,
-        [Description("Only this category code from get_budget_context.")] string? category = null,
+        [Description("Only this category code from get_budget_context, in any line of a split expense; the totals then add only the matching lines.")] string? category = null,
         [Description("Only this exact amount, decimal string such as \"123.45\".")] string? amount = null,
         [Description("Earliest purchase date, YYYY-MM-DD, inclusive.")] DateOnly? from = null,
         [Description("Latest purchase date, YYYY-MM-DD, inclusive.")] DateOnly? to = null,
@@ -37,12 +37,12 @@ internal sealed class ExpenseTools
             throw McpErrors.Failure("invalid", $"pageSize must be between 1 and {ListExpensesQuery.MaxPageSize}.");
 
         return await McpErrors.AsToolErrorsAsync(() => dispatcher.SendAsync<ListExpensesQuery, ExpenseListDto>(
-            new ListExpensesQuery(user.AuthSubject(), page, pageSize, accountId, category, amount, from, to,
+            new ListExpensesQuery(user.AuthSubject(), page, pageSize, accountId, category is null ? null : [category], amount, from, to,
                 IncludeVoided: includeVoided, Search: search), ct));
     }
 
     [McpServerTool(Name = "get_expense", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Returns one expense the caller can see, with its stored shares and its full correction history, oldest first.")]
+    [Description("Returns one expense the caller can see, with its category lines, stored shares and its full correction history, oldest first.")]
     public static Task<ExpenseDto> GetExpense(
         McpToolUser user,
         IQueryDispatcher dispatcher,

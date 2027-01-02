@@ -4,7 +4,7 @@ namespace Budget.Application.Queries.GetExpense;
 /// <param name="Id">Expense identifier.</param>
 /// <param name="AccountId">The envelope it was recorded in.</param>
 /// <param name="Amount">Decimal string with two fractional digits, e.g. <c>"123.45"</c>.</param>
-/// <param name="Category">Category code.</param>
+/// <param name="Category">Category code; the one of the largest line when the expense is split.</param>
 /// <param name="OccurredOn">Purchase date.</param>
 /// <param name="Description">Optional short note; <see langword="null"/> when none.</param>
 /// <param name="FundingSource"><c>Individual</c> or <c>HouseholdFunds</c>.</param>
@@ -16,6 +16,8 @@ namespace Budget.Application.Queries.GetExpense;
 /// <param name="CreatedAt">Creation time, UTC.</param>
 /// <param name="IsVoided">Voided expenses no longer count and cannot be edited.</param>
 /// <param name="Shares">Exact stored shares; empty when not shared.</param>
+/// <param name="Merchant">Merchant as shown; <see langword="null"/> when none.</param>
+/// <param name="Lines">The amount by category, the largest first; one line when the expense is not split.</param>
 /// <param name="History">Immutable revision history, oldest first; only on the detail response (<see langword="null"/> in lists).</param>
 public sealed record ExpenseDto(
     Guid Id,
@@ -33,4 +35,6 @@ public sealed record ExpenseDto(
     DateTime CreatedAt,
     bool IsVoided,
     IReadOnlyList<ExpenseShareDto> Shares,
+    string? Merchant,
+    IReadOnlyList<ExpenseLineDto> Lines,
     IReadOnlyList<ExpenseRevisionDto>? History = null);

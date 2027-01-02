@@ -84,6 +84,25 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
         (await PreviewAsync(h.Owner, account)).Select(c => c.Status).ShouldBe(["AlreadyImported", "AlreadyImported", "AlreadyImported"]);
     }
 
+    /// <summary>The merchant of the bank's row is kept on the expense; a cash withdrawal has none, and one that is too long is refused.</summary>
+    [Fact]
+    public async Task Import_Merchant_IsKeptOnTheExpense()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var account = await BudgetScenario.DefaultEnvelopeAsync(h.Owner);
+        var candidates = await PreviewAsync(h.Owner, account, Revolut);
+        var shop = candidates.Single(c => c.Description == "Shop");
+        object Sent(string? merchant) => new { shop.SourceKey, shop.Amount, shop.OccurredOn, category = "Other", fundingSource = "HouseholdFunds", merchant };
+
+        var refused = await ImportAsync(h.Owner, Guid.NewGuid(), account, Sent(new string('a', 81)));
+        var result = (await (await ImportAsync(h.Owner, Guid.NewGuid(), account, Sent(shop.Merchant))).Content.ReadFromJsonAsync<ResultBody>(Ct))!;
+
+        candidates.Single(c => c.Description.StartsWith("Cash", StringComparison.Ordinal)).Merchant.ShouldBeNull();
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("Rows[0].Merchant");
+        (await h.Owner.GetStringAsync($"/api/budget/expenses/{result.ExpenseIds.Single()}", Ct)).ShouldContain("\"merchant\":\"Shop\"");
+    }
+
     /// <summary>A retry returns the original expenses and creates nothing; the same ID with other rows is a conflict.</summary>
     [Fact]
     public async Task Import_SameRequestAgain_ReplaysOrConflicts()
@@ -398,7 +417,7 @@ public sealed class BudgetStatementImportTests : IClassFixture<BudgetDatabaseFix
     private sealed record RevisionBody(string Operation);
     private sealed record ExpenseBody(string Amount, DateOnly OccurredOn, string? Description, List<RevisionBody> History);
     private sealed record CandidateBody(string SourceKey, DateOnly OccurredOn, string? Amount, string Description, string Status, string Kind,
-        string? OriginalAmount, string? OriginalCurrency, string? MerchantKey, string? SuggestedCategory);
+        string? OriginalAmount, string? OriginalCurrency, string? MerchantKey, string? Merchant, string? SuggestedCategory);
     private sealed record SkippedBody(string Description);
     private sealed record PreviewBody(List<CandidateBody> Candidates, List<SkippedBody> Skipped, bool HasOperationTypes);
 }

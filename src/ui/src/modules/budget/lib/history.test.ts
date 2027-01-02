@@ -21,6 +21,8 @@ const snap = (over: Partial<Snap> = {}): Snap => ({
     { personId: 'a', personDisplayName: 'Ania', amount: '50.00' },
     { personId: 'b', personDisplayName: 'Bea', amount: '50.00' },
   ],
+  merchant: null,
+  lines: [{ category: 'Groceries', amount: '100.00' }],
   ...over,
 });
 const rev = (n: number, snapshot: Snap): ExpenseRevision => ({

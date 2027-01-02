@@ -11,8 +11,8 @@ using Budget.Application.Queries.GetExpense;
 /// <param name="Page">The 1-based index of this page.</param>
 /// <param name="PageSize">The effective page size.</param>
 /// <param name="ActiveCount">Active (not voided) expenses across all pages.</param>
-/// <param name="TotalAmount">Sum of active expenses across all pages, decimal string with two decimals.</param>
-/// <param name="YourShareAmount">The caller's own stored shares of active split expenses; <c>"0.00"</c> when none.</param>
+/// <param name="TotalAmount">Sum of active expenses across all pages, decimal string with two decimals; under a category filter only their lines in those categories.</param>
+/// <param name="YourShareAmount">The caller's own stored shares of active split expenses; <c>"0.00"</c> when none, and <see langword="null"/> under a category filter, because a share belongs to the whole expense.</param>
 /// <param name="DailyTotals">Active totals per purchase date across all pages, newest first.</param>
 public sealed record ExpenseListDto(
     IReadOnlyList<ExpenseDto> Items,
@@ -21,7 +21,7 @@ public sealed record ExpenseListDto(
     int PageSize,
     int ActiveCount,
     string TotalAmount,
-    string YourShareAmount,
+    string? YourShareAmount,
     IReadOnlyList<ExpenseDayTotalDto> DailyTotals)
 {
     /// <summary>The number of pages needed to show <see cref="TotalCount"/> rows at <see cref="PageSize"/> per page.</summary>

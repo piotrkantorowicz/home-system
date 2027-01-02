@@ -17,4 +17,10 @@ public static class BudgetErrorCodes
 
     /// <summary>The chosen category is archived, so a new expense cannot use it.</summary>
     public const string CategoryArchived = "budget.category_archived";
+
+    /// <summary>The category lines of an expense do not add up to its amount.</summary>
+    public const string LinesDoNotAddUp = "budget.lines_do_not_add_up";
+
+    /// <summary>A correction names one category for an expense that is split; it has to send the lines.</summary>
+    public const string ExpenseIsSplit = "budget.expense_is_split";
 }

@@ -11,6 +11,7 @@ namespace Budget.Application.Commands.ImportExpenses;
 /// <param name="Description">Optional short note, at most 80 characters.</param>
 /// <param name="MerchantKey">The preview's merchant key; when present, <paramref name="Category"/> is learned for it.</param>
 /// <param name="AccountId">Envelope for this row only; omitted uses the import's envelope.</param>
+/// <param name="Merchant">The preview's merchant as shown, at most 80 characters; kept on the expense.</param>
 public sealed record ImportExpenseRow(
     string SourceKey,
     string Amount,
@@ -21,4 +22,5 @@ public sealed record ImportExpenseRow(
     IReadOnlyList<Guid>? ParticipantIds,
     string? Description,
     string? MerchantKey = null,
-    Guid? AccountId = null);
+    Guid? AccountId = null,
+    string? Merchant = null);

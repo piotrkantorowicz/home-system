@@ -25,8 +25,7 @@ internal sealed class CreateExpenseCommandHandler(
         // Shape was checked by CreateExpenseCommandValidator before the handler runs.
         if (!Money.TryParsePositive(command.Amount, out var amount))
             throw new InvalidOperationException("Unvalidated amount.");
-        if (!ExpenseCategoryCode.TryParse(command.Category, out var category))
-            throw new InvalidOperationException("Unvalidated category.");
+        var split = CategoryInput.Parse(command.Category, command.Lines);
         var funding = command.FundingSource is null
             ? FundingSource.Individual
             : Enum.Parse<FundingSource>(command.FundingSource.Trim(), ignoreCase: true);
@@ -36,9 +35,13 @@ internal sealed class CreateExpenseCommandHandler(
         var payerId = isPersonal ? account.OwnerPersonId : command.PaidByPersonId;
 
         var description = Expense.NormalizeDescription(command.Description);
+        _ = Merchant.TryNormalize(command.Merchant, out var merchant);
         var request = new ExpenseRequest(
-            "Create", account.Id.Value, amount.ToString(), category.LegacyCategory, command.OccurredOn, funding, payerId, participantIds,
-            Description: description, CategoryCode: category.Value);
+            "Create", account.Id.Value, amount.ToString(), split.Main.LegacyCategory, command.OccurredOn, funding, payerId, participantIds,
+            Description: description, CategoryCode: split.Main.Value, Merchant: merchant)
+        {
+            Lines = split.ToSnapshots(),
+        };
 
         // Authorised above; now recognise a retry before any current-roster or archive validation.
         await expenses.LockRequestAsync(account.BudgetId, caller.PersonId, command.ClientRequestId, ct);
@@ -50,12 +53,12 @@ internal sealed class CreateExpenseCommandHandler(
                 : throw new ConflictException("This request ID was already used for a different request.");
         }
 
-        (await db.ReadCategoriesAsync(account.BudgetId, ct)).EnsureUsable(category);
+        (await db.ReadCategoriesAsync(account.BudgetId, ct)).EnsureUsable(split.Categories);
         var (paidBy, participants) = ExpenseParties.Resolve(caller, account, funding, command.PaidByPersonId, command.ParticipantIds);
 
         var expense = Expense.Create(
-            ExpenseId.New(), account, amount, category, command.OccurredOn, funding, paidBy, caller.Self, participants,
-            command.ClientRequestId, clock.GetUtcNow().UtcDateTime, description);
+            ExpenseId.New(), account, amount, split, command.OccurredOn, funding, paidBy, caller.Self, participants,
+            command.ClientRequestId, clock.GetUtcNow().UtcDateTime, description, merchant: merchant);
 
         await expenses.AddAsync(expense, ct);
         await unitOfWork.CommitAsync(ct);

@@ -1,6 +1,7 @@
 namespace Budget.Application.Commands.UpdateExpense;
 
 using Budget.Application.Commands.CreateExpense;
+using Budget.Application.Common;
 using Budget.Domain.Aggregates;
 using Budget.Domain.ValueObjects;
 using Shared.Abstractions.Cqrs;
@@ -22,8 +23,8 @@ internal sealed class UpdateExpenseCommandValidator : ICommandValidator<UpdateEx
         if (!Money.TryParsePositive(command.Amount, out _))
             yield return new ValidationError(nameof(command.Amount), "Amount must be a positive number with at most two decimals, up to 9999999999.99.");
 
-        if (!CreateExpenseCommandValidator.TryParseCategory(command.Category, out _))
-            yield return new ValidationError(nameof(command.Category), "Unknown category.");
+        foreach (var error in CategoryInput.Validate(command.Category, command.Lines))
+            yield return error;
 
         if (command.FundingSource is not null && !CreateExpenseCommandValidator.TryParseFunding(command.FundingSource, out _))
             yield return new ValidationError(nameof(command.FundingSource), "Funding source must be Individual or HouseholdFunds.");
@@ -33,5 +34,8 @@ internal sealed class UpdateExpenseCommandValidator : ICommandValidator<UpdateEx
 
         if (!CreateExpenseCommandValidator.ValidDescription(command.Description))
             yield return new ValidationError(nameof(command.Description), $"A description can be at most {Expense.MaxDescriptionLength} characters.");
+
+        if (!CreateExpenseCommandValidator.ValidMerchant(command.Merchant))
+            yield return new ValidationError(nameof(command.Merchant), CreateExpenseCommandValidator.MerchantMessage);
     }
 }

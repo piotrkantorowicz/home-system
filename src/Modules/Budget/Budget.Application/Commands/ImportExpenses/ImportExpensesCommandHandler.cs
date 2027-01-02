@@ -70,7 +70,7 @@ internal sealed class ImportExpensesCommandHandler(
                 expense = Expense.Create(
                     ExpenseId.New(), target, amount,
                     category, row.OccurredOn, request.FundingSource, paidBy, caller.Self, participants,
-                    requestId, now, request.Description, row.SourceKey);
+                    requestId, now, request.Description, row.SourceKey, request.Merchant);
             }
             catch (BudgetDomainException e)
             {
@@ -126,7 +126,7 @@ internal sealed class ImportExpensesCommandHandler(
         Dictionary<string, ExpenseCategoryCode> chosen = [];
         foreach (var (row, _, _, _, request) in rows)
         {
-            if (row.MerchantKey is not null && StatementText.MerchantKey(row.MerchantKey) is { } merchant)
+            if (row.MerchantKey is not null && Merchant.KeyOf(row.MerchantKey) is { } merchant)
                 chosen[merchant] = request.ResolveCategory();
         }
 
@@ -155,10 +155,12 @@ internal sealed class ImportExpensesCommandHandler(
             : Enum.Parse<FundingSource>(row.FundingSource.Trim(), ignoreCase: true);
         var payerId = account.Visibility == AccountVisibility.Personal ? account.OwnerPersonId : row.PaidByPersonId;
 
+        _ = Merchant.TryNormalize(row.Merchant, out var merchant);
+
         return new PendingRow(row, account, amount, requestId, new ExpenseRequest(
             "Import", account.Id.Value, amount.ToString(), category.LegacyCategory,
             row.OccurredOn, funding, payerId, [.. (row.ParticipantIds ?? []).Order()], Description: Expense.NormalizeDescription(row.Description),
-            CategoryCode: category.Value));
+            CategoryCode: category.Value, Merchant: merchant));
     }
 
     /// <summary>A row with its envelope and normalised request.</summary>

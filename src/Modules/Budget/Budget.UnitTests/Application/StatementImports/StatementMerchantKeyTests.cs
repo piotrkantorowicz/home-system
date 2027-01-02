@@ -2,6 +2,7 @@ namespace Budget.UnitTests.Application.StatementImports;
 
 using global::Budget.Application.StatementImports;
 using global::Budget.Domain.Aggregates;
+using global::Budget.Domain.ValueObjects;
 
 /// <summary>#673 — the merchant a category rule is learned for (§5.1).</summary>
 public sealed class StatementMerchantKeyTests
@@ -22,8 +23,19 @@ public sealed class StatementMerchantKeyTests
     [Fact]
     public void MerchantKey_IsIdempotentAndBounded()
     {
-        StatementText.MerchantKey("KAUFLAND 6663").ShouldBe("KAUFLAND 6663");
-        StatementText.MerchantKey(new string('a', 150))!.Length.ShouldBe(CategoryRule.MaxMerchantKeyLength);
-        StatementText.MerchantKey("   ").ShouldBeNull();
+        Merchant.KeyOf("KAUFLAND 6663").ShouldBe("KAUFLAND 6663");
+        Merchant.KeyOf(new string('a', 150))!.Length.ShouldBe(CategoryRule.MaxMerchantKeyLength);
+        Merchant.KeyOf("   ").ShouldBeNull();
+    }
+
+    /// <summary>The name shown on the expense follows the same rule in the bank's spelling, without a card number, and fits the field.</summary>
+    [Fact]
+    public void MerchantName_KeepsTheSpelling()
+    {
+        StatementText.MerchantName(Row("  Zakład  Wodociągów ", "Faktura")).ShouldBe("Zakład Wodociągów");
+        StatementText.MerchantName(Row("", "Kaufland 6663   /GLIWICE")).ShouldBe("Kaufland 6663");
+        StatementText.MerchantName(Row("", "Lidl Nr karty 4246xx******1234")).ShouldBe("Lidl");
+        StatementText.MerchantName(Row(new string('a', 100), "")).ShouldBe(new string('a', 80));
+        StatementText.MerchantName(Row("", "/ONLY A CITY")).ShouldBeNull();
     }
 }

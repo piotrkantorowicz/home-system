@@ -39,6 +39,40 @@ public sealed class BudgetExpenseWriteToolsTests : IClassFixture<BudgetDatabaseF
 
     private static T Parse<T>(string json) => JsonSerializer.Deserialize<T>(json, JsonSerializerOptions.Web)!;
 
+    /// <summary>The tools take lines and a merchant, and return them; a correction with one category cannot erase the lines.</summary>
+    [Fact]
+    public async Task CreateUpdate_LinesAndMerchant_RoundTrip()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var body = NewExpense(Guid.CreateVersion7(), await BudgetScenario.DefaultEnvelopeAsync(h.Owner));
+        body.Remove("category");
+        body["lines"] = new[] { new { category = "Groceries", amount = "30.00" }, new { category = "Health", amount = "12.50" } };
+        body["merchant"] = "Lidl";
+        await using var client = await _mcp.ConnectAsync(BudgetMcpHost.Subject(h.Owner), string.Join(' ', BudgetMcp.Scopes));
+
+        var created = Parse<ExpenseMutationResult>(await BudgetMcpHost.CallAsync(client, "create_expense", body));
+        var correction = NewExpense(Guid.CreateVersion7(), (Guid)body["accountId"]!);
+        correction["expenseId"] = created.ExpenseId;
+        correction["expectedRevision"] = 1;
+        correction["reason"] = "typo";
+        var refused = await BudgetMcpHost.CallExpectingErrorAsync(client, "update_expense", correction);
+        var expense = Parse<ExpenseDto>(await BudgetMcpHost.CallAsync(client, "get_expense", new() { ["expenseId"] = created.ExpenseId }));
+
+        refused.ShouldContain("split across categories");
+        expense.Lines.ShouldBe([new ExpenseLineDto("Groceries", "30.00"), new ExpenseLineDto("Health", "12.50")]);
+        expense.Merchant.ShouldBe("Lidl");
+        expense.Revision.ShouldBe(1);
+
+        correction.Remove("category");
+        correction["lines"] = new[] { new { category = "Health", amount = "40.00" }, new { category = "Other", amount = "2.50" } };
+        correction["merchant"] = "Aldi";
+        await BudgetMcpHost.CallAsync(client, "update_expense", correction);
+        var corrected = Parse<ExpenseDto>(await BudgetMcpHost.CallAsync(client, "get_expense", new() { ["expenseId"] = created.ExpenseId }));
+
+        corrected.Lines.ShouldBe([new ExpenseLineDto("Health", "40.00"), new ExpenseLineDto("Other", "2.50")]);
+        corrected.Merchant.ShouldBe("Aldi");
+    }
+
     /// <summary>Create, correct and void work end to end; the same operation key returns the original expense with no duplicate.</summary>
     [Fact]
     public async Task CreateUpdateVoid_RoundTripAndReplay()

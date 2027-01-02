@@ -2128,12 +2128,14 @@ export interface components {
             amount: string;
             /** Format: date */
             occurredOn: string;
-            category: string;
+            category: null | string;
             fundingSource: null | string;
             /** Format: uuid */
             paidByPersonId: null | string;
             participantIds: null | string[];
             description?: null | string;
+            lines?: null | components["schemas"]["ExpenseLineInput"][];
+            merchant?: null | string;
         };
         CreateHouseholdRequest: {
             name: string;
@@ -2343,7 +2345,17 @@ export interface components {
             createdAt: string;
             isVoided: boolean;
             shares: components["schemas"]["ExpenseShareDto"][];
+            merchant: null | string;
+            lines: components["schemas"]["ExpenseLineDto"][];
             history?: null | components["schemas"]["ExpenseRevisionDto"][];
+        };
+        ExpenseLineDto: {
+            category: string;
+            amount: string;
+        };
+        ExpenseLineInput: {
+            category: string;
+            amount: string;
         };
         ExpenseListDto: {
             items: components["schemas"]["ExpenseDto"][];
@@ -2356,7 +2368,7 @@ export interface components {
             /** Format: int32 */
             activeCount: number | string;
             totalAmount: string;
-            yourShareAmount: string;
+            yourShareAmount: null | string;
             dailyTotals: components["schemas"]["ExpenseDayTotalDto"][];
             /** Format: int32 */
             totalPages?: number | string;
@@ -2405,6 +2417,8 @@ export interface components {
             addedByDisplayName: string;
             isVoided: boolean;
             shares: components["schemas"]["ExpenseShareDto"][];
+            merchant: null | string;
+            lines: components["schemas"]["ExpenseLineDto"][];
         };
         FxRateDto: {
             mid: string;
@@ -2513,6 +2527,7 @@ export interface components {
             merchantKey?: null | string;
             /** Format: uuid */
             accountId?: null | string;
+            merchant?: null | string;
         };
         ImportExpensesRequest: {
             /** Format: uuid */
@@ -3374,6 +3389,7 @@ export interface components {
             amount: null | string;
             description: string;
             merchantKey: null | string;
+            merchant: null | string;
             suggestedCategory: null | string;
             status: string;
             kind: string;
@@ -3487,7 +3503,7 @@ export interface components {
             amount: string;
             /** Format: date */
             occurredOn: string;
-            category: string;
+            category: null | string;
             fundingSource: null | string;
             /** Format: uuid */
             paidByPersonId: null | string;
@@ -3495,6 +3511,8 @@ export interface components {
             description?: null | string;
             /** Format: uuid */
             accountId?: null | string;
+            lines?: null | components["schemas"]["ExpenseLineInput"][];
+            merchant?: null | string;
         };
         UpdateHydrationConfigRequest: {
             /** Format: int32 */
@@ -11507,7 +11525,7 @@ export interface operations {
                 page?: number | string;
                 pageSize?: number | string;
                 accountId?: string;
-                category?: string;
+                category?: string[];
                 amount?: string;
                 from?: string;
                 to?: string;

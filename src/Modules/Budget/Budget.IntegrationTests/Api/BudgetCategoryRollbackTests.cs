@@ -58,6 +58,32 @@ public sealed class BudgetCategoryRollbackTests : IClassFixture<BudgetDatabaseFi
         revisions[own].Snapshot.Amount.ShouldBe(10m);
     }
 
+    /// <summary>A split expense shows under its main category there: the expense row and its history say the same.</summary>
+    [Fact]
+    public async Task PreviousVersion_SplitExpense_ShowsItsMainCategory()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var response = await h.Owner.PostAsJsonAsync("/api/budget/expenses", new
+        {
+            clientRequestId = Guid.NewGuid(),
+            accountId = await BudgetScenario.DefaultEnvelopeAsync(h.Owner),
+            amount = "10.00",
+            occurredOn = "2026-10-01",
+            lines = new[] { new { category = "Groceries", amount = "4.00" }, new { category = "Transport", amount = "6.00" } },
+            merchant = "Shell",
+            fundingSource = "HouseholdFunds",
+        }, Ct);
+        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync(Ct));
+        var id = (await response.Content.ReadFromJsonAsync<ExpenseIdBody>(Ct))!.ExpenseId;
+
+        await using var before = new PreviousVersionContext(
+            new DbContextOptionsBuilder<PreviousVersionContext>().UseNpgsql(_databases.BudgetConnectionString).Options);
+        var revision = await before.Revisions.AsNoTracking().SingleAsync(r => r.ExpenseId == id, Ct);
+
+        (revision.Request.Category, revision.Snapshot.Category, revision.Snapshot.Amount).ShouldBe((ExpenseCategory.Transport, ExpenseCategory.Transport, 10m));
+        (await before.Database.SqlQuery<string>($"""SELECT category AS "Value" FROM expenses WHERE id = {id}""").SingleAsync(Ct)).ShouldBe("Transport");
+    }
+
     private sealed record ExpenseIdBody(Guid ExpenseId);
     private sealed record CategoryBody(string Code);
 }

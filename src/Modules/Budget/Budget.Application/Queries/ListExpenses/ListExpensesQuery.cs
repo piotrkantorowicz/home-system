@@ -5,13 +5,13 @@ using Shared.Abstractions.Cqrs;
 /// <summary>
 /// Pages through visible expenses, newest purchase first. Filters narrow only what the caller may
 /// already see; the duplicate hint is this query with exact <paramref name="Amount"/>,
-/// <paramref name="Category"/>, a ±2-day window and <paramref name="ExcludeId"/>.
+/// <paramref name="Categories"/>, a ±2-day window and <paramref name="ExcludeId"/>.
 /// </summary>
 /// <param name="AuthSubject">Auth subject of the caller.</param>
 /// <param name="Page">1-based page number.</param>
 /// <param name="PageSize">Items per page, capped at <see cref="MaxPageSize"/>.</param>
 /// <param name="AccountId">Only this envelope.</param>
-/// <param name="Category">Only this category code.</param>
+/// <param name="Categories">Only expenses with at least one of these category codes, in any line.</param>
 /// <param name="Amount">Only this exact amount (decimal string).</param>
 /// <param name="From">Earliest purchase date, inclusive.</param>
 /// <param name="To">Latest purchase date, inclusive.</param>
@@ -28,7 +28,7 @@ public sealed record ListExpensesQuery(
     int Page = 1,
     int PageSize = 20,
     Guid? AccountId = null,
-    string? Category = null,
+    IReadOnlyList<string>? Categories = null,
     string? Amount = null,
     DateOnly? From = null,
     DateOnly? To = null,

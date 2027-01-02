@@ -1,6 +1,7 @@
 namespace Budget.Mcp;
 
 using System.Text.Json;
+using Budget.Application.Common;
 using Budget.Application.Queries.GetAccount;
 using Budget.Application.Queries.GetExpense;
 using Budget.Application.Queries.ListLimits;
@@ -53,13 +54,16 @@ internal sealed class BudgetLossReader(McpToolUser user, IQueryDispatcher querie
         bool sameAmount = Money.TryParsePositive(Text(arguments, "amount"), out Money amount) && amount.ToString() == expense.Amount;
         bool sameDescription = string.IsNullOrWhiteSpace(Text(arguments, "description"))
             || (Expense.TryNormalizeDescription(Text(arguments, "description"), out string? description) && description == expense.Description);
+        bool sameLines = SameLines(expense, arguments);
         Guid? payer = Id(arguments, "paidByPersonId");
         Guid? envelope = Id(arguments, "accountId");
         return new()
         {
             ["amount"] = sameAmount ? null : expense.Amount,
             ["occurredOn"] = arguments["occurredOn"].Deserialize<DateOnly>() == expense.OccurredOn ? null : expense.OccurredOn,
-            ["category"] = IsOtherCode(arguments, "category", expense.Category) ? expense.Category : null,
+            ["category"] = sameLines ? null : OnlyCategory(expense),
+            ["lines"] = sameLines ? null : SplitLines(expense),
+            ["merchant"] = string.IsNullOrWhiteSpace(Text(arguments, "merchant")) || SameMerchant(expense, arguments) ? null : expense.Merchant,
             ["description"] = sameDescription ? null : expense.Description,
             ["fundingSource"] = IsOtherCode(arguments, "fundingSource", expense.FundingSource) ? expense.FundingSource : null,
             ["paidByPersonId"] = payer is null || payer == expense.PaidByPersonId ? null : expense.PaidByDisplayName,
@@ -85,6 +89,8 @@ internal sealed class BudgetLossReader(McpToolUser user, IQueryDispatcher querie
         return new()
         {
             ["description"] = string.IsNullOrWhiteSpace(Text(arguments, "description")) ? expense.Description : null,
+            // Left out, it stays; only a blank one clears it.
+            ["merchant"] = Text(arguments, "merchant") is { } merchant && string.IsNullOrWhiteSpace(merchant) ? expense.Merchant : null,
             // Left out, it becomes Individual.
             ["fundingSource"] = funding is null && expense.FundingSource == nameof(FundingSource.HouseholdFunds) ? expense.FundingSource : null,
             ["paidByPersonId"] = dropsPayer ? expense.PaidByDisplayName : null,
@@ -99,7 +105,9 @@ internal sealed class BudgetLossReader(McpToolUser user, IQueryDispatcher querie
             {
                 ["amount"] = expense.Amount,
                 ["occurredOn"] = expense.OccurredOn,
-                ["category"] = expense.Category,
+                ["category"] = OnlyCategory(expense),
+                ["lines"] = SplitLines(expense),
+                ["merchant"] = expense.Merchant,
                 ["description"] = expense.Description,
                 ["fundingSource"] = expense.FundingSource,
                 ["paidByPersonId"] = expense.PaidByDisplayName,
@@ -149,6 +157,29 @@ internal sealed class BudgetLossReader(McpToolUser user, IQueryDispatcher querie
 
     private static string[] Participants(IEnumerable<ExpenseShareDto> shares)
         => [.. shares.Select(share => share.PersonDisplayName).Order(StringComparer.Ordinal)];
+
+    private static string? OnlyCategory(ExpenseDto expense) => expense.Lines.Count == 1 ? expense.Category : null;
+
+    private static IReadOnlyList<ExpenseLineDto>? SplitLines(ExpenseDto expense) => expense.Lines.Count > 1 ? expense.Lines : null;
+
+    // Whether the category or lines that were sent leave the saved ones as they are. One category covers any amount.
+    private static bool SameLines(ExpenseDto expense, IReadOnlyDictionary<string, JsonElement> arguments)
+    {
+        ExpenseLineInput[] sent = arguments.TryGetValue("lines", out JsonElement lines)
+            ? lines.Deserialize<ExpenseLineInput[]>(JsonSerializerOptions.Web) ?? []
+            : [];
+        if (sent.Length == 0)
+            return !IsOtherCode(arguments, "category", expense.Category);
+        if (sent.Length != expense.Lines.Count)
+            return false;
+
+        return sent.All(line => expense.Lines.Any(saved =>
+            string.Equals(line?.Category?.Trim(), saved.Category, StringComparison.OrdinalIgnoreCase)
+            && (sent.Length == 1 || (Money.TryParsePositive(line?.Amount, out Money amount) && amount.ToString() == saved.Amount))));
+    }
+
+    private static bool SameMerchant(ExpenseDto expense, IReadOnlyDictionary<string, JsonElement> arguments)
+        => Merchant.TryNormalize(Text(arguments, "merchant"), out string? merchant) && merchant == expense.Merchant;
 
     private static bool IsOtherCode(IReadOnlyDictionary<string, JsonElement> arguments, string name, string saved)
         => Text(arguments, name) is { } sent && !string.Equals(sent.Trim(), saved, StringComparison.OrdinalIgnoreCase);

@@ -43,10 +43,16 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
 
         var start = month.Start;
         var next = month.NextStart;
-        var sums = await db.Expenses.AsNoTracking()
-            .Where(e => ids.Contains(e.BudgetAccountId) && !e.IsVoided && e.OccurredOn >= start && e.OccurredOn < next)
-            .GroupBy(e => new { e.BudgetAccountId, e.Category })
-            .Select(g => new { g.Key.BudgetAccountId, g.Key.Category, Total = g.Sum(e => e.Amount), Count = g.Count() })
+        var expenses = db.Expenses.AsNoTracking()
+            .Where(e => ids.Contains(e.BudgetAccountId) && !e.IsVoided && e.OccurredOn >= start && e.OccurredOn < next);
+        var byAccount = await expenses
+            .GroupBy(e => e.BudgetAccountId)
+            .Select(g => new { AccountId = g.Key, Total = g.Sum(e => e.Amount), Count = g.Count() })
+            .ToDictionaryAsync(g => g.AccountId, ct);
+        // A change saved between these two queries can make them differ for this one answer; the next one is right again.
+        var byCategory = await expenses.CategoryAmounts()
+            .GroupBy(a => a.Category)
+            .Select(g => new { Category = g.Key, Total = g.Sum(a => a.Amount) })
             .ToListAsync(ct);
         var limits = await db.MonthlyLimits.AsNoTracking()
             .Where(l => ids.Contains(l.BudgetAccountId) && l.MonthStart == start)
@@ -58,8 +64,6 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
             .Where(i => !i.IsVoided && i.ReceivedOn >= start && i.ReceivedOn < next)
             .SumAsync(i => (decimal?)i.Amount, ct) ?? 0m;
 
-        var spentByAccount = sums.GroupBy(s => s.BudgetAccountId).ToDictionary(g => g.Key, g => g.Sum(s => s.Total));
-        var countByAccount = sums.GroupBy(s => s.BudgetAccountId).ToDictionary(g => g.Key, g => g.Sum(s => s.Count));
         var limitByAccount = limits.ToDictionary(l => l.BudgetAccountId);
 
         static string F(decimal value) => value.ToString("F2", CultureInfo.InvariantCulture);
@@ -67,7 +71,7 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
         var envelopes = accounts
             .Select(a =>
             {
-                var spent = spentByAccount.GetValueOrDefault(a.Id);
+                var spent = byAccount.GetValueOrDefault(a.Id)?.Total ?? 0m;
                 limitByAccount.TryGetValue(a.Id, out var limit);
                 return (Account: a, Spent: spent, Limit: limit);
             })
@@ -76,23 +80,21 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
             .Select(x => new SummaryEnvelopeDto(
                 x.Account.Id.Value, x.Account.Name, x.Account.Visibility.ToString(), x.Account.OwnerPersonId, x.Account.IsArchived,
                 F(x.Spent),
-                countByAccount.GetValueOrDefault(x.Account.Id),
+                byAccount.GetValueOrDefault(x.Account.Id)?.Count ?? 0,
                 x.Limit is null ? null : F(x.Limit.Amount),
                 x.Limit?.Revision,
                 x.Limit is null ? null : F(x.Limit.Amount - x.Spent),
                 x.Limit is not null && x.Spent > x.Limit.Amount))
             .ToList();
 
-        var categories = sums
-            .GroupBy(s => s.Category)
-            .Select(g => (Category: g.Key, Total: g.Sum(s => s.Total)))
+        var categories = byCategory
             .OrderByDescending(c => c.Total).ThenBy(c => c.Category.Value, StringComparer.Ordinal)
             .Select(c => new SummaryCategoryDto(c.Category.Value, F(c.Total)))
             .ToList();
 
-        var spent = spentByAccount.Values.Sum();
+        var spent = byAccount.Values.Sum(a => a.Total);
         return new SummaryDto(
-            month.ToString(), shared ? "Shared" : "Personal", currency.ToString(), F(spent), countByAccount.Values.Sum(),
+            month.ToString(), shared ? "Shared" : "Personal", currency.ToString(), F(spent), byAccount.Values.Sum(a => a.Count),
             F(income), F(income - spent), envelopes, categories);
     }
 }
