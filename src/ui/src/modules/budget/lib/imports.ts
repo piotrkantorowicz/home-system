@@ -1,6 +1,7 @@
 import { EXPENSE_CATEGORIES } from '../types';
 
 import { sumMinor } from './limits';
+import { normalizeAmount } from './money';
 
 import type { Account, ExpenseCategory, ImportRowInput, StatementCandidate } from '../types';
 
@@ -15,6 +16,10 @@ export interface ReviewRow {
    */
   categoryChosen: boolean;
   description: string;
+  /** API decimal string in the budget's currency; `null` until the person enters one for a foreign row. */
+  amount: string | null;
+  /** What the person typed as the amount of a foreign row. */
+  amountText: string;
   /** Envelope chosen for this row only; absent means the import's envelope. */
   accountId?: string | undefined;
 }
@@ -34,10 +39,26 @@ export function isSelectable(candidate: StatementCandidate): boolean {
   return candidate.status !== 'AlreadyImported';
 }
 
+/** A payment in the budget's currency. Cash and foreign rows are ticked one by one, never in bulk. */
+export function isOrdinary(candidate: StatementCandidate): boolean {
+  return candidate.kind === 'Expense' && candidate.originalCurrency === null;
+}
+
+/** Whether the row can be ticked: a foreign one only once it has an amount, which the row also checks for a duplicate. */
+export function canTick(row: ReviewRow): boolean {
+  return isSelectable(row.candidate) && row.amount !== null;
+}
+
+/** The change that typing an amount makes. The tick goes: another amount can be another possible duplicate. */
+export function amountChange(text: string, currency: string): Partial<ReviewRow> {
+  return { amountText: text, amount: normalizeAmount(text, currency), selected: false };
+}
+
 /**
- * Review rows for a preview. New rows start selected; possible duplicates and voided ones unselected. When the
+ * Review rows for a preview. New ordinary rows start selected; all others unselected. When the
  * statement is previewed again, edits to a row with the same source key are kept, and its tick
- * too unless the status changed.
+ * too unless the status changed. A foreign row loses it: the preview does not compare its amount,
+ * so its status does not tell of a duplicate entered since.
  */
 export function reviewRows(
   candidates: StatementCandidate[],
@@ -53,10 +74,14 @@ export function reviewRows(
       // duplicate needs a fresh, explicit "keep both".
       selected:
         isSelectable(candidate) &&
-        (kept?.candidate.status === candidate.status ? kept.selected : candidate.status === 'New'),
+        (kept?.candidate.status === candidate.status && candidate.originalCurrency === null
+          ? kept.selected
+          : candidate.status === 'New' && isOrdinary(candidate)),
       category: kept?.category ?? suggested ?? 'Other',
       categoryChosen: kept?.categoryChosen ?? suggested !== null,
       description: kept?.description ?? candidate.description,
+      amount: candidate.amount ?? kept?.amount ?? null,
+      amountText: kept?.amountText ?? '',
       accountId: kept?.accountId,
     };
   });
@@ -76,7 +101,8 @@ export function importRows(
   const base = accounts.find((a) => a.id === defaultId);
   return rows
     .filter((r) => r.selected && isSelectable(r.candidate))
-    .map((r) => {
+    .flatMap((r) => {
+      if (r.amount === null) return [];
       const target = accounts.find((a) => a.id === (r.accountId ?? defaultId));
       const rowParties = target?.visibility === 'Personal' ? null : parties;
       const sameScope =
@@ -86,7 +112,7 @@ export function importRows(
       const learn = r.categoryChosen && (sameScope || r.category !== r.candidate.suggestedCategory);
       return {
         sourceKey: r.candidate.sourceKey,
-        amount: r.candidate.amount,
+        amount: r.amount,
         occurredOn: r.candidate.occurredOn,
         category: r.category,
         fundingSource: rowParties?.fundingSource ?? null,

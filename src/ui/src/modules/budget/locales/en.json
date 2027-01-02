@@ -431,15 +431,21 @@
   "import_skip_reason": {
     "NotBooked": "not booked yet",
     "Incoming": "incoming money",
-    "CurrencyMismatch": "different currency",
-    "OwnTransfer": "transfer between your accounts",
-    "CashWithdrawal": "cash withdrawal"
+    "OwnTransfer": "transfer between your accounts"
   },
   "import_confirm_one": "Import {{count}} expense",
   "import_confirm_other": "Import {{count}} expenses",
   "import_include_row": "Import {{description}}",
   "import_row_description": "Description for {{description}}",
   "import_row_category": "Category for {{description}}",
+  "import_cash_warning": "This statement has cash withdrawals. Import them only if you do not enter your cash purchases by hand: otherwise that money counts twice.",
+  "import_cash_row": "Cash withdrawal",
+  "import_no_types": "Cash withdrawals and transfers between your own accounts cannot be recognised on this bank's statements. They look like payments here, so untick those you do not want.",
+  "import_row_amount": "Amount in {{currency}}",
+  "import_row_amount_for": "Amount in {{currency}} for {{description}}",
+  "import_row_amount_hint": "Enter the amount to be able to import this row.",
+  "import_entered_duplicate": "Looks like {{description}} on {{day}}. Tick it to keep both.",
+  "import_entered_check_failed": "Could not check whether this expense is already on your list.",
   "import_status": {
     "New": "New",
     "PossibleDuplicate": "Possible duplicate",

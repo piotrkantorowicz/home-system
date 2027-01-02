@@ -62,6 +62,9 @@ const candidate = (key: string, description: string, status: string, extra = {})
   merchantKey: description.toUpperCase(),
   suggestedCategory: null,
   status,
+  kind: 'Expense',
+  originalAmount: null,
+  originalCurrency: null,
   matches: [],
   ...extra,
 });
@@ -102,6 +105,7 @@ const preview = {
       reason: 'Incoming',
     },
   ],
+  hasOperationTypes: true,
   issues: [],
 };
 
@@ -473,6 +477,162 @@ describe('Import statement', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Import 1 expense' }));
 
     expect(await screen.findByText('You do not have permission to do this.')).toBeVisible();
+  });
+
+  const withSpecialRows = () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({
+          ...preview,
+          candidates: [
+            candidate('a', 'Pharmacy', 'New'),
+            candidate('d', 'Cash machine', 'New', { kind: 'Cash', merchantKey: null }),
+            candidate('e', '12.00 GBP — Cafe', 'New', {
+              amount: null,
+              originalAmount: '12.00',
+              originalCurrency: 'GBP',
+            }),
+          ],
+        }),
+      ),
+    );
+  };
+
+  it('leaves cash and foreign rows for the person to tick, also after "Select all shown"', async () => {
+    withSpecialRows();
+    const review = await previewStatement();
+    const cash = within(review).getByRole('checkbox', { name: 'Import Cash machine' });
+    const foreign = within(review).getByRole('checkbox', { name: 'Import 12.00 GBP — Cafe' });
+    const pharmacy = within(review).getByRole('checkbox', { name: 'Import Pharmacy' });
+
+    expect(within(review).getByText(/otherwise that money counts twice/)).toBeInTheDocument();
+    expect(pharmacy).toBeChecked();
+    await userEvent.click(within(review).getByRole('button', { name: 'Unselect all shown' }));
+    await userEvent.click(within(review).getByRole('button', { name: 'Select all shown' }));
+
+    expect(pharmacy).toBeChecked();
+    expect(cash).not.toBeChecked();
+    expect(cash).toBeEnabled();
+    expect(foreign).not.toBeChecked();
+    expect(foreign).toBeDisabled();
+
+    // Also once it could be ticked.
+    await userEvent.type(within(review).getByLabelText(/Amount in PLN/), '61,40');
+    await waitFor(() => {
+      expect(foreign).toBeEnabled();
+    });
+    await userEvent.click(within(review).getByRole('button', { name: 'Unselect all shown' }));
+    await userEvent.click(within(review).getByRole('button', { name: 'Select all shown' }));
+    expect(pharmacy).toBeChecked();
+    expect(foreign).not.toBeChecked();
+  });
+
+  it('says why an amount is refused, at the field', async () => {
+    withSpecialRows();
+    const review = await previewStatement();
+    const amount = within(review).getByLabelText(/Amount in PLN/);
+    expect(amount).toHaveAccessibleDescription(/Enter the amount/);
+
+    await userEvent.type(amount, '61,4x');
+
+    await waitFor(() => {
+      expect(amount).toBeInvalid();
+    });
+    expect(amount).toHaveAccessibleDescription(/positive amount/);
+    expect(within(review).getByRole('checkbox', { name: /12.00 GBP/ })).toBeDisabled();
+  });
+
+  it('holds the tick of a foreign row until its amount is checked, and checks again on a new preview', async () => {
+    withSpecialRows();
+    const asked: (string | null)[] = [];
+    let found: unknown[] = [];
+    let answer: () => void = vi.fn();
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, async ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('amount'));
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({ items: found, totalCount: found.length, page: 1, pageSize: 1 });
+      }),
+    );
+    const review = await previewStatement();
+    const foreign = () => screen.getByRole('checkbox', { name: 'Import 12.00 GBP — Cafe' });
+
+    await userEvent.type(within(review).getByLabelText(/Amount in PLN/), '61,40');
+    await waitFor(() => {
+      expect(asked).toEqual(['61.40']); // not once per keystroke
+    });
+    expect(foreign()).toBeDisabled();
+    expect(within(review).getByText('Checking for similar expenses…')).toBeInTheDocument();
+    answer();
+    await waitFor(() => {
+      expect(foreign()).toBeEnabled();
+    });
+    await userEvent.click(foreign());
+    expect(foreign()).toBeChecked();
+
+    // Somebody entered the same expense by hand in the meantime.
+    found = [match];
+    await userEvent.click(screen.getByRole('button', { name: 'Preview again' }));
+    await waitFor(() => {
+      expect(asked).toHaveLength(2);
+    });
+    answer();
+    expect(await screen.findByText(/Looks like Bakery run/)).toBeInTheDocument();
+    expect(foreign()).not.toBeChecked();
+    expect(foreign()).toBeEnabled();
+  });
+
+  it('imports a foreign row with the amount the person entered, after checking it for a duplicate', async () => {
+    withSpecialRows();
+    const asked: URLSearchParams[] = [];
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        asked.push(query);
+        return HttpResponse.json({
+          items: query.get('amount') === '61.40' ? [match] : [],
+          totalCount: 0,
+          page: 1,
+          pageSize: 1,
+        });
+      }),
+    );
+    const review = await previewStatement();
+    const amount = within(review).getByLabelText('Amount in PLN for 12.00 GBP — Cafe');
+
+    await userEvent.type(amount, '61,40');
+    expect(await within(review).findByText(/Looks like Bakery run/)).toBeInTheDocument();
+    expect(Object.fromEntries(asked.at(-1) ?? [])).toMatchObject({
+      amount: '61.40',
+      from: '2026-10-16',
+      to: '2026-10-20',
+    });
+
+    await userEvent.click(
+      within(review).getByRole('checkbox', { name: 'Import 12.00 GBP — Cafe' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Import 2 expenses' }));
+    await waitFor(() => {
+      expect(importBodies).toHaveLength(1);
+    });
+    expect(importBodies[0]?.rows[1]).toMatchObject({
+      sourceKey: KEY('e'),
+      amount: '61.40',
+      description: '12.00 GBP — Cafe',
+    });
+  });
+
+  it('says when the bank gives no types, so cash and own transfers look like payments', async () => {
+    server.use(
+      http.post(`${BASE}/api/budget/imports/preview`, () =>
+        HttpResponse.json({ ...preview, hasOperationTypes: false }),
+      ),
+    );
+    const review = await previewStatement();
+
+    expect(within(review).getByText(/cannot be recognised on this bank/)).toBeInTheDocument();
   });
 
   it('shows a rejected row under that row and writes nothing', async () => {

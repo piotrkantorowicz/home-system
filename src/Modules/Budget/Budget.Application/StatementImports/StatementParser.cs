@@ -63,7 +63,7 @@ internal static class StatementParser
         }
 
         var (from, to) = profile.Period?.Invoke(preamble) ?? (null, null);
-        return new StatementParseResult(profile.Name, from, to, transactions, issues);
+        return new StatementParseResult(profile.Name, profile.HasOperationTypes, from, to, transactions, issues);
     }
 
     /// <summary>

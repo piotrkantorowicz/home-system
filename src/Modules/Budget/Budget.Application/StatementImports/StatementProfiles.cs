@@ -17,12 +17,13 @@ internal static partial class StatementProfiles
     /// <summary>Every profile the parser tries, in detection order.</summary>
     public static IReadOnlyList<StatementProfile> All { get; } =
     [
-        new("mbank", ';', false, ["#Data księgowania", "#Data operacji", "#Opis operacji", "#Tytuł"], MapMbank, MbankPeriod),
-        new("pko-bp", ';', false, ["Data operacji", "Data waluty", "Typ transakcji", "Kwota", "Waluta"], MapPko),
-        new("ing", ';', false, ["Data transakcji", "Data księgowania", "Dane kontrahenta", "Tytuł"], MapIng, IngPeriod),
-        new("revolut", ',', true, RevolutEnglish, Revolut(RevolutEnglish, "COMPLETED")),
-        new("revolut", ',', true, RevolutPolish, Revolut(RevolutPolish, "ZAKOŃCZONO")),
-        new("alior", ';', false, ["Data transakcji", "Data księgowania", "Nazwa nadawcy", "Nazwa odbiorcy", "Szczegóły transakcji"], MapAlior, AliorPeriod),
+        new("mbank", ';', false, ["#Data księgowania", "#Data operacji", "#Opis operacji", "#Tytuł"], MapMbank, true, MbankPeriod),
+        new("pko-bp", ';', false, ["Data operacji", "Data waluty", "Typ transakcji", "Kwota", "Waluta"], MapPko, true),
+        // ING writes short codes such as TR.KART; the ones for cash and own transfers are not known.
+        new("ing", ';', false, ["Data transakcji", "Data księgowania", "Dane kontrahenta", "Tytuł"], MapIng, false, IngPeriod),
+        new("revolut", ',', true, RevolutEnglish, Revolut(RevolutEnglish, "COMPLETED"), true),
+        new("revolut", ',', true, RevolutPolish, Revolut(RevolutPolish, "ZAKOŃCZONO"), true),
+        new("alior", ';', false, ["Data transakcji", "Data księgowania", "Nazwa nadawcy", "Nazwa odbiorcy", "Szczegóły transakcji"], MapAlior, false, AliorPeriod),
     ];
 
     /// <summary>mBank "Elektroniczne zestawienie operacji": booked rows only, currency and account in the preamble.</summary>

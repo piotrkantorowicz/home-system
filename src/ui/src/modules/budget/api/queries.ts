@@ -502,8 +502,13 @@ export function useBudgetMutation() {
 
 /** Parses a statement file on the server. A POST, but read-only: nothing is cached or invalidated. */
 export function useStatementPreviewMutation() {
+  const client = useQueryClient();
   return useMutation({
     networkMode: 'always',
+    // A foreign row is compared with the expense list, which may have changed since the last preview.
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: budgetQueryKeys.allExpenses() });
+    },
     mutationFn: async ({ accountId, file }: { accountId: string; file: File }) => {
       const result = await api.POST('/api/budget/imports/preview', {
         // The generated body types the file as a string; the serializer sends the real File.
