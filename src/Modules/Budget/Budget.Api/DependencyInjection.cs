@@ -21,5 +21,6 @@ public static class BudgetModule
     /// <param name="app">The host route builder.</param>
     /// <returns><paramref name="app"/> for chaining.</returns>
     public static IEndpointRouteBuilder MapBudgetEndpoints(this IEndpointRouteBuilder app)
-        => app.MapBudgetEndpointsGroup().MapCategoryEndpointsGroup().MapIncomeEndpointsGroup().MapRecurringExpenseEndpointsGroup().MapRefundEndpointsGroup();
+        => app.MapBudgetEndpointsGroup().MapCategoryEndpointsGroup().MapIncomeEndpointsGroup().MapRecurringExpenseEndpointsGroup().MapRefundEndpointsGroup()
+            .MapPlanEndpointsGroup();
 }
