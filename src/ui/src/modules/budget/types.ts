@@ -47,6 +47,25 @@ export type StatementPreview = components['schemas']['StatementPreviewDto'];
 export type StatementCandidate = components['schemas']['StatementCandidateDto'];
 export type ImportRowInput = components['schemas']['ImportExpenseRowRequest'];
 
+export type Income = components['schemas']['IncomeDto'];
+
+export interface IncomeFilters {
+  scope: 'shared' | 'personal';
+  ownerPersonId?: string;
+  from?: string;
+  to?: string;
+  includeVoided?: boolean;
+  page: number;
+  pageSize: number;
+}
+
+export interface IncomeInput {
+  amount: string;
+  receivedOn: string;
+  source: string;
+  note: string | null;
+}
+
 export type Settlement = components['schemas']['SettlementDto'];
 export type Repayment = components['schemas']['RepaymentDto'];
 

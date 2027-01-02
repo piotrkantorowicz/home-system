@@ -207,6 +207,32 @@ export default function BudgetPage() {
                   {t('expense_count', { count: Number(summary.data.expenseCount) })}
                 </p>
               </div>
+              <div className="border-border flex flex-wrap items-end gap-x-8 gap-y-2 border-t pt-4">
+                <dl className="flex flex-wrap gap-x-8 gap-y-2">
+                  <div>
+                    <dt className="text-muted-foreground text-label font-semibold">
+                      {t('income')}
+                    </dt>
+                    <dd className="text-section font-semibold">
+                      <MoneyText amount={summary.data.income} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground text-label font-semibold">
+                      {t('income_minus_spending')}
+                    </dt>
+                    <dd className="text-section font-semibold">
+                      <MoneyText amount={summary.data.difference} />
+                    </dd>
+                  </div>
+                </dl>
+                <Link
+                  to={{ pathname: '/budget/income', search: listParams.toString() }}
+                  className="text-primary touch-target relative text-sm underline"
+                >
+                  {t('all_income')}
+                </Link>
+              </div>
               {limitedStatus && (
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">

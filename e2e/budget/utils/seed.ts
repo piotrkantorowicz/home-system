@@ -135,6 +135,28 @@ export async function archiveCategories(page: Page, stamp: string): Promise<void
   }
 }
 
+/** Voids the caller's own private incomes whose source ends with `stamp`, also after a run that failed midway. */
+export async function voidIncomes(page: Page, stamp: string): Promise<void> {
+  const api = await createApiContext(page);
+  try {
+    const response = await api.get('/api/budget/incomes?scope=personal&page=1&pageSize=100');
+    if (!response.ok()) return;
+    const { items } = (await response.json()) as {
+      items: { id: string; source: string; revision: number }[];
+    };
+    for (const income of items.filter((i) => i.source.endsWith(stamp)))
+      await api.post(`/api/budget/incomes/${income.id}/void`, {
+        data: {
+          clientRequestId: crypto.randomUUID(),
+          expectedRevision: income.revision,
+          reason: 'E2E cleanup',
+        },
+      });
+  } finally {
+    await api.dispose();
+  }
+}
+
 export interface ExpenseSeed {
   accountId: string;
   amount: string;

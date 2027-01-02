@@ -144,6 +144,8 @@ beforeEach(() => {
             scope: 'Shared',
             currency: 'PLN',
             totalSpent: '12.34',
+            income: '5000.00',
+            difference: '4987.66',
             envelopes,
             categories: [{ category: 'Groceries', spent: '2.34' }],
           })
@@ -199,6 +201,18 @@ describe('Overview', () => {
     expect(screen.getByText('Groceries')).toBeInTheDocument();
     expect(summaryParams[0]?.get('scope')).toBe('shared');
     expect(summaryParams[0]?.get('month')).toBe(currentMonth());
+  });
+
+  it("compares the month's income with its spending and links to the same income", async () => {
+    renderPage('/budget?month=2025-11&scope=personal');
+    const figure = async (name: string) =>
+      (await screen.findByText(name, { selector: 'dt' })).nextElementSibling;
+    expect(await figure('Income')).toHaveTextContent(/^5.?000\.00$/);
+    expect(await figure('Income minus spending')).toHaveTextContent(/^4.?987\.66$/);
+    expect(screen.getByRole('link', { name: 'All income' })).toHaveAttribute(
+      'href',
+      '/budget/income?month=2025-11&scope=personal',
+    );
   });
 
   it('restores month and scope from the address and links to the same month', async () => {
