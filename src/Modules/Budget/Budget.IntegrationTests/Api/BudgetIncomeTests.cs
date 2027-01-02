@@ -45,15 +45,17 @@ public sealed class BudgetIncomeTests : IClassFixture<BudgetDatabaseFixture>
         return (await response.Content.ReadFromJsonAsync<ResultBody>(Ct))!;
     }
 
-    private static Task<HttpResponseMessage> CorrectAsync(HttpClient client, Guid id, int revision = 1, Guid? key = null, string amount = "150.00")
+    private static Task<HttpResponseMessage> CorrectAsync(
+        HttpClient client, Guid id, int revision = 1, Guid? key = null, string amount = "150.00", string reason = "Typo")
         => client.PutAsJsonAsync($"{Url}/{id}", new
         {
             clientRequestId = key ?? Guid.NewGuid(),
             expectedRevision = revision,
-            reason = "Typo",
+            reason,
             amount,
             receivedOn = "2026-10-11",
             source = "Bonus",
+            note = "Paid late",
         }, Ct);
 
     private static Task<HttpResponseMessage> VoidAsync(HttpClient client, Guid id, int revision = 1, Guid? key = null)
@@ -164,6 +166,7 @@ public sealed class BudgetIncomeTests : IClassFixture<BudgetDatabaseFixture>
         }
 
         var history = (await h.Owner.GetFromJsonAsync<IncomeBody>($"{Url}/{first.IncomeId}", Ct))!.History!;
+        history.Select(r => r.Note).ShouldBe([null, "Paid late", "Paid late"]);
         history.Select(r => (r.Operation, r.Amount, r.Source, r.IsVoided)).ShouldBe(
             [("Create", "100.00", "Work", false), ("Update", "150.00", "Bonus", false), ("Void", "150.00", "Bonus", true)]);
         (await ListAsync(h.Owner, "scope=personal&includeVoided=true")).TotalCount.ShouldBe(1);
@@ -380,10 +383,11 @@ public sealed class BudgetIncomeTests : IClassFixture<BudgetDatabaseFixture>
         (await PostAsync(h.Owner, note: "a\0b")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         (await ListAsync(h.Owner, "scope=personal")).TotalCount.ShouldBe(0);
+        (await CorrectAsync(h.Owner, (await RecordAsync(h.Owner)).IncomeId, reason: "a\0b")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     private sealed record ResultBody(Guid IncomeId, int Revision, bool Created);
-    private sealed record RevisionBody(string Operation, string Amount, string Source, bool IsVoided);
+    private sealed record RevisionBody(string Operation, string Amount, string Source, string? Note, bool IsVoided);
     private sealed record IncomeBody(
         Guid Id, string Amount, DateOnly ReceivedOn, string? Note, string Visibility, Guid? OwnerPersonId, int Revision, List<RevisionBody>? History);
     private sealed record ListBody(List<IncomeBody> Items, int TotalCount, string TotalAmount);
