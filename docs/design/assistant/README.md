@@ -347,6 +347,9 @@ Configuration (`Assistant` section):
 - **Receipts (#664):** the instructions tell the model to read the total, date and merchant, take
   envelope, category and funding from `get_budget_context`, and propose `create_expense` — or ask
   when any of them is unclear. The card hides the server-minted `operationKey`.
+- **Receipts outside the chat (#1436):** `POST /api/assistant/receipts` takes one image, checked by the
+  rules above, and returns the fields for the expense form from one model call without tools. It shares
+  the limits of §8. Design: [`budget/planning.md`](../budget/planning.md) §5.
 - **Bank statements (#731):** the panel attaches a CSV/XML export as `document: { name, text }`,
   decoded in the browser (strict UTF-8, else Windows-1250, the parser's order). The model gets only
   a note naming the file; when a run-now tool with a `statement` argument is called in that turn

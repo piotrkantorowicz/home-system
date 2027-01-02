@@ -41,6 +41,10 @@ internal static class AssistantEndpoints
             .WithName("SendAssistantMessage")
             .WithSummary("Run one assistant turn and stream text, tool activity, history and usage as server-sent events");
 
+        group.MapPost("/receipts", ReadReceipt)
+            .WithName("ReadReceipt")
+            .WithSummary("Read the total, date, merchant and category from one receipt photo; nothing is recorded");
+
         return app;
     }
 
@@ -106,11 +110,7 @@ internal static class AssistantEndpoints
 
         // Over budget or over rate: refused before the model is called.
         if (usage.TryStartRequest(subject, isDecision: action is not null) is { } refusal)
-            return TypedResults.Problem(
-                refusal.Detail,
-                statusCode: StatusCodes.Status429TooManyRequests,
-                title: "Assistant limit reached",
-                extensions: new Dictionary<string, object?> { ["reason"] = refusal.Reason });
+            return LimitReached(refusal);
 
         // history is non-null and exactly one of message / action is set when there are no errors
         return TypedResults.ServerSentEvents(action is null
@@ -118,13 +118,39 @@ internal static class AssistantEndpoints
             : agent.DecideAsync(user, history!, action, request.Confirm is not null, zone, ct));
     }
 
+    private static async Task<Results<Ok<ReceiptResponse>, ValidationProblem, ProblemHttpResult>> ReadReceipt(
+        AssistantImage photo, ClaimsPrincipal user, ReceiptReader receipts, AssistantUsage usage, AssistantOptions options, CancellationToken ct)
+    {
+        (DataContent? image, string? error) = ReadImage(photo, options);
+        if (image is null)
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["image"] = [error!] });
+
+        if (usage.TryStartRequest(AssistantUsage.SubjectOf(user), isDecision: false) is { } refusal)
+            return LimitReached(refusal);
+
+        return await receipts.ReadAsync(user, image, ct) is { } receipt
+            ? TypedResults.Ok(receipt)
+            : TypedResults.Problem(
+                "The receipt could not be read right now. Try again later or fill in the expense yourself.",
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "Assistant unavailable");
+    }
+
+    private static ProblemHttpResult LimitReached((string Reason, string Detail) refusal)
+        => TypedResults.Problem(
+            refusal.Detail,
+            statusCode: StatusCodes.Status429TooManyRequests,
+            title: "Assistant limit reached",
+            extensions: new Dictionary<string, object?> { ["reason"] = refusal.Reason });
+
     // The bytes must be what the media type says (checked by signature, not trusted from the browser)
     // and within the size cap; the image is passed on to the model and dropped with the request.
     private static (DataContent? Image, string? Error) ReadImage(AssistantImage attached, AssistantOptions options)
     {
         if (!options.ImagesEnabled)
             return (null, "This assistant does not accept images.");
-        if (!ImageSignatures.TryGetValue(attached.MediaType, out Func<byte[], bool>? matches))
+        // Both are null when the JSON leaves them out, despite the non-nullable types.
+        if (attached is not { MediaType: not null, Data: not null } || !ImageSignatures.TryGetValue(attached.MediaType, out Func<byte[], bool>? matches))
             return (null, "Attach a JPEG, PNG or WebP image.");
 
         string tooLarge = $"The image is larger than {options.MaxImageBytes / 1_000_000.0:0.#} MB.";

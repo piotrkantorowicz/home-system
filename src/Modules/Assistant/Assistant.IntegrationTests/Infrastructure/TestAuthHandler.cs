@@ -31,7 +31,7 @@ internal sealed class TestAuthHandler(
         if (string.IsNullOrEmpty(sub))
             return Task.FromResult(AuthenticateResult.NoResult());
 
-        Claim[] claims = [new(ClaimTypes.NameIdentifier, sub), new(ClaimTypes.Email, $"{sub}@example.com"), new("name", sub)];
+        Claim[] claims = [new(ClaimTypes.NameIdentifier, sub), new(ClaimTypes.Email, $"{sub}@example.com"), new("email_verified", "true"), new("name", sub)];
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName)), SchemeName);
         return Task.FromResult(AuthenticateResult.Success(ticket));
     }
