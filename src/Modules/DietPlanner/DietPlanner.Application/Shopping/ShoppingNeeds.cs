@@ -14,7 +14,7 @@ internal sealed class ShoppingNeeds(IDietPlannerReadDbContext dbContext)
     /// <summary>Loads the needs per product and unit; a product whose meals were all eaten is included.</summary>
     /// <param name="roster">The caller's household.</param>
     /// <param name="personId">Person identifier of the caller.</param>
-    /// <param name="authSubject">Auth subject of the caller; decides which products are named.</param>
+    /// <param name="authSubject">Auth subject of the caller; decides which recipes count and which products are named.</param>
     /// <param name="from">First day, or <see langword="null"/> for no lower bound.</param>
     /// <param name="to">Last day, or <see langword="null"/> for no upper bound.</param>
     /// <param name="ct">Propagates cancellation to the queries.</param>
@@ -43,13 +43,16 @@ internal sealed class ShoppingNeeds(IDietPlannerReadDbContext dbContext)
 
         var recipeIds = entries.Select(e => e.RecipeId).Distinct().ToList();
 
-        var recipes = await dbContext.Recipes
+        LibraryAccess library = roster.LibraryAccessFor(authSubject);
+        var recipes = (await dbContext.Recipes
             .AsNoTracking()
             .IgnoreQueryFilters()
             .Where(r => recipeIds.Contains(r.Id))
             .Select(r => new RecipeProjection
             {
                 Id = r.Id,
+                CreatedByUserId = r.CreatedByUserId,
+                Visibility = r.Visibility,
                 Servings = r.Servings,
                 Ingredients = r.Ingredients
                     .Select(i => new IngredientProjection
@@ -60,7 +63,9 @@ internal sealed class ShoppingNeeds(IDietPlannerReadDbContext dbContext)
                     })
                     .ToList()
             })
-            .ToDictionaryAsync(r => r.Id, ct);
+            .ToListAsync(ct))
+            .Where(r => library.CanShowOnShoppingList(r.CreatedByUserId, r.Visibility))
+            .ToDictionary(r => r.Id);
 
         var productIds = recipes.Values
             .SelectMany(r => r.Ingredients.Select(i => i.ProductId))
@@ -85,7 +90,6 @@ internal sealed class ShoppingNeeds(IDietPlannerReadDbContext dbContext)
             })
             .ToDictionaryAsync(p => p.Id, ct);
 
-        LibraryAccess library = roster.LibraryAccessFor(authSubject);
         var needs = new Dictionary<(ProductId ProductId, string Unit), ShoppingNeed>();
 
         foreach (var entry in entries)
@@ -114,7 +118,7 @@ internal sealed class ShoppingNeeds(IDietPlannerReadDbContext dbContext)
     }
 
     private static ShoppingNeed NothingNeededOf(ProductProjection product, LibraryAccess library)
-        => library.CanNameOnShoppingList(product.CreatedByUserId, product.Visibility)
+        => library.CanShowOnShoppingList(product.CreatedByUserId, product.Visibility)
             ? new ShoppingNeed(product.Name, 0m, 0m)
             : new ShoppingNeed(LibraryAccess.HiddenProductName, 0m, 0m, Hidden: true);
 
@@ -128,6 +132,8 @@ internal sealed class ShoppingNeeds(IDietPlannerReadDbContext dbContext)
     private sealed class RecipeProjection
     {
         public RecipeId Id { get; init; } = default!;
+        public string CreatedByUserId { get; init; } = default!;
+        public Visibility Visibility { get; init; }
         public int Servings { get; init; }
         public List<IngredientProjection> Ingredients { get; init; } = [];
     }
