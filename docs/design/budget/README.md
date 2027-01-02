@@ -6,7 +6,7 @@ Epic: [#233 — household-scoped expenses](https://github.com/piotrkantorowicz/h
 
 Prepared: 2026-09-26; decisions updated: 2026-10-02
 
-Related design: [Household §8, phase 3](../household/README.md#phase-3--budget-module-epic-233)
+Related design: [Household §8, phase 3](../household/README.md#phase-3--budget-module-epic-233). Extended by [bank-import.md](bank-import.md) and [planning.md](planning.md); planning §12 lists the rules here that it replaces.
 
 ## 1. Recommendation
 
@@ -45,7 +45,7 @@ The epic currently combines accounts, envelopes, allowances, expense categories,
 |---|---|
 | `Budget` | One household's spending workspace, with one currency. |
 | `BudgetAccount`, UI “Envelope” | A named spending bucket with `Household` or `Personal` visibility. Examples: Everyday, Holidays, Alex's spending, Sam's allowance. |
-| Category | A stable reporting code attached to each expense: groceries, housing, utilities, transport, health, leisure, education, other. Localized labels; no category administration in v1. |
+| Category | A stable reporting code attached to each expense: groceries, housing, utilities, transport, health, leisure, education, other. Localized labels; no category administration in v1. Own categories: [planning.md](planning.md) §2. |
 | Funding source | `Individual` or `HouseholdFunds`, chosen on each shared expense. An envelope is not a bank account. |
 | Expense | A positive amount, purchase date, category, envelope, payer where applicable, recorder, and stored shares. |
 | Monthly limit | Optional spending target for one envelope and calendar month. Exceeding it warns; recording real spending still succeeds. |
@@ -60,9 +60,9 @@ An envelope groups purpose or ownership; category describes a purchase. “Every
 | Draft follow-up | Scope and trigger |
 |---|---|
 | F1 — bank/CSV import | Dedicated later epic: preview, source mapping, stable imported IDs, overlap reconciliation with manual entries, and import audit. Begin when manual entry becomes the main friction. Import alone does not prevent duplicates. Now epic #668; design in [bank-import.md](bank-import.md). |
-| F2 — income and cash accounts | Bank balances, opening balances, deposits, transfers, actual allowance payments, and joint-pot contribution accounting. Needed when users ask “how much cash is available?” |
-| F3 — refunds | Linked partial/full refunds, original-share reversal, cumulative caps, and atomic protection against over-refunding. Needed before claiming net spending after merchant returns. v1 accepts expenses only; corrections must not be presented as refunds. |
-| F4 — recurring expenses and richer planning | Scheduled entries, recurring limit templates, rollover, annual targets, receipt attachments, custom categories, unequal/custom splits, notifications. Add only for observed use. |
+| F2 — income and cash accounts | Bank balances, opening balances, deposits, transfers, actual allowance payments, and joint-pot contribution accounting. Needed when users ask “how much cash is available?” Income is designed in [planning.md](planning.md) §7; the rest stays deferred. |
+| F3 — refunds | Linked partial/full refunds, original-share reversal, cumulative caps, and atomic protection against over-refunding. Needed before claiming net spending after merchant returns. v1 accepts expenses only; corrections must not be presented as refunds. Now [planning.md](planning.md) §9. |
+| F4 — recurring expenses and richer planning | Scheduled entries, recurring limit templates, rollover, annual targets, receipt attachments, custom categories, unequal/custom splits, notifications. Add only for observed use. Recurring expenses, a monthly plan and custom categories are designed in [planning.md](planning.md) §2, §6 and §8. |
 | F5 — portability and retention | Private-history access after leaving, user export, household deletion/purge workflow. Resolve before broader deployment beyond the current home-app scope. |
 
 F1–F5 are proposal identifiers, not existing GitHub issue numbers. No fake references or implied delivery commitments.
@@ -149,7 +149,7 @@ If the household is deleted, all Budget rows are inaccessible through normal API
 
 These solve different problems and need separate acceptance tests.
 
-**Possible duplicate:** another non-void expense in the same household, same currency, exact amount, same category, and `OccurredOn` within two calendar days inclusive. Payer and envelope do not narrow the match, preserving the epic's rule. Visibility always narrows it. Exclude the expense being corrected and voided originals.
+**Possible duplicate:** another non-void expense in the same household, same currency, exact amount, same category (for split expenses, at least one in common: [planning.md](planning.md) §3), and `OccurredOn` within two calendar days inclusive. Payer and envelope do not narrow the match, preserving the epic's rule. Visibility always narrows it. Exclude the expense being corrected and voided originals.
 
 The form calls the existing authorized `GET /expenses` with exact `amount`, `category`, inclusive `from`/`to` dates, optional `excludeId` for edits, and `pageSize=5`. Budget currency comes from the current Budget, not a caller-selected cross-currency scope. The list applies visibility and active-state predicates before every filter, count, and page. Reuse its projection and query path; do not add a duplicate-check endpoint or a create-time re-check.
 
@@ -209,7 +209,7 @@ Do not reject an actual payment merely because it exceeds a current suggestion; 
 
 ### Deferred refund design — F3
 
-Refunds remain outside v1. The following is the proposed follow-up behavior requested during decision review; no refund implementation issue is included in B1–B11.
+Refunds remain outside v1. [planning.md](planning.md) §9 confirms this section and adds split expenses. The following is the proposed follow-up behavior requested during decision review; no refund implementation issue is included in B1–B11.
 
 **User flow:** open an expense → “Record refund” → enter the amount actually received, receipt date, and optional note → review the effect on spending and shared debt → save. Offer “Full remaining amount” as a shortcut. An expected return is not recorded until the merchant has returned the money. A refund is a separate linked record; the original purchase remains visible.
 

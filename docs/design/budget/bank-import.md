@@ -8,6 +8,8 @@ Prepared: 2026-10-25 (#669)
 
 Parent design: [Budget design](README.md), deferred follow-up F1 (§3). Everything in that document still applies unless this one says otherwise: money rules (§4), access (§5), duplicate hints and request identity (§6), API conventions (§8).
 
+Extended by [planning.md](planning.md) §10 (incoming, cash and foreign rows) and §4 (merchant), for #1444, #1449 and #1450. Until those ship, the rules below describe the import.
+
 ## 1. Summary
 
 The user uploads a statement file exported from their bank. The server parses it in memory and returns a preview. Each outgoing transaction becomes a candidate row, showing a suggested category and its duplicate status. The user reviews the rows and confirms the ones to keep. All confirmed rows then become ordinary expenses in a single transaction. Each imported expense keeps a hashed source key, so importing the same or an overlapping statement again adds nothing. The file itself is never stored.
@@ -68,7 +70,7 @@ A row is a **candidate** when all of these hold:
 3. Its currency is the Budget currency. A row in another currency is listed as skipped with `CurrencyMismatch`, which covers Revolut's multi-currency pockets. Card payments made abroad on a PLN account are booked in PLN and are candidates. Revolut's per-currency balance groups make this obvious.
 4. It is not an own-account movement. This covers Revolut `Type` of `EXCHANGE` or `TOPUP` and pocket transfers, each Polish bank's own-transfer type (`Przelew własny`, `Przelew na rachunek własny`; #670 confirms the exact strings), and credit-card repayments (mBank `RĘCZNA SPŁATA KARTY KREDYT.`, plus the automatic variant). A card repayment moves money to the card, so treating it as spending would count the card purchases twice. Where a bank has no own-transfer marker, the row stays a candidate and the user deselects it in the review.
 
-Everything else is **listed as skipped** with its reason, so the user can see nothing was dropped: incoming money, refunds, ATM cash withdrawals, other currencies, pending rows and own transfers. v1 does not let the user turn a skipped row into an expense. Income and cash belong to F2, and refunds to F3.
+Everything else is **listed as skipped** with its reason, so the user can see nothing was dropped: incoming money, refunds, ATM cash withdrawals, other currencies, pending rows and own transfers. v1 does not let the user turn a skipped row into an expense. Income and cash belong to F2, and refunds to F3; [planning.md](planning.md) §10 replaces this.
 
 ATM withdrawals are skipped because cash leaving the account is not yet spending; that is what F2 cash accounts are for. Bank fees and card payments are candidates.
 
@@ -95,6 +97,8 @@ The issue says "unique per budget account". This design narrows that to **unique
 
 - A key imported into any household envelope is unique per Budget.
 - A key imported into a personal envelope is unique per Budget and that envelope's owner.
+
+Income and refunds follow the same scopes and are checked together with expenses: [planning.md](planning.md) §10.
 
 Why: a single per-Budget key would let Bea's preview reveal that Alex already imported a row into his private envelope, which breaks parent §5 ("duplicate status must not escape"). The cost is that a joint-account row can deliberately be imported once as shared and once privately. That is the user's choice, as with manual entry.
 
@@ -163,7 +167,7 @@ MCP and the assistant (BI8) call the same two handlers. The tool takes the file 
 
 - The file is parsed in memory from the request stream and discarded when the request ends. It is never written to disk, the database, object storage, the outbox or logs.
 - The preview is not persisted. Each preview re-parses the uploaded file.
-- Each imported expense stores only its expense fields (parent §8) plus the hashed source key, import ID and profile name. Counterparty account numbers, balances, card numbers and the bank's own categories are dropped.
+- Each imported expense stores only its expense fields (parent §8, and the merchant of [planning.md](planning.md) §4) plus the hashed source key, import ID and profile name. Counterparty account numbers, balances, card numbers and the bank's own categories are dropped.
 - Logs and ProblemDetails may contain line numbers, profile names, counts and reason codes, but never row contents, amounts or account numbers.
 - Import endpoints publish no integration events, consistent with parent §8.
 
@@ -204,6 +208,6 @@ Importing into an envelope requires the same permission as recording an expense 
 | D1 | Banks: PKO BP, mBank, ING Bank Śląski, Revolut | Owner, 2026-10-25 |
 | D2 | CSV profiles only in v1; CAMT.053 deferred; no MT940 | Owner, 2026-10-25 |
 | D3 | Duplicate uniqueness per Budget and privacy scope (§4.2), not per envelope | Owner, 2026-10-25 |
-| D4 | ATM withdrawals, incoming money, refunds and own transfers are skipped in v1 | Owner, 2026-10-25 |
+| D4 | ATM withdrawals, incoming money, refunds and own transfers are skipped in v1 | Owner, 2026-10-25; replaced by [planning.md](planning.md) §10, except for own transfers |
 | D5 | A voided imported expense can be imported again (replaces the 2026-10-25 decision) | Owner, #964 |
 | D6 | Limits from §8 | Owner, 2026-10-25 |
