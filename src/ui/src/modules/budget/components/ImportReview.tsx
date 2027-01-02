@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useBudgetQuery } from '../api/queries';
+import { useCategories } from '../hooks/useCategories';
 import { useEnvelopeAudience } from '../hooks/useEnvelopeAudience';
 import {
   canTick,
@@ -72,6 +73,7 @@ export function ImportReview({
   const { t } = useTranslation('budget');
   const { dayShort, money } = useFormat();
   const currency = useBudgetQuery().data?.currency;
+  const categories = useCategories();
   const audience = useEnvelopeAudience();
   const barRef = useRef<HTMLDivElement>(null);
   const envelopeGroups = [...Map.groupBy(envelopes, audience)].map(([seenBy, seen]) => ({
@@ -149,6 +151,7 @@ export function ImportReview({
             onSelectShown={(selected) => {
               onChange(keys(selected ? toTick : shownSelectable), { selected });
             }}
+            categories={categories.active}
             onCategory={(category) => {
               onChange(keys(shownSelected), { category, categoryChosen: true });
             }}
@@ -172,6 +175,8 @@ export function ImportReview({
                   <ImportReviewRow
                     key={row.candidate.sourceKey}
                     row={row}
+                    categories={categories.active}
+                    categoryName={categories.name}
                     amount={
                       row.candidate.originalCurrency
                         ? money(row.candidate.originalAmount ?? '0', {

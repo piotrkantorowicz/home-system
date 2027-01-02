@@ -619,7 +619,7 @@ function RowsTable({ rows, names }: { rows: Row[]; names: Names }) {
                     ids.map((id) => nameOf(names, id, t('assistant.name_not_found'))).join(', ')
                   ) : cell === null || cell === undefined ? (
                     ''
-                  ) : typeof cell === 'string' ? (
+                  ) : typeof cell === 'string' && column !== 'category' ? (
                     argumentText(t, i18n.language, column, cell, prefs.thinSpaceThousands)
                   ) : (
                     <ArgumentValue name={column} value={cell} names={names} />

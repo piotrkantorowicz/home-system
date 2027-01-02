@@ -269,7 +269,7 @@ List endpoints use `PagedList<T>` with page-size cap 100 and stable ordering. Su
 
 ## 9. UI and interaction
 
-Register `budgetModule` in the existing app registry with `/budget`, `/budget/expenses`, `/budget/envelopes`, and `/budget/settlement`. Settlement/shared navigation is absent for children. Use `useHousehold()` only through Household's public module export.
+Register `budgetModule` in the existing app registry with `/budget`, `/budget/expenses`, `/budget/envelopes`, `/budget/categories`, and `/budget/settlement`. Settlement/shared navigation is absent for children. Use `useHousehold()` only through Household's public module export.
 
 | Screen | Main behavior |
 |---|---|

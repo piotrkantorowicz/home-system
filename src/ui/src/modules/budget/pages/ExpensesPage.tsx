@@ -26,14 +26,16 @@ import { ExpenseFormDialog } from '../components/ExpenseFormDialog';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { ScopeControl } from '../components/ScopeControl';
 import { useBudgetAccess } from '../hooks/useBudgetAccess';
+import { useCategories } from '../hooks/useCategories';
 import { useSpendingScope } from '../hooks/useSpendingScope';
 import { useUrlState } from '../hooks/useUrlState';
+import { isBuiltIn } from '../lib/categories';
 import { monthEnd, shiftDays, shiftMonth, todayLocal } from '../lib/dates';
-import { EXPENSE_CATEGORIES } from '../types';
 
 import type { Expense, ExpenseFilters } from '../types';
 
 const PAGE_SIZES = [10, 25, 50, 100];
+const CATEGORY_CODE = /^[0-9a-f]{32}$/;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function ExpensesPage() {
@@ -54,7 +56,13 @@ export default function ExpensesPage() {
   };
   const page = pageFromAddress(params.get('page'));
   const pageSize = PAGE_SIZES.find((s) => String(s) === params.get('pageSize')) ?? 25;
-  const category = EXPENSE_CATEGORIES.find((c) => c === params.get('category')) ?? '';
+  const categories = useCategories();
+  const rawCategory = params.get('category') ?? '';
+  // While the list is not there, a well-formed code is asked for as it is.
+  const knownCategory = categories.query.data
+    ? categories.find(rawCategory) !== undefined
+    : isBuiltIn(rawCategory) || CATEGORY_CODE.test(rawCategory);
+  const category = knownCategory ? rawCategory : '';
   const rawAccount = params.get('envelope') ?? '';
   // Only envelopes of the chosen scope can be picked; anything else in the address is ignored.
   const envelopes = accounts.data?.filter((a) =>
@@ -231,11 +239,20 @@ export default function ExpensesPage() {
           }}
         >
           <option value="">{t('all_categories')}</option>
-          {EXPENSE_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {t(`categories.${c}`)}
+          {categories.active.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name}
             </option>
           ))}
+          {categories.archived.length > 0 && (
+            <optgroup label={t('archived')}>
+              {categories.archived.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </Select>
         {canClear && (
           <Button

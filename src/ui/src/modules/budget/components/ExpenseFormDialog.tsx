@@ -33,20 +33,22 @@ import { errorStatus } from '../api/client';
 import {
   useAccountsQuery,
   useCachedExpense,
+  useCategoriesQuery,
   useBudgetQuery,
   useExpenseMutation,
   useExpensesQuery,
 } from '../api/queries';
+import { useCategories, withCurrent } from '../hooks/useCategories';
 import { useEnvelopeLabel } from '../hooks/useEnvelopeLabel';
 import { useSpendingScope } from '../hooks/useSpendingScope';
+import { DEFAULT_CATEGORY } from '../lib/categories';
 import { isIsoDate, shiftDays, todayLocal } from '../lib/dates';
 import { readLastEnvelope, rememberEnvelope } from '../lib/lastEnvelope';
 import { amountErrorKey, minorToDecimal, normalizeAmount, splitEqual, toMinor } from '../lib/money';
-import { EXPENSE_CATEGORIES } from '../types';
 
 import { NoEnvelopes } from './NoEnvelopes';
 
-import type { Expense, ExpenseCategory, ExpenseInput, FundingSource } from '../types';
+import type { Expense, ExpenseInput, FundingSource } from '../types';
 
 interface ExpenseFormDialogProps {
   /** Present when correcting an expense; absent when recording a new one. */
@@ -63,7 +65,6 @@ interface Person {
 const MAX_REASON = 200;
 const MAX_DESCRIPTION = 80;
 const HOUSEHOLD_PAYER = 'household';
-const DEFAULT_CATEGORY: ExpenseCategory = 'Groceries';
 
 function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
   // React Compiler memoisation breaks react-hook-form's form state (#374, #953).
@@ -127,6 +128,12 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     accounts[0]?.id ??
     '';
   const currency = budget.data?.currency ?? '';
+  const categories = useCategories();
+  // A correction may keep a category that was archived since.
+  const categoryOptions = withCurrent(categories.active, expense?.category, categories.name);
+  const firstCategory =
+    (categories.active.find((c) => c.code === DEFAULT_CATEGORY) ?? categories.active[0])?.code ??
+    DEFAULT_CATEGORY;
   const schema = z
     .object({
       amount: z.string().superRefine((v, ctx) => {
@@ -138,7 +145,9 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
       }),
       description: z.string().trim().max(MAX_DESCRIPTION, t('what_for_limit')),
       occurredOn: z.string().refine(isIsoDate, t('date_invalid')),
-      category: z.enum(EXPENSE_CATEGORIES),
+      category: z
+        .string()
+        .refine((v) => categoryOptions.some((c) => c.code === v), t('category_required')),
       accountId: z.string().min(1, t('envelope_required')),
       fundingSource: z.enum(['Individual', 'HouseholdFunds']),
       paidByPersonId: z.string(),
@@ -165,7 +174,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     amount: fmt.amountInput(source?.amount ?? ''),
     description: source?.description ?? '',
     occurredOn: source?.occurredOn ?? todayLocal(),
-    category: (source?.category as ExpenseCategory | undefined) ?? DEFAULT_CATEGORY,
+    category: source?.category ?? firstCategory,
     accountId: source?.accountId ?? initialAccount,
     fundingSource: (source?.fundingSource as FundingSource | undefined) ?? 'Individual',
     paidByPersonId:
@@ -212,7 +221,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
     amount && isIsoDate(date)
       ? {
           amount,
-          category: values.category ?? 'Groceries',
+          category: values.category ?? firstCategory,
           from: shiftDays(date, -2),
           to: shiftDays(date, 2),
           pageSize: 5,
@@ -426,13 +435,18 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
         <fieldset>
           <legend className="text-label text-text-2 mb-1.5 font-semibold">{t('category')}</legend>
           <div className="flex flex-wrap gap-2">
-            {EXPENSE_CATEGORIES.map((c) => (
-              <label key={c} className={chip}>
-                <input type="radio" value={c} className="sr-only" {...register('category')} />
-                {t(`categories.${c}`)}
+            {categoryOptions.map((c) => (
+              <label key={c.code} className={chip}>
+                <input type="radio" value={c.code} className="sr-only" {...register('category')} />
+                {c.name}
               </label>
             ))}
           </div>
+          {errors.category && (
+            <p role="alert" className="text-destructive text-label mt-1">
+              {errors.category.message}
+            </p>
+          )}
         </fieldset>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -592,7 +606,7 @@ function ExpenseForm({ expense: opened, onClose }: ExpenseFormDialogProps) {
               <ul className="space-y-1 text-sm">
                 {matches.map((m) => (
                   <li key={m.id}>
-                    {fmt.date(m.occurredOn)} · {t(`categories.${m.category}`)} ·{' '}
+                    {fmt.date(m.occurredOn)} · {categories.name(m.category)} ·{' '}
                     {fmt.money(m.amount, { currency })} · {accountName(m.accountId)} ·{' '}
                     {m.addedByDisplayName}
                   </li>
@@ -728,6 +742,9 @@ function Avatar({ label }: { label: string }) {
 export function ExpenseFormDialog(props: ExpenseFormDialogProps) {
   const { t } = useTranslation('budget');
   const accounts = useAccountsQuery();
+  const categories = useCategoriesQuery();
+  // The form asks again when it opens; going back to "Loading" for that would close it and start over.
+  const categoriesSettled = !categories.isPending || loadFailed(categories);
   const editing = props.expense !== undefined;
   // One dialog for both states: a second one would take the opener's place for the returning focus.
   return (
@@ -747,7 +764,7 @@ export function ExpenseFormDialog(props: ExpenseFormDialogProps) {
             {editing ? t('correct_description') : t('add_description')}
           </DialogDescription>
         </div>
-        {accounts.isSuccess ? (
+        {accounts.isSuccess && categoriesSettled ? (
           editing || accounts.data.some((a) => !a.isArchived) ? (
             <ExpenseForm {...props} />
           ) : (

@@ -82,6 +82,18 @@
   --color-series-2: #83c481;
   --color-series-3: #978960;
   --color-series-4: #eaf2ee;
+
+  /* Budget categories: an icon and its tile (the same colour at 12%). */
+  --color-category-red: #b3261e;
+  --color-category-orange: #a34700;
+  --color-category-yellow: #7a5b00;
+  --color-category-green: #1f7035;
+  --color-category-teal: #0b6e6a;
+  --color-category-blue: #1d5fb4;
+  --color-category-purple: #6d3fc0;
+  --color-category-pink: #ae2468;
+  --color-category-brown: #7b4f32;
+  --color-category-grey: #59616c;
   --color-tint: #d9f3ea;
 
   /* Pastel radii — three steps: chips 7, controls 12, cards 18. xl is a legacy alias for lg
@@ -227,6 +239,18 @@
   --color-series-2: #83c481;
   --color-series-3: #978960;
   --color-series-4: #eaf2ee;
+
+  /* Budget categories: an icon and its tile (the same colour at 12%). */
+  --color-category-red: #b3261e;
+  --color-category-orange: #a34700;
+  --color-category-yellow: #7a5b00;
+  --color-category-green: #1f7035;
+  --color-category-teal: #0b6e6a;
+  --color-category-blue: #1d5fb4;
+  --color-category-purple: #6d3fc0;
+  --color-category-pink: #ae2468;
+  --color-category-brown: #7b4f32;
+  --color-category-grey: #59616c;
   --color-tint: #d9f3ea;
 
   --shadow: 0 1px 2px rgb(16 24 20 / 4%), 0 0 0 1px rgb(16 24 20 / 2%);
@@ -285,6 +309,18 @@
   --color-series-2: #49d8b7;
   --color-series-3: #7e8725;
   --color-series-4: #26302d;
+
+  /* Budget categories: an icon and its tile (the same colour at 12%). */
+  --color-category-red: #ff9a91;
+  --color-category-orange: #ffab6b;
+  --color-category-yellow: #e8c64a;
+  --color-category-green: #7fd495;
+  --color-category-teal: #67d4cc;
+  --color-category-blue: #8fbcff;
+  --color-category-purple: #c3a6ff;
+  --color-category-pink: #ff9cc6;
+  --color-category-brown: #d9ab8b;
+  --color-category-grey: #b4bcc8;
   --color-tint: #1c2e28;
 
   --shadow: 0 0 0 1px rgb(255 255 255 / 4%);

@@ -1,15 +1,14 @@
-import { EXPENSE_CATEGORIES } from '../types';
-
+import { OTHER_CATEGORY } from './categories';
 import { sumMinor } from './limits';
 import { normalizeAmount } from './money';
 
-import type { Account, ExpenseCategory, ImportRowInput, StatementCandidate } from '../types';
+import type { Account, ImportRowInput, StatementCandidate } from '../types';
 
 /** One candidate as the user reviews it. */
 export interface ReviewRow {
   candidate: StatementCandidate;
   selected: boolean;
-  category: ExpenseCategory;
+  category: string;
   /**
    * The category is a deliberate choice: a learned suggestion the user kept, or one they picked.
    * Only these rows send `merchantKey`, so an untouched `Other` never overwrites a learned rule.
@@ -30,9 +29,6 @@ export interface ImportParties {
   paidByPersonId: string;
   participantIds: string[];
 }
-
-const isCategory = (value: string | null): value is ExpenseCategory =>
-  (EXPENSE_CATEGORIES as readonly string[]).includes(value ?? '');
 
 /** Already-imported rows can never be sent; a possible duplicate can, after an explicit tick. */
 export function isSelectable(candidate: StatementCandidate): boolean {
@@ -67,7 +63,7 @@ export function reviewRows(
   const before = new Map(previous.map((r) => [r.candidate.sourceKey, r]));
   return candidates.map((candidate) => {
     const kept = before.get(candidate.sourceKey);
-    const suggested = isCategory(candidate.suggestedCategory) ? candidate.suggestedCategory : null;
+    const suggested = candidate.suggestedCategory;
     return {
       candidate,
       // A tick carries over only while the status is the same: a row that turned into a possible
@@ -77,7 +73,7 @@ export function reviewRows(
         (kept?.candidate.status === candidate.status && candidate.originalCurrency === null
           ? kept.selected
           : candidate.status === 'New' && isOrdinary(candidate)),
-      category: kept?.category ?? suggested ?? 'Other',
+      category: kept?.category ?? suggested ?? OTHER_CATEGORY,
       categoryChosen: kept?.categoryChosen ?? suggested !== null,
       description: kept?.description ?? candidate.description,
       amount: candidate.amount ?? kept?.amount ?? null,

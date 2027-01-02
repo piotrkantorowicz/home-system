@@ -123,6 +123,27 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
         voided.Values.Keys.ShouldNotContain("category");
     }
 
+    /// <summary>A category is listed by the name the household gave it, also in a line; a built-in one without a name by its code.</summary>
+    [Fact]
+    public async Task Categories_AreListedByTheHouseholdsNames()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        (await h.Owner.PutAsJsonAsync("/api/budget/categories/Groceries", new { name = "Food", icon = "shopping-cart", colour = "green", expectedRevision = 0 }, Ct))
+            .EnsureSuccessStatusCode();
+        var id = await HouseholdExpenseAsync(h, null);
+        object Correction(params object[] lines) => new { expenseId = id, amount = "42.50", occurredOn = "2026-10-01", lines, fundingSource = "HouseholdFunds" };
+        object[] split = [new { category = "Groceries", amount = "30.00" }, new { category = "Health", amount = "12.50" }];
+
+        var replaced = await LossAsync(h.Owner, "update_expense", Correction(new { category = "Health", amount = "42.50" }));
+        (await h.Owner.PutAsJsonAsync($"/api/budget/expenses/{id}",
+            new { clientRequestId = Guid.CreateVersion7(), expectedRevision = 1, reason = "split", amount = "42.50", occurredOn = "2026-10-01", lines = split, fundingSource = "HouseholdFunds" }, Ct))
+            .EnsureSuccessStatusCode();
+        var voided = await LossAsync(h.Owner, "void_expense", new { expenseId = id });
+
+        Also(replaced).ShouldBe("""{"category":"Food"}""");
+        Json(voided).ShouldContain("""[{"category":"Food","amount":"30.00"},{"category":"Health","amount":"12.50"}]""");
+    }
+
     /// <summary>One line for an expense that is not split changes its category only when the code differs.</summary>
     [Fact]
     public async Task UpdateExpense_OneLineForOneCategory_ComparesTheCode()

@@ -4,6 +4,7 @@ import { cn } from '@shared/lib/utils';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useCategories } from '../hooks/useCategories';
 import { amountErrorKey } from '../lib/money';
 
 import type { EnteredAmountCheck } from '../hooks/useEnteredAmountCheck';
@@ -21,6 +22,7 @@ export interface ForeignAmountProps {
 export function ForeignAmount({ row, currency, check, onChange }: ForeignAmountProps) {
   const { t } = useTranslation('budget');
   const { dayShort } = useFormat();
+  const categories = useCategories();
   const id = useId();
   const messageId = useId();
   const refused = check.status === 'refused';
@@ -37,7 +39,7 @@ export function ForeignAmount({ row, currency, check, onChange }: ForeignAmountP
         return t('import_entered_check_failed');
       case 'duplicate':
         return t('import_entered_duplicate', {
-          description: check.match.description ?? t(`categories.${check.match.category}`),
+          description: check.match.description ?? categories.name(check.match.category),
           day: dayShort(check.match.occurredOn),
         });
       case 'clear':

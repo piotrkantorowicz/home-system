@@ -3,15 +3,15 @@ import { formatDayShort } from '@shared/lib/format';
 import { memo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { withCurrent } from '../hooks/useCategories';
 import { useEnteredAmountCheck } from '../hooks/useEnteredAmountCheck';
 import { amountChange, canTick, isSelectable } from '../lib/imports';
-import { EXPENSE_CATEGORIES } from '../types';
 
 import { ForeignAmount } from './ForeignAmount';
 
+import type { CategoryOption } from '../hooks/useCategories';
 import type { EnteredAmountCheck } from '../hooks/useEnteredAmountCheck';
 import type { ReviewRow } from '../lib/imports';
-import type { ExpenseCategory } from '../types';
 
 const MAX_DESCRIPTION = 80;
 
@@ -37,6 +37,8 @@ export interface ImportReviewRowProps {
   errors: string[] | undefined;
   envelopeGroups: EnvelopeGroup[];
   defaultId: string;
+  categories: CategoryOption[];
+  categoryName: (code: string) => string;
   onChange: (sourceKey: string, change: Partial<ReviewRow>) => void;
 }
 
@@ -48,6 +50,8 @@ function Row({
   errors,
   envelopeGroups,
   defaultId,
+  categories,
+  categoryName,
   onChange,
 }: ImportReviewRowProps & { check?: EnteredAmountCheck }) {
   const { t, i18n } = useTranslation('budget');
@@ -64,7 +68,7 @@ function Row({
   const match = candidate.status === 'PossibleDuplicate' ? candidate.matches[0] : undefined;
   const more = candidate.matches.length - 1;
   const looksLike = match && {
-    description: match.description ?? t(`categories.${match.category}`),
+    description: match.description ?? categoryName(match.category),
     day: day(match.occurredOn),
   };
 
@@ -119,14 +123,14 @@ function Row({
             value={row.category}
             onChange={(event) => {
               onChange(key, {
-                category: event.target.value as ExpenseCategory,
+                category: event.target.value,
                 categoryChosen: true,
               });
             }}
           >
-            {EXPENSE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {t(`categories.${c}`)}
+            {withCurrent(categories, row.category, categoryName).map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
               </option>
             ))}
           </Select>

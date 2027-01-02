@@ -66,6 +66,9 @@ const CODES: Record<string, readonly string[]> = {
   ],
 };
 
+/** Whether the text is the code of a built-in budget category. */
+export const isCategoryCode = (value: string) => CODES.category?.includes(value) === true;
+
 /** A fixed code in the user's language; any other text as it was sent. */
 export function argumentValue(t: TFunction, argument: string, value: string): string {
   const codes = Object.hasOwn(CODES, argument) ? CODES[argument] : undefined;

@@ -5,12 +5,13 @@ using Microsoft.Extensions.AI;
 
 /// <summary>
 /// Finds the names behind the ids of a held write, so the card can say which wallet, product or person a
-/// row changes. The model takes ids from tool results, so the names are read from the same results: nothing
+/// row changes. A budget category is the one thing that is named by a <c>code</c> instead of an id. The model takes ids from tool results, so the names are read from the same results: nothing
 /// is fetched again, and text written by the model is never used as a name.
 /// </summary>
 internal static class HeldNames
 {
     private const string Id = "Id";
+    private const string Category = "category";
 
     /// <summary>Names the ids in <paramref name="arguments"/>.</summary>
     /// <param name="arguments">The arguments of the held write.</param>
@@ -39,6 +40,8 @@ internal static class HeldNames
     {
         if (element.ValueKind == JsonValueKind.String && element.TryGetGuid(out _))
             ids.Add(element.GetString()!);
+        if (element.ValueKind == JsonValueKind.Object && Text(element, Category) is { } code)
+            ids.Add(code);
 
         foreach (JsonElement child in Children(element))
             CollectIds(child, ids);
@@ -70,6 +73,9 @@ internal static class HeldNames
         const string person = "Person";
         if (idProperty == "id")
             return Text(item, "name");
+        // A built-in category that was not renamed has its code as its name. The panel translates that one.
+        if (idProperty == "code")
+            return Text(item, "name") is { } name && name != Text(item, "code") ? name : null;
         if (!idProperty.EndsWith(Id, StringComparison.Ordinal))
             return null;
 

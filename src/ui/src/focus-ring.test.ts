@@ -78,7 +78,7 @@ describe('focus ring', () => {
         !/^<input\b(?:=>|[^>])*\/>\s*(<Button\s+asChild\b(?:=>|[^>])*>\s*)?<label\b/.test(after),
     );
 
-    expect(inputs).toHaveLength(5);
+    expect(inputs).toHaveLength(7);
     expect(outside.map(({ file }) => file)).toEqual([]);
   });
 

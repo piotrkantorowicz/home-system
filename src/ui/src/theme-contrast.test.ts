@@ -216,7 +216,32 @@ function failures(color: (name: string) => string, pairs: [string, string][], mi
     .filter((r) => r.ratio < minimum);
 }
 
+// A category's icon stands on its own colour at 12%, and the same colour fills its bar on the overview.
+const CATEGORY_COLOURS = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink',
+  'brown',
+  'grey',
+];
+const CATEGORY_PAIRS = CATEGORY_COLOURS.flatMap((name): [string, string][] => [
+  [`category-${name}`, 'card'],
+  [`category-${name}`, `category-${name}/12`],
+]);
+
 describe('theme contrast (WCAG AA)', () => {
+  it('reads the same category colours from @theme as from :root', () => {
+    for (const colour of CATEGORY_COLOURS) {
+      const name = `--color-category-${colour}`;
+      expect(block('@theme')[name]).toBe(block(':root')[name]);
+    }
+  });
+
   it('reads the same series colours from @theme as from :root', () => {
     for (const n of [1, 2, 3, 4]) {
       const name = `--color-series-${String(n)}`;
@@ -239,6 +264,20 @@ describe('theme contrast (WCAG AA)', () => {
     for (const palette of PALETTES)
       it(`passes every text pairing in ${theme} × ${palette}`, () => {
         expect(failures(tokens(theme, palette), PAIRS, 4.5)).toEqual([]);
+      });
+
+  for (const theme of THEMES)
+    for (const palette of PALETTES)
+      it(`keeps every category colour readable in ${theme} × ${palette}`, () => {
+        const color = tokens(theme, palette);
+        expect(failures(color, CATEGORY_PAIRS, 4.5)).toEqual([]);
+        expect(
+          failures(
+            color,
+            CATEGORY_COLOURS.map((c) => [`category-${c}`, 'track']),
+            3,
+          ),
+        ).toEqual([]);
       });
 
   for (const theme of THEMES)

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Budget.Application.Common;
 using Budget.Application.Queries.GetAccount;
 using Budget.Application.Queries.GetExpense;
+using Budget.Application.Queries.ListCategories;
 using Budget.Application.Queries.ListLimits;
 using Budget.Application.Queries.ListRepayments;
 using Budget.Domain.Aggregates;
@@ -23,7 +24,7 @@ internal sealed class BudgetLossReader(McpToolUser user, IQueryDispatcher querie
     public async Task<ToolLoss> ReadAsync(string tool, IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct) => tool switch
     {
         "update_expense" => await CorrectionAsync(await ExpenseAsync(arguments, ct), arguments, ct),
-        "void_expense" => Loss(ToolLoss.Voided, WholeExpense(await ExpenseAsync(arguments, ct))),
+        "void_expense" => Loss(ToolLoss.Voided, await WithCategoryNamesAsync(WholeExpense(await ExpenseAsync(arguments, ct)), ct)),
         "void_repayment" => Loss(ToolLoss.Voided, await RepaymentAsync(arguments["repaymentId"].GetGuid(), ct)),
         "set_limit" => Loss(ToolLoss.Replaced, OtherLimit(await LimitAsync(arguments, ct), arguments)),
         "clear_limit" => Loss(ToolLoss.Cleared, new() { ["amount"] = await LimitAsync(arguments, ct) }),
@@ -45,7 +46,25 @@ internal sealed class BudgetLossReader(McpToolUser user, IQueryDispatcher querie
     private async Task<ToolLoss> CorrectionAsync(ExpenseDto expense, IReadOnlyDictionary<string, JsonElement> arguments, CancellationToken ct)
         => ToolLoss.Both(
             Loss(ToolLoss.Cleared, LeftOut(expense, arguments)),
-            Loss(ToolLoss.Replaced, await OverwrittenAsync(expense, arguments, ct)));
+            Loss(ToolLoss.Replaced, await WithCategoryNamesAsync(await OverwrittenAsync(expense, arguments, ct), ct)));
+
+    // The names the household gave. A built-in category without one keeps its code, which the card translates.
+    private async Task<Dictionary<string, object?>> WithCategoryNamesAsync(Dictionary<string, object?> saved, CancellationToken ct)
+    {
+        var code = saved.GetValueOrDefault("category") as string;
+        var lines = saved.GetValueOrDefault("lines") as IReadOnlyList<ExpenseLineDto>;
+        if (code is null && lines is null)
+            return saved;
+
+        IReadOnlyList<CategoryDto> categories = await queries.SendAsync<ListCategoriesQuery, IReadOnlyList<CategoryDto>>(
+            new ListCategoriesQuery(user.AuthSubject()), ct);
+        string Name(string category) => categories.FirstOrDefault(c => c.Code == category)?.Name ?? category;
+        if (code is not null)
+            saved["category"] = Name(code);
+        if (lines is not null)
+            saved["lines"] = lines.Select(line => line with { Category = Name(line.Category) }).ToList();
+        return saved;
+    }
 
     // Compared as UpdateExpenseCommandHandler reads the arguments. What is left out is in LeftOut or stays.
     private async Task<Dictionary<string, object?>> OverwrittenAsync(
