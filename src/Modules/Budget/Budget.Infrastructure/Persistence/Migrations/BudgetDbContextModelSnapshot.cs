@@ -269,6 +269,91 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Budget.Domain.Aggregates.Income", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AddedByDisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("added_by_display_name");
+
+                    b.Property<Guid>("AddedByPersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by_person_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsVoided")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_voided");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("OwnerPersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_person_id");
+
+                    b.Property<DateOnly>("ReceivedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("received_on");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("source");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("visibility");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voided_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BudgetId", "ReceivedOn", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_incomes_budget_date_id");
+
+                    b.ToTable("incomes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_incomes_amount_range", "amount > 0 AND amount <= 9999999999.99");
+
+                            t.HasCheckConstraint("ck_incomes_owner_matches_visibility", "(visibility = 'Personal') = (owner_person_id IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Budget.Domain.Aggregates.MonthlyLimit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -572,6 +657,115 @@ namespace Budget.Infrastructure.Persistence.Migrations
                     b.ToTable("expense_revisions", (string)null);
                 });
 
+            modelBuilder.Entity("Budget.Domain.Entities.IncomeRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorDisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("actor_display_name");
+
+                    b.Property<Guid>("ActorPersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_person_id");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<Guid>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("IncomeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("income_id");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("operation");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision_number");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Request", "Budget.Domain.Entities.IncomeRevision.Request#IncomeRequest", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Action")
+                                .IsRequired();
+
+                            b1.Property<string>("Amount");
+
+                            b1.Property<int?>("ExpectedRevision");
+
+                            b1.Property<Guid?>("IncomeId");
+
+                            b1.Property<string>("Note");
+
+                            b1.Property<Guid?>("OwnerPersonId");
+
+                            b1.Property<string>("Reason");
+
+                            b1.Property<DateOnly?>("ReceivedOn");
+
+                            b1.Property<string>("Source");
+
+                            b1.Property<string>("Visibility");
+
+                            b1
+                                .ToJson("request")
+                                .HasColumnType("jsonb");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Snapshot", "Budget.Domain.Entities.IncomeRevision.Snapshot#IncomeSnapshot", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<decimal>("Amount");
+
+                            b1.Property<bool>("IsVoided");
+
+                            b1.Property<string>("Note");
+
+                            b1.Property<DateOnly>("ReceivedOn");
+
+                            b1.Property<string>("Source")
+                                .IsRequired();
+
+                            b1
+                                .ToJson("snapshot")
+                                .HasColumnType("jsonb");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncomeId", "RevisionNumber")
+                        .IsUnique();
+
+                    b.HasIndex("BudgetId", "ActorPersonId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_income_revisions_request_identity");
+
+                    b.ToTable("income_revisions", (string)null);
+                });
+
             modelBuilder.Entity("Shared.Infrastructure.Messaging.Ef.Inbox.InboxMessageEntity", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -723,6 +917,15 @@ namespace Budget.Infrastructure.Persistence.Migrations
                     b.Navigation("Shares");
                 });
 
+            modelBuilder.Entity("Budget.Domain.Aggregates.Income", b =>
+                {
+                    b.HasOne("Budget.Domain.Aggregates.Budget", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Budget.Domain.Aggregates.MonthlyLimit", b =>
                 {
                     b.HasOne("Budget.Domain.Aggregates.BudgetAccount", null)
@@ -751,7 +954,21 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Budget.Domain.Entities.IncomeRevision", b =>
+                {
+                    b.HasOne("Budget.Domain.Aggregates.Income", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("IncomeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Budget.Domain.Aggregates.Expense", b =>
+                {
+                    b.Navigation("Revisions");
+                });
+
+            modelBuilder.Entity("Budget.Domain.Aggregates.Income", b =>
                 {
                     b.Navigation("Revisions");
                 });

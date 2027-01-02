@@ -400,7 +400,7 @@
   {
     "name": "get_budget_summary",
     "title": null,
-    "description": "Returns one month's spending by envelope and by category, with exact totals as decimal strings. \"Shared\" covers household envelopes (owners and adults only); \"Personal\" covers one person's envelopes. Voided expenses never count.",
+    "description": "Returns one month's spending by envelope and by category, the income of the same scope and the difference, with exact totals as decimal strings. \"Shared\" covers household envelopes (owners and adults only); \"Personal\" covers one person's envelopes. Voided entries never count.",
     "inputSchema": {
       "type": "object",
       "properties": {

@@ -98,7 +98,7 @@ internal static class BudgetEndpoints
             .WithSummary("Record reviewed statement rows (up to 1000) as expenses in one envelope, all or none; a retry with the same clientRequestId returns the original result; 409 when a row was imported since the preview");
         group.MapGet("/summary", GetSummary)
             .WithName("GetBudgetSummary")
-            .WithSummary("Monthly spending by envelope and category for the shared or a personal scope");
+            .WithSummary("Monthly spending by envelope and category, income and the difference, for the shared or a personal scope");
         group.MapGet("/limits", ListLimits)
             .WithName("ListBudgetLimits")
             .WithSummary("Monthly limits on the envelopes the caller can see");
@@ -294,7 +294,7 @@ internal static class BudgetEndpoints
             : TypedResults.Ok(result.Budget);
     }
 
-    private static string Sub(ClaimsPrincipal user)
+    internal static string Sub(ClaimsPrincipal user)
         => user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub")
            ?? throw new UnauthorizedAccessException("Missing subject claim.");
 }

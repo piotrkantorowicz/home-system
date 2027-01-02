@@ -29,6 +29,12 @@ public interface IBudgetReadDbContext
     /// <summary>Every monthly limit, in every budget.</summary>
     DbSet<MonthlyLimit> MonthlyLimits { get; }
 
+    /// <summary>Every recorded income, in every budget.</summary>
+    DbSet<Income> Incomes { get; }
+
+    /// <summary>Every income revision, in every budget.</summary>
+    DbSet<IncomeRevision> IncomeRevisions { get; }
+
     /// <summary>Every recorded repayment, in every budget.</summary>
     DbSet<Settlement> Settlements { get; }
 }
