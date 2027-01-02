@@ -500,14 +500,15 @@ export function useBudgetMutation() {
   });
 }
 
-/** Parses a statement file on the server. A POST, but read-only: nothing is cached or invalidated. */
+/** Parses a statement file on the server. A POST, but read-only: only the expense lists are read again. */
 export function useStatementPreviewMutation() {
   const client = useQueryClient();
   return useMutation({
     networkMode: 'always',
     // A foreign row is compared with the expense list, which may have changed since the last preview.
+    // Reset, not invalidated: with the old answer kept, a check that fails now would look like one that passed.
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: budgetQueryKeys.allExpenses() });
+      void client.resetQueries({ queryKey: budgetQueryKeys.allExpenses() });
     },
     mutationFn: async ({ accountId, file }: { accountId: string; file: File }) => {
       const result = await api.POST('/api/budget/imports/preview', {
