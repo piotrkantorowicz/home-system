@@ -50,6 +50,7 @@ public static partial class InfrastructureDependencyInjection
         services.AddScoped<IBudgetRepository, BudgetRepository>();
         services.AddScoped<IBudgetAccountRepository, BudgetAccountRepository>();
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
+        services.AddScoped<IIncomeRepository, IncomeRepository>();
         services.AddScoped<IMonthlyLimitRepository, MonthlyLimitRepository>();
         services.AddScoped<ICategoryRuleRepository, CategoryRuleRepository>();
         services.AddScoped<IBudgetCategoryRepository, BudgetCategoryRepository>();

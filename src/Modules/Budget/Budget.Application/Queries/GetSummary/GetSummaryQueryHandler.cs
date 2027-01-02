@@ -53,6 +53,11 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
             .Select(l => new { l.BudgetAccountId, l.Amount, l.Revision })
             .ToListAsync(ct);
 
+        var income = await db.IncomesVisibleTo(caller)
+            .InScope(caller, shared, query.OwnerPersonId)
+            .Where(i => !i.IsVoided && i.ReceivedOn >= start && i.ReceivedOn < next)
+            .SumAsync(i => (decimal?)i.Amount, ct) ?? 0m;
+
         var spentByAccount = sums.GroupBy(s => s.BudgetAccountId).ToDictionary(g => g.Key, g => g.Sum(s => s.Total));
         var countByAccount = sums.GroupBy(s => s.BudgetAccountId).ToDictionary(g => g.Key, g => g.Sum(s => s.Count));
         var limitByAccount = limits.ToDictionary(l => l.BudgetAccountId);
@@ -85,6 +90,9 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
             .Select(c => new SummaryCategoryDto(c.Category.Value, F(c.Total)))
             .ToList();
 
-        return new SummaryDto(month.ToString(), shared ? "Shared" : "Personal", currency.ToString(), F(spentByAccount.Values.Sum()), countByAccount.Values.Sum(), envelopes, categories);
+        var spent = spentByAccount.Values.Sum();
+        return new SummaryDto(
+            month.ToString(), shared ? "Shared" : "Personal", currency.ToString(), F(spent), countByAccount.Values.Sum(),
+            F(income), F(income - spent), envelopes, categories);
     }
 }

@@ -4,7 +4,6 @@ using System.Linq.Expressions;
 using Budget.Application.Queries.GetAccount;
 using Budget.Domain.Aggregates;
 using Budget.Domain.ValueObjects;
-using Shared.Abstractions.Core.Domain;
 
 /// <summary>The one place envelope visibility is applied to queries, before filtering, counting and lookup.</summary>
 internal static class AccountVisibilityFilter
@@ -26,16 +25,9 @@ internal static class AccountVisibilityFilter
     public static IQueryable<BudgetAccount> InScope(
         this IQueryable<BudgetAccount> accounts, BudgetCaller caller, bool shared, Guid? ownerPersonId)
     {
-        if (shared)
-        {
-            if (!caller.IsAdult)
-                throw new ForbiddenException("Only an owner or adult can see shared spending.");
+        if (caller.RequireScopeOwner(shared, ownerPersonId) is not { } owner)
             return accounts.Where(a => a.Visibility == AccountVisibility.Household);
-        }
 
-        Guid? owner = ownerPersonId ?? caller.PersonId;
-        if (!caller.PersonalOwnerIds.Contains(owner))
-            throw new ForbiddenException("You can only see your own spending or a member you manage.");
         return accounts.Where(a => a.Visibility == AccountVisibility.Personal && a.OwnerPersonId == owner);
     }
 

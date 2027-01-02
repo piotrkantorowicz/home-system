@@ -19,12 +19,12 @@ Every tool is a hand-written, typed adapter (see `docs/rules/backend-api-pattern
 |---|---:|---:|---:|---:|
 | DietPlanner | 49 | 14 | 34 | 1 |
 | Household | 20 | 0 | 17 | 3 |
-| Budget | 29 | 0 | 29 | 0 |
+| Budget | 34 | 0 | 34 | 0 |
 | Investments | 17 | 0 | 17 | 0 |
 | Notifications | 11 | 0 | 11 (5 admin) | 0 |
 | Operations | 5 | 0 | 5 (admin) | 0 |
 | Host | 7 | 0 | 0 | 7 |
-| **Total** | **138** | **14** | **113** | **11** |
+| **Total** | **143** | **14** | **118** | **11** |
 
 "In epic #605" counts routes whose behaviour a first-epic tool covers. Several of them
 share one tool: `get_diet_context` reads profile, goals, meal schedule and reminder
@@ -73,6 +73,11 @@ existing admin policy, never the everyday write grant).
 | POST | `/api/budget/expenses` | CreateBudgetExpense | write | `create_expense` (`operationKey` = ClientRequestId) | Budget epic (#661) |
 | PUT | `/api/budget/expenses/{id:guid}` | UpdateBudgetExpense | write | `update_expense` | Budget epic (#661) |
 | POST | `/api/budget/expenses/{id:guid}/void` | VoidBudgetExpense | destructive | `void_expense` | Budget epic (#661) |
+| GET | `/api/budget/incomes` | ListBudgetIncomes | read | tbd | Budget planning epic |
+| GET | `/api/budget/incomes/{id:guid}` | GetBudgetIncome | read | tbd | Budget planning epic |
+| POST | `/api/budget/incomes` | CreateBudgetIncome | write | tbd | Budget planning epic |
+| PUT | `/api/budget/incomes/{id:guid}` | UpdateBudgetIncome | write | tbd | Budget planning epic |
+| POST | `/api/budget/incomes/{id:guid}/void` | VoidBudgetIncome | destructive | tbd | Budget planning epic |
 | POST | `/api/budget/imports/preview` | PreviewBudgetStatementImport | read | `preview_expense_import` (statement as text) | Budget epic (#676) |
 | POST | `/api/budget/imports` | ImportBudgetExpenses | write | `execute_expense_import` (`operationKey` = ClientRequestId) | Budget epic (#676) |
 | GET | `/api/budget/summary` | GetBudgetSummary | read | `get_budget_summary` | Budget epic (#660) |
