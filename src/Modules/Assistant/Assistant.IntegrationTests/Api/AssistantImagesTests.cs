@@ -61,6 +61,7 @@ public sealed class AssistantImagesTests(AssistantDatabaseFixture databases) : I
     [InlineData("disguised", "could not be read")]
     [InlineData("oversized", "larger than")]
     [InlineData("not-base64", "could not be read")]
+    [InlineData("empty", "JPEG, PNG or WebP")]
     [InlineData("no-message", "goes with a message")]
     public async Task SendMessage_BadImage_Returns400WithoutCallingModel(string @case, string error)
     {
@@ -72,6 +73,7 @@ public sealed class AssistantImagesTests(AssistantDatabaseFixture databases) : I
             "disguised" => new { message = "Hi", image = new { mediaType = "image/png", data = Convert.ToBase64String(Jpeg) } },
             "oversized" => new { message = "Hi", image = new { mediaType = "image/jpeg", data = Convert.ToBase64String([.. Jpeg, .. new byte[100]]) } },
             "not-base64" => new { message = "Hi", image = new { mediaType = "image/jpeg", data = "not base64!" } },
+            "empty" => new { message = "Hi", image = new { } },
             _ => new { confirm = "x", image = new { mediaType = "image/jpeg", data = Convert.ToBase64String(Jpeg) } },
         };
 

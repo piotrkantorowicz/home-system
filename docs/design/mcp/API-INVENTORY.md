@@ -23,8 +23,8 @@ Every tool is a hand-written, typed adapter (see `docs/rules/backend-api-pattern
 | Investments | 17 | 0 | 17 | 0 |
 | Notifications | 11 | 0 | 11 (5 admin) | 0 |
 | Operations | 5 | 0 | 5 (admin) | 0 |
-| Host | 7 | 0 | 0 | 7 |
-| **Total** | **143** | **14** | **118** | **11** |
+| Host | 8 | 0 | 0 | 8 |
+| **Total** | **144** | **14** | **118** | **12** |
 
 "In epic #605" counts routes whose behaviour a first-epic tool covers. Several of them
 share one tool: `get_diet_context` reads profile, goals, meal schedule and reminder
@@ -48,6 +48,7 @@ existing admin policy, never the everyday write grant).
 | POST | `/mcp` | transport-only | The MCP endpoint itself (Streamable HTTP, stateless; only when `Mcp:Enabled`). Serves the epic #605 tools: `get_diet_context`, `search_products`, `get_product`, `search_recipes`, `get_recipe`, `get_meal_entries`, `get_nutrition_summary`, `create_product`, `create_recipe`, `preview_plan_import`, `execute_plan_import`; epic #639 adds `update_product`, `delete_product`, `update_recipe`, `delete_recipe`, `plan_meal`, `update_planned_meal`, `delete_planned_meal`, `complete_meal`, `override_meal`, `reset_meal`, `complete_day`, `set_profile`, `set_goals`, `get_weight_prediction`, `log_weight`, `get_weight_entries`, `delete_weight_entry`, `get_hydration`, `update_hydration_config`, `log_water_intake`, `delete_water_intake`, `update_meal_schedule`, `update_diet_reminders`, `get_shopping_list`, `check_shopping_item`, `clear_shopping_checks`, `get_weekly_summary` |
 | GET | `/.well-known/oauth-protected-resource` | transport-only | RFC 9728 metadata for MCP clients; the only anonymous route MCP adds |
 | POST | `/api/assistant/messages` | transport-only | In-app assistant (#645, only when `Assistant:Enabled`): runs the same tools in-process as the SPA user through `McpToolInvoker`; streams server-sent events. Design: `docs/design/assistant/README.md` |
+| POST | `/api/assistant/receipts` | transport-only | Reads one receipt photo with the assistant's model (#1436, only when `Assistant:Enabled`) and records nothing. An MCP client reads a photo with its own model. Design: `docs/design/budget/planning.md` §5 |
 
 ## Operations by module
 
