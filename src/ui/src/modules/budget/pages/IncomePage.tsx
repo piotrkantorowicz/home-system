@@ -142,26 +142,30 @@ export default function IncomePage() {
         </label>
       </div>
 
-      {((query.isPending && !loadFailed(query)) || pastEnd) && (
-        <div role="status" className="space-y-2">
-          <span className="sr-only">{t('loading')}</span>
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </div>
-      )}
-      <LoadError queries={[query]} />
-      {query.isSuccess && !pastEnd && (
-        <section aria-labelledby="income-list-title" className="space-y-2">
-          <h2
-            ref={listHeading}
-            tabIndex={-1}
-            id="income-list-title"
-            className="text-section flex flex-wrap items-baseline justify-between gap-2 font-semibold"
-          >
-            <span>{allMonths ? t('all_months') : fmt.month(month)}</span>
+      <section aria-labelledby="income-list-title" className="space-y-2">
+        {/* Here while the list loads too: it takes the focus when a row goes away. */}
+        <h2
+          ref={listHeading}
+          tabIndex={-1}
+          id="income-list-title"
+          className="text-section flex flex-wrap items-baseline justify-between gap-2 font-semibold"
+        >
+          <span>{allMonths ? t('all_months') : fmt.month(month)}</span>
+          {query.isSuccess && !pastEnd && (
             <MoneyText amount={query.data.totalAmount} currency={currency} />
-          </h2>
-          {items.length === 0 ? (
+          )}
+        </h2>
+        {((query.isPending && !loadFailed(query)) || pastEnd) && (
+          <div role="status" className="space-y-2">
+            <span className="sr-only">{t('loading')}</span>
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        )}
+        <LoadError queries={[query]} />
+        {query.isSuccess &&
+          !pastEnd &&
+          (items.length === 0 ? (
             <EmptyState
               icon={Banknote}
               title={t('no_income_title')}
@@ -195,23 +199,23 @@ export default function IncomePage() {
                 }}
               />
             </>
-          )}
-        </section>
-      )}
+          ))}
+      </section>
 
       {open && open.kind !== 'void' && (
         <IncomeFormDialog
           {...(open.kind === 'correct' ? { income: open.income } : {})}
           currency={currency}
           owner={owner}
+          fallbackFocus={listHeading}
           onSaved={open.kind === 'add' ? showSaved : () => undefined}
           onClose={close}
         />
       )}
       {voiding && (
         <VoidIncomeDialog
-          // Somebody else's change moves the revision on; the next try is about what the list shows now.
-          income={items.find((i) => i.id === voiding.id) ?? voiding}
+          income={voiding}
+          currency={currency}
           fallbackFocus={listHeading}
           onClose={close}
         />

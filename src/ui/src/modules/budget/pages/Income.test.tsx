@@ -115,6 +115,8 @@ beforeEach(() => {
       const shared = query.get('scope') === 'shared';
       const items = incomes.filter(
         (i) =>
+          i.receivedOn >= (query.get('from') ?? '') &&
+          i.receivedOn <= (query.get('to') ?? '9999') &&
           (i.visibility === 'Household') === shared &&
           (query.get('includeVoided') === 'true' || !i.isVoided),
       );
@@ -210,7 +212,7 @@ describe('Income', () => {
     const form = await screen.findByRole('dialog');
     expect(within(form).getByText(/Only you see private income/)).toBeInTheDocument();
     await userEvent.selectOptions(within(form).getByLabelText('Whose income'), 'Sam');
-    expect(within(form).getByText(/adults who manage this person/)).toBeInTheDocument();
+    expect(within(form).getByText(/all owners and adults of the household/)).toBeInTheDocument();
     await userEvent.selectOptions(within(form).getByLabelText('Who can see it'), 'Shared');
     expect(within(form).getByText(/owners and adults see shared income/)).toBeInTheDocument();
     expect(within(form).queryByLabelText('Whose income')).not.toBeInTheDocument();
@@ -364,6 +366,130 @@ describe('Income', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Show voided income' }));
     expect(await screen.findByText('Voided')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument();
+  });
+
+  it('voids the latest version after a conflict, also when it left the list', async () => {
+    renderAt('/budget/income?scope=personal');
+    const dialog = await openMenu('Void income');
+    const confirm = within(dialog).getByRole('button', { name: 'Void income' });
+    expect(within(dialog).getByText(/^Salary · .*5.?000\.00/)).toBeVisible();
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Entered twice');
+    refuse = 409;
+    onRefuse = () => {
+      incomes = [income({ revision: 7, receivedOn: '2020-01-05', amount: '12.00' })];
+    };
+    await userEvent.click(confirm);
+    expect(await within(dialog).findByText(/Someone else changed this income/)).toBeVisible();
+    expect(within(dialog).getByText(/^Salary · .*12\.00/)).toBeVisible();
+
+    await userEvent.click(confirm);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(sent.map((s) => s.body.expectedRevision)).toEqual([2, 7]);
+    expect(sent[1]?.body.clientRequestId).not.toBe(sent[0]?.body.clientRequestId);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
+    });
+  });
+
+  it.each([
+    [true, /Someone else voided this income/],
+    [false, /the latest version could not be loaded/],
+  ])('says why a void was refused when the income is voided: %s', async (voided, message) => {
+    renderAt('/budget/income?scope=personal');
+    const dialog = await openMenu('Void income');
+    const confirm = within(dialog).getByRole('button', { name: 'Void income' });
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Entered twice');
+    refuse = 409;
+    onRefuse = () => {
+      incomes = voided ? [income({ revision: 3, isVoided: true })] : [];
+    };
+    await userEvent.click(confirm);
+    expect(await within(dialog).findByText(message)).toBeVisible();
+    if (voided) expect(confirm).toBeDisabled();
+    else expect(confirm).toBeEnabled();
+  });
+
+  it('moves the focus to the month when a correction takes the row out of it', async () => {
+    renderAt('/budget/income?scope=personal');
+    const form = await openMenu('Correct');
+    await userEvent.type(within(form).getByLabelText('Reason'), 'Wrong month');
+    incomes = [income({ receivedOn: '2020-01-05' })];
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
+    });
+    expect(screen.queryByText('Salary')).not.toBeInTheDocument();
+  });
+
+  it('shows the month and the person of a new income', async () => {
+    renderAt('/budget/income?scope=personal&owner=kid&page=2');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add income' }));
+    const form = await screen.findByRole('dialog');
+    expect(within(form).getByLabelText('Whose income')).toHaveDisplayValue('Sam');
+    await userEvent.type(within(form).getByLabelText('Amount (PLN)'), '20');
+    await userEvent.type(within(form).getByLabelText('Where it came from'), 'Allowance');
+    const date = within(form).getByLabelText('Received on');
+    await userEvent.clear(date);
+    await userEvent.type(date, '2026-03-05');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(Object.fromEntries(asked.at(-1) ?? [])).toMatchObject({
+        scope: 'personal',
+        ownerPersonId: 'kid',
+        from: '2026-03-01',
+        page: '1',
+      });
+    });
+    expect(sent[0]?.body).toMatchObject({ ownerPersonId: 'kid', receivedOn: '2026-03-05' });
+  });
+
+  it('starts again from the first page when the choice changes', async () => {
+    server.use(
+      http.get(INCOMES, ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        asked.push(query);
+        return HttpResponse.json({
+          items: incomes,
+          totalCount: 60,
+          page: Number(query.get('page')),
+          pageSize: 25,
+          totalAmount: '5000.00',
+        });
+      }),
+    );
+    renderAt('/budget/income?scope=personal&page=2');
+    await screen.findByText('Salary');
+    expect(asked[0]?.get('page')).toBe('2');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Show voided income' }));
+    await waitFor(() => {
+      expect(asked.at(-1)?.get('includeVoided')).toBe('true');
+    });
+    expect(asked.at(-1)?.get('page')).toBe('1');
+  });
+
+  it('asks before it throws away what was typed', async () => {
+    renderAt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add income' }));
+    const form = await screen.findByRole('dialog');
+    await userEvent.type(within(form).getByLabelText('Where it came from'), 'Gift');
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('puts the focus on the first field with an error', async () => {
+    renderAt('/budget/income?scope=personal');
+    const form = await openMenu('Correct');
+    const date = within(form).getByLabelText('Received on');
+    await userEvent.clear(date);
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await within(form).findByText('Enter a reason.');
+    expect(date).toHaveFocus();
   });
 
   it('shows the whole time when asked for all months', async () => {

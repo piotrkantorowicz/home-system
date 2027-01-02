@@ -29,6 +29,7 @@ import { isIsoDate, todayLocal } from '../lib/dates';
 import { amountErrorKey, normalizeAmount } from '../lib/money';
 
 import type { AccountVisibility, Income, IncomeInput } from '../types';
+import type { RefObject } from 'react';
 
 const MAX_TEXT = 80;
 const MAX_REASON = 200;
@@ -45,6 +46,8 @@ interface IncomeFormDialogProps {
   currency: string;
   /** Whose income is on screen: the first choice for a new private one. */
   owner?: string | null;
+  /** Takes the focus when a correction moved the row out of the list. */
+  fallbackFocus: RefObject<HTMLElement | null>;
   onSaved: (income: SavedIncome) => void;
   onClose: () => void;
 }
@@ -55,6 +58,7 @@ export function IncomeFormDialog({
   income: opened,
   currency,
   owner = null,
+  fallbackFocus,
   onSaved,
   onClose,
 }: IncomeFormDialogProps) {
@@ -117,6 +121,8 @@ export function IncomeFormDialog({
     reset,
     formState: { errors, isDirty, dirtyFields },
   } = useForm({ resolver: zodResolver(schema), defaultValues: valuesOf(income) });
+  // The first field with an error takes the focus, in this order; the date would register last by itself.
+  for (const name of ['amount', 'source', 'receivedOn'] as const) register(name);
   const visibility = useWatch({ control, name: 'visibility' });
   const receivedOn = useWatch({ control, name: 'receivedOn' });
   const ownerPersonId = useWatch({ control, name: 'ownerPersonId' });
@@ -202,7 +208,11 @@ export function IncomeFormDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent aria-describedby="income-description">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto"
+        aria-describedby="income-description"
+        fallbackFocus={fallbackFocus}
+      >
         <DialogTitle>{t(editing ? 'correct_income' : 'add_income')}</DialogTitle>
         <DialogDescription id="income-description">
           {t(editing ? 'income_correct_description' : 'income_add_description')}
@@ -290,7 +300,7 @@ export function IncomeFormDialog({
               </Select>
             </Field>
           )}
-          <p className="text-text-2 text-sm">
+          <p aria-live="polite" className="text-text-2 text-sm">
             {visibility === 'Household'
               ? t('income_privacy_shared')
               : t(ofManaged ? 'income_privacy_managed' : 'income_privacy_private')}

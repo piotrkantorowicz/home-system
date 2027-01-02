@@ -64,6 +64,7 @@ export function IncomeRow({ income, onCorrect, onVoid }: IncomeRowProps) {
               aria-label={t('income_actions', {
                 source: income.source,
                 amount: fmt.money(income.amount),
+                date: fmt.date(income.receivedOn),
               })}
             >
               <Ellipsis className="size-4" />
