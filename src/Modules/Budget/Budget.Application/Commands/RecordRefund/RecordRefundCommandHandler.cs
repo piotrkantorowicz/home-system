@@ -38,7 +38,8 @@ internal sealed class RecordRefundCommandHandler(
         if (await expenses.FindRefundByRequestAsync(expense.BudgetId, caller.PersonId, command.ClientRequestId, ct) is { } earlier)
         {
             return earlier.Request == request
-                ? new RefundMutationResult(earlier.Id.Value, earlier.Revision, Created: false)
+                // The first answer, also when the refund was voided since.
+                ? new RefundMutationResult(earlier.Id.Value, Revision: 1, Created: false)
                 : throw new ConflictException("This request ID was already used for a different request.");
         }
 

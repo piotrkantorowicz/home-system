@@ -5,7 +5,7 @@ namespace Budget.Application.Queries.GetSummary;
 /// <param name="Name">Display name.</param>
 /// <param name="Visibility"><c>Household</c> or <c>Personal</c>.</param>
 /// <param name="OwnerPersonId">Owner of a personal envelope.</param>
-/// <param name="IsArchived">Archived envelopes appear only when they have spending or a limit this month.</param>
+/// <param name="IsArchived">Archived envelopes appear only when they have spending, a refund or a limit this month.</param>
 /// <param name="Gross">Expenses of the month.</param>
 /// <param name="Refunded">Refunds received in the month, also of older expenses.</param>
 /// <param name="Spent">Gross minus refunded, two decimals; can be below zero.</param>

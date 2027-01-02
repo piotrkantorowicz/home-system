@@ -1733,6 +1733,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budget/plans/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A month's plan by category with what was spent and what is left, for the shared or a personal scope */
+        get: operations["GetBudgetPlan"];
+        /** Save a month's whole plan (expected revision when it exists); what is left out is not planned */
+        put: operations["SaveBudgetPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budget/plans/{month}/copy-previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fill in what a month's plan leaves empty with the month before; nothing that is set changes */
+        post: operations["CopyPreviousBudgetPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investments/wallets": {
         parameters: {
             query?: never;
@@ -2295,6 +2330,11 @@ export interface components {
             scope: string;
             /** Format: uuid */
             ownerPersonId: null | string;
+        };
+        CopyPlanRequest: {
+            scope: string;
+            /** Format: uuid */
+            ownerPersonId?: null | string;
         };
         CreateAccountRequest: {
             name: string;
@@ -3017,6 +3057,28 @@ export interface components {
             /** Format: int32 */
             revision: number | string;
         };
+        MonthlyPlanDto: {
+            month: string;
+            scope: string;
+            currency: string;
+            /** Format: int32 */
+            revision: null | number | string;
+            expectedIncome: null | string;
+            expectedContributions: null | string;
+            toSharedCosts: null | string;
+            moneyIn: string;
+            planned: string;
+            toAssign: string;
+            income: string;
+            actual: string;
+            left: string;
+            categories: components["schemas"]["PlanCategoryDto"][];
+        };
+        MonthlyPlanResult: {
+            month: string;
+            /** Format: int32 */
+            revision: null | number | string;
+        };
         MyHouseholdDto: {
             /** Format: uuid */
             id: string;
@@ -3287,6 +3349,16 @@ export interface components {
             expectedRevision: number | string;
             /** Format: date */
             today: string;
+        };
+        PlanCategoryDto: {
+            category: string;
+            planned: null | string;
+            actual: string;
+            left: null | string;
+        };
+        PlanCategoryInput: {
+            category: string;
+            amount: string;
         };
         PreferencesDto: {
             language: null | string;
@@ -3603,6 +3675,17 @@ export interface components {
         RetryAllDeliveriesResultDto: {
             /** Format: int32 */
             retried: number | string;
+        };
+        SavePlanRequest: {
+            scope: string;
+            categories: components["schemas"]["PlanCategoryInput"][];
+            /** Format: uuid */
+            ownerPersonId?: null | string;
+            /** Format: int32 */
+            expectedRevision?: null | number | string;
+            expectedIncome?: null | string;
+            expectedContributions?: null | string;
+            toSharedCosts?: null | string;
         };
         SetLimitRequest: {
             amount: string;
@@ -15101,6 +15184,272 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefundMutationResult"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBudgetPlan: {
+        parameters: {
+            query?: {
+                scope?: string;
+                ownerPersonId?: string;
+            };
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyPlanDto"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveBudgetPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyPlanResult"];
+                };
+            };
+            /** @description Validation failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Business rule violation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CopyPreviousBudgetPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyPlanResult"];
                 };
             };
             /** @description Validation failed */

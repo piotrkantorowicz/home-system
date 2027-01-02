@@ -472,6 +472,72 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Budget.Domain.Aggregates.MonthlyPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<decimal?>("ExpectedContributions")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expected_contributions");
+
+                    b.Property<decimal?>("ExpectedIncome")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expected_income");
+
+                    b.Property<DateOnly>("MonthStart")
+                        .HasColumnType("date")
+                        .HasColumnName("month_start");
+
+                    b.Property<Guid?>("OwnerPersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_person_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<decimal?>("ToSharedCosts")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("to_shared_costs");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BudgetId", "MonthStart", "OwnerPersonId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_monthly_plans_budget_month_owner");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BudgetId", "MonthStart", "OwnerPersonId"), false);
+
+                    b.ToTable("monthly_plans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_monthly_plans_expected_contributions", "expected_contributions BETWEEN 0 AND 9999999999.99");
+
+                            t.HasCheckConstraint("ck_monthly_plans_expected_income", "expected_income BETWEEN 0 AND 9999999999.99");
+
+                            t.HasCheckConstraint("ck_monthly_plans_month_start", "EXTRACT(DAY FROM month_start) = 1");
+
+                            t.HasCheckConstraint("ck_monthly_plans_scope_fields", "CASE WHEN owner_person_id IS NULL THEN to_shared_costs IS NULL ELSE expected_contributions IS NULL END");
+
+                            t.HasCheckConstraint("ck_monthly_plans_to_shared_costs", "to_shared_costs BETWEEN 0 AND 9999999999.99");
+                        });
+                });
+
             modelBuilder.Entity("Budget.Domain.Aggregates.RecurringExpense", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1278,6 +1344,43 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Id", "BudgetId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Budget.Domain.Aggregates.MonthlyPlan", b =>
+                {
+                    b.HasOne("Budget.Domain.Aggregates.Budget", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("Budget.Domain.Entities.PlannedCategory", "Categories", b1 =>
+                        {
+                            b1.Property<Guid>("PlanId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("plan_id");
+
+                            b1.Property<string>("Category")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("category");
+
+                            b1.Property<decimal>("Amount")
+                                .HasColumnType("numeric(18,2)")
+                                .HasColumnName("amount");
+
+                            b1.HasKey("PlanId", "Category");
+
+                            b1.ToTable("monthly_plan_categories", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_monthly_plan_categories_amount", "amount >= 0 AND amount <= 9999999999.99");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("PlanId");
+                        });
+
+                    b.Navigation("Categories");
                 });
 
             modelBuilder.Entity("Budget.Domain.Aggregates.RecurringExpense", b =>
