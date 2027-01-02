@@ -1,6 +1,6 @@
 # Budget — income, planning, categories and reports
 
-Status: **proposed 2027-01-02, waiting for the owner's approval**
+Status: **approved 2027-01-02**
 
 Epic: [#1432 — cover all income and expenses](https://github.com/piotrkantorowicz/home-system/issues/1432)
 
@@ -206,7 +206,7 @@ F3 in parent §7 is **confirmed**: its user flow, attribution, settlement effect
 - **Summary.** Envelopes and categories return `gross`, `refunded` and `spent`, where `spent = gross − refunded`. Limits and the plan use `spent`.
 - **Negative months.** `spent` can be below zero. An archived envelope is shown when it has any expense, refund or limit in the month; testing `spent > 0` would drop it from the list but not from the total. A chart draws no bar below zero, and the number is written.
 - **Concurrency.** Recording or voiding a refund, and correcting or voiding the expense, lock the expense's row first.
-- An expense with active refunds cannot be corrected or voided, not even its note. Void the refunds first.
+- An expense with active refunds cannot be voided, and a correction can change only its **note and merchant**. Everything that the refund was calculated from is locked: amount, date, category or lines, envelope, funding source, payer and participants. To change those, void the refunds first.
 - **Going back:** the previous version does not know refunds. It shows spending and balances without them and lets a refunded expense be changed. After the first refund, a problem is fixed by a new version, as in §2.
 
 ## 10. Statement import
@@ -271,6 +271,7 @@ Income that looks like one entered by hand, with the same amount within two days
 |---|---|---|
 | Parent §3, F2 | Income together with cash accounts | Income: §7. Balances, transfers and cash accounts stay deferred. |
 | Parent §3, F3, and §7 "Deferred refund design" | Proposal | Confirmed, with §9 |
+| Parent §7, F3 integrity | No correction while a refund is active | Note and merchant can be corrected: §9 |
 | Parent §3, F4 | Deferred | Recurring expenses, planning and custom categories: §2, §6, §8. Receipt photos (#1461), rollover (#1460) and notifications (#1457) stay follow-ups. Custom cost shares stay deferred. |
 | Parent §3, category | Fixed codes, no administration | §2 |
 | Parent §6, possible duplicate | Same category | At least one category in common: §3 |
@@ -283,7 +284,7 @@ Income that looks like one entered by hand, with the same amount within two days
 
 ## 13. Changes to the child issues
 
-Made after this document is approved.
+Made on 2027-01-02, when this document was approved.
 
 | Issue | Change |
 |---|---|
@@ -297,7 +298,7 @@ Made after this document is approved.
 | #1442 | Private by default. Private or shared is fixed after saving. |
 | #1444 | New order of the row rules. Only own transfers that the bank marks can be left out. Depends on #1450. |
 | #1445 | Expected contributions and "to shared costs". Depends on #1447 as well, for spending after refunds. |
-| #1447 | Refunds of split expenses. Depends on #1438. |
+| #1447 | Refunds of split expenses. Note and merchant stay editable. Depends on #1438. |
 | #1449 | Checks income and refunds together. |
 | #1450 | Brings the new order of the row rules, for cash and foreign rows. |
 | #1451 | Merchant groups, and a range of at most 120 months. |
@@ -316,13 +317,8 @@ The order that follows: #1434 → #1435, #1436 and #1438; #1438 → #1437, #1439
 | P5 | Cash withdrawals can be imported, unticked and with a warning (replaces D4 of the import for cash) | Owner, 2027-01-02 |
 | P6 | The merchant is stored on the expense | Owner, 2027-01-02 |
 | P7 | A refund of a split expense is divided in proportion, unless the user chooses | Owner, 2027-01-02 |
-
-**Open, to confirm with this document:**
-
-| # | Proposal |
-|---|---|
-| O1 | After the first own category is in use, the app cannot go back to a version before #1434 (§2), and after the first refund not to one before #1447 (§9) |
-| O2 | `Other` cannot be archived (§2) |
-| O3 | Existing expenses stay without a merchant (§4) |
-| O4 | Voiding a confirmed recurring expense does not make the entry due again (§6) |
-| O5 | An expense with active refunds cannot be changed at all, not even its note (§9) |
+| P8 | After the first own category is in use, the app cannot go back to a version before #1434 (§2), and after the first refund not to one before #1447 (§9) | Owner, 2027-01-02 |
+| P9 | `Other` can be renamed but not archived (§2) | Owner, 2027-01-02 |
+| P10 | Existing expenses stay without a merchant (§4) | Owner, 2027-01-02 |
+| P11 | Voiding a confirmed recurring expense does not make the entry due again (§6) | Owner, 2027-01-02 |
+| P12 | With an active refund, only the note and merchant of an expense can be changed (§9) | Owner, 2027-01-02 |
