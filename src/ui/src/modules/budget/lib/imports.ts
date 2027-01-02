@@ -120,6 +120,7 @@ export function importRows(
         participantIds: split ? rowParties.participantIds : null,
         description: description.length > 0 ? description : null,
         ...(learn && r.candidate.merchantKey ? { merchantKey: r.candidate.merchantKey } : {}),
+        ...(r.candidate.merchant ? { merchant: r.candidate.merchant } : {}),
         ...(r.accountId ? { accountId: r.accountId } : {}),
       };
     });

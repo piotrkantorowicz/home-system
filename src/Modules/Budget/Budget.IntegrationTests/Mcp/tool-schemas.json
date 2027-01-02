@@ -179,8 +179,12 @@
           "format": "date"
         },
         "category": {
-          "description": "Category code from get_budget_context.",
-          "type": "string"
+          "description": "Category code from get_budget_context. Omit when sending lines.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "fundingSource": {
           "description": "Individual (default) or HouseholdFunds.",
@@ -218,14 +222,53 @@
             "null"
           ],
           "default": null
+        },
+        "lines": {
+          "description": "Lines of an expense split across categories, 1 to 20, each with a different category code and a positive decimal amount; they must add up to amount exactly. Send instead of category.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "amount": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "category",
+              "amount"
+            ]
+          },
+          "default": null
+        },
+        "merchant": {
+          "description": "Optional merchant (shop or service), at most 80 characters.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
         "operationKey",
         "accountId",
         "amount",
-        "occurredOn",
-        "category"
+        "occurredOn"
       ]
     },
     "outputSchema": null,
@@ -242,7 +285,7 @@
   {
     "name": "execute_expense_import",
     "title": null,
-    "description": "Records the confirmed statement rows as expenses, all or none (1 to 1000 rows). Only call it after the user has seen the preview and agreed. Each row needs the sourceKey and merchantKey from preview_expense_import plus the confirmed amount, date and category code (the same fields as create_expense); a row may name its own accountId. Idempotent per operationKey: repeat the same call after a lost response and you get the original expenses (created=false). Rows already imported are rejected.",
+    "description": "Records the confirmed statement rows as expenses, all or none (1 to 1000 rows). Only call it after the user has seen the preview and agreed. Each row needs the sourceKey, merchantKey and merchant from preview_expense_import plus the confirmed amount, date and category code (the same fields as create_expense); a row may name its own accountId. Idempotent per operationKey: repeat the same call after a lost response and you get the original expenses (created=false). Rows already imported are rejected.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -317,6 +360,13 @@
                   "null"
                 ],
                 "format": "uuid",
+                "default": null
+              },
+              "merchant": {
+                "type": [
+                  "string",
+                  "null"
+                ],
                 "default": null
               }
             },
@@ -441,7 +491,7 @@
   {
     "name": "get_expense",
     "title": null,
-    "description": "Returns one expense the caller can see, with its stored shares and its full correction history, oldest first.",
+    "description": "Returns one expense the caller can see, with its category lines, stored shares and its full correction history, oldest first.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -722,7 +772,7 @@
           "default": null
         },
         "category": {
-          "description": "Only this category code from get_budget_context.",
+          "description": "Only this category code from get_budget_context, in any line of a split expense; the totals then add only the matching lines.",
           "type": [
             "string",
             "null"
@@ -840,7 +890,7 @@
   {
     "name": "update_expense",
     "title": null,
-    "description": "Corrects an expense in place; the recorder cannot change. Send every field (current values to keep them; accountId may be omitted), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.",
+    "description": "Corrects an expense in place; the recorder cannot change. Send every field (current values to keep them; accountId and merchant may be omitted), the revision from get_expense and a reason. A revision conflict means it changed since: call get_expense and decide again. Idempotent per operationKey. Voided expenses cannot be edited.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -872,8 +922,12 @@
           "format": "date"
         },
         "category": {
-          "description": "Category code from get_budget_context.",
-          "type": "string"
+          "description": "Category code from get_budget_context. Omit when sending lines.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "fundingSource": {
           "description": "Individual (default) or HouseholdFunds.",
@@ -920,6 +974,46 @@
           ],
           "format": "uuid",
           "default": null
+        },
+        "lines": {
+          "description": "Lines of an expense split across categories, 1 to 20, each with a different category code and a positive decimal amount; they must add up to amount exactly. Send instead of category. A split expense must be corrected with lines; one line undoes the split.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "amount": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "category",
+              "amount"
+            ]
+          },
+          "default": null
+        },
+        "merchant": {
+          "description": "Merchant, at most 80 characters; omitted keeps the current one, blank clears it.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -928,8 +1022,7 @@
         "expectedRevision",
         "reason",
         "amount",
-        "occurredOn",
-        "category"
+        "occurredOn"
       ]
     },
     "outputSchema": null,

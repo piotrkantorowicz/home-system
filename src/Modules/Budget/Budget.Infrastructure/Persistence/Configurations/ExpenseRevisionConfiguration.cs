@@ -27,11 +27,16 @@ internal sealed class ExpenseRevisionConfiguration : IEntityTypeConfiguration<Ex
         builder.HasIndex(x => new { x.BudgetId, x.ActorPersonId, x.ClientRequestId }).IsUnique()
             .HasDatabaseName("ux_expense_revisions_request_identity");
 
-        builder.ComplexProperty(x => x.Request, b => b.ToJson("request"));
+        builder.ComplexProperty(x => x.Request, b =>
+        {
+            b.ToJson("request");
+            b.ComplexCollection(r => r.Lines);
+        });
         builder.ComplexProperty(x => x.Snapshot, b =>
         {
             b.ToJson("snapshot");
             b.ComplexCollection(s => s.Shares);
+            b.ComplexCollection(s => s.Lines);
         });
     }
 }

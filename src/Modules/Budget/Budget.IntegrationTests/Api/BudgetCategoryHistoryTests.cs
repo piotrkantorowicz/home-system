@@ -67,7 +67,7 @@ public sealed class BudgetCategoryHistoryTests : IClassFixture<BudgetDatabaseFix
             (await db.Database.ExecuteSqlAsync(
                 $"""
                  UPDATE expense_revisions
-                 SET request = request - 'CategoryCode', snapshot = snapshot - 'CategoryCode'
+                 SET request = request - 'CategoryCode' - 'Lines' - 'Merchant', snapshot = snapshot - 'CategoryCode' - 'Lines' - 'Merchant'
                  WHERE expense_id = {id} AND snapshot ->> 'Category' = '4'
                  """, Ct)).ShouldBe(2);
             await db.Database.MigrateAsync(Ct);
@@ -75,6 +75,9 @@ public sealed class BudgetCategoryHistoryTests : IClassFixture<BudgetDatabaseFix
 
         var expense = (await h.Owner.GetFromJsonAsync<ExpenseBody>($"/api/budget/expenses/{id}", Ct))!;
         expense.Category.ShouldBe("Health");
+        expense.Merchant.ShouldBeNull();
+        expense.Lines.ShouldBe([new("Health", "10.00")]);
+        expense.History.Select(r => r.Snapshot.Lines.Single()).ShouldBe([new("Health", "10.00"), new("Health", "10.00")]);
         expense.History.Select(r => r.Snapshot.Category).ShouldBe(["Health", "Health"]);
         (await SendAsync(h.Owner, "/api/budget/expenses", create)).ShouldBe((HttpStatusCode.OK, id));
         (await SendAsync(h.Owner, voidUrl, voiding)).Id.ShouldBe(id);
@@ -86,7 +89,8 @@ public sealed class BudgetCategoryHistoryTests : IClassFixture<BudgetDatabaseFix
     }
 
     private sealed record ExpenseIdBody(Guid ExpenseId);
-    private sealed record ExpenseBody(string Category, List<RevisionBody> History);
+    private sealed record ExpenseBody(string Category, string? Merchant, List<LineBody> Lines, List<RevisionBody> History);
     private sealed record RevisionBody(SnapshotBody Snapshot);
-    private sealed record SnapshotBody(string Category);
+    private sealed record SnapshotBody(string Category, List<LineBody> Lines);
+    private sealed record LineBody(string Category, string Amount);
 }

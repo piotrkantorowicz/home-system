@@ -152,6 +152,7 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
 
         return new StatementCandidateDto(
             t.LineNumber, key, t.TransactionDate, t.IsForeignCurrency ? null : F(amount), StatementText.ExpenseDescription(t), merchant,
+            merchant is null ? null : StatementText.MerchantName(t),
             merchant is not null && rules.TryGetValue(merchant, out var category) ? category.Value : null, status,
             kind.ToString(), t.IsForeignCurrency ? F(amount) : null, t.IsForeignCurrency ? t.Currency : null,
             [.. matches.Select(m => m.ToDto(caller))]);

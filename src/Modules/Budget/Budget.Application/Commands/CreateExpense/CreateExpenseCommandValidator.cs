@@ -1,6 +1,7 @@
 namespace Budget.Application.Commands.CreateExpense;
 
 using System.Diagnostics.CodeAnalysis;
+using Budget.Application.Common;
 using Budget.Domain.Aggregates;
 using Budget.Domain.ValueObjects;
 using Shared.Abstractions.Cqrs;
@@ -18,8 +19,8 @@ internal sealed class CreateExpenseCommandValidator : ICommandValidator<CreateEx
         if (!Money.TryParsePositive(command.Amount, out _))
             yield return new ValidationError(nameof(command.Amount), "Amount must be a positive number with at most two decimals, up to 9999999999.99.");
 
-        if (!TryParseCategory(command.Category, out _))
-            yield return new ValidationError(nameof(command.Category), "Unknown category.");
+        foreach (var error in CategoryInput.Validate(command.Category, command.Lines))
+            yield return error;
 
         if (command.FundingSource is not null && !TryParseFunding(command.FundingSource, out _))
             yield return new ValidationError(nameof(command.FundingSource), "Funding source must be Individual or HouseholdFunds.");
@@ -29,7 +30,14 @@ internal sealed class CreateExpenseCommandValidator : ICommandValidator<CreateEx
 
         if (!ValidDescription(command.Description))
             yield return new ValidationError(nameof(command.Description), $"A description can be at most {Expense.MaxDescriptionLength} characters.");
+
+        if (!ValidMerchant(command.Merchant))
+            yield return new ValidationError(nameof(command.Merchant), MerchantMessage);
     }
+
+    internal const string MerchantMessage = "A merchant can be at most 80 characters, without control characters.";
+
+    internal static bool ValidMerchant(string? merchant) => Merchant.TryNormalize(merchant, out _);
 
     internal static bool ValidDescription(string? description)
         => Expense.TryNormalizeDescription(description, out _);

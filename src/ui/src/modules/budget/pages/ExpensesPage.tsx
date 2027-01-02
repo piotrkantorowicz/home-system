@@ -265,8 +265,14 @@ export default function ExpensesPage() {
           {query.isSuccess && (
             <>
               {t('expense_count', { count: Number(query.data.activeCount) })} ·{' '}
-              <MoneyText amount={query.data.totalAmount} /> {t('totals_total')} ·{' '}
-              {t('totals_share')} <MoneyText amount={query.data.yourShareAmount} />
+              <MoneyText amount={query.data.totalAmount} /> {t('totals_total')}
+              {/* Under a category filter there is none: a share belongs to the whole expense. */}
+              {query.data.yourShareAmount !== null && (
+                <>
+                  {' '}
+                  · {t('totals_share')} <MoneyText amount={query.data.yourShareAmount} />
+                </>
+              )}
             </>
           )}
         </p>

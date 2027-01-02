@@ -29,7 +29,7 @@ internal sealed class StatementImportTools
             new PreviewStatementImportQuery(user.AuthSubject(), accountId, Encoding.UTF8.GetBytes(statement)), ct));
 
     [McpServerTool(Name = "execute_expense_import", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Records the confirmed statement rows as expenses, all or none (1 to 1000 rows). Only call it after the user has seen the preview and agreed. Each row needs the sourceKey and merchantKey from preview_expense_import plus the confirmed amount, date and category code (the same fields as create_expense); a row may name its own accountId. Idempotent per operationKey: repeat the same call after a lost response and you get the original expenses (created=false). Rows already imported are rejected.")]
+    [Description("Records the confirmed statement rows as expenses, all or none (1 to 1000 rows). Only call it after the user has seen the preview and agreed. Each row needs the sourceKey, merchantKey and merchant from preview_expense_import plus the confirmed amount, date and category code (the same fields as create_expense); a row may name its own accountId. Idempotent per operationKey: repeat the same call after a lost response and you get the original expenses (created=false). Rows already imported are rejected.")]
     [Authorize(Policy = BudgetMcp.WriteScope)]
     [Authorize(Policy = BudgetMcp.ImportScope)]
     public static Task<ImportExpensesResult> ExecuteExpenseImport(

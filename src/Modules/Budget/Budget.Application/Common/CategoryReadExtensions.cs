@@ -34,6 +34,13 @@ internal static class CategoryReadExtensions
         ];
     }
 
+    /// <summary>Refuses the lines of an expense when one of them cannot be used.</summary>
+    public static void EnsureUsable(this IReadOnlyList<CategoryDto> categories, IEnumerable<ExpenseCategoryCode> codes)
+    {
+        foreach (var code in codes)
+            categories.EnsureUsable(code);
+    }
+
     /// <summary>
     /// Refuses a category that a new choice cannot use. Another household's code gets the same answer as one
     /// that does not exist. Call it after a retry was recognised, so archiving a category never breaks a retry.

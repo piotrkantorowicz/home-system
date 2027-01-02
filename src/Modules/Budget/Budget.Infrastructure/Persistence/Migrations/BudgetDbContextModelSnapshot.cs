@@ -272,6 +272,16 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_voided");
 
+                    b.Property<string>("Merchant")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("merchant");
+
+                    b.Property<string>("MerchantKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("merchant_key");
+
                     b.Property<DateOnly>("OccurredOn")
                         .HasColumnType("date")
                         .HasColumnName("occurred_on");
@@ -647,6 +657,8 @@ namespace Budget.Infrastructure.Persistence.Migrations
 
                             b1.Property<int>("FundingSource");
 
+                            b1.Property<string>("Merchant");
+
                             b1.Property<DateOnly>("OccurredOn");
 
                             b1.Property<Guid?>("PaidByPersonId");
@@ -655,6 +667,14 @@ namespace Budget.Infrastructure.Persistence.Migrations
                                 .IsRequired();
 
                             b1.Property<string>("Reason");
+
+                            b1.ComplexCollection(typeof(List<Dictionary<string, object>>), "Lines", "Budget.Domain.Entities.ExpenseRevision.Request#ExpenseRequest.Lines#CategoryLineSnapshot", b2 =>
+                                {
+                                    b2.Property<decimal>("Amount");
+
+                                    b2.Property<string>("CategoryCode")
+                                        .IsRequired();
+                                });
 
                             b1
                                 .ToJson("request")
@@ -682,11 +702,21 @@ namespace Budget.Infrastructure.Persistence.Migrations
 
                             b1.Property<bool>("IsVoided");
 
+                            b1.Property<string>("Merchant");
+
                             b1.Property<DateOnly>("OccurredOn");
 
                             b1.Property<string>("PaidByDisplayName");
 
                             b1.Property<Guid?>("PaidByPersonId");
+
+                            b1.ComplexCollection(typeof(List<Dictionary<string, object>>), "Lines", "Budget.Domain.Entities.ExpenseRevision.Snapshot#ExpenseSnapshot.Lines#CategoryLineSnapshot", b2 =>
+                                {
+                                    b2.Property<decimal>("Amount");
+
+                                    b2.Property<string>("CategoryCode")
+                                        .IsRequired();
+                                });
 
                             b1.ComplexCollection(typeof(List<Dictionary<string, object>>), "Shares", "Budget.Domain.Entities.ExpenseRevision.Snapshot#ExpenseSnapshot.Shares#ShareSnapshot", b2 =>
                                 {
@@ -950,6 +980,36 @@ namespace Budget.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsMany("Budget.Domain.Entities.ExpenseCategoryLine", "CategoryLines", b1 =>
+                        {
+                            b1.Property<Guid>("ExpenseId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("expense_id");
+
+                            b1.Property<string>("Category")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("category");
+
+                            b1.Property<decimal>("Amount")
+                                .HasColumnType("numeric(18,2)")
+                                .HasColumnName("amount");
+
+                            b1.Property<int>("Revision")
+                                .HasColumnType("integer")
+                                .HasColumnName("revision");
+
+                            b1.HasKey("ExpenseId", "Category");
+
+                            b1.ToTable("expense_category_lines", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_expense_category_lines_amount", "amount > 0");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("ExpenseId");
+                        });
+
                     b.OwnsMany("Budget.Domain.Entities.ExpenseShare", "Shares", b1 =>
                         {
                             b1.Property<Guid>("ExpenseId")
@@ -982,6 +1042,8 @@ namespace Budget.Infrastructure.Persistence.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("ExpenseId");
                         });
+
+                    b.Navigation("CategoryLines");
 
                     b.Navigation("Shares");
                 });

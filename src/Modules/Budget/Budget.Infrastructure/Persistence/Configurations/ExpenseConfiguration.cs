@@ -32,6 +32,8 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.Property(x => x.Category).HasCategoryCodeConversion().HasColumnName("category");
         builder.Property(x => x.OccurredOn).HasColumnName("occurred_on");
         builder.Property(x => x.Description).HasMaxLength(Expense.MaxDescriptionLength).HasColumnName("description");
+        builder.Property(x => x.Merchant).HasMaxLength(Merchant.MaxLength).HasColumnName("merchant");
+        builder.Property(x => x.MerchantKey).HasMaxLength(CategoryRule.MaxMerchantKeyLength).HasColumnName("merchant_key");
         builder.Property(x => x.FundingSource).HasConversion<string>().HasMaxLength(16).HasColumnName("funding_source");
         builder.Property(x => x.PaidByPersonId).HasColumnName("paid_by_person_id");
         builder.Property(x => x.PaidByDisplayName).HasMaxLength(200).HasColumnName("paid_by_display_name");
@@ -67,6 +69,18 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
             share.HasIndex(s => s.PersonId);
         });
         builder.Navigation(x => x.Shares).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.OwnsMany(x => x.CategoryLines, line =>
+        {
+            line.ToTable("expense_category_lines", t => t.HasCheckConstraint("ck_expense_category_lines_amount", "amount > 0"));
+            line.WithOwner().HasForeignKey(l => l.ExpenseId);
+            line.Property(l => l.ExpenseId).HasConversion(id => id.Value, v => ExpenseId.From(v)).HasColumnName("expense_id");
+            line.Property(l => l.Category).HasCategoryCodeConversion().ValueGeneratedNever().HasColumnName("category"); // client-set, like a share's person
+            line.HasKey(l => new { l.ExpenseId, l.Category });
+            line.Property(l => l.Amount).HasColumnType("numeric(18,2)").HasColumnName("amount");
+            line.Property(l => l.Revision).HasColumnName("revision");
+        });
+        builder.Navigation(x => x.CategoryLines).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasMany(x => x.Revisions).WithOne().HasForeignKey(r => r.ExpenseId).OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(x => x.Revisions).UsePropertyAccessMode(PropertyAccessMode.Field);

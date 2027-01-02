@@ -16,6 +16,7 @@ using Budget.Application.Commands.SetMonthlyLimit;
 using Budget.Application.Commands.UpdateExpense;
 using Budget.Application.Commands.VoidExpense;
 using Budget.Application.Commands.VoidRepayment;
+using Budget.Application.Common;
 using Budget.Application.Queries.GetAccount;
 using Budget.Application.Queries.GetBudget;
 using Budget.Application.Queries.GetExpense;
@@ -130,7 +131,7 @@ internal static class BudgetEndpoints
     private static async Task<Ok<ExpenseListDto>> ListExpenses(
         ClaimsPrincipal user, IQueryDispatcher dispatcher, CancellationToken ct,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? accountId = null,
-        [FromQuery] string? category = null, [FromQuery] string? amount = null,
+        [FromQuery] string[]? category = null, [FromQuery] string? amount = null,
         [FromQuery] DateOnly? from = null, [FromQuery] DateOnly? to = null, [FromQuery] Guid? excludeId = null, [FromQuery] bool includeVoided = false,
         [FromQuery] string? search = null, [FromQuery] string? scope = null, [FromQuery] Guid? ownerPersonId = null)
         => TypedResults.Ok(await dispatcher.SendAsync<ListExpensesQuery, ExpenseListDto>(
@@ -210,7 +211,8 @@ internal static class BudgetEndpoints
         => TypedResults.Ok(await dispatcher.SendAsync<UpdateExpenseCommand, ExpenseMutationResult>(
             new UpdateExpenseCommand(
                 Sub(user), id, request.ClientRequestId, request.ExpectedRevision, request.Reason, request.Amount, request.OccurredOn,
-                request.Category, request.FundingSource, request.PaidByPersonId, request.ParticipantIds, request.Description, request.AccountId), ct));
+                request.Category, request.FundingSource, request.PaidByPersonId, request.ParticipantIds, request.Description, request.AccountId,
+                request.Lines, request.Merchant), ct));
 
     private static async Task<Ok<ExpenseMutationResult>> VoidExpense(
         Guid id, VoidExpenseRequest request, ClaimsPrincipal user, ICommandDispatcher dispatcher, CancellationToken ct)
@@ -225,7 +227,7 @@ internal static class BudgetEndpoints
                 Sub(user), request.ClientRequestId, request.AccountId,
                 [.. (request.Rows ?? []).Select(r => new ImportExpenseRow(
                     r.SourceKey, r.Amount, r.OccurredOn, r.Category, r.FundingSource, r.PaidByPersonId, r.ParticipantIds, r.Description,
-                    r.MerchantKey, r.AccountId))]), ct);
+                    r.MerchantKey, r.AccountId, r.Merchant))]), ct);
 
         return result.Created ? TypedResults.Created((string?)null, result) : TypedResults.Ok(result);
     }
@@ -236,7 +238,8 @@ internal static class BudgetEndpoints
         var result = await dispatcher.SendAsync<CreateExpenseCommand, ExpenseMutationResult>(
             new CreateExpenseCommand(
                 Sub(user), request.ClientRequestId, request.AccountId, request.Amount, request.OccurredOn, request.Category,
-                request.FundingSource, request.PaidByPersonId, request.ParticipantIds, request.Description), ct);
+                request.FundingSource, request.PaidByPersonId, request.ParticipantIds, request.Description,
+                request.Lines, request.Merchant), ct);
 
         return result.Created
             ? TypedResults.Created($"/api/budget/expenses/{result.ExpenseId}", result)
@@ -322,22 +325,26 @@ internal sealed record AccountRevisionRequest(int ExpectedRevision);
 /// <param name="AccountId">The envelope.</param>
 /// <param name="Amount">Positive decimal string such as <c>"123.45"</c>, at most two decimals.</param>
 /// <param name="OccurredOn">Purchase date, <c>YYYY-MM-DD</c>.</param>
-/// <param name="Category">Category code.</param>
+/// <param name="Category">Category code; leave it out when <paramref name="Lines"/> are sent.</param>
 /// <param name="FundingSource"><c>Individual</c> (default) or <c>HouseholdFunds</c>.</param>
 /// <param name="PaidByPersonId">Payer of an individually funded shared expense.</param>
 /// <param name="ParticipantIds">Adults sharing the cost equally.</param>
 /// <param name="Description">Optional short note, at most 80 characters after whitespace is collapsed.</param>
+/// <param name="Lines">The parts of a split expense, 1 to 20 with different categories, which add up to the amount.</param>
+/// <param name="Merchant">Optional merchant, at most 80 characters.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record CreateExpenseRequest(
     Guid ClientRequestId,
     Guid AccountId,
     string Amount,
     DateOnly OccurredOn,
-    string Category,
+    string? Category,
     string? FundingSource,
     Guid? PaidByPersonId,
     IReadOnlyList<Guid>? ParticipantIds,
-    string? Description = null);
+    string? Description = null,
+    IReadOnlyList<ExpenseLineInput>? Lines = null,
+    string? Merchant = null);
 
 /// <summary>Body of <c>POST /api/budget/imports</c>: the rows the user kept after the preview.</summary>
 /// <param name="ClientRequestId">Idempotency key of the whole import; reuse it when retrying.</param>
@@ -357,6 +364,7 @@ internal sealed record ImportExpensesRequest(Guid ClientRequestId, Guid AccountI
 /// <param name="Description">Optional short note, at most 80 characters.</param>
 /// <param name="MerchantKey">The preview's <c>merchantKey</c>; the chosen category is remembered for it.</param>
 /// <param name="AccountId">Envelope for this row only; omitted uses the import's envelope.</param>
+/// <param name="Merchant">The preview's <c>merchant</c>, kept on the expense.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record ImportExpenseRowRequest(
     string SourceKey,
@@ -368,7 +376,8 @@ internal sealed record ImportExpenseRowRequest(
     IReadOnlyList<Guid>? ParticipantIds,
     string? Description = null,
     string? MerchantKey = null,
-    Guid? AccountId = null);
+    Guid? AccountId = null,
+    string? Merchant = null);
 
 /// <summary>Body of <c>PUT /api/budget/expenses/{id}</c>; the envelope and recorder cannot be changed.</summary>
 /// <param name="ClientRequestId">Idempotency key; reuse it when retrying the same submission.</param>
@@ -376,12 +385,14 @@ internal sealed record ImportExpenseRowRequest(
 /// <param name="Reason">Short reason, 1–200 characters.</param>
 /// <param name="Amount">Positive decimal string such as <c>"123.45"</c>.</param>
 /// <param name="OccurredOn">Purchase date, <c>YYYY-MM-DD</c>.</param>
-/// <param name="Category">Category code.</param>
+/// <param name="Category">Category code; leave it out when <paramref name="Lines"/> are sent. Refused alone for a split expense.</param>
 /// <param name="FundingSource"><c>Individual</c> (default) or <c>HouseholdFunds</c>.</param>
 /// <param name="PaidByPersonId">Payer of an individually funded shared expense.</param>
 /// <param name="ParticipantIds">Adults sharing the cost equally.</param>
 /// <param name="Description">Optional short note, at most 80 characters after whitespace is collapsed.</param>
 /// <param name="AccountId">Envelope to move the expense to, seen by the same people; omitted keeps the current one.</param>
+/// <param name="Lines">The parts of a split expense, which add up to the amount; one line undoes a split.</param>
+/// <param name="Merchant">New merchant, at most 80 characters; omitted keeps the current one, blank clears it.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record UpdateExpenseRequest(
     Guid ClientRequestId,
@@ -389,12 +400,14 @@ internal sealed record UpdateExpenseRequest(
     string Reason,
     string Amount,
     DateOnly OccurredOn,
-    string Category,
+    string? Category,
     string? FundingSource,
     Guid? PaidByPersonId,
     IReadOnlyList<Guid>? ParticipantIds,
     string? Description = null,
-    Guid? AccountId = null);
+    Guid? AccountId = null,
+    IReadOnlyList<ExpenseLineInput>? Lines = null,
+    string? Merchant = null);
 
 /// <summary>Body of <c>POST /api/budget/expenses/{id}/void</c>.</summary>
 /// <param name="ClientRequestId">Idempotency key; reuse it when retrying.</param>

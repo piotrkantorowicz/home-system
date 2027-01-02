@@ -26,8 +26,7 @@ internal sealed class UpdateExpenseCommandHandler(
         // Shape was checked by UpdateExpenseCommandValidator before the handler runs.
         if (!Money.TryParsePositive(command.Amount, out var amount))
             throw new InvalidOperationException("Unvalidated amount.");
-        if (!ExpenseCategoryCode.TryParse(command.Category, out var category))
-            throw new InvalidOperationException("Unvalidated category.");
+        var split = CategoryInput.Parse(command.Category, command.Lines);
         var funding = command.FundingSource is null
             ? FundingSource.Individual
             : Enum.Parse<FundingSource>(command.FundingSource.Trim(), ignoreCase: true);
@@ -35,18 +34,23 @@ internal sealed class UpdateExpenseCommandHandler(
         var isPersonal = account.Visibility == AccountVisibility.Personal;
         var participantIds = (command.ParticipantIds ?? []).Order().ToList();
         var description = Expense.NormalizeDescription(command.Description);
+        _ = Merchant.TryNormalize(command.Merchant, out var merchant);
         var request = new ExpenseRequest(
-            "Update", command.AccountId ?? account.Id.Value, amount.ToString(), category.LegacyCategory, command.OccurredOn, funding,
+            "Update", command.AccountId ?? account.Id.Value, amount.ToString(), split.Main.LegacyCategory, command.OccurredOn, funding,
             isPersonal ? account.OwnerPersonId : command.PaidByPersonId, participantIds,
-            expense.Id.Value, command.ExpectedRevision, command.Reason.Trim(), description, category.Value);
+            expense.Id.Value, command.ExpectedRevision, command.Reason.Trim(), description, split.Main.Value, command.Merchant is null ? null : merchant ?? "")
+        {
+            Lines = split.ToSnapshots(),
+        };
 
         var replay = await ExpenseMutationSupport.FindReplayAsync(expenses, caller, expense, command.ClientRequestId, request, ct, keepsAccount: command.AccountId is null);
         if (replay is not null)
             return replay;
 
         // A correction may keep a category that was archived since.
-        if (category != expense.Category)
-            (await db.ReadCategoriesAsync(expense.BudgetId, ct)).EnsureUsable(category);
+        var added = split.Categories.Except([expense.Category, .. expense.CurrentCategoryLines().Select(l => l.Category)]).ToList();
+        if (added.Count > 0)
+            (await db.ReadCategoriesAsync(expense.BudgetId, ct)).EnsureUsable(added);
 
         (BudgetAccount From, BudgetAccount To)? move = null;
         if (command.AccountId is { } targetId && targetId != account.Id.Value)
@@ -60,8 +64,8 @@ internal sealed class UpdateExpenseCommandHandler(
             : ResolveShared(caller, expense, command, funding);
 
         expense.Update(
-            command.ExpectedRevision, command.Reason, amount, category, command.OccurredOn, funding, paidBy, participants,
-            caller.Self, command.ClientRequestId, request, clock.GetUtcNow().UtcDateTime, description, move);
+            command.ExpectedRevision, command.Reason, amount, split, command.OccurredOn, funding, paidBy, participants,
+            caller.Self, command.ClientRequestId, request, clock.GetUtcNow().UtcDateTime, description, request.Merchant, move);
 
         await unitOfWork.CommitOrThrowConflictAsync(ct);
 

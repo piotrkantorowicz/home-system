@@ -87,6 +87,61 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
         kept.Values.ShouldBeEmpty();
     }
 
+    /// <summary>A split expense lists its lines when other ones replace them, and a merchant that changes or is cleared.</summary>
+    [Fact]
+    public async Task UpdateExpense_SplitExpense_ListsLinesAndMerchant()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        object[] lines = [new { category = "Groceries", amount = "30.00" }, new { category = "Health", amount = "12.50" }];
+        var id = await PostAsync(h.Owner, "/api/budget/expenses", new
+        {
+            clientRequestId = Guid.CreateVersion7(),
+            accountId = await BudgetScenario.DefaultEnvelopeAsync(h.Owner),
+            amount = "42.50",
+            occurredOn = "2026-10-01",
+            lines,
+            merchant = "Lidl",
+            fundingSource = "HouseholdFunds",
+        }, "expenseId");
+        object Correction(object[] sent, string? merchant) => merchant is null
+            ? new { expenseId = id, amount = "42.50", occurredOn = "2026-10-01", lines = sent, fundingSource = "HouseholdFunds" }
+            : new { expenseId = id, amount = "42.50", occurredOn = "2026-10-01", lines = sent, fundingSource = "HouseholdFunds", merchant };
+
+        var same = await LossAsync(h.Owner, "update_expense", Correction([new { category = "health", amount = "12.5" }, lines[0]], null));
+        var renamed = await LossAsync(h.Owner, "update_expense", Correction(lines, "Aldi"));
+        var cleared = await LossAsync(h.Owner, "update_expense", Correction(lines, " "));
+        var undone = await LossAsync(h.Owner, "update_expense", Correction([new { category = "Groceries", amount = "42.50" }], null));
+        var voided = await LossAsync(h.Owner, "void_expense", new { expenseId = id });
+
+        const string saved = """[{"category":"Groceries","amount":"30.00"},{"category":"Health","amount":"12.50"}]""";
+        same.Values.ShouldBeEmpty();
+        same.Also.ShouldBeNull();
+        Also(renamed).ShouldBe("""{"merchant":"Lidl"}""");
+        (cleared.Kind, Json(cleared)).ShouldBe((ToolLoss.Cleared, """{"merchant":"Lidl"}"""));
+        Also(undone).ShouldBe($$"""{"lines":{{saved}}}""");
+        Json(voided).ShouldContain($"\"lines\":{saved},\"merchant\":\"Lidl\"");
+        voided.Values.Keys.ShouldNotContain("category");
+    }
+
+    /// <summary>One line for an expense that is not split changes its category only when the code differs.</summary>
+    [Fact]
+    public async Task UpdateExpense_OneLineForOneCategory_ComparesTheCode()
+    {
+        var h = await _scenario.NewHouseholdAsync();
+        var id = await HouseholdExpenseAsync(h, null);
+        object Correction(string category) => new
+        {
+            expenseId = id,
+            amount = "42.50",
+            occurredOn = "2026-10-01",
+            lines = new[] { new { category, amount = "42.50" } },
+            fundingSource = "HouseholdFunds",
+        };
+
+        (await LossAsync(h.Owner, "update_expense", Correction("Groceries"))).Also.ShouldBeNull();
+        Also(await LossAsync(h.Owner, "update_expense", Correction("Health"))).ShouldBe("""{"category":"Groceries"}""");
+    }
+
     /// <summary>A corrected expense lists every saved value that a new one overwrites, and none that stays.</summary>
     [Fact]
     public async Task UpdateExpense_ListsTheValuesThatChange()
@@ -304,7 +359,7 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
     private static Dictionary<string, JsonElement> Args(object args)
         => JsonSerializer.SerializeToElement(args).EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
 
-    private static string Json(ToolLoss loss) => JsonSerializer.Serialize(loss.Values);
+    private static string Json(ToolLoss loss) => JsonSerializer.Serialize(loss.Values, JsonSerializerOptions.Web);
 
     private static string Also(ToolLoss loss)
     {
@@ -331,7 +386,7 @@ public sealed class BudgetLossReaderTests : IClassFixture<BudgetDatabaseFixture>
         description,
     };
 
-    private static async Task<Guid> HouseholdExpenseAsync(BudgetScenario.Household h, string description)
+    private static async Task<Guid> HouseholdExpenseAsync(BudgetScenario.Household h, string? description)
         => await PostAsync(h.Owner, "/api/budget/expenses", new
         {
             clientRequestId = Guid.CreateVersion7(),

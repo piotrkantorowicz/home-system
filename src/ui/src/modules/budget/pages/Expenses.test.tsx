@@ -180,6 +180,20 @@ async function openAddForm() {
   return screen.findByRole('dialog');
 }
 
+describe('Totals', () => {
+  it('leaves out your share under a category filter, where the server sends none', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/expenses`, () =>
+        HttpResponse.json({ ...page([expense]), yourShareAmount: null }),
+      ),
+    );
+    renderAt('/budget/expenses?category=Health');
+
+    expect(await screen.findByText(/150\.00/)).toBeVisible();
+    expect(screen.queryByText(/your share of split costs/)).not.toBeInTheDocument();
+  });
+});
+
 describe('Add expense', () => {
   it('starts in a personal envelope while Just mine is shown', async () => {
     renderAt('/budget/expenses?scope=personal');

@@ -9,6 +9,7 @@ using Budget.Application.Queries.GetExpense;
 /// <param name="Amount">Positive decimal string, fees included; <see langword="null"/> for a row in another currency, whose amount the user must enter.</param>
 /// <param name="Description">Proposed description, at most 80 characters.</param>
 /// <param name="MerchantKey">Merchant the category is learned for; send back on import. <see langword="null"/> when the row names none.</param>
+/// <param name="Merchant">The same merchant as shown, at most 80 characters; send back on import to keep it on the expense.</param>
 /// <param name="SuggestedCategory">Category last imported for this merchant in the envelope's scope; <see langword="null"/> when none.</param>
 /// <param name="Status"><c>New</c>, <c>AlreadyImported</c> (not selectable), <c>VoidedEarlier</c> (imported and then voided; select only on request) or <c>PossibleDuplicate</c>.</param>
 /// <param name="Kind"><c>Expense</c>, or <c>Cash</c> for a cash withdrawal; select cash only on request.</param>
@@ -22,6 +23,7 @@ public sealed record StatementCandidateDto(
     string? Amount,
     string Description,
     string? MerchantKey,
+    string? Merchant,
     string? SuggestedCategory,
     string Status,
     string Kind,

@@ -32,6 +32,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
             : ownerPersonId?.ToString() ?? throw new BudgetDomainException("A personal envelope needs an owner.");
 
     private readonly List<ExpenseShare> _shares = [];
+    private readonly List<ExpenseCategoryLine> _categoryLines = [];
     private readonly List<ExpenseRevision> _revisions = [];
 
     private Expense() { }
@@ -40,7 +41,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     /// <param name="id">Identifier for the new expense.</param>
     /// <param name="account">The envelope; must accept new entries (not archived).</param>
     /// <param name="amount">Positive amount.</param>
-    /// <param name="category">Reporting category.</param>
+    /// <param name="split">Reporting category, or the lines of a split expense.</param>
     /// <param name="occurredOn">Purchase date.</param>
     /// <param name="funding">Funding source.</param>
     /// <param name="paidBy">Whose money paid; required for <see cref="FundingSource.Individual"/>, forbidden for household funds.</param>
@@ -50,12 +51,13 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     /// <param name="now">Current time, UTC.</param>
     /// <param name="description">Optional short note, already normalised with <see cref="NormalizeDescription"/>.</param>
     /// <param name="importSourceKey">The statement row's source key when imported; its scope follows from the envelope and revision 1 is an <c>Import</c>.</param>
-    /// <exception cref="BudgetDomainException">The envelope is archived, the description is too long, or the funding/payer/participants combination is invalid.</exception>
+    /// <param name="merchant">Optional merchant as shown.</param>
+    /// <exception cref="BudgetDomainException">The envelope is archived, the description or merchant is invalid, the lines do not add up, or the funding/payer/participants combination is invalid.</exception>
     public static Expense Create(
         ExpenseId id,
         BudgetAccount account,
         Money amount,
-        ExpenseCategoryCode category,
+        CategorySplit split,
         DateOnly occurredOn,
         FundingSource funding,
         PersonRef? paidBy,
@@ -64,13 +66,16 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         Guid clientRequestId,
         DateTime now,
         string? description = null,
-        string? importSourceKey = null)
+        string? importSourceKey = null,
+        string? merchant = null)
     {
         if (account.IsArchived)
             throw new BudgetDomainException(ArchivedEnvelopeMessage);
 
         ValidateFunding(funding, paidBy, participants);
+        split.EnsureAddsUpTo(amount);
         description = NormalizeDescription(description);
+        merchant = NormalizeMerchant(merchant);
 
         var expense = new Expense
         {
@@ -78,9 +83,11 @@ public sealed class Expense : AggregateRoot<ExpenseId>
             BudgetId = account.BudgetId,
             BudgetAccountId = account.Id,
             Amount = amount.Amount,
-            Category = category,
+            Category = split.Main,
             OccurredOn = occurredOn,
             Description = description,
+            Merchant = merchant,
+            MerchantKey = merchant is null ? null : ValueObjects.Merchant.KeyOf(merchant),
             FundingSource = funding,
             PaidByPersonId = paidBy?.PersonId,
             PaidByDisplayName = paidBy?.DisplayName,
@@ -96,9 +103,14 @@ public sealed class Expense : AggregateRoot<ExpenseId>
             foreach (var (person, share) in EqualSplit.Compute(amount, participants))
                 expense._shares.Add(new ExpenseShare(id, person, share));
 
+        expense.ReplaceCategoryLines(split, expense.Revision);
+
         var request = new ExpenseRequest(
-            importSourceKey is null ? "Create" : "Import", account.Id.Value, amount.ToString(), category.LegacyCategory, occurredOn, funding,
-            paidBy?.PersonId, [.. participants.Select(p => p.PersonId).Order()], Description: description, CategoryCode: category.Value);
+            importSourceKey is null ? "Create" : "Import", account.Id.Value, amount.ToString(), split.Main.LegacyCategory, occurredOn, funding,
+            paidBy?.PersonId, [.. participants.Select(p => p.PersonId).Order()], Description: description, CategoryCode: split.Main.Value, Merchant: merchant)
+        {
+            Lines = split.ToSnapshots(),
+        };
         expense._revisions.Add(new ExpenseRevision(id, account.BudgetId, 1, addedBy.PersonId, addedBy.DisplayName, clientRequestId, request, null, expense.ToSnapshot(), now));
 
         return expense;
@@ -129,7 +141,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     /// <param name="expectedRevision">The revision the caller saw.</param>
     /// <param name="reason">Short reason, 1–200 characters after trimming.</param>
     /// <param name="amount">New amount.</param>
-    /// <param name="category">New category.</param>
+    /// <param name="split">New category or lines; one category that was not sent as a line is refused for a split expense.</param>
     /// <param name="occurredOn">New purchase date.</param>
     /// <param name="funding">New funding source.</param>
     /// <param name="paidBy">New payer under the same rules as creation.</param>
@@ -139,14 +151,15 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     /// <param name="request">The normalised request, stored with the revision.</param>
     /// <param name="now">Current time, UTC.</param>
     /// <param name="description">New description (replaces the old one; <see langword="null"/> clears it).</param>
+    /// <param name="merchant">New merchant; <see langword="null"/> keeps the current one and a blank text clears it.</param>
     /// <param name="move">The current and new envelope when the correction moves it; see <see cref="EnsureCanMove"/>.</param>
     /// <exception cref="ConflictException">The expense changed since <paramref name="expectedRevision"/>.</exception>
-    /// <exception cref="BudgetDomainException">The expense is void, the reason or description is invalid, the funding combination is invalid, or the move is not allowed.</exception>
+    /// <exception cref="BudgetDomainException">The expense is void, the reason, description or merchant is invalid, the lines do not add up or are missing, the funding combination is invalid, or the move is not allowed.</exception>
     public void Update(
         int expectedRevision,
         string reason,
         Money amount,
-        ExpenseCategoryCode category,
+        CategorySplit split,
         DateOnly occurredOn,
         FundingSource funding,
         PersonRef? paidBy,
@@ -156,6 +169,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         ExpenseRequest request,
         DateTime now,
         string? description = null,
+        string? merchant = null,
         (BudgetAccount From, BudgetAccount To)? move = null)
     {
         EnsureEditable(expectedRevision);
@@ -163,16 +177,23 @@ public sealed class Expense : AggregateRoot<ExpenseId>
             EnsureCanMove(from, to);
         var trimmedReason = NormalizeReason(reason);
         ValidateFunding(funding, paidBy, participants);
+        if (IsSplit && !split.HasLineAmounts)
+            throw new BudgetDomainException("This expense is split across categories. Send its lines, or one line to undo the split.") { Code = BudgetErrorCodes.ExpenseIsSplit };
+        split.EnsureAddsUpTo(amount);
         var normalizedDescription = NormalizeDescription(description);
+        var newMerchant = merchant is null ? Merchant : NormalizeMerchant(merchant);
 
         var sameShares = amount.Amount == Amount
             && participants.Select(p => p.PersonId).Order().SequenceEqual(_shares.Select(s => s.PersonId).Order());
 
         BudgetAccountId = move?.To.Id ?? BudgetAccountId;
         Amount = amount.Amount;
-        Category = category;
+        Category = split.Main;
+        ReplaceCategoryLines(split, Revision + 1);
         OccurredOn = occurredOn;
         Description = normalizedDescription;
+        Merchant = newMerchant;
+        MerchantKey = newMerchant is null ? null : ValueObjects.Merchant.KeyOf(newMerchant);
         FundingSource = funding;
         PaidByPersonId = paidBy?.PersonId;
         PaidByDisplayName = paidBy?.DisplayName;
@@ -197,6 +218,8 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         EnsureEditable(expectedRevision);
         var trimmedReason = NormalizeReason(reason);
 
+        foreach (var line in CurrentCategoryLines().ToList())
+            line.CarryTo(Revision + 1);
         IsVoided = true;
         VoidedAt = now;
         AppendRevision(actor, clientRequestId, request, trimmedReason, now);
@@ -228,6 +251,23 @@ public sealed class Expense : AggregateRoot<ExpenseId>
             else existing.Update(person, share);
         }
     }
+
+    // In place for the same reason as the shares. Lines left over from another revision go too.
+    private void ReplaceCategoryLines(CategorySplit split, int revision)
+    {
+        _categoryLines.RemoveAll(l => split.Lines.All(s => s.Category != l.Category));
+        foreach (var line in split.Lines)
+        {
+            var existing = _categoryLines.Find(l => l.Category == line.Category);
+            if (existing is null) _categoryLines.Add(new ExpenseCategoryLine(Id, line, revision));
+            else existing.Update(line.Amount, revision);
+        }
+    }
+
+    private static string? NormalizeMerchant(string? merchant)
+        => ValueObjects.Merchant.TryNormalize(merchant, out var name)
+            ? name
+            : throw new BudgetDomainException($"A merchant is at most {ValueObjects.Merchant.MaxLength} characters without control characters.");
 
     /// <summary>Collapses whitespace runs to single spaces and trims; blank becomes <see langword="null"/>.</summary>
     /// <param name="description">Raw input.</param>
@@ -282,7 +322,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     /// <summary>Amount, two decimals.</summary>
     public decimal Amount { get; private set; }
 
-    /// <summary>Reporting category.</summary>
+    /// <summary>Reporting category; the main one of a split expense.</summary>
     public ExpenseCategoryCode Category { get; private set; } = default!;
 
     /// <summary>Purchase date.</summary>
@@ -290,6 +330,12 @@ public sealed class Expense : AggregateRoot<ExpenseId>
 
     /// <summary>Optional short note, at most <see cref="MaxDescriptionLength"/> characters; <see langword="null"/> when none.</summary>
     public string? Description { get; private set; }
+
+    /// <summary>Optional merchant as shown, at most 80 characters; <see langword="null"/> when none or recorded before merchants existed.</summary>
+    public string? Merchant { get; private set; }
+
+    /// <summary>The merchant in the form that reports group by; see <see cref="ValueObjects.Merchant.KeyOf"/>.</summary>
+    public string? MerchantKey { get; private set; }
 
     /// <summary>Where the money came from.</summary>
     public FundingSource FundingSource { get; private set; }
@@ -339,6 +385,14 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     /// <summary>The stored equal shares; empty unless individually funded and shared.</summary>
     public IReadOnlyCollection<ExpenseShare> Shares => _shares;
 
+    /// <summary>The stored category lines, including ones left over from another revision; see <see cref="CurrentCategoryLines"/>.</summary>
+    public IReadOnlyCollection<ExpenseCategoryLine> CategoryLines => _categoryLines;
+
+    /// <summary>The lines of this revision; empty when the expense has one category.</summary>
+    public IEnumerable<ExpenseCategoryLine> CurrentCategoryLines() => _categoryLines.Where(l => l.Revision == Revision);
+
+    private bool IsSplit => CurrentCategoryLines().Any();
+
     /// <summary>Immutable revision history, starting with creation.</summary>
     public IReadOnlyCollection<ExpenseRevision> Revisions => _revisions;
 
@@ -349,6 +403,11 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         CategoryCode = Category.Value,
         OccurredOn = OccurredOn,
         Description = Description,
+        Merchant = Merchant,
+        Lines = IsSplit
+            ? [.. CurrentCategoryLines().OrderBy(l => l.Category.Value, StringComparer.Ordinal)
+                .Select(l => new CategoryLineSnapshot { CategoryCode = l.Category.Value, Amount = l.Amount })]
+            : null,
         FundingSource = FundingSource,
         PaidByPersonId = PaidByPersonId,
         PaidByDisplayName = PaidByDisplayName,

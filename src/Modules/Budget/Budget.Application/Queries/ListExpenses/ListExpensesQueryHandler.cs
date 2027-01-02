@@ -14,7 +14,7 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
 
     public async Task<ExpenseListDto> HandleAsync(ListExpensesQuery query, CancellationToken ct = default)
     {
-        var errors = Validate(query, out var category, out var amount);
+        var errors = Validate(query, out var categories, out var amount);
         var scope = query.Scope?.Trim().ToLowerInvariant();
         if (scope is not (null or "shared" or "personal"))
             errors.Add(new ValidationError(nameof(query.Scope), "Scope must be shared or personal."));
@@ -39,7 +39,7 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
             expenses = expenses.Where(e => e.BudgetAccountId == id);
         }
 
-        if (category is { } c) expenses = expenses.Where(e => e.Category == c);
+        if (categories.Count > 0) expenses = expenses.InAnyCategory(categories);
         if (amount is { } a) expenses = expenses.Where(e => e.Amount == a.Amount);
         if (query.From is { } from) expenses = expenses.Where(e => e.OccurredOn >= from);
         if (query.To is { } to) expenses = expenses.Where(e => e.OccurredOn <= to);
@@ -69,10 +69,21 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
             .Select(g => new { Date = g.Key, Total = g.Sum(e => e.Amount), Count = g.Count() })
             .OrderByDescending(d => d.Date)
             .ToListAsync(ct);
+
+        // The count is of expenses; under a category filter the money is only that of the matching lines.
+        var totals = categories.Count == 0
+            ? days.ToDictionary(d => d.Date, d => d.Total)
+            : await active.CategoryAmounts()
+                .Where(a => categories.Contains(a.Category))
+                .GroupBy(a => a.OccurredOn)
+                .Select(g => new { Date = g.Key, Total = g.Sum(a => a.Amount) })
+                .ToDictionaryAsync(d => d.Date, d => d.Total, ct);
         var callerId = caller.PersonId;
-        var yourShare = await active
-            .SelectMany(e => e.Shares.Where(s => s.PersonId == callerId))
-            .SumAsync(s => (decimal?)s.Amount, ct) ?? 0m;
+        decimal? yourShare = categories.Count > 0
+            ? null
+            : await active
+                .SelectMany(e => e.Shares.Where(s => s.PersonId == callerId))
+                .SumAsync(s => (decimal?)s.Amount, ct) ?? 0m;
 
         var rows = await expenses
             .OrderByDescending(e => e.OccurredOn).ThenByDescending(e => e.Id)
@@ -84,20 +95,20 @@ internal sealed class ListExpensesQueryHandler(BudgetAccessService access, IBudg
 
         return new ExpenseListDto(
             [.. rows.Select(r => r.ToDto(caller))], total, page, pageSize,
-            days.Sum(d => d.Count), F(days.Sum(d => d.Total)), F(yourShare),
-            [.. days.Select(d => new ExpenseDayTotalDto(d.Date, F(d.Total), d.Count))]);
+            days.Sum(d => d.Count), F(totals.Values.Sum()), yourShare is { } share ? F(share) : null,
+            [.. days.Select(d => new ExpenseDayTotalDto(d.Date, F(totals[d.Date]), d.Count))]);
     }
 
-    private static List<ValidationError> Validate(ListExpensesQuery query, out ExpenseCategoryCode? category, out Money? amount)
+    private static List<ValidationError> Validate(ListExpensesQuery query, out List<ExpenseCategoryCode> categories, out Money? amount)
     {
         var errors = new List<ValidationError>();
-        category = null;
+        categories = [];
         amount = null;
 
-        if (query.Category is not null)
+        foreach (var sent in query.Categories ?? [])
         {
-            if (CreateExpenseCommandValidator.TryParseCategory(query.Category, out var parsed)) category = parsed;
-            else errors.Add(new ValidationError(nameof(query.Category), "Unknown category."));
+            if (CreateExpenseCommandValidator.TryParseCategory(sent, out var parsed)) categories.Add(parsed);
+            else errors.Add(new ValidationError("Category", "Unknown category."));
         }
 
         if (query.Amount is not null)

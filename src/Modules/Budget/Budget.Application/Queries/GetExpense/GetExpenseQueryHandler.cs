@@ -35,6 +35,9 @@ internal sealed class GetExpenseQueryHandler(BudgetAccessService access, IBudget
                 r.Request.AccountId, s.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), s.ResolveCategory().Value, s.OccurredOn, s.Description,
                 s.FundingSource.ToString(), s.PaidByPersonId, s.PaidByDisplayName, s.AddedByPersonId, s.AddedByDisplayName, s.IsVoided,
                 [.. s.Shares.Select(x => new ExpenseShareDto(
-                    x.PersonId, x.PersonDisplayName, x.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)))]));
+                    x.PersonId, x.PersonDisplayName, x.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)))],
+                s.Merchant,
+                ExpenseReadExtensions.ToLines(
+                    s.ResolveCategory().Value, s.Amount, [.. (s.Lines ?? []).Select(l => new LineRow(l.CategoryCode, l.Amount))])));
     }
 }

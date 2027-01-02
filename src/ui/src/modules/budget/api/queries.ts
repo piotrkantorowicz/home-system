@@ -89,7 +89,9 @@ export function expensesOptions(
   return queryOptions({
     queryKey: budgetQueryKeys.expenses(subject, householdId, { ...filters }),
     queryFn: async ({ signal }) => {
-      const result = await api.GET('/api/budget/expenses', { params: { query: filters }, signal });
+      const { category, ...rest } = filters;
+      const query = category ? { ...rest, category: [category] } : rest;
+      const result = await api.GET('/api/budget/expenses', { params: { query }, signal });
       checkResponse(result);
       if (!result.data) throw new Error('Missing expenses response');
       return result.data;

@@ -21,6 +21,7 @@ const candidate = (key: string, status: string, overrides: Partial<StatementCand
     amount: '12.50',
     description: `Shop ${key}`,
     merchantKey: `SHOP ${key}`,
+    merchant: `Shop ${key}`,
     suggestedCategory: null,
     status,
     kind: 'Expense',
@@ -142,6 +143,7 @@ describe('importRows', () => {
     expect(sent).toHaveLength(2);
     expect(sent[0]).toMatchObject({ sourceKey: 'a', category: 'Health', merchantKey: 'SHOP a' });
     expect(sent[1]).not.toHaveProperty('merchantKey');
+    expect(sent.map((r) => r.merchant)).toEqual(['Shop a', 'Shop b']);
     expect(sent[1]).toMatchObject({
       sourceKey: 'b',
       description: null,

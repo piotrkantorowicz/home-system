@@ -21,6 +21,12 @@ public sealed record ExpenseSnapshot
     /// <summary>Description in this state; <see langword="null"/> when none (and for revisions written before descriptions existed).</summary>
     public string? Description { get; init; }
 
+    /// <summary>Merchant in this state; <see langword="null"/> when none (and for revisions written before merchants existed).</summary>
+    public string? Merchant { get; init; }
+
+    /// <summary>The category lines of a split expense; <see langword="null"/> for one category.</summary>
+    public List<CategoryLineSnapshot>? Lines { get; init; }
+
     /// <summary>Funding source.</summary>
     public required FundingSource FundingSource { get; init; }
 
