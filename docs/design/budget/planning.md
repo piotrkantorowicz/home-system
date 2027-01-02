@@ -213,7 +213,7 @@ F3 in parent §7 is **confirmed**: its user flow, attribution, settlement effect
 
 ### Which rows are offered
 
-Today a row is tested for incoming money and currency before it is tested for an own transfer. Once incoming and foreign rows can be imported, own transfers would be offered with them. The new order, where the first match wins:
+An own transfer is tested before the direction, and the currency is not tested at all. Otherwise a transfer would be offered as income or as a foreign row. The first match wins:
 
 1. Not booked: skipped.
 2. Own transfer: skipped, in either direction and any currency.
@@ -225,7 +225,7 @@ A row in another currency keeps its kind, and also **needs an amount** in the bu
 
 The preview returns the kind of a row next to its status. **Only `New` rows of kind 5 in the budget's currency are ticked by default, and "Select all shown" ticks only those.** Every other kind is chosen row by row.
 
-Cash and own transfers are recognised by the bank's type of operation. An export without types, such as Alior's, gives none: its own transfers and withdrawals stay ordinary rows, ticked when money leaves the account, as today. The review says this for such a file.
+Cash and own transfers are recognised by the bank's type of operation. Alior's export has no types, and the codes that ING uses for them are not known, so neither gives any: their own transfers and withdrawals stay ordinary rows, ticked when money leaves the account, as today. The review says this for such a file.
 
 ### What the user does
 

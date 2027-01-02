@@ -63,18 +63,40 @@ public sealed class StatementSourceKeyTests
         Key(Row(reference: "R1")).ShouldNotBe(Key(Row(reference: "R2")));
     }
 
-    /// <summary>Only booked, outgoing, same-currency purchases are candidates (§3).</summary>
+    /// <summary>Booked, outgoing rows that are not own transfers are candidates, in any currency (§3).</summary>
     [Fact]
     public void SkipReason_ClassifiesRows()
     {
         StatementCandidateRules.SkipReason(Row()).ShouldBeNull();
         StatementCandidateRules.SkipReason(Row(booked: false)).ShouldBe(StatementSkipReason.NotBooked);
         StatementCandidateRules.SkipReason(Row(amount: 10m)).ShouldBe(StatementSkipReason.Incoming);
-        StatementCandidateRules.SkipReason(Row(foreign: true)).ShouldBe(StatementSkipReason.CurrencyMismatch);
+        StatementCandidateRules.SkipReason(Row(foreign: true)).ShouldBeNull();
         StatementCandidateRules.SkipReason(Row(type: "RĘCZNA SPŁATA KARTY KREDYT.")).ShouldBe(StatementSkipReason.OwnTransfer);
         StatementCandidateRules.SkipReason(Row(type: "EXCHANGE")).ShouldBe(StatementSkipReason.OwnTransfer);
-        StatementCandidateRules.SkipReason(Row(type: "WYPŁATA W BANKOMACIE")).ShouldBe(StatementSkipReason.CashWithdrawal);
+        StatementCandidateRules.SkipReason(Row(type: "WYPŁATA W BANKOMACIE")).ShouldBeNull();
     }
+
+    /// <summary>An own transfer is skipped as one in either direction and any currency, so it is never offered.</summary>
+    /// <param name="amount">The signed amount.</param>
+    /// <param name="foreign">Whether the row is in another currency.</param>
+    [Theory]
+    [InlineData(-10, false)]
+    [InlineData(-10, true)]
+    [InlineData(10, false)]
+    [InlineData(10, true)]
+    public void SkipReason_OwnTransfer_ComesBeforeDirectionAndCurrency(int amount, bool foreign)
+        => StatementCandidateRules.SkipReason(Row(amount: amount, foreign: foreign, type: "EXCHANGE")).ShouldBe(StatementSkipReason.OwnTransfer);
+
+    /// <summary>Cash is recognised by the bank's operation type only; a bank without types gives ordinary rows.</summary>
+    /// <param name="type">The bank's operation type.</param>
+    /// <param name="cash">Whether it is a cash withdrawal.</param>
+    [Theory]
+    [InlineData("WYPŁATA W BANKOMACIE", true)]
+    [InlineData("ATM", true)]
+    [InlineData("ZAKUP PRZY UŻYCIU KARTY", false)]
+    [InlineData("", false)]
+    public void Kind_ReadsTheOperationType(string type, bool cash)
+        => StatementCandidateRules.Kind(Row(type: type, title: "BANKOMAT")).ShouldBe(cash ? StatementRowKind.Cash : StatementRowKind.Expense);
 
     /// <summary>Counterparty and title are joined when both exist, and cut to the 80-character expense limit.</summary>
     [Fact]
@@ -83,5 +105,7 @@ public sealed class StatementSourceKeyTests
         StatementText.ExpenseDescription(Row(counterparty: "JAN", title: "CZYNSZ")).ShouldBe("JAN — CZYNSZ");
         StatementText.ExpenseDescription(Row(title: "SKLEP")).ShouldBe("SKLEP");
         StatementText.ExpenseDescription(Row(title: new string('a', 100))).Length.ShouldBe(80);
+        StatementText.ExpenseDescription(Row(amount: -12m, foreign: true)).ShouldBe("12.00 EUR — SKLEP");
+        StatementText.ExpenseDescription(Row(title: new string('a', 100), foreign: true)).ShouldBe("10.00 EUR — " + new string('a', 68));
     }
 }

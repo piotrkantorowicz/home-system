@@ -27,6 +27,7 @@ public sealed class StatementParserTests
         var result = ParseFixture("mbank.csv");
 
         result.Profile.ShouldBe("mbank");
+        result.HasOperationTypes.ShouldBeTrue();
         result.PeriodFrom.ShouldBe(new DateOnly(2026, 10, 19));
         result.PeriodTo.ShouldBe(new DateOnly(2026, 10, 25));
         result.Issues.ShouldBeEmpty();
@@ -46,6 +47,7 @@ public sealed class StatementParserTests
         var result = ParseFixture("pko.csv");
 
         result.Profile.ShouldBe("pko-bp");
+        result.HasOperationTypes.ShouldBeTrue();
         result.Issues.ShouldBeEmpty();
         result.Transactions.ShouldBe(
         [
@@ -62,6 +64,7 @@ public sealed class StatementParserTests
         var result = ParseFixture("ing.csv");
 
         result.Profile.ShouldBe("ing");
+        result.HasOperationTypes.ShouldBeFalse();
         result.PeriodFrom.ShouldBe(new DateOnly(2026, 10, 19));
         result.PeriodTo.ShouldBe(new DateOnly(2026, 10, 25));
         result.Issues.ShouldBeEmpty();
@@ -80,6 +83,7 @@ public sealed class StatementParserTests
         var result = ParseFixture("revolut.csv");
 
         result.Profile.ShouldBe("revolut");
+        result.HasOperationTypes.ShouldBeTrue();
         result.Issues.ShouldBeEmpty();
         result.Transactions.ShouldBe(
         [
@@ -97,6 +101,7 @@ public sealed class StatementParserTests
         var result = ParseFixture("revolut-pl.csv");
 
         result.Profile.ShouldBe("revolut");
+        result.HasOperationTypes.ShouldBeTrue();
         result.Issues.ShouldBeEmpty();
         result.Transactions.ShouldBe(
         [
@@ -113,6 +118,7 @@ public sealed class StatementParserTests
         var result = ParseFixture("alior.csv");
 
         result.Profile.ShouldBe("alior");
+        result.HasOperationTypes.ShouldBeFalse();
         result.PeriodFrom.ShouldBe(new DateOnly(2026, 10, 19));
         result.PeriodTo.ShouldBe(new DateOnly(2026, 10, 25));
         result.Issues.ShouldBeEmpty();
@@ -180,6 +186,7 @@ public sealed class StatementParserTests
         var result = StatementParser.Parse([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(file)], BudgetCurrency.PLN);
 
         result.Profile.ShouldBe("revolut");
+        result.HasOperationTypes.ShouldBeTrue();
         result.Transactions.ShouldHaveSingleItem().Counterparty.ShouldBe("Żabka");
     }
 

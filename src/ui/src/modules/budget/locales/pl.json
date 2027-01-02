@@ -469,9 +469,7 @@
   "import_skip_reason": {
     "NotBooked": "jeszcze niezaksięgowane",
     "Incoming": "wpływ",
-    "CurrencyMismatch": "inna waluta",
-    "OwnTransfer": "przelew między Twoimi kontami",
-    "CashWithdrawal": "wypłata gotówki"
+    "OwnTransfer": "przelew między Twoimi kontami"
   },
   "import_confirm_one": "Importuj {{count}} wydatek",
   "import_confirm_few": "Importuj {{count}} wydatki",
@@ -480,6 +478,14 @@
   "import_include_row": "Importuj {{description}}",
   "import_row_description": "Opis dla: {{description}}",
   "import_row_category": "Kategoria dla: {{description}}",
+  "import_cash_warning": "Na tym wyciągu są wypłaty gotówki. Importuj je tylko wtedy, gdy nie wpisujesz zakupów za gotówkę ręcznie, bo inaczej te pieniądze policzą się dwa razy.",
+  "import_cash_row": "Wypłata gotówki",
+  "import_no_types": "Na wyciągach z tego banku nie da się rozpoznać wypłat gotówki ani przelewów między własnymi kontami. Wyglądają tu jak płatności, więc odznacz te, których nie chcesz.",
+  "import_row_amount": "Kwota w {{currency}}",
+  "import_row_amount_for": "Kwota w {{currency}} dla: {{description}}",
+  "import_row_amount_hint": "Wpisz kwotę, aby móc zaimportować ten wiersz.",
+  "import_entered_duplicate": "Wygląda jak {{description}} z {{day}}. Zaznacz, aby zachować oba.",
+  "import_entered_check_failed": "Nie udało się sprawdzić, czy ten wydatek jest już na liście.",
   "import_status": {
     "New": "Nowy",
     "PossibleDuplicate": "Możliwy duplikat",

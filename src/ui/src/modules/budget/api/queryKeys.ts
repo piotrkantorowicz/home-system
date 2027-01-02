@@ -6,6 +6,7 @@ export const budgetQueryKeys = {
     ['budget', 'overview', subject, householdId] as const,
   accounts: (subject: string | undefined, householdId: string | undefined) =>
     ['budget', 'accounts', subject, householdId] as const,
+  allExpenses: () => ['budget', 'expenses'] as const,
   expenses: (
     subject: string | undefined,
     householdId: string | undefined,

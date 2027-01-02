@@ -51,7 +51,7 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
         var scope = Expense.ImportScopeOf(account.Visibility, account.OwnerPersonId);
         var imported = await AlreadyImportedAsync(budget.Id, scope, [.. candidates.Select(c => c.Key)], ct);
         var voided = await VoidedImportsAsync(budget.Id, caller, [.. candidates.Select(c => c.Key)], ct);
-        var nearby = await NearbyExpensesAsync(caller, [.. candidates.Select(c => c.Transaction)], ct);
+        var nearby = await NearbyExpensesAsync(caller, [.. candidates.Select(c => c.Transaction).Where(t => !t.IsForeignCurrency)], ct);
         var rules = await CategoryRulesAsync(budget.Id, scope, [.. candidates.Select(c => StatementText.MerchantKey(c.Transaction)).OfType<string>().Distinct()], ct);
 
         return new StatementPreviewDto(
@@ -59,7 +59,8 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
             [.. candidates.Select(c => ToCandidate(c.Transaction, c.Key, imported, voided, nearby, rules, caller))],
             [.. rows.Where(r => r.Skip is not null).Select(r => new StatementSkippedRowDto(
                 r.Transaction.LineNumber, r.Transaction.TransactionDate, F(r.Transaction.Amount), r.Transaction.Currency,
-                StatementText.ExpenseDescription(r.Transaction), $"{r.Skip}"))],
+                StatementText.BankDescription(r.Transaction), $"{r.Skip}"))],
+            statement.HasOperationTypes,
             [.. statement.Issues.Select(i => new StatementIssueDto(i.LineNumber, i.Code.ToString()))]);
     }
 
@@ -135,10 +136,12 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
         Dictionary<string, ExpenseCategoryCode> rules, BudgetCaller caller)
     {
         var amount = -t.Amount;
-        List<ExpenseRow> matches = imported.Contains(key)
+        var kind = StatementCandidateRules.Kind(t);
+        List<ExpenseRow> matches = imported.Contains(key) || t.IsForeignCurrency
             ? []
             : [.. nearby.Where(e => e.Amount == amount && Math.Abs(e.OccurredOn.DayNumber - t.TransactionDate.DayNumber) <= DuplicateWindowDays).Take(MaxMatches)];
-        var merchant = StatementText.MerchantKey(t);
+        // A machine is not a merchant: its text often names the shop it stands in, whose rule must not be used or changed.
+        var merchant = kind == StatementRowKind.Cash ? null : StatementText.MerchantKey(t);
         var status = "New";
         if (imported.Contains(key))
             status = "AlreadyImported";
@@ -148,8 +151,9 @@ internal sealed class PreviewStatementImportQueryHandler(BudgetAccessService acc
             status = "PossibleDuplicate";
 
         return new StatementCandidateDto(
-            t.LineNumber, key, t.TransactionDate, F(amount), StatementText.ExpenseDescription(t), merchant,
+            t.LineNumber, key, t.TransactionDate, t.IsForeignCurrency ? null : F(amount), StatementText.ExpenseDescription(t), merchant,
             merchant is not null && rules.TryGetValue(merchant, out var category) ? category.Value : null, status,
+            kind.ToString(), t.IsForeignCurrency ? F(amount) : null, t.IsForeignCurrency ? t.Currency : null,
             [.. matches.Select(m => m.ToDto(caller))]);
     }
 
