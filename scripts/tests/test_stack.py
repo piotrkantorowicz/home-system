@@ -44,6 +44,7 @@ ENV = {
 #   ids                service=container id, new for every created container
 #   listening-<name>   the fake API or UI is up
 #   curl-failures      this many calls of curl still fail
+#   blueprint-failures   the sign-in is not set up yet, and applying the blueprint still fails this many times
 #   fail-migrate, fail-server, never-ready   switches set by a test
 FAKE = r'''
 import json, os, signal, subprocess, sys, time
@@ -94,7 +95,7 @@ def serve(part):
 if name == "docker":
     if args[0] == "info":
         sys.exit(0)
-    rest = [a for a in args if a in ("up", "ps", "stop", "rm", "down", "logs", "config")]
+    rest = [a for a in args if a in ("up", "ps", "stop", "rm", "down", "logs", "config", "exec")]
     command = rest[0]
     services = [a for a in args[args.index(command) + 1:] if a.endswith(("-db", "-redis", "-server", "-worker", "-dashboard", "-storage"))]
     if command == "ps":
@@ -106,6 +107,14 @@ if name == "docker":
         running_file.write_text(" ".join(s for s in running if s not in services))
     elif command == "down":
         running_file.write_text("")
+    elif command == "exec":
+        failures = state / "blueprint-failures"
+        left = int(failures.read_text())
+        if left > 0:
+            failures.write_text(str(left - 1))
+            print("flow is missing")
+            sys.exit(1)
+        failures.unlink()
     elif command == "config":
         print("dietplanner_db_data\nbudget_db_data")
 elif name == "dotnet":
@@ -144,6 +153,8 @@ elif name == "curl":
         up = listens("api")
     elif "openid-configuration" in url or url.endswith("/-/health/ready/"):
         up = "authentik-server" in running
+        if "openid-configuration" in url:
+            up = up and not (state / "blueprint-failures").exists()
     elif url.startswith("http://localhost:" + os.environ["FAKE_DASHBOARD_PORT"]):
         up = "aspire-dashboard" in running
     else:
@@ -390,6 +401,22 @@ class StackTests(unittest.TestCase):
         self.stack("up", "ui", code=1, timeout="1")
         self.assertIn("ui", self.output)
         self.assertIn("ui log line", self.output)
+
+    def test_blueprint_is_applied_until_it_works(self):
+        (self.state / "blueprint-failures").write_text("1")
+        self.stack("up", "infra")
+        applied = self.docker("exec")
+        self.assertEqual(2, len(applied))
+        self.assertEqual(["authentik-worker", "ak", "apply_blueprint", "custom/home-system.yaml"], applied[0][-4:])
+
+    def test_blueprint_that_never_applies_stops_up_with_the_reason(self):
+        (self.state / "blueprint-failures").write_text("99")
+        self.stack("up", "infra", code=1, timeout="1")
+        self.assertIn("flow is missing", self.output)
+
+    def test_blueprint_that_is_there_is_not_applied_again(self):
+        self.stack("up", "infra")
+        self.assertEqual([], self.docker("exec"))
 
     def test_timeout_that_is_no_number_is_refused(self):
         self.stack("up", "ui", code=64, timeout="2s")
