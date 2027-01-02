@@ -78,6 +78,8 @@ const expense = (over: Record<string, unknown>) => ({
   accountId: 'a1',
   amount: '1.00',
   category: 'Groceries',
+  lines: [{ category: over.category ?? 'Groceries', amount: over.amount ?? '1.00' }],
+  merchant: null,
   occurredOn: '2026-10-01',
   description: null,
   fundingSource: 'Individual',

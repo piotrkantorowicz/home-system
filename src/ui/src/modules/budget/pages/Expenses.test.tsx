@@ -19,12 +19,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetLayout } from '../components/BudgetLayout';
 import { budgetModule } from '../index';
+import { BUILT_IN_CATEGORIES } from '../lib/categories';
 import { currentMonth, monthEnd, shiftMonth, todayLocal } from '../lib/dates';
 
 import ExpenseDetailPage from './ExpenseDetailPage';
 import ExpensesPage from './ExpensesPage';
 
 import type { FakeHouseholdState } from '@/test/utils/householdState';
+import type { BoundFunctions, queries } from '@testing-library/react';
 
 import { server } from '@/test/mocks/server';
 import { HouseholdStateContext } from '@/test/utils/householdState';
@@ -73,6 +75,8 @@ const expense = {
   accountId: 'a1',
   amount: '100.00',
   category: 'Groceries',
+  lines: [{ category: 'Groceries', amount: '100.00' }],
+  merchant: null,
   occurredOn: '2026-10-01',
   fundingSource: 'Individual',
   paidByPersonId: 'bea',
@@ -97,6 +101,8 @@ const expense = {
       snapshot: {
         amount: '100.00',
         category: 'Groceries',
+        lines: [{ category: 'Groceries', amount: '100.00' }],
+        merchant: null,
         occurredOn: '2026-10-01',
         fundingSource: 'Individual',
         paidByPersonId: 'bea',
@@ -494,6 +500,8 @@ describe('Add expense', () => {
       amount: '12.50',
       occurredOn: todayLocal(),
       category: 'Transport',
+      lines: null,
+      merchant: null,
       fundingSource: 'Individual',
       paidByPersonId: 'bea',
       participantIds: ['bea'],
@@ -821,6 +829,422 @@ describe('Duplicate hint', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save without checking' }));
     expect(within(dialog).getByRole('button', { name: SAVE })).toBeEnabled();
+  });
+});
+
+describe('Split across categories', () => {
+  const splitExpense = {
+    ...expense,
+    merchant: 'Lidl',
+    lines: [
+      { category: 'Groceries', amount: '70.00' },
+      { category: 'Health', amount: '30.00' },
+    ],
+  };
+  const sent = vi.fn();
+
+  beforeEach(() => {
+    sent.mockClear();
+    server.use(
+      http.post(`${BASE}/api/budget/expenses`, async ({ request }) => {
+        sent(await request.json());
+        return HttpResponse.json({ expenseId: 'new', revision: 1, created: true }, { status: 201 });
+      }),
+      http.put(`${BASE}/api/budget/expenses/e1`, async ({ request }) => {
+        sent(await request.json());
+        return HttpResponse.json({ expenseId: 'e1', revision: 2, created: false });
+      }),
+    );
+  });
+
+  async function openCorrection(stored: Record<string, unknown>) {
+    server.use(http.get(`${BASE}/api/budget/expenses/e1`, () => HttpResponse.json(stored)));
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Reason'), 'typo');
+    return dialog;
+  }
+
+  const save = async (dialog: BoundFunctions<typeof queries>) => {
+    await waitFor(() => {
+      expect(dialog.getByRole('button', { name: SAVE })).toBeEnabled();
+    });
+    await userEvent.click(dialog.getByRole('button', { name: SAVE }));
+  };
+
+  it('sends the lines and the merchant once everything is assigned', async () => {
+    const dialog = within(await openAddForm());
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+    expect(dialog.getByText('Enter the amount to see what is left.')).toBeVisible();
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '100');
+    await userEvent.type(dialog.getByRole('textbox', { name: /Shop or seller/ }), ' Lidl ');
+    await userEvent.selectOptions(dialog.getByLabelText('Category 2'), 'Health');
+    await userEvent.type(dialog.getByLabelText('Groceries, amount in PLN'), '70,00');
+    expect(dialog.getByText('30.00 PLN left to assign.')).toBeVisible();
+
+    await save(dialog);
+    expect(await dialog.findByRole('alert')).toHaveTextContent(/./);
+    expect(sent).not.toHaveBeenCalled();
+
+    await userEvent.type(dialog.getByLabelText('Health, amount in PLN'), '35');
+    expect(
+      dialog.getByText('5.00 PLN too much is assigned.', { selector: '[role=status]' }),
+    ).toBeVisible();
+    await save(dialog);
+    expect(await dialog.findByRole('alert')).toHaveTextContent('5.00 PLN too much is assigned.');
+    expect(sent).not.toHaveBeenCalled();
+    await userEvent.clear(dialog.getByLabelText('Health, amount in PLN'));
+    await userEvent.type(dialog.getByLabelText('Health, amount in PLN'), '30');
+    expect(dialog.getByText('Everything is assigned.')).toBeVisible();
+    await save(dialog);
+
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+    expect(sent.mock.calls[0]?.[0]).toMatchObject({
+      amount: '100',
+      category: null,
+      lines: [
+        { category: 'Groceries', amount: '70.00' },
+        { category: 'Health', amount: '30' },
+      ],
+      merchant: 'Lidl',
+    });
+    expect(listParams.some((p) => p.getAll('category').join() === 'Groceries,Health')).toBe(true);
+  });
+
+  it('offers each category once and goes back to one when the others are removed', async () => {
+    const dialog = within(await openAddForm());
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+    await userEvent.selectOptions(dialog.getByLabelText('Category 2'), 'Health');
+    expect(
+      within(dialog.getByLabelText('Category 1')).queryByRole('option', { name: 'Health' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Add a category' }));
+    expect(dialog.getByLabelText('Category 3')).toBeVisible();
+
+    await userEvent.click(
+      dialog.getAllByRole('button', { name: /^Remove / }).at(-1) ?? document.body,
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove Groceries' }));
+    expect(dialog.getByRole('radio', { name: 'Health' })).toBeChecked();
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '20');
+    await save(dialog);
+
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+    expect(sent.mock.calls[0]?.[0]).toMatchObject({ category: 'Health', lines: null });
+  });
+
+  it('keeps the lines and the merchant in a correction of something else', async () => {
+    const dialog = await openCorrection(splitExpense);
+    await userEvent.type(dialog.getByRole('textbox', { name: /What for/ }), 'Shopping');
+    await save(dialog);
+
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+    expect(sent.mock.calls[0]?.[0]).toMatchObject({
+      category: null,
+      lines: splitExpense.lines,
+      merchant: 'Lidl',
+      description: 'Shopping',
+    });
+  });
+
+  it('ends a split with one line and clears the merchant with an empty one', async () => {
+    const dialog = await openCorrection(splitExpense);
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove Health' }));
+    await userEvent.clear(dialog.getByRole('textbox', { name: /Shop or seller/ }));
+    await save(dialog);
+
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+    expect(sent.mock.calls[0]?.[0]).toMatchObject({
+      category: null,
+      lines: [{ category: 'Groceries', amount: '100.00' }],
+      merchant: '',
+    });
+  });
+
+  it('takes over the lines that somebody else saved, unless the categories were changed here', async () => {
+    let stored: Record<string, unknown> = expense;
+    server.use(
+      http.get(`${BASE}/api/budget/expenses/e1`, () => HttpResponse.json(stored)),
+      http.put(`${BASE}/api/budget/expenses/e1`, async ({ request }) => {
+        const body = (await request.json()) as { expectedRevision: number };
+        sent(body);
+        return body.expectedRevision === 2
+          ? HttpResponse.json({ expenseId: 'e1', revision: 3, created: false })
+          : new HttpResponse(null, { status: 409 });
+      }),
+    );
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Reason'), 'typo');
+    await userEvent.type(dialog.getByRole('textbox', { name: /What for/ }), 'Mine');
+    stored = { ...splitExpense, revision: 2 };
+    await save(dialog);
+    await dialog.findByText(/Someone else changed this expense/);
+    expect(dialog.getByLabelText('Health, amount in PLN')).toHaveValue('30.00');
+
+    await save(dialog);
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledTimes(2);
+    });
+    expect(sent.mock.calls[1]?.[0]).toMatchObject({
+      category: null,
+      lines: splitExpense.lines,
+      merchant: 'Lidl',
+      description: 'Mine',
+    });
+  });
+
+  it('keeps a category that was archived since in a correction', async () => {
+    server.use(
+      http.get(`${BASE}/api/budget/categories`, () =>
+        HttpResponse.json(
+          BUILT_IN_CATEGORIES.map((c) => (c.code === 'Health' ? { ...c, isArchived: true } : c)),
+        ),
+      ),
+    );
+    const dialog = await openCorrection(splitExpense);
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove Groceries' }));
+    expect(dialog.getByRole('radio', { name: /^Health/ })).toBeChecked();
+    await save(dialog);
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+    expect(sent.mock.calls[0]?.[0]).toMatchObject({
+      lines: [{ category: 'Health', amount: '100.00' }],
+    });
+  });
+
+  /** Opens the correction of `before`; the first save is refused, because `after` is stored by then. */
+  async function conflict(
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+    edit: (dialog: BoundFunctions<typeof queries>) => Promise<void>,
+  ) {
+    let stored = before;
+    server.use(
+      http.get(`${BASE}/api/budget/expenses/e1`, () => HttpResponse.json(stored)),
+      http.put(`${BASE}/api/budget/expenses/e1`, async ({ request }) => {
+        const body = (await request.json()) as { expectedRevision: number };
+        sent(body);
+        return body.expectedRevision === 2
+          ? HttpResponse.json({ expenseId: 'e1', revision: 3, created: false })
+          : new HttpResponse(null, { status: 409 });
+      }),
+    );
+    renderAt('/budget/expenses/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Reason'), 'typo');
+    await edit(dialog);
+    stored = { ...after, revision: 2 };
+    await save(dialog);
+    await dialog.findByText(/Someone else changed this expense/);
+    return dialog;
+  }
+
+  it('keeps the lines changed here after a conflict', async () => {
+    const dialog = await conflict(
+      splitExpense,
+      { ...splitExpense, description: 'Theirs' },
+      async (form) => {
+        for (const [name, amount] of [
+          ['Groceries', '60'],
+          ['Health', '40'],
+        ]) {
+          const field = form.getByLabelText(`${name ?? ''}, amount in PLN`);
+          await userEvent.clear(field);
+          await userEvent.type(field, amount ?? '');
+        }
+      },
+    );
+    expect(dialog.getByLabelText('Health, amount in PLN')).toHaveValue('40');
+    expect(dialog.queryByText(/They also split it/)).not.toBeInTheDocument();
+    await save(dialog);
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledTimes(2);
+    });
+    expect(sent.mock.calls[1]?.[0]).toMatchObject({
+      lines: [
+        { category: 'Groceries', amount: '60' },
+        { category: 'Health', amount: '40' },
+      ],
+      description: 'Theirs',
+    });
+  });
+
+  it("shows somebody else's split instead of the one category chosen here, and says so", async () => {
+    const dialog = await conflict(expense, splitExpense, async (form) => {
+      await userEvent.click(form.getByText('Transport', { exact: true }));
+    });
+    expect(dialog.getByText(/They also split it/)).toBeVisible();
+    expect(dialog.getByLabelText('Health, amount in PLN')).toHaveValue('30.00');
+    await save(dialog);
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledTimes(2);
+    });
+    expect(sent.mock.calls[1]?.[0]).toMatchObject({ category: null, lines: splitExpense.lines });
+  });
+
+  it('keeps a split ended here when somebody else changed something else', async () => {
+    const dialog = await conflict(
+      splitExpense,
+      { ...splitExpense, description: 'Theirs' },
+      async (form) => {
+        await userEvent.click(form.getByRole('button', { name: 'Remove Health' }));
+      },
+    );
+    expect(dialog.getByRole('radio', { name: 'Groceries' })).toBeChecked();
+    expect(dialog.queryByText(/They also split it/)).not.toBeInTheDocument();
+  });
+
+  it('takes the sum error away when another line or the total is corrected', async () => {
+    const dialog = within(await openAddForm());
+    const total = dialog.getByLabelText('Amount (PLN)');
+    await userEvent.type(total, '100');
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+    const [first, second] = dialog.getAllByLabelText(/, amount in PLN$/) as [
+      HTMLElement,
+      HTMLElement,
+    ];
+    await userEvent.type(first, '60');
+    await userEvent.type(second, '30');
+    await save(dialog);
+    expect(await dialog.findByRole('alert')).toHaveTextContent('10.00 PLN left to assign.');
+
+    await userEvent.clear(first);
+    await userEvent.type(first, '70');
+    await waitFor(() => {
+      expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+    });
+    expect(second).toBeValid();
+
+    await userEvent.clear(total);
+    await userEvent.type(total, '110');
+    expect(await dialog.findByRole('alert')).toHaveTextContent('10.00 PLN left to assign.');
+    await userEvent.clear(total);
+    await userEvent.type(total, '100');
+    await waitFor(() => {
+      expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('moves the focus on when the pressed button goes away', async () => {
+    const dialog = within(await openAddForm());
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+    expect(dialog.getByLabelText('Groceries, amount in PLN')).toHaveFocus();
+    await userEvent.click(dialog.getByRole('button', { name: 'Add a category' }));
+    const amounts = () => dialog.getAllByLabelText(/, amount in PLN$/);
+    await userEvent.type(amounts()[2] ?? document.body, '3');
+    await userEvent.click(dialog.getAllByRole('button', { name: /^Remove / })[1] ?? document.body);
+    expect(amounts()).toHaveLength(2);
+    expect(amounts()[1]).toHaveFocus();
+    expect(amounts()[1]).toHaveValue('3');
+    await userEvent.click(dialog.getAllByRole('button', { name: /^Remove / })[1] ?? document.body);
+    expect(dialog.getByRole('radio', { name: 'Groceries' })).toHaveFocus();
+  });
+
+  it('lists the categories of every line in the same order', async () => {
+    const dialog = within(await openAddForm());
+    const names = () =>
+      within(dialog.getByLabelText('Category 1'))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+    const before = names();
+    await userEvent.selectOptions(dialog.getByLabelText('Category 1'), before.at(-1) ?? '');
+    await userEvent.selectOptions(dialog.getByLabelText('Category 1'), before[1] ?? '');
+    expect(names()).toEqual(before);
+  });
+
+  it('keeps a line added while the expense before it is being saved', async () => {
+    let answer: () => void = () => undefined;
+    server.use(
+      http.post(`${BASE}/api/budget/expenses`, async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({ expenseId: 'new', revision: 1, created: true }, { status: 201 });
+      }),
+    );
+    const dialog = within(await openAddForm());
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '10');
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+    for (const field of dialog.getAllByLabelText(/, amount in PLN$/))
+      await userEvent.type(field, '5');
+    await waitFor(() => {
+      expect(dialog.getByRole('button', { name: 'Save and add another' })).toBeEnabled();
+    });
+    await userEvent.click(dialog.getByRole('button', { name: 'Save and add another' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Add a category' }));
+    answer();
+    await dialog.findByText(/^Added 10\.00 PLN/);
+    expect(dialog.getByLabelText('Category 3')).toBeVisible();
+  });
+
+  it('shows in the history how a correction split the expense', async () => {
+    const [first] = expense.history;
+    const { lines, merchant } = splitExpense;
+    const split = {
+      ...first,
+      revisionNumber: 2,
+      operation: 'Update',
+      snapshot: { ...first?.snapshot, lines, merchant },
+    };
+    server.use(
+      http.get(`${BASE}/api/budget/expenses/e1`, () =>
+        HttpResponse.json({ ...splitExpense, revision: 2, history: [first, split] }),
+      ),
+    );
+    renderAt('/budget/expenses/e1');
+    const history = within(await screen.findByRole('region', { name: 'History' }));
+    const changes = history.getAllByRole('listitem').map((item) => item.textContent);
+    expect(changes).toContainEqual(
+      expect.stringMatching(/^Category Groceries → Groceries.*70\.00.*, Health.*30\.00/),
+    );
+    expect(changes).toContainEqual(expect.stringMatching(/^Shop or seller .* → Lidl$/));
+  });
+
+  it('starts the next expense without the split and the merchant', async () => {
+    const dialog = within(await openAddForm());
+    await userEvent.type(dialog.getByLabelText('Amount (PLN)'), '10');
+    await userEvent.type(dialog.getByRole('textbox', { name: /Shop or seller/ }), 'Lidl');
+    await userEvent.click(dialog.getByRole('button', { name: 'Split across categories' }));
+    for (const field of dialog.getAllByLabelText(/, amount in PLN$/))
+      await userEvent.type(field, '5');
+    await waitFor(() => {
+      expect(dialog.getByRole('button', { name: 'Save and add another' })).toBeEnabled();
+    });
+    await userEvent.click(dialog.getByRole('button', { name: 'Save and add another' }));
+
+    await dialog.findByText(/^Added 10\.00 PLN/);
+    expect(dialog.getByRole('radio', { name: 'Groceries' })).toBeChecked();
+    expect(dialog.getByRole('textbox', { name: /Shop or seller/ })).toHaveValue('');
+  });
+
+  it('shows the lines and the merchant in the details, and all categories in the list', async () => {
+    server.use(http.get(`${BASE}/api/budget/expenses/e1`, () => HttpResponse.json(splitExpense)));
+    const { unmount } = renderAt('/budget/expenses/e1');
+    const details = within(await screen.findByRole('region', { name: 'Details' }));
+    expect(details.getByText('Lidl')).toBeVisible();
+    expect(details.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+      expect.stringMatching(/^Groceries.*70\.00/),
+      expect.stringMatching(/^Health.*30\.00/),
+    ]);
+    unmount();
+
+    listItems = [splitExpense];
+    renderAt('/budget/expenses');
+    expect((await screen.findAllByText(/Groceries, Health/))[0]).toBeVisible();
   });
 });
 

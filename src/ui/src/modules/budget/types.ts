@@ -6,6 +6,7 @@ export type AccountVisibility = 'Household' | 'Personal';
 export const BUDGET_CURRENCIES = ['PLN', 'EUR', 'USD'] as const;
 export type BudgetCurrency = (typeof BUDGET_CURRENCIES)[number];
 export type Expense = components['schemas']['ExpenseDto'];
+export type ExpenseLine = components['schemas']['ExpenseLineDto'];
 export type ExpenseRevision = components['schemas']['ExpenseRevisionDto'];
 export type FundingSource = 'Individual' | 'HouseholdFunds';
 export type Category = components['schemas']['CategoryDto'];
@@ -14,7 +15,8 @@ export interface ExpenseFilters {
   page?: number;
   pageSize?: number;
   accountId?: string;
-  category?: string;
+  /** An expense matches with any of its categories. */
+  categories?: string[];
   amount?: string;
   from?: string;
   to?: string;
@@ -29,7 +31,11 @@ export interface ExpenseInput {
   accountId: string;
   amount: string;
   occurredOn: string;
-  category: string;
+  /** One of the two: a category, or the lines of a split. One line ends the split of a saved expense. */
+  category: string | null;
+  lines: ExpenseLine[] | null;
+  /** In a correction an empty one clears it. */
+  merchant: string | null;
   fundingSource: FundingSource | null;
   paidByPersonId: string | null;
   participantIds: string[];

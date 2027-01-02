@@ -73,6 +73,32 @@ describe('diffSnapshots', () => {
     ]);
   });
 
+  it('lists the lines when the expense was split or is split now, and a changed merchant', () => {
+    const one = snap().lines;
+    const two = [
+      { category: 'Groceries', amount: '70.00' },
+      { category: 'Health', amount: '30.00' },
+    ];
+    const split = snap({ lines: two });
+    expect(diffSnapshots(snap(), split)).toEqual([{ field: 'lines', from: one, to: two }]);
+    expect(diffSnapshots(split, snap())).toEqual([{ field: 'lines', from: two, to: one }]);
+    expect(diffSnapshots(split, snap({ lines: two.toReversed() }))).toEqual([]);
+    expect(
+      diffSnapshots(
+        split,
+        snap({
+          lines: [
+            { category: 'Groceries', amount: '60.00' },
+            { category: 'Health', amount: '40.00' },
+          ],
+        }),
+      ).map((c) => c.field),
+    ).toEqual(['lines']);
+    expect(diffSnapshots(snap(), snap({ merchant: 'Lidl' }))).toEqual([
+      { field: 'merchant', from: '', to: 'Lidl' },
+    ]);
+  });
+
   it('reports payer, description and void', () => {
     const next = snap({
       paidByPersonId: 'b',

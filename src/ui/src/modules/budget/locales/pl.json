@@ -118,6 +118,7 @@
   "expense_rejected": "Tych danych nie można zapisać. Sprawdź płatnika, osoby i kopertę.",
   "expense_conflict": "Ktoś inny zmienił ten wydatek. Twoje zmiany nadal tu są, a reszta pokazuje najnowszą wersję. Sprawdź i zapisz ponownie.",
   "expense_conflict_voided": "Ktoś inny anulował ten wydatek, więc nie można go już zmienić.",
+  "expense_conflict_split": "Wydatek został też podzielony, więc zamiast wybranej przez Ciebie kategorii widać nowy podział.",
   "void_conflict": "Ktoś inny zmienił ten wydatek. Strona pod spodem pokazuje najnowszą wersję. Podany powód nadal tu jest: anuluj wydatek ponownie, jeśli nadal chcesz.",
   "void": "Anuluj",
   "void_expense": "Anuluj wydatek",
@@ -579,5 +580,16 @@
     "pink": "Różowy",
     "brown": "Brązowy",
     "grey": "Szary"
-  }
+  },
+  "merchant": "Sklep lub sprzedawca",
+  "field_merchant": "Sklep lub sprzedawca",
+  "split_categories": "Podziel na kategorie",
+  "line_category": "Kategoria {{number}}",
+  "line_amount": "{{name}}, kwota w {{currency}}",
+  "line_remove": "Usuń: {{name}}",
+  "line_add": "Dodaj kategorię",
+  "lines_need_amount": "Wpisz kwotę, aby zobaczyć, ile zostało.",
+  "lines_complete": "Cała kwota jest przypisana.",
+  "lines_left": "Zostało do przypisania: {{amount}}.",
+  "lines_over": "Przypisano za dużo o {{amount}}."
 }

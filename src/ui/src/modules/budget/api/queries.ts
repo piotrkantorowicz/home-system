@@ -111,8 +111,8 @@ export function expensesOptions(
   return queryOptions({
     queryKey: budgetQueryKeys.expenses(subject, householdId, { ...filters }),
     queryFn: async ({ signal }) => {
-      const { category, ...rest } = filters;
-      const query = category ? { ...rest, category: [category] } : rest;
+      const { categories, ...rest } = filters;
+      const query = categories ? { ...rest, category: categories } : rest;
       const result = await api.GET('/api/budget/expenses', { params: { query }, signal });
       checkResponse(result);
       if (!result.data) throw new Error('Missing expenses response');
@@ -440,6 +440,8 @@ async function mutateExpense(action: ExpenseAction) {
       amount: input.amount,
       occurredOn: input.occurredOn,
       category: input.category,
+      lines: input.lines,
+      merchant: input.merchant,
       fundingSource: input.fundingSource,
       paidByPersonId: input.paidByPersonId,
       participantIds: input.participantIds,

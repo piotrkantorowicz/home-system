@@ -102,6 +102,51 @@ test.describe('Budget expenses', () => {
     ).toBeVisible();
   });
 
+  test('a receipt with two categories is split, shown by line and corrected', async ({ page }) => {
+    const name = `Split ${String(Date.now())}`;
+
+    await page.goto('/budget');
+    await ensureBudget(page);
+    await createEnvelope(page, name, 'Household');
+    await page.goto('/budget/expenses');
+    await page.getByRole('button', { name: 'Add expense' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('Household account', { exact: true }).click();
+    await dialog.getByLabel('Envelope').selectOption({ label: `${name} · shared` });
+    await dialog.getByLabel(/^Amount/).fill('301,00');
+    await dialog.getByLabel('What for').fill(name);
+    await dialog.getByLabel('Shop or seller').fill('Lidl');
+    await dialog.getByRole('button', { name: 'Split across categories' }).click();
+    await dialog.getByLabel('Category 1').selectOption('Groceries');
+    await dialog.getByLabel('Category 2').selectOption('Health');
+    await dialog.getByLabel('Groceries, amount in').fill('200,50');
+    await expect(dialog.getByText('100.50 PLN left to assign.')).toBeVisible();
+    await dialog.getByLabel('Health, amount in').fill('100,50');
+    await expect(dialog.getByText('Everything is assigned.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Save 301.00' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('link', { name: new RegExp(name) }).click();
+    const details = page.getByRole('region', { name: 'Details' });
+    await expect(details.getByText('Lidl')).toBeVisible();
+    await expect(details.getByRole('listitem')).toHaveText([
+      /Groceries.*200\.50/,
+      /Health.*100\.50/,
+    ]);
+
+    await page.getByRole('button', { name: 'Correct' }).click();
+    const correct = page.getByRole('dialog');
+    await correct.getByLabel('Groceries, amount in').fill('201');
+    await correct.getByLabel('Health, amount in').fill('100');
+    await correct.getByLabel('Reason').fill('typo');
+    await correct.getByRole('button', { name: /^Save/ }).click();
+    await expect(correct).toBeHidden();
+    await expect(details.getByRole('listitem')).toHaveText([
+      /Groceries.*201\.00/,
+      /Health.*100\.00/,
+    ]);
+  });
+
   test('on a short phone viewport the amount takes focus and Save stays reachable', async ({
     page,
   }) => {

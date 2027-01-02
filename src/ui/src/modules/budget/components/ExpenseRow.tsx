@@ -20,7 +20,7 @@ export function ExpenseRow({ expense: e, envelopeName, myPersonId }: ExpenseRowP
   // The detail page's breadcrumb returns to the list as it was.
   const { search } = useLocation();
   const categories = useCategories();
-  const category = categories.name(e.category);
+  const category = categories.namesOf(e);
   const myShare = e.shares.find((s) => s.personId === myPersonId);
   const split =
     e.shares.length === 0
