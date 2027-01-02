@@ -1,6 +1,7 @@
 namespace Budget.Application.Commands.ImportExpenses;
 
 using Budget.Application.Common;
+using Budget.Application.Persistence;
 using Budget.Application.StatementImports;
 using Budget.Domain.Abstractions;
 using Budget.Domain.Aggregates;
@@ -20,6 +21,7 @@ internal sealed class ImportExpensesCommandHandler(
     IExpenseRepository expenses,
     ICategoryRuleRepository categoryRules,
     IBudgetUnitOfWork unitOfWork,
+    IBudgetReadDbContext db,
     TimeProvider clock) : ICommandHandler<ImportExpensesCommand, ImportExpensesResult>
 {
     public async Task<ImportExpensesResult> HandleAsync(ImportExpensesCommand command, CancellationToken ct = default)
@@ -53,6 +55,7 @@ internal sealed class ImportExpensesCommandHandler(
 
         await EnsureNotImportedAsync(account, rows, ct);
 
+        var categories = await db.ReadCategoriesAsync(account.BudgetId, ct);
         var now = clock.GetUtcNow().UtcDateTime;
         List<Guid> ids = new(rows.Count);
         for (var i = 0; i < rows.Count; i++)
@@ -61,16 +64,18 @@ internal sealed class ImportExpensesCommandHandler(
             Expense expense;
             try
             {
+                var category = request.ResolveCategory();
+                categories.EnsureUsable(category);
                 var (paidBy, participants) = ExpenseParties.Resolve(caller, target, request.FundingSource, row.PaidByPersonId, row.ParticipantIds);
                 expense = Expense.Create(
                     ExpenseId.New(), target, amount,
-                    request.Category, row.OccurredOn, request.FundingSource, paidBy, caller.Self, participants,
+                    category, row.OccurredOn, request.FundingSource, paidBy, caller.Self, participants,
                     requestId, now, request.Description, row.SourceKey);
             }
             catch (BudgetDomainException e)
             {
                 // Same 0-based Rows[i] the validator uses, so the UI highlights one row for either error.
-                throw new BudgetDomainException($"Rows[{i}]: {e.Message}");
+                throw new BudgetDomainException($"Rows[{i}]: {e.Message}") { Code = e.Code, Extensions = e.Extensions };
             }
 
             await expenses.AddAsync(expense, ct);
@@ -118,11 +123,11 @@ internal sealed class ImportExpensesCommandHandler(
         BudgetId budgetId, string scope, IEnumerable<PendingRow> rows,
         DateTime now, CancellationToken ct)
     {
-        Dictionary<string, ExpenseCategory> chosen = [];
+        Dictionary<string, ExpenseCategoryCode> chosen = [];
         foreach (var (row, _, _, _, request) in rows)
         {
             if (row.MerchantKey is not null && StatementText.MerchantKey(row.MerchantKey) is { } merchant)
-                chosen[merchant] = request.Category;
+                chosen[merchant] = request.ResolveCategory();
         }
 
         if (chosen.Count == 0)
@@ -143,14 +148,17 @@ internal sealed class ImportExpensesCommandHandler(
     {
         if (!Money.TryParsePositive(row.Amount, out var amount))
             throw new InvalidOperationException("Unvalidated amount.");
+        if (!ExpenseCategoryCode.TryParse(row.Category, out var category))
+            throw new InvalidOperationException("Unvalidated category.");
         var funding = row.FundingSource is null
             ? FundingSource.Individual
             : Enum.Parse<FundingSource>(row.FundingSource.Trim(), ignoreCase: true);
         var payerId = account.Visibility == AccountVisibility.Personal ? account.OwnerPersonId : row.PaidByPersonId;
 
         return new PendingRow(row, account, amount, requestId, new ExpenseRequest(
-            "Import", account.Id.Value, amount.ToString(), Enum.Parse<ExpenseCategory>(row.Category.Trim(), ignoreCase: true),
-            row.OccurredOn, funding, payerId, [.. (row.ParticipantIds ?? []).Order()], Description: Expense.NormalizeDescription(row.Description)));
+            "Import", account.Id.Value, amount.ToString(), category.LegacyCategory,
+            row.OccurredOn, funding, payerId, [.. (row.ParticipantIds ?? []).Order()], Description: Expense.NormalizeDescription(row.Description),
+            CategoryCode: category.Value));
     }
 
     /// <summary>A row with its envelope and normalised request.</summary>

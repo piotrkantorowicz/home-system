@@ -55,7 +55,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         ExpenseId id,
         BudgetAccount account,
         Money amount,
-        ExpenseCategory category,
+        ExpenseCategoryCode category,
         DateOnly occurredOn,
         FundingSource funding,
         PersonRef? paidBy,
@@ -97,8 +97,8 @@ public sealed class Expense : AggregateRoot<ExpenseId>
                 expense._shares.Add(new ExpenseShare(id, person, share));
 
         var request = new ExpenseRequest(
-            importSourceKey is null ? "Create" : "Import", account.Id.Value, amount.ToString(), category, occurredOn, funding,
-            paidBy?.PersonId, [.. participants.Select(p => p.PersonId).Order()], Description: description);
+            importSourceKey is null ? "Create" : "Import", account.Id.Value, amount.ToString(), category.LegacyCategory, occurredOn, funding,
+            paidBy?.PersonId, [.. participants.Select(p => p.PersonId).Order()], Description: description, CategoryCode: category.Value);
         expense._revisions.Add(new ExpenseRevision(id, account.BudgetId, 1, addedBy.PersonId, addedBy.DisplayName, clientRequestId, request, null, expense.ToSnapshot(), now));
 
         return expense;
@@ -146,7 +146,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         int expectedRevision,
         string reason,
         Money amount,
-        ExpenseCategory category,
+        ExpenseCategoryCode category,
         DateOnly occurredOn,
         FundingSource funding,
         PersonRef? paidBy,
@@ -283,7 +283,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     public decimal Amount { get; private set; }
 
     /// <summary>Reporting category.</summary>
-    public ExpenseCategory Category { get; private set; }
+    public ExpenseCategoryCode Category { get; private set; } = default!;
 
     /// <summary>Purchase date.</summary>
     public DateOnly OccurredOn { get; private set; }
@@ -345,7 +345,8 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     private ExpenseSnapshot ToSnapshot() => new()
     {
         Amount = Amount,
-        Category = Category,
+        Category = Category.LegacyCategory,
+        CategoryCode = Category.Value,
         OccurredOn = OccurredOn,
         Description = Description,
         FundingSource = FundingSource,

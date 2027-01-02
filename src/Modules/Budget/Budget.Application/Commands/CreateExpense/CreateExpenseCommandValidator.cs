@@ -1,5 +1,6 @@
 namespace Budget.Application.Commands.CreateExpense;
 
+using System.Diagnostics.CodeAnalysis;
 using Budget.Domain.Aggregates;
 using Budget.Domain.ValueObjects;
 using Shared.Abstractions.Cqrs;
@@ -33,8 +34,9 @@ internal sealed class CreateExpenseCommandValidator : ICommandValidator<CreateEx
     internal static bool ValidDescription(string? description)
         => Expense.TryNormalizeDescription(description, out _);
 
-    internal static bool TryParseCategory(string? value, out ExpenseCategory category)
-        => TryParseEnum(value, out category);
+    /// <summary>Checks the form of a code only; the handler checks that the budget has the category.</summary>
+    internal static bool TryParseCategory(string? value, [NotNullWhen(true)] out ExpenseCategoryCode? category)
+        => ExpenseCategoryCode.TryParse(value, out category);
 
     internal static bool TryParseFunding(string? value, out FundingSource funding)
         => TryParseEnum(value, out funding);

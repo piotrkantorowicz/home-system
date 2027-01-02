@@ -18,7 +18,7 @@ using Shared.Infrastructure.Web;
 internal sealed class BudgetContextTools
 {
     [McpServerTool(Name = "get_budget_context", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Returns the household budget (null until it is set up in the app), the active envelopes the caller can see, the category and funding source codes, and the owners and adults who can pay for or share a household expense. Call it first: other budget tools take ids and codes from it.")]
+    [Description("Returns the household budget (null until it is set up in the app), the active envelopes the caller can see, the active categories with code and name (the household can add, rename and archive them), the funding source codes, and the owners and adults who can pay for or share a household expense. Call it first: other budget tools take ids and codes from it.")]
     public static Task<BudgetContextDto> GetBudgetContext(
         McpToolUser user,
         IQueryDispatcher dispatcher,

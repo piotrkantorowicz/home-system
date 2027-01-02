@@ -11,7 +11,6 @@ using Shared.Abstractions.Cqrs;
 internal sealed class GetBudgetContextQueryHandler(BudgetAccessService access, IBudgetReadDbContext db)
     : IQueryHandler<GetBudgetContextQuery, BudgetContextDto>
 {
-    private static readonly IReadOnlyList<string> Categories = Enum.GetNames<ExpenseCategory>();
     private static readonly IReadOnlyList<string> FundingSources = Enum.GetNames<FundingSource>();
 
     public async Task<BudgetContextDto> HandleAsync(GetBudgetContextQuery query, CancellationToken ct = default)
@@ -33,6 +32,8 @@ internal sealed class GetBudgetContextQueryHandler(BudgetAccessService access, I
                 .Select(AccountVisibilityFilter.ToDto)
                 .ToListAsync(ct);
 
+        var categories = budget is null ? CategoryReadExtensions.Overlay([]) : await db.ReadCategoriesAsync(budget.Id, ct);
+
         List<BudgetParticipantDto> participants = caller.Adults
             .OrderBy(m => m.DisplayName, StringComparer.Ordinal).ThenBy(m => m.PersonId)
             .Select(m => new BudgetParticipantDto(m.PersonId, m.DisplayName))
@@ -40,6 +41,9 @@ internal sealed class GetBudgetContextQueryHandler(BudgetAccessService access, I
 
         return new BudgetContextDto(
             budget is null ? null : new BudgetDto(budget.Id.Value, budget.Currency.ToString()),
-            accounts, Categories, FundingSources, participants);
+            accounts,
+            [.. categories.Where(c => !c.IsArchived).Select(c => new BudgetContextCategoryDto(
+                c.Code, BuiltInCategories.ShownNames(ExpenseCategoryCode.From(c.Code), c.Name)[0]))],
+            FundingSources, participants);
     }
 }

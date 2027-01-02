@@ -86,8 +86,8 @@ internal sealed class GetSummaryQueryHandler(BudgetAccessService access, IBudget
         var categories = sums
             .GroupBy(s => s.Category)
             .Select(g => (Category: g.Key, Total: g.Sum(s => s.Total)))
-            .OrderByDescending(c => c.Total).ThenBy(c => c.Category.ToString(), StringComparer.Ordinal)
-            .Select(c => new SummaryCategoryDto(c.Category.ToString(), F(c.Total)))
+            .OrderByDescending(c => c.Total).ThenBy(c => c.Category.Value, StringComparer.Ordinal)
+            .Select(c => new SummaryCategoryDto(c.Category.Value, F(c.Total)))
             .ToList();
 
         var spent = spentByAccount.Values.Sum();

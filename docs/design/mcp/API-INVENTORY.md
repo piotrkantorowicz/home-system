@@ -19,12 +19,12 @@ Every tool is a hand-written, typed adapter (see `docs/rules/backend-api-pattern
 |---|---:|---:|---:|---:|
 | DietPlanner | 49 | 14 | 34 | 1 |
 | Household | 20 | 0 | 17 | 3 |
-| Budget | 29 | 0 | 29 | 0 |
+| Budget | 34 | 0 | 34 | 0 |
 | Investments | 17 | 0 | 17 | 0 |
 | Notifications | 11 | 0 | 11 (5 admin) | 0 |
 | Operations | 5 | 0 | 5 (admin) | 0 |
 | Host | 7 | 0 | 0 | 7 |
-| **Total** | **138** | **14** | **113** | **11** |
+| **Total** | **143** | **14** | **118** | **11** |
 
 "In epic #605" counts routes whose behaviour a first-epic tool covers. Several of them
 share one tool: `get_diet_context` reads profile, goals, meal schedule and reminder
@@ -63,6 +63,11 @@ existing admin policy, never the everyday write grant).
 | PUT | `/api/budget/accounts/{id:guid}` | RenameBudgetAccount | write | `rename_account` | Budget epic (#662) |
 | POST | `/api/budget/accounts/{id:guid}/archive` | ArchiveBudgetAccount | destructive | `archive_account` | Budget epic (#662) |
 | POST | `/api/budget/accounts/{id:guid}/restore` | RestoreBudgetAccount | write | `restore_account` | Budget epic (#662) |
+| GET | `/api/budget/categories` | ListBudgetCategories | read | `get_budget_context` (`Categories`, active only) | #1434 |
+| POST | `/api/budget/categories` | CreateBudgetCategory | write | tbd | Budget planning epic |
+| PUT | `/api/budget/categories/{code}` | UpdateBudgetCategory | write | tbd | Budget planning epic |
+| POST | `/api/budget/categories/{code}/archive` | ArchiveBudgetCategory | destructive | tbd | Budget planning epic |
+| POST | `/api/budget/categories/{code}/restore` | RestoreBudgetCategory | write | tbd | Budget planning epic |
 | GET | `/api/budget/expenses` | ListBudgetExpenses | read | `search_expenses` | Budget epic (#660) |
 | GET | `/api/budget/expenses/{id:guid}` | GetBudgetExpense | read | `get_expense` | Budget epic (#660) |
 | POST | `/api/budget/expenses` | CreateBudgetExpense | write | `create_expense` (`operationKey` = ClientRequestId) | Budget epic (#661) |

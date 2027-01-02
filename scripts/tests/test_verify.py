@@ -195,11 +195,12 @@ class VerifyTests(unittest.TestCase):
                 for name in checks:
                     self.assertRegex(summary, rf"{name} +{'❌ FAIL' if name == failing else '✅ pass'}")
 
-    def test_the_tool_catalog_and_tool_projects_run_the_ui_checks(self):
-        # The UI names every assistant tool, and its test reads these backend files.
+    def test_backend_files_that_ui_tests_read_run_the_ui_checks(self):
+        # UI tests compare the texts with the tool catalogs, enums and names of the backend.
         for path in (
             "src/Modules/Demo/Demo.IntegrationTests/Mcp/tool-schemas.json",
             "src/Modules/Demo/Demo.Mcp/Demo.Mcp.csproj",
+            "src/Modules/Demo/Demo.Domain/ValueObjects/Names.cs",
         ):
             with self.subTest(path=path), tempfile.TemporaryDirectory() as temp:
                 root, env = self.ui_repo(temp, "exit 0\n")

@@ -9,8 +9,11 @@ public sealed record ExpenseSnapshot
     /// <summary>Expense amount.</summary>
     public required decimal Amount { get; init; }
 
-    /// <summary>Category code.</summary>
+    /// <summary>The category's number, kept for versions that know only the built-in ones. Read <see cref="ResolveCategory"/> instead.</summary>
     public required ExpenseCategory Category { get; init; }
+
+    /// <summary>Category code; <see langword="null"/> in a state stored before budgets had their own categories.</summary>
+    public string? CategoryCode { get; init; }
 
     /// <summary>Purchase date.</summary>
     public required DateOnly OccurredOn { get; init; }
@@ -38,4 +41,8 @@ public sealed record ExpenseSnapshot
 
     /// <summary>The stored shares.</summary>
     public required List<ShareSnapshot> Shares { get; init; }
+
+    /// <summary>The category: the code when stored, otherwise the built-in category with the stored number.</summary>
+    public ExpenseCategoryCode ResolveCategory()
+        => CategoryCode is null ? ExpenseCategoryCode.From(Category) : ExpenseCategoryCode.From(CategoryCode);
 }

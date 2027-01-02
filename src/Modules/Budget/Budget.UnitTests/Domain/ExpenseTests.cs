@@ -115,7 +115,7 @@ public sealed class ExpenseTests
         a.Matches(a with { }).ShouldBeTrue();
         a.Matches(a with { Amount = "100.01" }).ShouldBeFalse();
         a.Matches(a with { ParticipantIds = [Alex.PersonId] }).ShouldBeFalse();
-        a.Matches(a with { Category = ExpenseCategory.Other }).ShouldBeFalse();
+        a.Matches(a with { CategoryCode = "Other" }).ShouldBeFalse();
     }
 
     private static ExpenseRequest UpdateRequest(Expense e, int expected, string amount) => new(
