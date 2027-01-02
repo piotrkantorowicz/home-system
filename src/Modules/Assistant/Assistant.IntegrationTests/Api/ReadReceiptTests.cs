@@ -1,11 +1,11 @@
 namespace Assistant.IntegrationTests.Api;
 
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Assistant.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 
 /// <summary>#1436 — one receipt photo in, checked fields out; nothing is recorded, stored or logged.</summary>
@@ -114,6 +114,21 @@ public sealed class ReadReceiptTests(AssistantDatabaseFixture databases) : IClas
         receipt.EnumerateObject().ShouldAllBe(p => p.Value.ValueKind == JsonValueKind.Null);
     }
 
+    /// <summary>A refused or cut-off answer is not trusted, even when it parses.</summary>
+    /// <param name="reason">Why the model stopped.</param>
+    [Theory]
+    [InlineData("content_filter")]
+    [InlineData("length")]
+    public async Task ReadReceipt_RefusedOrCutOff_ReturnsEmptyFields(string reason)
+    {
+        var me = await BudgetOwnerAsync(_factory);
+        _factory.Model.Answers(Answer(), finishReason: new ChatFinishReason(reason));
+
+        JsonElement receipt = await ReadAsync(me);
+
+        receipt.EnumerateObject().ShouldAllBe(p => p.Value.ValueKind == JsonValueKind.Null);
+    }
+
     /// <summary>A category the household added is accepted by its code; an archived one is not offered and not accepted.</summary>
     [Fact]
     public async Task ReadReceipt_HouseholdCategories_OnlyActiveOnesAreAccepted()
@@ -165,6 +180,7 @@ public sealed class ReadReceiptTests(AssistantDatabaseFixture databases) : IClas
     [InlineData("image/png", "/9j/4AAQSkZJRg==", "could not be read")]
     [InlineData("image/jpeg", "not base64!", "could not be read")]
     [InlineData(null, null, "JPEG, PNG or WebP")]
+    [InlineData("image/jpeg", null, "JPEG, PNG or WebP")]
     public async Task ReadReceipt_BadPhoto_Returns400WithoutCallingModel(string? mediaType, string? data, string error)
     {
         var me = await BudgetOwnerAsync(_factory);
@@ -264,6 +280,40 @@ public sealed class ReadReceiptTests(AssistantDatabaseFixture databases) : IClas
         ];
         foreach (string text in new[] { merchant, Convert.ToBase64String(Photo) })
             written.ShouldAllBe(w => !w.Contains(text, StringComparison.Ordinal));
+    }
+
+    /// <summary>The reader names a failure by its type only, because a provider's message can quote the request.</summary>
+    [Fact]
+    public async Task ReadReceipt_ProviderFails_LogsTheTypeOnly()
+    {
+        var me = await BudgetOwnerAsync(_factory);
+        string quoted = $"{Guid.CreateVersion7():N}";
+        _factory.Model.FailsAfterStreaming(Answer(), $"bad request: {quoted}");
+
+        (await PostAsync(me)).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+
+        FakeLogRecord failure = _factory.Services.GetFakeLogCollector().GetSnapshot()
+            .Single(r => r.Category?.EndsWith("ReceiptReader", StringComparison.Ordinal) == true && r.Level == LogLevel.Error);
+        failure.Message.ShouldBe("Receipt reading failed: HttpRequestException");
+        failure.Exception.ShouldBeNull();
+    }
+
+    /// <summary>An OpenAI-compatible provider gets the configured cap on the answer; its client has no default of its own.</summary>
+    /// <param name="provider">Configured provider.</param>
+    [Theory]
+    [InlineData("OpenAI")]
+    [InlineData("XAI")]
+    public async Task ReadReceipt_OpenAICompatibleProvider_SendsTheOutputCap(string provider)
+    {
+        using var factory = new AssistantApiFactory(
+            databases,
+            new Dictionary<string, string?> { ["Assistant:Provider"] = provider, ["Assistant:Model"] = "test-model", ["Assistant:MaxOutputTokens"] = "777" },
+            realProvider: true);
+        var me = await BudgetOwnerAsync(factory);
+
+        (await PostAsync(me)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        JsonElement.Parse(factory.Provider.Requests.ShouldHaveSingleItem().Body).GetProperty("max_completion_tokens").GetInt32().ShouldBe(777);
     }
 
     /// <summary>Anthropic gets the photo as an image block and the schema as its output format.</summary>

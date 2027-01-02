@@ -18,8 +18,9 @@ using Shared.Infrastructure.Web;
 /// <param name="chat">The configured provider's client.</param>
 /// <param name="invoker">Reads the budget's currency and categories as the caller.</param>
 /// <param name="usage">Per-user token budget; the call is counted also when it fails.</param>
+/// <param name="options">The cap on the tokens of one answer, the same as in the chat.</param>
 /// <param name="logger">Logs token counts and the type of a failure; never the photo or what was read from it.</param>
-internal sealed partial class ReceiptReader(IChatClient chat, McpToolInvoker invoker, AssistantUsage usage, ILogger<ReceiptReader> logger)
+internal sealed partial class ReceiptReader(IChatClient chat, McpToolInvoker invoker, AssistantUsage usage, AssistantOptions options, ILogger<ReceiptReader> logger)
 {
     private const int MaxMerchantLength = 80;
 
@@ -50,7 +51,11 @@ internal sealed partial class ReceiptReader(IChatClient chat, McpToolInvoker inv
         }
         """);
 
-    private static readonly ChatOptions Options = new() { ResponseFormat = ChatResponseFormat.ForJsonSchema(Schema, "receipt") };
+    private readonly ChatOptions _chatOptions = new()
+    {
+        ResponseFormat = ChatResponseFormat.ForJsonSchema(Schema, "receipt"),
+        MaxOutputTokens = options.MaxOutputTokens,
+    };
 
     private static readonly ReceiptAnswer Nothing = new(null, null, null, null, null);
 
@@ -84,7 +89,7 @@ internal sealed partial class ReceiptReader(IChatClient chat, McpToolInvoker inv
             return null;
         }
 
-        return Check(answer, budgetCurrency, [.. categories.EnumerateArray().Select(c => c.GetProperty("code").GetString()!)]);
+        return Check(answer, budgetCurrency, [.. categories.EnumerateArray().Select(c => c.GetProperty("code").GetString()).OfType<string>()]);
     }
 
     private async Task<(string Currency, JsonElement Categories)> ReadBudgetAsync(ClaimsPrincipal user, CancellationToken ct)
@@ -102,7 +107,8 @@ internal sealed partial class ReceiptReader(IChatClient chat, McpToolInvoker inv
 
         JsonElement context = JsonElement.Parse(string.Concat(result.Content.OfType<TextContentBlock>().Select(b => b.Text)));
         return context.TryGetProperty("budget", out JsonElement budget) && budget.ValueKind == JsonValueKind.Object
-            ? (budget.GetProperty("currency").GetString()!, context.GetProperty("categories"))
+            && budget.GetProperty("currency").GetString() is { } currency
+            ? (currency, context.GetProperty("categories"))
             : throw new NotFoundException("The household has no budget yet.");
     }
 
@@ -113,7 +119,7 @@ internal sealed partial class ReceiptReader(IChatClient chat, McpToolInvoker inv
         UsageDetails used = new();
         try
         {
-            await foreach (ChatResponseUpdate update in chat.GetStreamingResponseAsync(messages, Options, ct))
+            await foreach (ChatResponseUpdate update in chat.GetStreamingResponseAsync(messages, _chatOptions, ct))
             {
                 updates.Add(update);
                 foreach (UsageContent reported in update.Contents.OfType<UsageContent>())
@@ -156,7 +162,7 @@ internal sealed partial class ReceiptReader(IChatClient chat, McpToolInvoker inv
             DateOnly.TryParseExact(answer.OccurredOn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly date) ? date : null,
             merchant is { Length: > 0 and <= MaxMerchantLength } && !merchant.Any(char.IsControl) ? merchant : null,
             answer.Category is { } category && categories.Contains(category) ? category : null,
-            !ownCurrency && CurrencyPattern().IsMatch(answer.Currency!) ? answer.Currency : null);
+            !ownCurrency && answer.Currency is { } currency && CurrencyPattern().IsMatch(currency) ? currency : null);
     }
 
     // The rule for an expense's amount (Budget's Money), repeated because modules do not reference each other.

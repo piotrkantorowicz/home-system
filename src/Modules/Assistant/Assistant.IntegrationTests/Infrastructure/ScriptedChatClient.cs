@@ -11,7 +11,7 @@ using Microsoft.Extensions.AI;
 public sealed class ScriptedChatClient : IChatClient
 {
     private readonly ConcurrentQueue<Func<ChatResponse>> _script = new();
-    private readonly ConcurrentDictionary<ChatResponse, byte> _failsAfterStreaming = new();
+    private readonly ConcurrentDictionary<ChatResponse, string> _failsAfterStreaming = new();
 
     /// <summary>The model id this client reports in <see cref="ChatClientMetadata"/>; tests that read telemetry set a unique one.</summary>
     public string ModelId { get; set; } = "scripted-model";
@@ -46,8 +46,9 @@ public sealed class ScriptedChatClient : IChatClient
     /// <summary>Queues a model turn that answers with text.</summary>
     /// <param name="text">The answer.</param>
     /// <param name="usage">Token usage to report, or the default test usage.</param>
-    public void Answers(string text, UsageDetails? usage = null)
-        => _script.Enqueue(() => new ChatResponse(new ChatMessage(ChatRole.Assistant, text)) { Usage = usage });
+    /// <param name="finishReason">Why the model stopped, when the provider says so.</param>
+    public void Answers(string text, UsageDetails? usage = null, ChatFinishReason? finishReason = null)
+        => _script.Enqueue(() => new ChatResponse(new ChatMessage(ChatRole.Assistant, text)) { Usage = usage, FinishReason = finishReason });
 
     /// <summary>
     /// Queues a model turn that answers with text plus a content type the history cannot serialize, so the turn
@@ -59,10 +60,11 @@ public sealed class ScriptedChatClient : IChatClient
 
     /// <summary>Queues a model turn that streams its text and usage, then fails like a dropped connection.</summary>
     /// <param name="text">The text streamed before the failure.</param>
-    public void FailsAfterStreaming(string text) => _script.Enqueue(() =>
+    /// <param name="error">The message of the failure.</param>
+    public void FailsAfterStreaming(string text, string error = "connection dropped") => _script.Enqueue(() =>
     {
         var response = new ChatResponse(new ChatMessage(ChatRole.Assistant, text));
-        _failsAfterStreaming[response] = 0;
+        _failsAfterStreaming[response] = error;
         return response;
     });
 
@@ -85,8 +87,8 @@ public sealed class ScriptedChatClient : IChatClient
         foreach (ChatResponseUpdate update in response.ToChatResponseUpdates())
             yield return update;
 
-        if (_failsAfterStreaming.ContainsKey(response))
-            throw new HttpRequestException("connection dropped");
+        if (_failsAfterStreaming.TryGetValue(response, out string? error))
+            throw new HttpRequestException(error);
     }
 
     /// <inheritdoc />
