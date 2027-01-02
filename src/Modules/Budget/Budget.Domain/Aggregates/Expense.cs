@@ -52,6 +52,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
     /// <param name="description">Optional short note, already normalised with <see cref="NormalizeDescription"/>.</param>
     /// <param name="importSourceKey">The statement row's source key when imported; its scope follows from the envelope and revision 1 is an <c>Import</c>.</param>
     /// <param name="merchant">Optional merchant as shown.</param>
+    /// <param name="entry">The recurring expense and scheduled date that this expense confirms.</param>
     /// <exception cref="BudgetDomainException">The envelope is archived, the description or merchant is invalid, the lines do not add up, or the funding/payer/participants combination is invalid.</exception>
     public static Expense Create(
         ExpenseId id,
@@ -67,7 +68,8 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         DateTime now,
         string? description = null,
         string? importSourceKey = null,
-        string? merchant = null)
+        string? merchant = null,
+        (RecurringExpenseId Id, DateOnly DueOn)? entry = null)
     {
         if (account.IsArchived)
             throw new BudgetDomainException(ArchivedEnvelopeMessage);
@@ -107,7 +109,8 @@ public sealed class Expense : AggregateRoot<ExpenseId>
 
         var request = new ExpenseRequest(
             importSourceKey is null ? "Create" : "Import", account.Id.Value, amount.ToString(), split.Main.LegacyCategory, occurredOn, funding,
-            paidBy?.PersonId, [.. participants.Select(p => p.PersonId).Order()], Description: description, CategoryCode: split.Main.Value, Merchant: merchant)
+            paidBy?.PersonId, [.. participants.Select(p => p.PersonId).Order()], Description: description, CategoryCode: split.Main.Value, Merchant: merchant,
+            RecurringExpenseId: entry?.Id.Value, DueOn: entry?.DueOn)
         {
             Lines = split.ToSnapshots(),
         };
@@ -264,7 +267,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         }
     }
 
-    private static string? NormalizeMerchant(string? merchant)
+    internal static string? NormalizeMerchant(string? merchant)
         => ValueObjects.Merchant.TryNormalize(merchant, out var name)
             ? name
             : throw new BudgetDomainException($"A merchant is at most {ValueObjects.Merchant.MaxLength} characters without control characters.");
@@ -301,7 +304,7 @@ public sealed class Expense : AggregateRoot<ExpenseId>
         return trimmed;
     }
 
-    private static void ValidateFunding(FundingSource funding, PersonRef? paidBy, IReadOnlyCollection<PersonRef> participants)
+    internal static void ValidateFunding(FundingSource funding, PersonRef? paidBy, IReadOnlyCollection<PersonRef> participants)
     {
         if (funding == FundingSource.Individual && paidBy is null)
             throw new BudgetDomainException("An individually funded expense needs a payer.");

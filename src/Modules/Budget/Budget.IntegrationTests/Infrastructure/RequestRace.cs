@@ -10,12 +10,26 @@ internal static class RequestRace
     /// Keeps <c>incomes</c> readable but not writable until both requests wait, then lets them go on. Both are past
     /// their reads by then, unless a lock of their own holds the second one back.
     /// </summary>
-    public static async Task<(HttpResponseMessage First, HttpResponseMessage Second)> OnIncomesAsync(
+    public static Task<(HttpResponseMessage First, HttpResponseMessage Second)> OnIncomesAsync(
         string connectionString, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second, CancellationToken ct)
+        => RunAsync("LOCK TABLE incomes IN SHARE MODE", connectionString, first, second, ct);
+
+    /// <summary>The same with <c>recurring_entries</c>.</summary>
+    public static Task<(HttpResponseMessage First, HttpResponseMessage Second)> OnRecurringEntriesAsync(
+        string connectionString, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second, CancellationToken ct)
+        => RunAsync("LOCK TABLE recurring_entries IN SHARE MODE", connectionString, first, second, ct);
+
+    /// <summary>The same with <c>recurring_expenses</c>.</summary>
+    public static Task<(HttpResponseMessage First, HttpResponseMessage Second)> OnRecurringExpensesAsync(
+        string connectionString, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second, CancellationToken ct)
+        => RunAsync("LOCK TABLE recurring_expenses IN SHARE MODE", connectionString, first, second, ct);
+
+    private static async Task<(HttpResponseMessage First, HttpResponseMessage Second)> RunAsync(
+        string lockTable, string connectionString, Func<Task<HttpResponseMessage>> first, Func<Task<HttpResponseMessage>> second, CancellationToken ct)
     {
         await using var db = new BudgetDbContext(new DbContextOptionsBuilder<BudgetDbContext>().UseNpgsql(connectionString).Options);
         await using var hold = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("LOCK TABLE incomes IN SHARE MODE", ct);
+        await db.Database.ExecuteSqlRawAsync(lockTable, ct);
         var firstResponse = first();
         await WaitForBlockedRequestsAsync(db, 1, ct);
         var secondResponse = second();
